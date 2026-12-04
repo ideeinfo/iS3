@@ -8,6 +8,8 @@
 
 ### Codex Cloud 轻量验证
 
+登录云端 iS3 测试界面时统一使用系统集成师测试账号 `admin`，口令通过受限测试环境配置提供。岗位权限回归按用例使用各自的账号。
+
 1. 新建任务时通过「位置 → 云端 → iS3」选择已发布的 **iS3** 环境，再选择私有仓库 `ideeinfo/iS3`。在 `/workspace/iS3` 核对 `git status --short` 和 `git rev-parse HEAD`，从任务指定的 `main` 提交建分支。
 2. 在仓库根目录用 Bash 执行以下检查。工具链由环境提供。若需重新安装依赖，先用同一工具链执行 `pnpm install --frozen-lockfile`。
 
