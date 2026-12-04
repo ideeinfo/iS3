@@ -8,7 +8,7 @@
 
 ### Codex Cloud 轻量验证
 
-1. 新建任务时选择已发布的 **iS3 Cloud** 环境和私有仓库 `ideeinfo/iS3`。在 `/workspace/iS3` 核对 `git status --short` 和 `git rev-parse HEAD`，从任务指定的 `main` 提交建分支。
+1. 新建任务时通过「位置 → 云端 → iS3」选择已发布的 **iS3** 环境，再选择私有仓库 `ideeinfo/iS3`。在 `/workspace/iS3` 核对 `git status --short` 和 `git rev-parse HEAD`，从任务指定的 `main` 提交建分支。
 2. 在仓库根目录用 Bash 执行以下检查。工具链由环境提供。若需重新安装依赖，先用同一工具链执行 `pnpm install --frozen-lockfile`。
 
 ```bash
@@ -33,9 +33,11 @@ git diff --check
 
 ### 独立 amd64 完整验收
 
-完整回归在后续独立的原生 `linux/amd64` 云任务中执行。使用干净检出、隔离的数据库、对象存储、MQTT、密钥和临时卷。准备 Git、JDK 21、Maven、Node.js 22、pnpm 10.11.0、Python 3.11+、Chrome 及 Linux 浏览器依赖，以及带本地 Unix socket 的 Docker Engine、Buildx 和 Compose 2.24.4+。发行打包要求 Docker 客户端和服务端支持 API 1.49+ 及按平台检查和保存镜像。WebGL 用例使用 Chrome 通道与 SwiftShader。
+完整回归使用独立的原生 `linux/amd64` 云任务。本轮 Step 12 正在另一项云任务中运行，验收结果以该任务的证据为准。使用干净检出、隔离的数据库、对象存储、MQTT、密钥和临时卷。准备 Git、JDK 21、Maven、Node.js 22、pnpm 10.11.0、Python 3.11+、Chrome 及 Linux 浏览器依赖，以及带本地 Unix socket 的 Docker Engine、Buildx 和 Compose 2.24.4+。发行打包要求 Docker 客户端和服务端支持 API 1.49+ 及按平台检查和保存镜像。WebGL 用例使用 Chrome 通道与 SwiftShader。
 
-按清单和 SHA-256 还原获准使用的 `samples/` 与三案例资料，将三案例目录只读挂载并设置 `IS3_E2E_OFFICIAL_CASE_ROOT`。若原件须留在内网，在可读取原件的独立 amd64 内网构建机加载同一批候选镜像，以 `IS3_E2E_NO_BUILD=1` 验收。依次执行 Gate-Init、Step 0 和 Step 12，核对固定端、车载端、浏览器回归、数据库集成测试跳过数，以及十镜像和证据清单。实时 Python 联调使用 `IS3_E2E_PYTHON` 指向具备测试依赖的解释器。发布前运行下述候选流程，并保留输入摘要和回退点。
+`samples/` 含实际模型、影像及内嵌 ZIP，逐项确认可上传范围。应用目录之外的「测试数据集-三大验证案例」在 2026-12-04 本地核对时共 56 个文件、约 43 MiB。从获准使用的原件或 R2 私有桶的登记对象版本取回资料，按清单核对 SHA-256。将可用文件还原到云机原有相对路径，或将完整三案例目录只读挂载并设置 `IS3_E2E_OFFICIAL_CASE_ROOT`。若原件须留在内网，云机使用合成资料开发，在可读取原件的独立 amd64 内网构建机加载同一批候选镜像，以 `IS3_E2E_NO_BUILD=1` 验收。运行栈需要匹配的 `samples/`、只读原件挂载及发布配置，随发布保留资料来源、输入清单和摘要。
+
+依次执行 Gate-Init、Step 0 和 Step 12，核对固定端、车载端、浏览器回归、数据库集成测试跳过数，以及十镜像和证据清单。实时 Python 联调使用 `IS3_E2E_PYTHON` 指向具备测试依赖的解释器。发布前运行下述候选流程，并保留输入摘要和回退点。
 
 | 位置 | 职责 |
 | --- | --- |
@@ -44,6 +46,8 @@ git diff --check
 | `192.168.2.153` | 同一台主机上的 `is3-poc-staging` 用于候选版本验收，入口为 `127.0.0.1:28480`。`is3-poc-platform` 承载现有试运行发布，通过 `https://is3.ontobase.ai` 和既有 13B/443 访问。两套环境沿用各自卷、配置和会话。发布机从内网管理通道发起出站拉取，开发机无需直连发布数据库或 Docker。[隔离测试 Compose](deploy/cloudflare/compose.staging.yml) · [入口规则](deploy/nginx/is3.ontobase.ai.13b-public.conf) |
 
 ### 日常构建与发布
+
+**2026-12-04 发布预检记录。** 本地核对时，三份现行案例包的实际字节摘要与登记值相符。总预检首先在 WATER 处失败，`verify.py` 要求版本为 `2-<摘要前12位>`，制包器和三份现行案例包使用 `3-<摘要前12位>`。`deploy-153.sh --check` 复用同一校验器。发布前须对齐包格式、版本及摘要校验，并重新运行完整验证。[版本校验](verify.py) · [制包逻辑](scripts/build-case-guides-data.py) · [发布预检](scripts/deploy-153.sh)
 
 下例在准备好的 **云机干净检出**中用 Bash 执行。先建好可写的持久制品目录并设置 `IS3_RELEASE_ROOT`，准备三案例数据并设置 `IS3_E2E_OFFICIAL_CASE_ROOT`。新机器先拉取 Compose 中三个直接使用的上游镜像，再用项目脚本构建和验收。每个候选都有独立的镜像前缀和证据目录。
 
