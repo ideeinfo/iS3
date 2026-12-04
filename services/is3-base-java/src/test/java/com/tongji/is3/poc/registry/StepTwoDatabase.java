@@ -1,0 +1,66 @@
+package com.tongji.is3.poc.registry;
+
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.util.Objects;
+import java.util.UUID;
+import java.util.function.Supplier;
+
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+public final class StepTwoDatabase implements AutoCloseable {
+    private final JdbcTemplate admin;
+    private final String schema;
+    public final JdbcTemplate jdbc;
+    public final DataSourceTransactionManager manager;
+
+    public StepTwoDatabase() {
+        String url = System.getenv("IS3_TEST_JDBC_URL");
+        assumeTrue(url != null && !url.isBlank(), "IS3_TEST_JDBC_URL is required for PostgreSQL tests");
+        String user = System.getenv("IS3_TEST_DB_USER");
+        String password = System.getenv("IS3_TEST_DB_PASSWORD");
+        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
+        schema = "is3_step2_" + UUID.randomUUID().toString().replace("-", "");
+        admin.execute("CREATE SCHEMA " + schema);
+        try {
+            var dataSource = new DriverManagerDataSource(url, user, password);
+            dataSource.setSchema(schema);
+            var migrations = new ResourceDatabasePopulator(
+                new ClassPathResource("db/migration/V1__core_schema.sql"),
+                new ClassPathResource("db/migration/V3__command_replay_and_utc_leases.sql"),
+                new ClassPathResource("db/migration/V14__asset_filename.sql"),
+                new ClassPathResource("db/migration/V15__mqtt_listener_feedback.sql"),
+                new ClassPathResource("db/migration/V17__binding_revisions_and_directory.sql"));
+            migrations.execute(dataSource);
+            jdbc = new JdbcTemplate(dataSource);
+            applyPublicationMigration(jdbc);
+            manager = new DataSourceTransactionManager(dataSource);
+        } catch (RuntimeException exception) {
+            close();
+            throw exception;
+        }
+    }
+
+    public static void applyPublicationMigration(JdbcTemplate jdbc) {
+        try {
+            var source = new ClassPathResource("db/migration/V11__model_publication_and_run_poll.sql");
+            jdbc.execute(source.getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (java.io.IOException failure) {
+            throw new IllegalStateException("无法读取模型发布序号迁移", failure);
+        }
+    }
+
+    public <T> T transaction(Supplier<T> action) {
+        return Objects.requireNonNull(new TransactionTemplate(manager).execute(status -> action.get()));
+    }
+
+    @Override
+    public void close() {
+        admin.execute("DROP SCHEMA " + schema + " CASCADE");
+    }
+}

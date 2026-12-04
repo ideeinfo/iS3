@@ -1,0 +1,13 @@
+{
+  "taskCode": "IOT-TASK-DEPTH-01",
+  "productId": "PROD-WATER-GAUGE",
+  "productVersion": "1",
+  "targetDictCode": "mon_water_depth",
+  "protocol": "mqtt",
+  "endpoint": {
+    "host": "127.0.0.1",
+    "port": 1883,
+    "topic": "is3/poc/water_depth"
+  },
+  "desiredState": "online"
+}

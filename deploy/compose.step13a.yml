@@ -1,0 +1,31 @@
+services:
+  is3-base-api:
+    image: is3-poc-platform-is3-base-api:latest
+    environment:
+      IS3_SEED_ENABLED: "true"
+      IS3_SEED_OFFICIAL_CASE_ROOT: /official-cases
+    volumes:
+      - type: bind
+        source: ${IS3_OFFICIAL_CASE_DIR:-/opt/is3-poc-platform/official-cases}
+        target: /official-cases
+        read_only: true
+        bind:
+          create_host_path: false
+  is3-iot-cpp-gateway:
+    image: is3-poc-platform-is3-iot-cpp-gateway:latest
+  is3-iot-py-service:
+    image: is3-poc-platform-is3-iot-py-service:latest
+  is3-web:
+    image: is3-poc-platform-is3-web:latest
+  stub-data-pg:
+    image: is3-poc-platform-stub-data-pg:latest
+  stub-s3-seaweed:
+    image: is3-poc-platform-stub-s3-seaweed:latest
+  stub-agent-harness:
+    image: is3-poc-platform-stub-agent-harness:latest
+  stub-tongyan-algo:
+    image: is3-poc-platform-stub-tongyan-algo:latest
+  valkey-bus:
+    image: is3-poc-platform-valkey-bus:latest
+  mosquitto-mqtt:
+    image: is3-poc-platform-mosquitto-mqtt:latest

@@ -1,0 +1,386 @@
+{
+  "schemaVersion": 1,
+  "profile": {
+    "caseId": "bridge",
+    "studioMode": "composite-model-studio",
+    "sceneTitleZh": "桥梁结构与裂缝监测合模场景",
+    "sceneTitleEn": "Composite Bridge & Crack Monitoring Scene",
+    "cockpitHintZh": "桥梁主体与裂缝监测点已在同一米制坐标系合模显示。红色表示实测裂缝宽度超过 0.10 mm。",
+    "cockpitHintEn": "Bridge structure and crack gauges are composited in unified metric coordinates. Red marks crack width over 0.10 mm.",
+    "registration": {
+      "primaryAssetId": "DISPLAY",
+      "isolateIds": [
+        "SPAN-01"
+      ],
+      "labelZh": "桥梁梁段构件",
+      "labelEn": "Bridge span components",
+      "supportsBuiltinJob": true,
+      "supportsCompositePreview": true
+    },
+    "modelLayers": [
+      {
+        "id": "bridge-reference",
+        "assetId": "BRIDGE-FBX",
+        "role": "reference",
+        "labelZh": "桥梁主体参考模型",
+        "labelEn": "Bridge reference model"
+      },
+      {
+        "id": "bridge-gauges",
+        "assetId": "BRIDGE-CRACK-FBX",
+        "role": "interactive",
+        "labelZh": "裂缝监测点模型",
+        "labelEn": "Crack gauge model"
+      }
+    ],
+    "resultBinding": {
+      "resultId": "RES-CRACK-01",
+      "metricLabelZh": "裂缝宽度",
+      "metricLabelEn": "Crack width",
+      "unit": "mm",
+      "decimals": 2,
+      "objects": [
+        {
+          "id": "C01",
+          "zh": "裂缝测点 C01",
+          "en": "Crack gauge C01"
+        },
+        {
+          "id": "C02",
+          "zh": "裂缝测点 C02",
+          "en": "Crack gauge C02"
+        },
+        {
+          "id": "C03",
+          "zh": "裂缝测点 C03",
+          "en": "Crack gauge C03"
+        },
+        {
+          "id": "C04",
+          "zh": "裂缝测点 C04",
+          "en": "Crack gauge C04"
+        }
+      ]
+    },
+    "colorRules": [
+      {
+        "op": ">",
+        "threshold": 0.1,
+        "color": "#D93026",
+        "labelZh": "偏高 (> 0.10 mm)",
+        "labelEn": "High (> 0.10 mm)",
+        "tagType": "danger"
+      },
+      {
+        "op": "<=",
+        "threshold": 0.1,
+        "color": "#1E8E3E",
+        "labelZh": "正常 (≤ 0.10 mm)",
+        "labelEn": "Normal (≤ 0.10 mm)",
+        "tagType": "success"
+      }
+    ],
+    "homePreview": {
+      "mode": "gis-metrics",
+      "kpiTitleZh": "桥梁节点位移",
+      "kpiTitleEn": "Bridge node displacement",
+      "timeSeriesAssetId": "BRIDGE",
+      "timeSeriesLabelZh": "桥梁节点 128",
+      "timeSeriesLabelEn": "Bridge node 128",
+      "timeSeriesUnit": "mm",
+      "timeSeriesScale": 1000
+    }
+  },
+  "runs": [
+    {
+      "body": {
+        "runId": "R-B01",
+        "eventId": "E-B01",
+        "serviceId": "STRUCT-DEMO",
+        "serviceVersion": "demo.1",
+        "objectId": "SPAN-01",
+        "scenarioStart": "2026-11-16T08:00:00+08:00",
+        "snapshotId": "SNAP-B1",
+        "inputs": [
+          {
+            "assetId": "MESH-B",
+            "version": "1"
+          },
+          {
+            "assetId": "DISPLAY",
+            "version": "1"
+          }
+        ]
+      },
+      "key": "B01-v1",
+      "result": "RES-B01",
+      "event": {
+        "eventId": "E-B01",
+        "objectId": "BRG-01",
+        "source": "sandboxNotice",
+        "sourceTime": "2026-11-16T08:00:00+08:00",
+        "summary": "桥梁结构位移观测"
+      }
+    },
+    {
+      "body": {
+        "runId": "R-CRACK-01",
+        "eventId": "E-CRACK-01",
+        "serviceId": "ALGO-BRIDGE-CRACK",
+        "serviceVersion": "mock.1",
+        "objectId": "BRG-01",
+        "scenarioStart": "2026-11-16T08:00:00+08:00",
+        "snapshotId": "SNAP-CRACK-01",
+        "inputs": []
+      },
+      "key": "CRACK-01-v1",
+      "result": "RES-CRACK-01",
+      "event": {
+        "eventId": "E-CRACK-01",
+        "objectId": "BRG-01",
+        "source": "sandboxNotice",
+        "sourceTime": "2026-11-16T08:00:00+08:00",
+        "summary": "桥梁裂缝模拟"
+      }
+    },
+    {
+      "body": {
+        "runId": "R-B02",
+        "eventId": "E-B01",
+        "serviceId": "STRUCT-DEMO",
+        "serviceVersion": "demo.1",
+        "objectId": "SPAN-01",
+        "scenarioStart": "2026-11-16T08:00:00+08:00",
+        "snapshotId": "SNAP-B2",
+        "inputs": [
+          {
+            "assetId": "MESH-B",
+            "version": "1"
+          },
+          {
+            "assetId": "DISPLAY",
+            "version": "1"
+          }
+        ],
+        "parentRunId": "R-B01",
+        "relation": "recompute"
+      },
+      "key": "B02-v1",
+      "result": "RES-B02",
+      "event": {
+        "eventId": "E-B01",
+        "objectId": "BRG-01",
+        "source": "sandboxNotice",
+        "sourceTime": "2026-11-16T08:00:00+08:00",
+        "summary": "桥梁结构位移观测"
+      }
+    }
+  ],
+  "twin": {
+    "group": "TWIN-BRIDGE-GROUP",
+    "template": "TPL-BRIDGE-SPAN",
+    "model": "DISPLAY",
+    "dictionary": "bridge_span",
+    "telemetry": "mon_crack_width",
+    "result": "RES-CRACK-01",
+    "kind": "component",
+    "zh": "桥梁梁段结构与裂缝孪生体",
+    "en": "Bridge span and crack twin"
+  },
+  "iot": {
+    "productId": "PROD-BRIDGE-CRACK",
+    "channel": "crack",
+    "sampledAt": "2026-11-16T08:00:00+08:00",
+    "modelAsset": {
+      "assetId": "BRIDGE-CRACK-FBX",
+      "version": "1"
+    },
+    "rules": [
+      {
+        "operator": ">",
+        "threshold": 0.1,
+        "color": "#D93026",
+        "alarmLevel": "High"
+      },
+      {
+        "operator": "<=",
+        "threshold": 0.1,
+        "color": "#1E8E3E",
+        "alarmLevel": "Normal"
+      }
+    ],
+    "points": {
+      "C01": {
+        "objectId": "C01",
+        "componentId": "C01",
+        "deviceId": "C_censor01",
+        "raw": 0.14
+      },
+      "C02": {
+        "objectId": "C02",
+        "componentId": "C02",
+        "deviceId": "C_censor02",
+        "raw": 0.05
+      },
+      "C03": {
+        "objectId": "C03",
+        "componentId": "C03",
+        "deviceId": "C_censor03",
+        "raw": 0.08
+      },
+      "C04": {
+        "objectId": "C04",
+        "componentId": "C04",
+        "deviceId": "C_censor04",
+        "raw": 0.11
+      }
+    },
+    "productReferences": [
+      {
+        "key": "bridge",
+        "registered": false,
+        "name": [
+          "裂缝计（参考样本）",
+          "Crack gauge (sample)"
+        ],
+        "topic": "integrated_crack_meter",
+        "detail": [
+          "受控样例 C_censor01 · 初始裂缝 0.14 mm；可点击「+ 新建物联产品」立即登记并配置实时监听任务。",
+          "Sample C_censor01 (0.14 mm); click \"+ New IoT product\" to register and create live listener tasks."
+        ]
+      }
+    ]
+  },
+  "comparison": {
+    "originalRunId": "R-B01",
+    "derivedRunId": "R-B02",
+    "node": 128
+  },
+  "referencedAssets": [
+    {
+      "assetId": "MESH-B",
+      "version": "1"
+    },
+    {
+      "assetId": "DISPLAY",
+      "version": "1"
+    },
+    {
+      "assetId": "BRIDGE",
+      "version": "1"
+    },
+    {
+      "assetId": "CRACK-OUT",
+      "version": "1"
+    },
+    {
+      "assetId": "BRIDGE-FBX",
+      "version": "1"
+    },
+    {
+      "assetId": "BRIDGE-CRACK-FBX",
+      "version": "1"
+    },
+    {
+      "assetId": "BRIDGE-CRACK-XLSX",
+      "version": "1"
+    }
+  ],
+  "workflows": {
+    "offline": {
+      "prepare": {
+        "originNode": "CAR-01",
+        "scope": [
+          "SPAN-01"
+        ],
+        "assetRefs": [
+          {
+            "assetId": "DISPLAY",
+            "version": "1"
+          },
+          {
+            "assetId": "MESH-B",
+            "version": "1"
+          },
+          {
+            "assetId": "BRIDGE",
+            "version": "1"
+          }
+        ],
+        "allowedServices": [
+          "STRUCT-DEMO@demo.1"
+        ],
+        "validUntil": "2026-11-16T10:00:00+08:00"
+      },
+      "transfer": {
+        "batchId": "SYNC-01",
+        "originNode": "CAR-01",
+        "runId": "CAR-R-B01",
+        "assetRefs": [
+          {
+            "assetId": "BRIDGE",
+            "version": "1"
+          }
+        ],
+        "files": [
+          {
+            "assetId": "BRIDGE",
+            "version": "1",
+            "byteSize": 283,
+            "sha256": "62cfb00d81de9752435e1a271180bb7236c172048c16fb025805b998b85ffccc",
+            "mediaType": "application/json"
+          }
+        ],
+        "eventId": "E-B01",
+        "objectId": "SPAN-01",
+        "serviceId": "STRUCT-DEMO",
+        "serviceVersion": "demo.1",
+        "snapshotId": "CAR-SNAP-B1",
+        "resultManifest": {
+          "resultId": "CAR-RES-B01",
+          "taskId": "CAR-B01",
+          "objectId": "SPAN-01",
+          "modelVersion": "DISPLAY-v1",
+          "gridVersion": "G-B1",
+          "spatialRef": "BRIDGE-ENU",
+          "verticalDatum": "LOCAL-Z",
+          "quantity": "verticalDisplacement",
+          "unit": "m",
+          "indexKind": "node",
+          "index": {
+            "positive": "down",
+            "mappingAsset": {
+              "assetId": "MESH-B",
+              "version": "1"
+            }
+          },
+          "files": [
+            {
+              "simulationTime": "2026-11-16T08:15:00+08:00",
+              "file": {
+                "assetId": "BRIDGE",
+                "version": "1",
+                "byteSize": 283,
+                "sha256": "62cfb00d81de9752435e1a271180bb7236c172048c16fb025805b998b85ffccc",
+                "mediaType": "application/json"
+              }
+            },
+            {
+              "simulationTime": "2026-11-16T08:30:00+08:00",
+              "file": {
+                "assetId": "BRIDGE",
+                "version": "1",
+                "byteSize": 283,
+                "sha256": "62cfb00d81de9752435e1a271180bb7236c172048c16fb025805b998b85ffccc",
+                "mediaType": "application/json"
+              }
+            }
+          ]
+        }
+      },
+      "sample": {
+        "node": 128
+      }
+    }
+  }
+}

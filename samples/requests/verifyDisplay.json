@@ -1,0 +1,25 @@
+{
+  "sceneId": "SC-W",
+  "sceneVersion": "1",
+  "gridVersion": "G-W1",
+  "site": "fixed",
+  "resultId": "RES-W01",
+  "samples": [
+    {
+      "simulationTime": "2026-11-16T08:15:00+08:00",
+      "objectId": "ENT-01",
+      "displayValue": 0.14,
+      "unit": "m",
+      "row": 284,
+      "col": 381
+    },
+    {
+      "simulationTime": "2026-11-16T08:30:00+08:00",
+      "objectId": "ENT-01",
+      "displayValue": 0.31,
+      "unit": "m",
+      "row": 284,
+      "col": 381
+    }
+  ]
+}

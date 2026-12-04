@@ -1,0 +1,27 @@
+{
+  "dictCode": "mon_water_depth",
+  "version": "1",
+  "kind": "timeseries",
+  "label": "入口水深时序感知字典",
+  "fields": [
+    {
+      "code": "deviceCode",
+      "name": "设备编号",
+      "dataType": "string",
+      "tag": "ts_identity"
+    },
+    {
+      "code": "sampledAt",
+      "name": "采集时间",
+      "dataType": "timestamp",
+      "tag": "ts_time"
+    },
+    {
+      "code": "depth_mm",
+      "name": "净水深原值",
+      "dataType": "double",
+      "tag": "ts_field",
+      "unit": "mm"
+    }
+  ]
+}

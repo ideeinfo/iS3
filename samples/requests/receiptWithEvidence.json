@@ -1,0 +1,9 @@
+{
+  "receiptId": "ACK-02",
+  "stage": "displayed",
+  "occurredAt": "2026-11-16T08:39:00+08:00",
+  "evidenceRef": {
+    "assetId": "PROOF",
+    "version": "1"
+  }
+}

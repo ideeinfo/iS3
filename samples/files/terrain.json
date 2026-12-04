@@ -1,0 +1,11 @@
+{
+  "objectId": "ENT-01",
+  "localXY": [
+    270,
+    -295
+  ],
+  "xyRef": "DEMO-ENU",
+  "verticalDatum": "DEMO-Z",
+  "groundM": 3.2,
+  "sillM": 3.4
+}

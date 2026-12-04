@@ -1,0 +1,330 @@
+{
+  "projectId": "PRJ-SHATIN",
+  "eventId": "E-W01",
+  "demoClock": "2026-11-16T08:35:00+08:00",
+  "root": {
+    "objectId": "AREA-01",
+    "kind": "area",
+    "name": "片区-01"
+  },
+  "seedObjects": [
+    {
+      "objectId": "NS23",
+      "parentId": "AREA-01",
+      "kind": "facility",
+      "name": "大涌桥路行人隧道"
+    },
+    {
+      "objectId": "BRG-01",
+      "parentId": "AREA-01",
+      "kind": "facility",
+      "name": "模拟桥梁"
+    },
+    {
+      "objectId": "SPAN-01",
+      "parentId": "BRG-01",
+      "kind": "component",
+      "name": "中跨梁段"
+    },
+    {
+      "objectId": "PT-02",
+      "parentId": "AREA-01",
+      "kind": "point",
+      "name": "备用试采点"
+    }
+  ],
+  "registryRows": [
+    {
+      "rowNo": 2,
+      "objectId": "FAC-001",
+      "parentId": "AREA-01",
+      "kind": "facility",
+      "name": "地下通道-001"
+    },
+    {
+      "rowNo": 3,
+      "objectId": "ENT-01",
+      "parentId": "FAC-001",
+      "kind": "entrance",
+      "name": "北入口-01"
+    },
+    {
+      "rowNo": 4,
+      "objectId": "PT-01",
+      "parentId": "ENT-01",
+      "kind": "point",
+      "name": "水深点-01"
+    },
+    {
+      "rowNo": 5,
+      "objectId": "PT-01",
+      "parentId": "ENT-02",
+      "kind": "point",
+      "name": "水深点-01（冲突行）"
+    },
+    {
+      "rowNo": 6,
+      "objectId": "PT-03",
+      "parentId": "MISSING",
+      "kind": "point",
+      "name": "水深点-03"
+    }
+  ],
+  "cleanRows": [
+    {
+      "rowNo": 2,
+      "objectId": "FAC-001",
+      "parentId": "AREA-01",
+      "kind": "facility",
+      "name": "地下通道-001"
+    },
+    {
+      "rowNo": 3,
+      "objectId": "ENT-01",
+      "parentId": "FAC-001",
+      "kind": "entrance",
+      "name": "北入口-01"
+    },
+    {
+      "rowNo": 4,
+      "objectId": "PT-01",
+      "parentId": "ENT-01",
+      "kind": "point",
+      "name": "水深点-01"
+    },
+    {
+      "rowNo": 6,
+      "objectId": "PT-03",
+      "parentId": "MISSING",
+      "kind": "point",
+      "name": "水深点-03"
+    }
+  ],
+  "approvedRows": [
+    2,
+    3,
+    4
+  ],
+  "bindingTemplate": {
+    "templateId": "DEPTH-MM",
+    "version": "1",
+    "field": "depth_mm",
+    "sourceUnit": "mm",
+    "targetUnit": "m",
+    "factor": 0.001,
+    "offset": 0,
+    "timeField": "sampledAt"
+  },
+  "bindings": [
+    {
+      "deviceId": "DEV-01",
+      "channel": "h",
+      "pointId": "PT-01"
+    },
+    {
+      "deviceId": "DEV-02",
+      "channel": "h",
+      "pointId": "PT-02"
+    }
+  ],
+  "spatial": {
+    "crs": "DEMO-ENU",
+    "originLonLat": [
+      114.1917,
+      22.3819
+    ],
+    "verticalDatum": "DEMO-Z",
+    "caseGrid": "G-W1",
+    "modelVersion": "DISPLAY-v1",
+    "xy": [
+      270,
+      -295
+    ],
+    "windowUpperLeftCenter": [
+      185,
+      -90
+    ],
+    "fullUpperLeftCenter": [
+      -1630,
+      1120
+    ],
+    "cellSizeM": 5,
+    "tileRowCol": [
+      42,
+      18
+    ],
+    "rasterRowCol": [
+      284,
+      381
+    ],
+    "indexBase": 1,
+    "noData": -9999
+  },
+  "run": {
+    "runId": "R-W01",
+    "eventId": "E-W01",
+    "serviceId": "A04-M-01",
+    "serviceVersion": "demo.1",
+    "objectId": "AREA-01",
+    "scenarioStart": "2026-11-16T08:00:00+08:00",
+    "snapshotId": "SNAP-W1",
+    "inputs": [
+      {
+        "assetId": "RAIN",
+        "version": "1"
+      },
+      {
+        "assetId": "TERRAIN",
+        "version": "1"
+      },
+      {
+        "assetId": "DRAIN",
+        "version": "1"
+      }
+    ]
+  },
+  "bridge": {
+    "runId": "R-B01",
+    "taskId": "B01",
+    "gridVersion": "G-B1",
+    "objectId": "SPAN-01",
+    "node": 128,
+    "times": [
+      "2026-11-16T08:15:00+08:00",
+      "2026-11-16T08:30:00+08:00"
+    ],
+    "nativeM": [
+      0.002,
+      0.0032
+    ],
+    "displayMm": [
+      2,
+      3.2
+    ]
+  },
+  "water": {
+    "taskId": "W01",
+    "t0": "2026-11-16T08:00:00+08:00",
+    "times": [
+      "2026-11-16T08:15:00+08:00",
+      "2026-11-16T08:30:00+08:00"
+    ],
+    "outerDepthM": [
+      0.14,
+      0.31
+    ],
+    "groundM": 3.2,
+    "sillM": 3.4,
+    "outerLevelM": [
+      3.34,
+      3.51
+    ],
+    "measuredM": [
+      0.12,
+      null
+    ]
+  },
+  "scene": {
+    "sceneId": "SC-W",
+    "version": "1",
+    "model": {
+      "assetId": "DISPLAY",
+      "version": "1"
+    },
+    "gridVersion": "G-W1",
+    "layers": [
+      "terrain",
+      "displayModel",
+      "depthRaster",
+      "observations"
+    ],
+    "breaksM": [
+      0.05,
+      0.15,
+      0.3,
+      0.5
+    ],
+    "colorRamp": [
+      "#DBEFF5",
+      "#A7D9ED",
+      "#5AA9CB",
+      "#2879A9",
+      "#174D79"
+    ],
+    "noData": -9999,
+    "rawUnit": "m",
+    "timeField": "simulationTime",
+    "objectId": "ENT-01",
+    "view": {
+      "crs": "DEMO-ENU",
+      "eye": [
+        100,
+        -550,
+        220
+      ],
+      "target": [
+        270,
+        -295,
+        3.2
+      ],
+      "fovDeg": 45
+    },
+    "scopeObjectIds": [
+      "AREA-01",
+      "ENT-01"
+    ],
+    "layerBindings": [
+      {
+        "layerId": "displayModel",
+        "mode": "originalModel",
+        "asset": {
+          "assetId": "DISPLAY",
+          "version": "1"
+        }
+      },
+      {
+        "layerId": "depthRaster",
+        "mode": "groundRaster",
+        "resultId": "RES-W01",
+        "gridVersion": "G-W1"
+      },
+      {
+        "layerId": "observations",
+        "mode": "pointSeries",
+        "pointId": "PT-01"
+      }
+    ]
+  },
+  "publication": {
+    "publicationId": "PUB-01",
+    "eventId": "E-W01",
+    "objectId": "ENT-01",
+    "version": "1",
+    "content": "模拟消息：请核查北入口现场通行情况。",
+    "target": "SIM-DISPLAY-01",
+    "channel": "display",
+    "expiresAt": "2026-11-16T09:00:00+08:00",
+    "mode": "sandbox"
+  },
+  "sync": {
+    "batchId": "SYNC-01",
+    "originNode": "CAR-01",
+    "runId": "CAR-R-B01",
+    "assetRefs": [
+      {
+        "assetId": "BRIDGE",
+        "version": "1"
+      }
+    ]
+  },
+  "registryTemplate": {
+    "templateId": "REG-FACILITY",
+    "version": "1",
+    "fieldMap": {
+      "objectId": "设备或对象编号",
+      "parentId": "上级编号",
+      "kind": "对象类别",
+      "name": "名称"
+    }
+  }
+}

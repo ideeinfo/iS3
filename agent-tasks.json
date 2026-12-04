@@ -1,0 +1,568 @@
+{
+  "specVersion": "V1.0",
+  "updatedAt": "2026-11-25",
+  "uiRoutesSpecFile": "ui-routes-spec.json",
+  "initGateVsStep0Rule": "verify.py 与 verify_three_cases.py 绿灯仅记作 Gate-Init（静态契约与样本资料自检通过）；Step-0 必须实测当前执行环境的 JDK21/Maven/Node/pnpm/Docker 工具链、依赖连通、OpenAPI 代码真实生成及 docker compose config -q，严禁拿静态脚手架或旧环境结果充当通过。",
+  "coordinatorMergeOwnership": [
+    "platform.openapi.json",
+    "professional.openapi.json",
+    "ui-routes-spec.json",
+    "docker-compose.poc.yml",
+    "services/is3-web/src/router/routes.ts",
+    "services/is3-web/src/locales/zh-CN.ts",
+    "services/is3-web/src/locales/en-US.ts"
+  ],
+  "primaryBackendStack": "Java 21 LTS + Spring Boot 3.3 (Modular Monolith + Virtual Threads + jCasbin + Official Java MCP SDK)",
+  "iotSourceStack": "C++17/20 Gateway Core + Python 3.11 FastAPI Control Plane (snake_case)",
+  "frontendStack": "Vue 3.5 + TypeScript + Vite + Pinia + vue-i18n + Element Plus + MagicPath MCP Unified Design (24 independent routes P01..P24, dark/light themes + zh-CN/en-US)",
+  "resourceBudget153": {
+    "fixedCpuLimitCores": 3.0,
+    "fixedMemLimitMiB": 8192,
+    "vehicleStackPolicy": "按需临时启动，完成 2-2 离线与 SYNC-01 选传验证后立即停止释放资源",
+    "buildAndPlaywrightLocation": "开发机或独立 CI 运行镜像构建与 Playwright 浏览器矩阵，禁止在 192.168.2.153 直接编译或高并发跑无头浏览器",
+    "streamSimulatorPolicy": "必须传 --steps 有限步数或超时自动退出，禁止常驻无限流"
+  },
+  "steps": [
+    {
+      "stepId": "Step-0",
+      "title": "版本对齐（保留已有脚手架禁覆盖源码）、当前环境工具链连通核验与 OpenAPI Java/TS 代码生成门禁",
+      "dependsOn": [],
+      "parallelGroup": "foundation-0",
+      "targetPaths": [
+        "ui-routes-spec.json",
+        "agent-tasks.json",
+        "docker-compose.poc.yml",
+        "services/is3-base-java/pom.xml",
+        "services/is3-web/package.json"
+      ],
+      "contractOperations": [],
+      "sampleFiles": [
+        "core.sql",
+        "platform.openapi.json",
+        "professional.openapi.json",
+        "ui-routes-spec.json",
+        "docker-compose.poc.yml"
+      ],
+      "gateCommand": "python3 verify.py && java -version && mvn -B -f services/is3-base-java/pom.xml generate-sources test-compile && pnpm --filter is3-web typecheck && docker compose -f docker-compose.poc.yml config -q"
+    },
+    {
+      "stepId": "Step-1",
+      "title": "Java 21 横切护栏内核（jCasbin 11角色守卫、RFC8785 幂等切面、仿真/预案时效基准时刻与租约队列）",
+      "dependsOn": [
+        "Step-0"
+      ],
+      "parallelGroup": "foundation-1",
+      "targetPaths": [
+        "services/is3-base-java/src/main/java/com/tongji/is3/poc/auth/CasbinRoleGuard.java",
+        "services/is3-base-java/src/main/java/com/tongji/is3/poc/common/IdempotencyAspect.java",
+        "services/is3-base-java/src/main/java/com/tongji/is3/poc/common/DemoClockProvider.java",
+        "services/is3-base-java/src/main/java/com/tongji/is3/poc/queue/WorkQueueLeaseWorker.java"
+      ],
+      "contractOperations": [
+        "openAssets",
+        "authLogin",
+        "authLogout",
+        "getAuthSession"
+      ],
+      "sampleFiles": [
+        "samples/negative.json",
+        "samples/case.json",
+        "samples/requests/authLogin.json",
+        "samples/requests/authLogout.json",
+        "samples/requests/getAuthSession.json"
+      ],
+      "gateCommand": "mvn -f services/is3-base-java/pom.xml test -Dtest=*GuardTest,*IdempotencyTest"
+    },
+    {
+      "stepId": "Step-2",
+      "title": "对象目录、受控资产 DataServiceAdapter 与 L2 数字孪生组服务",
+      "dependsOn": [
+        "Step-1"
+      ],
+      "parallelGroup": "domain-parallel",
+      "targetPaths": [
+        "services/is3-base-java/src/main/java/com/tongji/is3/poc/registry/",
+        "services/is3-base-java/src/main/java/com/tongji/is3/poc/adapter/DataServiceAdapter.java",
+        "services/is3-base-java/src/main/java/com/tongji/is3/poc/twin/"
+      ],
+      "contractOperations": [
+        "publishDictionary",
+        "listObjects",
+        "saveRegistryTemplate",
+        "getRegistryTemplate",
+        "previewImport",
+        "commitImport",
+        "readFile",
+        "createModelJob",
+        "listModelJobs",
+        "createTwinGroup",
+        "listTwinGroups",
+        "listTwinInstances",
+        "listProjects",
+        "listDictionaryVersions",
+        "createProject",
+        "listProjectMembers",
+        "grantProjectMember",
+        "revokeProjectMember",
+        "uploadAsset",
+        "getProjectSetup",
+        "previewProjectSetup",
+        "publishProjectSetup",
+        "listMeasurementPoints",
+        "listProjectAuditEvents"
+      ],
+      "sampleFiles": [
+        "samples/registry.csv",
+        "samples/assets.json",
+        "samples/requests/publishDictionary.json",
+        "samples/requests/previewConflict.json",
+        "samples/requests/previewImport.json",
+        "samples/requests/commitImport.json",
+        "samples/requests/createModelJob.json",
+        "samples/requests/createTwinGroup.json",
+        "samples/requests/listProjects.json",
+        "samples/requests/listDictionaryVersions.json",
+        "samples/requests/previewProjectSetup.json",
+        "samples/requests/grantProjectMember.json",
+        "samples/requests/publishProjectSetup.json"
+      ],
+      "gateCommand": "mvn -f services/is3-base-java/pom.xml test -Dtest=RegistryImportTest,AssetRangeTest"
+    },
+    {
+      "stepId": "Step-3",
+      "title": "采购 C++/Python IoT 源码改造与 SUITGP 孪生四元挂接（unifyIotTwinBinding）",
+      "dependsOn": [
+        "Step-1"
+      ],
+      "parallelGroup": "domain-parallel",
+      "targetPaths": [
+        "services/iot-cpp-gateway/src/",
+        "services/iot-py-service/app/",
+        "services/is3-base-java/src/main/java/com/tongji/is3/poc/iot/"
+      ],
+      "contractOperations": [
+        "unifyIotTwinBinding",
+        "previewTelemetry",
+        "activateBindings",
+        "upsertIotTask",
+        "ingestObservation",
+        "queryObservations",
+        "listIotTasks",
+        "getIotTwinWorkspace",
+        "createIotProduct",
+        "listBindingRevisions"
+      ],
+      "sampleFiles": [
+        "samples/telemetry.ndjson",
+        "samples/requests/unifyIotTwinBinding.json",
+        "samples/requests/previewTelemetry.json",
+        "samples/requests/activateBindings.json",
+        "samples/requests/upsertIotTask.json",
+        "samples/requests/listIotTasks.json",
+        "samples/requests/getIotTwinWorkspace.json"
+      ],
+      "gateCommand": "pytest services/iot-py-service && mvn -f services/is3-base-java/pom.xml test -Dtest=IotUnifyTest"
+    },
+    {
+      "stepId": "Step-4",
+      "title": "Python 模拟算法侧车、Java 正交运行状态机与基于 ASC 左上角的整幅/分块统一栅格采样",
+      "dependsOn": [
+        "Step-1"
+      ],
+      "parallelGroup": "domain-parallel",
+      "targetPaths": [
+        "services/stub-tongyan-algo/app/",
+        "services/is3-base-java/src/main/java/com/tongji/is3/poc/analysis/"
+      ],
+      "contractOperations": [
+        "createEvent",
+        "listServices",
+        "createRun",
+        "listRuns",
+        "getRun",
+        "collectResult",
+        "listReadyResults",
+        "getManifest",
+        "sampleResult",
+        "replayRun",
+        "searchPlans",
+        "proCatalog",
+        "proRegisterAlgorithm",
+        "proInvokeTabularMock",
+        "proSubmit",
+        "proFind",
+        "proStatus",
+        "proResults",
+        "proPlans",
+        "listPlans",
+        "createPlan"
+      ],
+      "sampleFiles": [
+        "samples/case.json",
+        "samples/example-manifest.json",
+        "samples/manifest-bridge.json",
+        "samples/manifest-interior.json",
+        "samples/manifest-crack.json",
+        "samples/manifest-energy.json",
+        "samples/files/depth-0815.asc",
+        "samples/files/depth-0830.asc",
+        "samples/files/bridge-values.json",
+        "samples/files/bridge-crack-metrics.json",
+        "samples/files/building-energy-metrics.json",
+        "samples/files/inside-curve.json",
+        "samples/requests/createRun.json",
+        "samples/requests/secondary-missing.json",
+        "samples/requests/secondary-complete.json",
+        "samples/requests/recompute.json"
+      ],
+      "gateCommand": "pytest services/stub-tongyan-algo && mvn -f services/is3-base-java/pom.xml test -Dtest=RunLifecycleTest"
+    },
+    {
+      "stepId": "Step-5",
+      "title": "Java MCP 能力适配网关、蓝图干跑门禁与城建 Agent 平台轻量宿主替身",
+      "dependsOn": [
+        "Step-2",
+        "Step-3",
+        "Step-4"
+      ],
+      "parallelGroup": "integration-parallel",
+      "targetPaths": [
+        "services/is3-base-java/src/main/java/com/tongji/is3/poc/mcp/",
+        "services/stub-agent-harness/app/"
+      ],
+      "contractOperations": [
+        "getMcpCapabilityManifest",
+        "dryRunBlueprint",
+        "commitBlueprint"
+      ],
+      "sampleFiles": [
+        "samples/requests/dryRunBlueprint.json",
+        "samples/requests/commitBlueprint.json"
+      ],
+      "gateCommand": "pytest services/stub-agent-harness && mvn -f services/is3-base-java/pom.xml test -Dtest=BlueprintDagTest,McpManifestTest"
+    },
+    {
+      "stepId": "Step-6",
+      "title": "双引擎适配层（Builtin + 城建 SUITGP）场重绘贴合与服务端同点核值",
+      "dependsOn": [
+        "Step-2",
+        "Step-3",
+        "Step-4"
+      ],
+      "parallelGroup": "integration-parallel",
+      "targetPaths": [
+        "services/is3-web/src/adapters/SceneEngineAdapter.ts",
+        "services/is3-web/src/adapters/BuiltinCesiumAdapter.ts",
+        "services/is3-web/src/adapters/SuitgpEngineAdapter.ts",
+        "services/is3-base-java/src/main/java/com/tongji/is3/poc/scene/"
+      ],
+      "contractOperations": [
+        "issueSuitgpToken",
+        "saveScene",
+        "verifyDisplay",
+        "publishScene",
+        "listSceneVersions",
+        "loadScene"
+      ],
+      "sampleFiles": [
+        "samples/files/display.gltf",
+        "samples/requests/issueSuitgpToken.json",
+        "samples/requests/saveScene.json",
+        "samples/requests/saveSceneSuitgp.json",
+        "samples/requests/verifyDisplay.json",
+        "samples/requests/publishScene.json"
+      ],
+      "gateCommand": "pnpm --filter is3-web typecheck && mvn -f services/is3-base-java/pom.xml test -Dtest=SceneVerifyTest"
+    },
+    {
+      "stepId": "Step-7",
+      "title": "同济专项：双岗独立签发、撤回、实显凭证核验与 2-2 车载断网同步",
+      "dependsOn": [
+        "Step-2",
+        "Step-4"
+      ],
+      "parallelGroup": "integration-parallel",
+      "targetPaths": [
+        "services/is3-base-java/src/main/java/com/tongji/is3/poc/duty/",
+        "services/is3-base-java/src/main/java/com/tongji/is3/poc/offline/"
+      ],
+      "contractOperations": [
+        "draftPublication",
+        "approvePublication",
+        "revokePublication",
+        "dispatchSimulated",
+        "recordReceipt",
+        "getPublication",
+        "getPublicationDetails",
+        "prepareOffline",
+        "syncSelected",
+        "putOfflineFile",
+        "getOfflineStatus"
+      ],
+      "sampleFiles": [
+        "samples/files/terminal-proof.json",
+        "samples/requests/draftPublication.json",
+        "samples/requests/getPublicationDetails.json",
+        "samples/requests/approvePublication.json",
+        "samples/requests/revokePublication.json",
+        "samples/requests/recordReceipt.json",
+        "samples/requests/receiptWithEvidence.json",
+        "samples/requests/prepareOffline.json",
+        "samples/requests/syncSelected.json"
+      ],
+      "gateCommand": "mvn -f services/is3-base-java/pom.xml test -Dtest=PublicationAuthTest,OfflineSyncTest"
+    },
+    {
+      "stepId": "Step-8",
+      "title": "MagicPath V1.0 统一设计系统、两级应用壳、登录与三项目上下文",
+      "dependsOn": [
+        "Step-5",
+        "Step-6",
+        "Step-7"
+      ],
+      "parallelGroup": "ui-foundation-and-first-slice",
+      "targetPaths": [
+        "services/is3-web/src/styles/tokens.css",
+        "services/is3-web/src/locales/zh-CN.ts",
+        "services/is3-web/src/locales/en-US.ts",
+        "services/is3-web/src/router/routes.ts",
+        "services/is3-web/src/layout/GlobalAppShell.vue",
+        "services/is3-web/src/views/data/RegistryImportWorkbenchView.vue",
+        "services/is3-web/src/views/iot/TelemetrySandboxAndTemplateView.vue",
+        "services/is3-web/src/views/scenes/SceneStudioAndVerifyGateView.vue"
+      ],
+      "contractOperations": [],
+      "sampleFiles": [
+        "ui-routes-spec.json",
+        "samples/registry.csv",
+        "samples/telemetry.ndjson",
+        "samples/requests/verifyDisplay.json"
+      ],
+      "gateCommand": "pnpm --filter is3-web typecheck && node scripts/check-ui-routes-and-i18n.mjs && npx playwright test e2e/slice-north-entrance.spec.ts"
+    },
+    {
+      "stepId": "Step-9",
+      "title": "UI 并行组 A：项目空间、工程数据中心与物联感知中心 10 个独立专业页面及逐页动作单测（P01～P10）",
+      "dependsOn": [
+        "Step-8"
+      ],
+      "parallelGroup": "ui-pages-parallel",
+      "targetPaths": [
+        "src/views/projects/ProjectListAndSpatialView.vue",
+        "src/views/space/ModelPipelineAndRegistrationView.vue",
+        "src/views/space/TwinAssemblerAndCatalogView.vue",
+        "src/views/data/MetaDictionaryStudioView.vue",
+        "src/views/data/RegistryImportWorkbenchView.vue",
+        "src/views/data/DatasetMasterDetailExplorerView.vue",
+        "src/views/iot/IotProductAndCppGatewayView.vue",
+        "src/views/iot/TelemetrySandboxAndTemplateView.vue",
+        "src/views/iot/TwinIotUnifiedStudioView.vue",
+        "src/views/iot/RealtimeSignalAndSpectrumLabView.vue",
+        "services/is3-web/e2e/pages-p01-p10.spec.ts"
+      ],
+      "contractOperations": [],
+      "sampleFiles": [
+        "ui-routes-spec.json",
+        "samples/registry.csv",
+        "samples/telemetry.ndjson"
+      ],
+      "gateCommand": "npx playwright test e2e/pages-p01-p10.spec.ts"
+    },
+    {
+      "stepId": "Step-10",
+      "title": "UI 并行组 B：专业分析任务（严禁直调/mock/pro/v1）、防灾图谱与时空场景 8 个独立专业页面及单测（P11～P18）",
+      "dependsOn": [
+        "Step-8"
+      ],
+      "parallelGroup": "ui-pages-parallel",
+      "targetPaths": [
+        "src/views/tasks/AlgorithmRegistryAndAdapterView.vue",
+        "src/views/tasks/SimulationRunOrchestratorView.vue",
+        "src/views/tasks/BridgeFemAndRecomputeCompareView.vue",
+        "src/views/tasks/EdgeBoardComputeMonitorView.vue",
+        "src/views/knowledge/DisasterKnowledgeGraphAndPlansView.vue",
+        "src/views/scenes/SceneStudioAndVerifyGateView.vue",
+        "src/views/scenes/MultiHazardTwinCockpitView.vue",
+        "src/views/scenes/Quad4kSyncWallView.vue",
+        "services/is3-web/e2e/pages-p11-p18.spec.ts"
+      ],
+      "contractOperations": [],
+      "sampleFiles": [
+        "ui-routes-spec.json",
+        "samples/case.json",
+        "samples/files/display.gltf"
+      ],
+      "gateCommand": "npx playwright test e2e/pages-p11-p18.spec.ts"
+    },
+    {
+      "stepId": "Step-11",
+      "title": "UI 并行组 C：预警研判签发、2-2 车载选传、AI 蓝图沙盒与五装置验收壳 6 个独立专业页面及单测（P19～P24）",
+      "dependsOn": [
+        "Step-8"
+      ],
+      "parallelGroup": "ui-pages-parallel",
+      "targetPaths": [
+        "src/views/duty/RegionalWarningAndFacilityTriageView.vue",
+        "src/views/duty/CandidatePlanAndEvacuationView.vue",
+        "src/views/duty/DualAuthIssuanceAndReceiptView.vue",
+        "src/views/sites/VehicleOfflineAndSyncCenterView.vue",
+        "src/views/agent/AgentMcpSessionAndBlueprintView.vue",
+        "src/views/ops/ApparatusShellsAndSystemAuditView.vue",
+        "services/is3-web/e2e/pages-p19-p24.spec.ts"
+      ],
+      "contractOperations": [],
+      "sampleFiles": [
+        "ui-routes-spec.json",
+        "samples/requests/approvePublication.json",
+        "samples/requests/syncSelected.json"
+      ],
+      "gateCommand": "npx playwright test e2e/pages-p19-p24.spec.ts"
+    },
+    {
+      "stepId": "Step-12",
+      "title": "本地三层全量验收：96项(24页×2主题×2语言)矩阵、24页核心动作、三案例独立端到端（限时模拟流+按需车载栈）与负向安全回归",
+      "dependsOn": [
+        "Step-9",
+        "Step-10",
+        "Step-11"
+      ],
+      "parallelGroup": "e2e-local-full",
+      "targetPaths": [
+        "scripts/e2e-verify-all.sh",
+        "services/is3-web/e2e/matrix-96.spec.ts",
+        "services/is3-web/e2e/three-cases-e2e.spec.ts"
+      ],
+      "contractOperations": [],
+      "sampleFiles": [
+        "ui-routes-spec.json",
+        "samples/stream_simulator.py",
+        "samples/negative.json"
+      ],
+      "gateCommand": "python3 verify.py && bash scripts/e2e-verify-all.sh"
+    },
+    {
+      "stepId": "Step-13",
+      "title": "两阶段受控发布（13A 授权受限试部署［8GiB/3核预算·保内网deny all·17容器健康核对］➔ 13B 单独审批公网受控放行 is3.ontobase.ai）",
+      "dependsOn": [
+        "Step-12"
+      ],
+      "parallelGroup": "staged-release-governed",
+      "targetPaths": [
+        "deploy/nginx/is3.ontobase.ai.13a-restricted.conf",
+        "deploy/nginx/is3.ontobase.ai.13b-public.conf",
+        "scripts/check-deploy-guardrails.py",
+        "scripts/deploy-153.sh",
+        "scripts/e2e-online-verify.sh"
+      ],
+      "contractOperations": [],
+      "sampleFiles": [
+        "docker-compose.poc.yml",
+        "ui-routes-spec.json"
+      ],
+      "gateCommand": "python3 verify.py && python3 scripts/check-deploy-guardrails.py && docker compose -f docker-compose.poc.yml config -q",
+      "manualReleaseStages": {
+        "stage13A_restrictedTrial": "须获人工试部署授权后执行：先运行 check-deploy-guardrails.py 预检；构建与重型 Playwright 留开发机/CI，固定端严守 3.0 核 / 8 GiB 上限，车载端仅按需临时拉起即停，模拟流限时定量自动停止；Nginx 保持 allow 127.0.0.1/::1/192.168.0.0/16 + deny all，内网/隧道跑通三案例并核对同机既有 17 容器健康、零新增重启与响应耗时。",
+        "stage13B_publicRelease": "获单独批准后更新同域 443。GET 和 HEAD 平台读取经过同一应用权限检查，外部用户可直达各业务页面。公网写操作沿用原清单。对公网和内网复验经过授权的工程资产和 401/403 应用权限，并核对既有写操作拒绝及独立 8443。",
+        "rollbackIsolationRule": "【失败只回滚 iS3 铁律】13A/13B 预检、部署或验收任一环节异常时，仅允许恢复 /etc/nginx/sites-available/is3.ontobase.ai.conf 备份后 reload nginx，并仅在 /opt/is3-poc-platform 下执行 docker compose -p is3-poc-platform -f docker-compose.poc.yml down；严禁执行全局 docker prune/stop 或触碰同机既有 17 个非 iS3 容器。"
+      }
+    }
+  ],
+  "deploymentTarget": {
+    "host": "root@192.168.2.153",
+    "remoteDir": "/opt/is3-poc-platform",
+    "publicDomain": "https://is3.ontobase.ai",
+    "loopbackPortRange": "127.0.0.1:28332-28390",
+    "tlsCertDir": "/etc/letsencrypt/live/is3.ontobase.ai",
+    "releasePolicy": "13A 为受限试部署。13B 同域 443 的平台读取由应用会话、项目范围及岗位权限判定。既有公网写操作清单和独立试部署入口维持现行策略。"
+  },
+  "publicReleaseGovernance13B": {
+    "policyMode": "platform_reads_match_lan_existing_write_allowlist",
+    "preflightScript": "scripts/check-deploy-guardrails.py",
+    "publicAllowlist13B": [
+      "POST /poc/v1/auth/login",
+      "POST /poc/v1/auth/logout",
+      "GET /poc/v1/auth/me",
+      "GET /poc/v1/projects",
+      "GET /poc/v1/objects",
+      "GET /poc/v1/observations",
+      "GET /poc/v1/services",
+      "POST /poc/v1/events",
+      "POST /poc/v1/runs",
+      "GET /poc/v1/runs/{runId}",
+      "POST /poc/v1/runs/{runId}/collect",
+      "GET /poc/v1/runs/{runId}/replay",
+      "POST /poc/v1/runs/{runId}/display-checks",
+      "GET /poc/v1/results/{resultId}/manifest",
+      "GET /poc/v1/results/{resultId}/values",
+      "GET /poc/v1/assets/{assetId}/versions/{version}/content",
+      "GET /poc/v1/twins/groups/{groupId}/instances",
+      "POST /poc/v1/suitgp/sessions",
+      "POST /poc/v1/scenes/{sceneId}/versions",
+      "POST /poc/v1/scenes/{sceneId}/versions/{version}/publish",
+      "GET /poc/v1/scenes/{sceneId}/versions/{version}",
+      "POST /poc/v1/plans/search",
+      "POST /poc/v1/publications",
+      "POST /poc/v1/publications/{publicationId}/approve",
+      "POST /poc/v1/publications/{publicationId}/revoke",
+      "GET /poc/v1/publications/{publicationId}",
+      "GET /poc/v1/registry-templates/{templateId}/versions/{version}",
+      "GET /poc/v1/publications/{publicationId}/versions/{version}/details",
+      "GET /poc/v1/offline/imports/{batchId}",
+      "GET /poc/v1/open/assets",
+      "GET /poc/v1/mcp/manifest",
+      "GET /poc/v1/dictionaries",
+      "GET /poc/v1/iot/tasks",
+      "GET /poc/v1/iot/templates",
+      "GET /poc/v1/iot/twin-bindings",
+      "POST /poc/v1/projects",
+      "PUT /poc/v1/assets/{assetId}/versions/{version}",
+      "POST /poc/v1/dictionaries",
+      "POST /poc/v1/imports/preview",
+      "POST /poc/v1/imports/{previewId}/commit",
+      "PUT /poc/v1/registry-templates/{templateId}/versions/{version}",
+      "POST /poc/v1/models/jobs",
+      "POST /poc/v1/twins/groups",
+      "POST /poc/v1/iot/products",
+      "POST /poc/v1/iot/templates",
+      "POST /poc/v1/iot/tasks",
+      "POST /poc/v1/iot/previews",
+      "POST /poc/v1/iot/bindings",
+      "POST /poc/v1/iot/twin-bindings:unify",
+      "GET /poc/v1/plans",
+      "POST /poc/v1/plans",
+      "GET /poc/v1/runs",
+      "GET /poc/v1/twins/groups",
+      "GET /poc/v1/models/jobs",
+      "GET /poc/v1/scenes",
+      "GET /poc/v1/results",
+      "GET /poc/v1/project-setup",
+      "POST /poc/v1/project-setup/preview",
+      "POST /poc/v1/project-setup/publications",
+      "GET /poc/v1/project-members",
+      "POST /poc/v1/project-members",
+      "DELETE /poc/v1/project-members/{accountId}",
+      "GET /poc/v1/measurement-points",
+      "GET /poc/v1/iot/twin-bindings/{bindingId}/revisions",
+      "GET /poc/v1/project-audit-events"
+    ],
+    "mustDenyPlatformOps13B": [
+      "POST /poc/v1/publications/{publicationId}/dispatch",
+      "POST /poc/v1/publications/{publicationId}/receipts",
+      "POST /poc/v1/blueprints/dry-run",
+      "POST /poc/v1/blueprints/{blueprintId}/commit",
+      "POST /poc/v1/observations",
+      "POST /poc/v1/offline/packages",
+      "POST /poc/v1/offline/imports",
+      "PUT /poc/v1/offline/imports/{batchId}/files/{assetId}/versions/{version}"
+    ],
+    "mustDenyPrefixes13B": [
+      "/mcp",
+      "/mcp/",
+      "/mock/pro/v1/",
+      "/internal/v1/",
+      "/ops/",
+      "/actuator/"
+    ],
+    "rollbackScope": "iS3-only (/etc/nginx/sites-available/is3.ontobase.ai.conf backup + compose project is3-poc-platform); NEVER touch existing 17 non-iS3 containers."
+  }
+}

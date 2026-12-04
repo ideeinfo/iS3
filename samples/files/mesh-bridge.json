@@ -1,0 +1,19 @@
+{
+  "gridVersion": "G-B1",
+  "modelVersion": "DISPLAY-v1",
+  "axis": "DEMO-ENU",
+  "nodes": [
+    {
+      "id": 128,
+      "enu": [
+        300,
+        -310,
+        6
+      ],
+      "objectId": "SPAN-01",
+      "displayNode": 1
+    }
+  ],
+  "mapping": "node-point",
+  "coverage": "单节点核值，单点仅支持选点和构件定位"
+}

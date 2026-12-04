@@ -1,0 +1,62 @@
+[
+  [
+    "受理响应丢失",
+    "R-W01",
+    "按W01-v1查回W01；状态恢复一次，只保留一个专业任务"
+  ],
+  [
+    "同键异文",
+    "W01-v1",
+    "409 IDEMPOTENCY_CONFLICT；旧输入与旧运行均保留"
+  ],
+  [
+    "次生缺项",
+    "R-S01",
+    "业务已建档，compute=needsInput，missing含BOUND、ROOM；专业端提交数为零"
+  ],
+  [
+    "专业服务入参不全",
+    "proSubmit",
+    "422 MISSING_INPUT，并列缺失字段或文件"
+  ],
+  [
+    "校验异常",
+    "RES-W01",
+    "计算succeeded，接收failed；以同一任务清单和新补取操作重试"
+  ],
+  [
+    "网格换版",
+    "G-W2",
+    "显示unmapped；可查原成果和G-W1，错误网格取值返回422 GRID_MISMATCH"
+  ],
+  [
+    "授权越界",
+    "research → approvePublication",
+    "403 FORBIDDEN_SCOPE"
+  ],
+  [
+    "指令或许可过期",
+    "PUB-01 / CAR-01",
+    "422 EXPIRED；保留资料，只读或待续期"
+  ],
+  [
+    "仅送达",
+    "ACK-01",
+    "awaitingEvidence；仅人工核查或与渠道匹配的独立证明可转evidenced"
+  ],
+  [
+    "同名批次内容不同",
+    "SYNC-01",
+    "409 VERSION_CONFLICT；原清单及已验证文件保留"
+  ],
+  [
+    "预案未匹配或过期",
+    "plans/search",
+    "200 noMatch或expired；无选用条款，转人工研判"
+  ],
+  [
+    "缺少接口依赖",
+    "plans/search",
+    "503 DEPENDENCY_UNAVAILABLE；保留事件与上次查询来源"
+  ]
+]

@@ -1,0 +1,21 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+**/node_modules/
+**/target/
+**/dist/
+**/.venv/
+**/__pycache__/
+**/test-results/
+**/playwright-report/
+services/is3-web/src/generated/
+/.is3-step12.*/
+
+# Local caches and imported test assets
+**/.pytest_cache/
+/.srl
+/samples/files/case-guides/*.zip
+/samples/files/model-previews/
+/samples/files/case-spatial/shatin/ns23/ns23.ifc
+/samples/files/case-spatial/shatin/ns23/ns23.glb

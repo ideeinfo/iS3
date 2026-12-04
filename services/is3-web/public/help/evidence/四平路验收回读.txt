@@ -1,0 +1,5 @@
+R-ENERGY-01 → RES-ENERGY-01 · 计算与接收通过
+SPL_088 · 80.0 kWh/m²
+SPL_092 · 92.0 kWh/m²
+SPL_093 · 110.0 kWh/m²
+SPL_094 · 93.0 kWh/m²

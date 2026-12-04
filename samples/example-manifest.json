@@ -1,0 +1,48 @@
+{
+  "resultId": "RES-W01",
+  "taskId": "W01",
+  "objectId": "AREA-01",
+  "modelVersion": "DISPLAY-v1",
+  "gridVersion": "G-W1",
+  "spatialRef": "DEMO-ENU",
+  "verticalDatum": "DEMO-Z",
+  "quantity": "depth",
+  "unit": "m",
+  "indexKind": "raster",
+  "files": [
+    {
+      "simulationTime": "2026-11-16T08:15:00+08:00",
+      "file": {
+        "assetId": "W15",
+        "version": "1",
+        "byteSize": 2261197,
+        "sha256": "32dd8181686c6e0efba2994b65a456dff9f0f5c6ef5e589e26f8a34d8dbc2a40",
+        "mediaType": "text/plain"
+      }
+    },
+    {
+      "simulationTime": "2026-11-16T08:30:00+08:00",
+      "file": {
+        "assetId": "W30",
+        "version": "1",
+        "byteSize": 2261197,
+        "sha256": "136f885da532d0d47d57c3cbbbfebddb2cc0fb3a1725a36aed2129bc64fef2c4",
+        "mediaType": "text/plain"
+      }
+    }
+  ],
+  "index": {
+    "indexBase": 1,
+    "cellSizeM": 5,
+    "fullUpperLeftCenter": [
+      -1630,
+      1120
+    ],
+    "tileUpperLeftCenter": [
+      185,
+      -90
+    ],
+    "rowDirection": "south",
+    "noData": -9999
+  }
+}

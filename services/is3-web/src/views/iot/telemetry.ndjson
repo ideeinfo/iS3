@@ -1,0 +1,6 @@
+{"deviceId": "DEV-01", "channel": "h", "seq": 17, "sampledAt": "2026-11-16T08:15:00+08:00", "payload": {"depth_mm": 120}}
+{"deviceId": "DEV-01", "channel": "h", "seq": 17, "sampledAt": "2026-11-16T08:15:00+08:00", "payload": {"depth_mm": 120}}
+{"deviceId": "DEV-01", "channel": "h", "seq": 17, "sampledAt": "2026-11-16T08:15:00+08:00", "payload": {"depth_mm": 121}}
+{"deviceId": "DEV-01", "channel": "h", "seq": 16, "sampledAt": "2026-11-16T08:10:00+08:00", "payload": {"depth_mm": 90}}
+{"deviceId": "DEV-01", "channel": "h", "seq": 18, "sampledAt": "2026-11-16T08:20:00+08:00", "payload": {"depth_mm": null}}
+{"deviceId": "DEV-02", "channel": "h", "seq": 1, "sampledAt": "2026-11-16T08:15:00+08:00", "payload": {"depth_mm": 80}}

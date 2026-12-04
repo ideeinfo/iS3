@@ -1,0 +1,18 @@
+{
+  "gridVersion": "G-B1",
+  "objectId": "SPAN-01",
+  "node": 128,
+  "component": "verticalDisplacement",
+  "positive": "down",
+  "unit": "m",
+  "frames": [
+    [
+      "2026-11-16T08:15:00+08:00",
+      0.002
+    ],
+    [
+      "2026-11-16T08:30:00+08:00",
+      0.0032
+    ]
+  ]
+}

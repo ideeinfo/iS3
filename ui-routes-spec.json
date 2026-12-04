@@ -1,0 +1,1058 @@
+{
+  "specVersion": "V1.0",
+  "updatedAt": "2026-12-04T16:50:37+08:00",
+  "designSystem": "MagicPath V1.0 定稿，Element Plus 控件支持深浅主题和中英双语。统一按钮、状态标签、目录搜索、排序和分页。",
+  "listViewportDesign": {
+    "pageRange": "P01–P24",
+    "componentId": "479059225339904000",
+    "revisionId": "479059225339904001",
+    "previewUrl": "https://designs.magicpath.ai/v1/vibrantly-door-5242"
+  },
+  "appShellLayout": "48px 顶栏下直接显示已授权岗位，当前岗位高亮，窄窗口按可用宽度换行。单岗位账号直接显示当前岗位。212px/54px 两级侧栏与主区独立滚动，三维页面默认折叠导航，以浮动翼板承载操作。",
+  "roleBarDesign": {
+    "pageRange": "HOME、P01–P24",
+    "componentId": "476186979004989440",
+    "revisionId": "479476469068869632",
+    "previewUrl": "https://designs.magicpath.ai/v1/peacefully-garden-9638?fixture=portability"
+  },
+  "iotChannelDirectoryDesign": {
+    "status": "reviewable-design",
+    "projectId": "476186867658797056",
+    "productionBaseline": "iot-template-first.20261204a",
+    "navigationOrder": [
+      "P07",
+      "P25",
+      "P08",
+      "P09",
+      "P10"
+    ],
+    "pages": [
+      {
+        "pageId": "P07",
+        "titleZh": "产品与网关",
+        "routePath": "/iot/products",
+        "routeStatus": "existing",
+        "componentId": "476274173824602112",
+        "revisionId": "479522053486153728",
+        "previewUrl": "https://designs.magicpath.ai/v1/warm-morning-6866"
+      },
+      {
+        "pageId": "P25",
+        "titleZh": "设备与通道",
+        "routePath": "/iot/channels",
+        "routeStatus": "proposed",
+        "componentId": "479489970395037696",
+        "revisionId": "479522047131795456",
+        "previewUrl": "https://designs.magicpath.ai/v1/daring-grass-4542"
+      },
+      {
+        "pageId": "P08",
+        "titleZh": "设备试采",
+        "routePath": "/iot/onboarding",
+        "routeStatus": "existing",
+        "componentId": "476187048173248512",
+        "revisionId": "479522562582388736",
+        "previewUrl": "https://designs.magicpath.ai/v1/clear-shore-9340"
+      },
+      {
+        "pageId": "P09",
+        "titleZh": "测点绑定",
+        "routePath": "/iot/twin-unify",
+        "routeStatus": "existing",
+        "componentId": "476275435282509824",
+        "revisionId": "479522559189200896",
+        "previewUrl": "https://designs.magicpath.ai/v1/brightly-rock-7583"
+      },
+      {
+        "pageId": "P10",
+        "titleZh": "时序与频谱",
+        "routePath": "/iot/signal-lab",
+        "routeStatus": "existing",
+        "componentId": "476275439673950208",
+        "revisionId": "479522050327842816",
+        "previewUrl": "https://designs.magicpath.ai/v1/wondrously-stream-7088"
+      }
+    ],
+    "scope": "V19 评审方案。P07 测量项引用 P04 字段、产品定义标准通道；P25 按版本生成设备和通道实例；P08 按原始通道分组试采及确认启用；P09 按测点保存空间；P10 按观测来源和单位展示。",
+    "designRecord": "../todo/全平台通用配置能力升级实施_20261130/核查证据/设备通道独立配置设计_20261204/物联管理流程与迁移设计.md",
+    "proposedPageContracts": [
+      {
+        "pageId": "P25",
+        "domain": "物联感知中心",
+        "routePath": "/iot/channels",
+        "componentFile": "src/views/iot/DeviceChannelDirectoryView.vue",
+        "titleZh": "设备与通道",
+        "titleEn": "Devices and Channels",
+        "refPrototype": "原 iS3 MagicPath P25，见本设计区组件及修订。",
+        "layoutZones": "左侧设备目录可筛选；右侧显示已生成通道的原始及标准身份、当前区间、候选测点、版本与现场回执。",
+        "boundOperations": [
+          "listIotDevices",
+          "listDeviceChannels",
+          "registerDevice",
+          "configureDeviceSource",
+          "assignWireChannel",
+          "saveChannelDraft",
+          "cancelChannelDraft",
+          "activateChannelRevision",
+          "stopChannelCollection",
+          "previewDeviceUpgrade",
+          "upgradeDevice",
+          "retireDevice",
+          "voidUnusedDevice",
+          "replaceDeviceChannels"
+        ],
+        "allowedRoles": [
+          "iot",
+          "integrator",
+          "data",
+          "viewer",
+          "research",
+          "duty",
+          "adapter"
+        ],
+        "dataSourceMode": "拟上线的 V19 工程目录和受控迁移记录，设计预览使用隔离样例。",
+        "contractBoundaryNote": "iot 经工程及对象授权写入；其他获授岗位只读可见设备、通道和测点，结果按对象与岗位裁剪传输信息。",
+        "verifiableAction": "从同一个产品版本登记两台设备，按标准清单自动生成，各自选点、试采、启用。陈旧回执和别名冲突被拒绝。",
+        "expectedState": "整机及其通道原子持久化；登记不产生观测。同点可以有多个可追溯数据源，退役或换机后历史仍可回读。",
+        "hardwareBoundary": "建档、试采、监听和现场在线分别核验。文件试采只能证明该文件在指定修订下的换算结果。",
+        "acceptanceCheck": "设备目录的搜索、筛选、滚动、权限、空态、冲突及窄屏；P08/P25 启用共用命令；批量迁移逐台核验。"
+      }
+    ],
+    "targetRelease": {
+      "totalRoutes": 25,
+      "localeThemeCombinations": 100,
+      "pageActions": 25,
+      "threeCases": 3,
+      "negativeBaseline": 5,
+      "designMappingsIncludingAuxiliary": 28,
+      "P07Roles": [
+        "data",
+        "iot",
+        "integrator"
+      ],
+      "listenerReadRoles": [
+        "iot",
+        "integrator"
+      ],
+      "listenerWriteRoles": [
+        "iot"
+      ],
+      "status": "design-only",
+      "acceptanceEvidence": "../todo/全平台通用配置能力升级实施_20261130/核查证据/设备通道独立配置设计_20261204/V19审核验证.json"
+    },
+    "implementationPlan": "../todo/全平台通用配置能力升级实施_20261130/核查证据/设备通道独立配置设计_20261204/V19迁移与发布门禁.md"
+  },
+  "browserApiBoundaryRule": "Browser views MUST ONLY invoke platform.openapi.json (/poc/v1/*) operations. NEVER expose or call professional.openapi.json (/mock/pro/v1/*) directly from browser code or public Nginx.",
+  "firstVerticalSlice": {
+    "sliceId": "SLICE-NORTH-ENTRANCE",
+    "pages": [
+      "P05",
+      "P08",
+      "P16"
+    ],
+    "flow": "P05 台账预检入库 (ENT-01/PT-01) -> P08 水尺样板试采换算 (0.120m & 6态分流) -> 后端 R-W01 二维水工运行 -> P16 北入口两帧 (0.140m/0.310m) 同视点 verifyDisplay 核值解锁场景发布",
+    "rule": "Must pass end-to-end immediately after Step-8 shell + core backends are up, locking MagicPath shell & representative page patterns BEFORE expanding all remaining pages."
+  },
+  "threeTierAcceptance": {
+    "tier1Matrix96": "24 pages x 4 combinations ((dark,zh-CN), (dark,en-US), (light,zh-CN), (light,en-US)) = 96 automated checks for route mount, non-empty business panels, CSS tokens, ECharts theme sync, and zero untranslated keys",
+    "tier2PageActions24": "24 per-page core business action spec tests verifying verifiableAction, role guard, and expectedState",
+    "tier3ThreeCasesE2e": "3 independent end-to-end case suites (Bridge, Building Energy with exact rgb(), HK Sha Tin Waterlogging with exact outer water levels 3.340m/3.510m vs sill 3.400m) + 5 negative security checks"
+  },
+  "totalRoutes": 24,
+  "pages": [
+    {
+      "pageId": "P01",
+      "domain": "项目与空间",
+      "routePath": "/projects/list",
+      "componentFile": "src/views/projects/ProjectListAndSpatialView.vue",
+      "titleZh": "项目列表与空间基准配置页",
+      "titleEn": "Projects & Spatial Reference",
+      "refPrototype": "官方案例第3节（项目切换与经纬度/ENU空间基准核对）",
+      "layoutZones": "当前工程空间基准、配置修订与资产目录。展开修订卡可预检、发布、导出或切回历史版本。",
+      "boundOperations": [
+        "listProjects",
+        "listObjects",
+        "openAssets",
+        "createProject",
+        "getProjectSetup",
+        "previewProjectSetup",
+        "publishProjectSetup"
+      ],
+      "allowedRoles": [
+        "viewer",
+        "data",
+        "research",
+        "visual",
+        "duty",
+        "integrator"
+      ],
+      "dataSourceMode": "工程会话与当前生效的 PROJECT-SETUP 修订",
+      "contractBoundaryNote": "列表来自本账号的工程授权，发布在本工程事务内验证资源与版本。",
+      "verifiableAction": "在全局切换沙田、桥梁、四平路三个授权项目，并验证无效经纬度被拦截。",
+      "expectedState": "切换后只展示当前项目根对象与受控资产，准确显示 ENU 原点。 项目主体仅显示顶栏当前项目，按该项目一次读取授权资产，可打开当前项目原模型、正射地图与地形。坐标核对和对象筛选保持可用。",
+      "hardwareBoundary": "PoC全闭环可验（基于平台契约与受控项目种子）",
+      "acceptanceCheck": "切换三套受控项目上下文后对象列表与资产清单准确联动刷新，ENU原点参数精确展示，新建工程业务标签初始为空，拦截空白输入；无创建岗位时禁用入口"
+    },
+    {
+      "pageId": "P02",
+      "domain": "项目与空间",
+      "routePath": "/space/models",
+      "componentFile": "src/views/space/ModelPipelineAndRegistrationView.vue",
+      "titleZh": "模型转换流水线与点云两期配准核查页",
+      "titleEn": "Model Pipeline & Registration Check",
+      "refPrototype": "05_14套既有专业工作台参考原型/registration.html（图6.1-1）",
+      "layoutZones": "模型和转换作业分置两侧浮层。配准核查使用同一工作区对比配准前后 ENU 图，查看当前修订的核查点、容差和空间残差。",
+      "boundOperations": [
+        "createModelJob",
+        "readFile",
+        "openAssets",
+        "listModelJobs"
+      ],
+      "allowedRoles": [
+        "data",
+        "visual",
+        "integrator"
+      ],
+      "dataSourceMode": "已有契约 + PoC受控样本",
+      "contractBoundaryNote": "模型作业和受控文件读取沿用既有契约。模型版本、核查点坐标与容差来自当前工程的有效配置。",
+      "verifiableAction": "读取配置指定版本的模型，打开配准核查，切换独立点并验证容差。用已授权的数据岗位提交内置转换，并核对 SUITGP 缺编号提示。",
+      "expectedState": "核查页同时显示前后位置和同点残差。配置缺少核查点时提供工程配置入口。模型和作业受工程及岗位权限约束。",
+      "hardwareBoundary": "PoC验证内置 glTF 与受控转换作业；城建 SUITGP 生产云端 FBX/RVT 大模型异步切片管线属外部实联联调项",
+      "acceptanceCheck": "用重命名工程的模型版本、多个核查点和不同容差核对显示，并验证原示范工程和无核查点场景。"
+    },
+    {
+      "pageId": "P03",
+      "domain": "项目与空间",
+      "routePath": "/space/twins",
+      "componentFile": "src/views/space/TwinAssemblerAndCatalogView.vue",
+      "titleZh": "L2 数字孪生体可视化组装与服务目录页",
+      "titleEn": "L2 Digital Twin Assembler & Catalog",
+      "refPrototype": "官方案例第7～8节（孪生模板引用、主从子表挂载与开放服务）",
+      "layoutZones": "左侧为已发布孪生实例目录，右侧显示当前选中分组的模型和关联子表。新建对话框读取已发布模型与字典版本，按当前台账类别筛选工程对象。",
+      "boundOperations": [
+        "createTwinGroup",
+        "listTwinInstances",
+        "listObjects",
+        "listDictionaryVersions",
+        "listTwinGroups",
+        "listModelJobs"
+      ],
+      "allowedRoles": [
+        "data",
+        "visual",
+        "integrator"
+      ],
+      "dataSourceMode": "已有契约",
+      "contractBoundaryNote": "孪生组创建与实例查询 100% 走已有契约 createTwinGroup 与 listTwinInstances，对象选取走 listObjects。",
+      "verifiableAction": "为当前工程填写分组、模板、模型和字典版本，从对象类别和工程对象选择范围，并发布后回读实例与构件标识。",
+      "expectedState": "不同类别实时更新对象候选。缺台账权限、字典或模型时显示原因。已发布分组可按本工程实例查询。",
+      "hardwareBoundary": "PoC全闭环可验",
+      "acceptanceCheck": "用工程台账中任意类别和对象发布，核对构件、模型及字典版本和关联子表。"
+    },
+    {
+      "pageId": "P04",
+      "domain": "工程数据中心",
+      "routePath": "/data/dictionaries",
+      "componentFile": "src/views/data/MetaDictionaryStudioView.vue",
+      "titleZh": "元数据字典建模中心页",
+      "titleEn": "Metadata Dictionary Studio",
+      "refPrototype": "官方案例数据资源字典节",
+      "layoutZones": "默认浅色主题；左侧元数据字典管理表（搜索、类型筛选、排序、分页） + 右侧选中字典只读字段清单与 JSON Schema 预览；顶部精简为 + 新建字典 与 导入字典 JSON 弹窗入口。",
+      "boundOperations": [
+        "publishDictionary",
+        "listDictionaryVersions"
+      ],
+      "allowedRoles": [
+        "data",
+        "integrator"
+      ],
+      "dataSourceMode": "已有契约",
+      "contractBoundaryNote": "项目字典以 GET /dictionaries 读取已发布版本。新建字典或从已发布版本复制后，通过 POST /dictionaries 发布。旧版本及原字段保持可追溯。",
+      "verifiableAction": "以 data 角色新建 dictCategory='timeseries' 的字典（如 mon_water_depth 或 mon_electricity），先故意漏标 ts_time 点击发布验证拦截，补齐 ts_identity/ts_time/ts_field 后提交 publishDictionary",
+      "expectedState": "缺少任一时序三标签时表单与接口拒绝发布并高亮缺失标签；补齐后返回 status='published' 并写入 meta_dict",
+      "hardwareBoundary": "PoC全闭环可验",
+      "acceptanceCheck": "准确区分一般属性表与时序感知表，缺时序三标签必被拦截，补齐后调用 publishDictionary 发布成功"
+    },
+    {
+      "pageId": "P05",
+      "domain": "工程数据中心",
+      "routePath": "/data/registry",
+      "componentFile": "src/views/data/RegistryImportWorkbenchView.vue",
+      "titleZh": "工程对象台账管理与批量导入预检页",
+      "titleEn": "Engineering Object Registry & Batch Import",
+      "refPrototype": "05_14套既有专业工作台参考原型/registry.html（图3.1-1）",
+      "layoutZones": "左侧对象树，右侧台账列表。工程试采测点来自生效修订，缺项显示编号。导入弹窗可为缺少上级的行选择台账对象，保留每行已登记的上级。",
+      "boundOperations": [
+        "saveRegistryTemplate",
+        "getRegistryTemplate",
+        "previewImport",
+        "commitImport",
+        "listObjects",
+        "readFile"
+      ],
+      "allowedRoles": [
+        "data",
+        "integrator"
+      ],
+      "dataSourceMode": "当前工程对象目录、已登记的台账样例和模板",
+      "contractBoundaryNote": "模板保存/读取、导入预检与正式入库 100% 走 saveRegistryTemplate / getRegistryTemplate / previewImport / commitImport；前端或服务端解析器将官方 5 行表头 .xlsx 第 6 行 B 列起记录转换为标准 sourceRows 提交 previewImport。",
+      "verifiableAction": "读取当前工程试采测点。导入缺父级的官方表，在弹窗选实际存在的上级对象，预检并提交已批准行。",
+      "expectedState": "不同工程可使用不同测点和上级编号。用户选择的上级仅用于缺项行，冲突行仍需人工处理。",
+      "hardwareBoundary": "PoC全闭环可验",
+      "acceptanceCheck": "读取工程样例、上级选择、预检冲突、幂等提交和试采链接均按当前工程核查。"
+    },
+    {
+      "pageId": "P06",
+      "domain": "工程数据中心",
+      "routePath": "/data/explorer",
+      "componentFile": "src/views/data/DatasetMasterDetailExplorerView.vue",
+      "titleZh": "项目数据集与受控资产浏览器页",
+      "titleEn": "Dataset & Controlled Asset Explorer",
+      "refPrototype": "官方案例项目数字资源查看节",
+      "layoutZones": "顶部切换资产与对象数据。资产页为随窗口伸展的目录和按格式展示的内容预览，对象页为授权对象检索及关联数据表。页签选择随工程分别记录。",
+      "boundOperations": [
+        "listObjects",
+        "openAssets",
+        "readFile",
+        "uploadAsset"
+      ],
+      "allowedRoles": [
+        "viewer",
+        "data",
+        "research",
+        "visual",
+        "duty",
+        "integrator"
+      ],
+      "dataSourceMode": "授权对象目录与生效配置中的版本化资料",
+      "contractBoundaryNote": "对象与资产目录走 listObjects / openAssets，预览和下载均通过当前工程的 readFile。识别格式读取文件首段，ZIP 按字节范围读取中央目录。",
+      "verifiableAction": "缩放窗口并筛选目录，打开配置、影像、栅格、表格、模型和压缩包，在文件信息中核对大小与摘要。在对象页核对所选对象的资产版本、列名和单位。",
+      "expectedState": "对象编号和关联字段由配置决定，数据表按所选对象显示记录。四平路的四栋建筑均可查询 2021 至 2023 年用电。",
+      "hardwareBoundary": "PoC使用本地 PG + SeaweedFS；正式版中心端经 DataServiceAdapter 切向城建大数据服务",
+      "acceptanceCheck": "核对不同工程的关联字段、历史读数、空状态与只读授权。验证按格式预览、未知格式下载、切换资产及目录随窗口增高。"
+    },
+    {
+      "pageId": "P07",
+      "domain": "物联感知中心",
+      "routePath": "/iot/products",
+      "componentFile": "src/views/iot/IotProductAndCppGatewayView.vue",
+      "titleZh": "物联产品库与 C++ 协议网关监控页",
+      "titleEn": "IoT Products & C++ Gateway Monitor",
+      "refPrototype": "第3.3节采购 C++/Python 源码改造架构",
+      "layoutZones": "物联产品与换算模板两区。产品侧查看同版本的设备、通道、测点和监听任务。模板侧按工程发布及查询独立版本。",
+      "boundOperations": [
+        "upsertIotTask",
+        "listIotTasks",
+        "createIotProduct",
+        "listIotTemplates",
+        "publishIotTemplate",
+        "getIotTwinWorkspace"
+      ],
+      "allowedRoles": [
+        "iot",
+        "integrator"
+      ],
+      "dataSourceMode": "已有契约 + PoC受控样本",
+      "contractBoundaryNote": "产品登记引用已发布的模板编号和版本。模板发布需工程级权限，监听任务按岗位调用 POST /iot/tasks。",
+      "verifiableAction": "以 iot 角色选择 PROD-WATER-GAUGE（或裂缝/电表产品）提交 upsertIotTask 将 MQTT 监听任务置为 online，并验证重复 Idempotency-Key 幂等返回 根据目录在刷新后重新选中任务，修改配置再次上线，停止后保留记录和回执。",
+      "expectedState": "返回 status='online' 的任务记录并持久化至 iot_task，网关卡片同步展示活跃 Topic 与 128MB 环形缓冲就绪状态",
+      "hardwareBoundary": "PoC验证容器内 Mosquitto MQTT 与 C++/Python 网关链路；现场实体光纤光栅解调仪/硬件串口接入属物理设备实联项",
+      "acceptanceCheck": "发布模板后登记产品。检查同一产品可绑定多台设备和多个测点，重复发布同版本异值返回冲突。回归监听启停。"
+    },
+    {
+      "pageId": "P08",
+      "domain": "物联感知中心",
+      "routePath": "/iot/onboarding",
+      "componentFile": "src/views/iot/TelemetrySandboxAndTemplateView.vue",
+      "titleZh": "设备样板试采、模板复用与异常报文治理页",
+      "titleEn": "Telemetry Sandbox & Anomaly Governance",
+      "refPrototype": "05_14套既有专业工作台参考原型/iot.html（图4.1-2）",
+      "layoutZones": "主区展示激活通道及产品版本。导入报文后选择测点和产品版本，换算区只读显示继承的模板。",
+      "boundOperations": [
+        "previewTelemetry",
+        "activateBindings",
+        "ingestObservation",
+        "queryObservations"
+      ],
+      "allowedRoles": [
+        "iot",
+        "adapter",
+        "viewer",
+        "integrator"
+      ],
+      "dataSourceMode": "当前工程的受控试采配置与平台实际入库数据",
+      "contractBoundaryNote": "试采预检、绑定激活、逐帧上报与结果核查 100% 走已有契约 previewTelemetry / activateBindings / ingestObservation / queryObservations。",
+      "verifiableAction": "物联接入岗预览样例并启用绑定，协议适配岗依次上报原报文，再按实际时段读取各测点。",
+      "expectedState": "按原始设备、通道和时间区分正常、重复、冲突、迟到和缺测，并核对模板版本、换算、单位和质量。沙田受控样例中 DEV-02 的第 6 条报文入库为 0.080 m。",
+      "hardwareBoundary": "PoC全闭环可验",
+      "acceptanceCheck": "改用相同设备的两个通道、带偏置的非默认模板及跨日报文。仅上传所选通道，校验原报文保持完整。"
+    },
+    {
+      "pageId": "P09",
+      "domain": "物联感知中心",
+      "routePath": "/iot/twin-unify",
+      "componentFile": "src/views/iot/TwinIotUnifiedStudioView.vue",
+      "titleZh": "IoT × SUITGP 数字孪生一体化挂接工作台页",
+      "titleEn": "IoT × SUITGP Unified Binding Studio",
+      "refPrototype": "第2.2与3.3节四元一体化配置核心创新页",
+      "layoutZones": "全高交互式三维模型，可旋转、缩放、平移和复位。左翼列出台账测点和模型构件，工具栏可切换三维模型与 GIS 正射图。点选构件表面或地图设置落点，右翼显示坐标基准、试采和绑定回读。",
+      "boundOperations": [
+        "unifyIotTwinBinding",
+        "previewTelemetry",
+        "listObjects",
+        "getIotTwinWorkspace",
+        "listMeasurementPoints",
+        "listBindingRevisions"
+      ],
+      "allowedRoles": [
+        "viewer",
+        "data",
+        "iot"
+      ],
+      "dataSourceMode": "已有契约",
+      "contractBoundaryNote": "读取本项目的产品与绑定并点选原模型。试采预览走物联接口。四元关联仍走 POST /iot/twin-bindings:unify，由 Java 校验岗位和工程范围并组织 Python snake_case 下发载荷。",
+      "verifiableAction": "沙田、桥梁、四平路分别点选模型并预览试采；物联或数据岗位提交关联，刷新后按工程回读；只读岗位保持可操作视点，接口直写返回 403。",
+      "expectedState": "两次切换项目均读取各自模型与授权目录。报文换算正确，提交返回 200，刷新回读已保存记录。只读岗位无写入入口。",
+      "hardwareBoundary": "PoC验证内置视口与 SUITGP 适配契约；城建 SUITGP 线上工程锚点持久化随外部引擎环境联调",
+      "acceptanceCheck": "一次提交同步返回 Python snake_case 下发参数与三维标签配置，且严格拦截 config_assistant 越权直写（403）"
+    },
+    {
+      "pageId": "P10",
+      "domain": "物联感知中心",
+      "routePath": "/iot/signal-lab",
+      "componentFile": "src/views/iot/RealtimeSignalAndSpectrumLabView.vue",
+      "titleZh": "监测时序数据中心与桥梁信号频谱分析台页",
+      "titleEn": "Time-Series & Bridge Signal Spectrum Lab",
+      "refPrototype": "05_14套既有专业工作台参考原型/signal.html（图4.2-1 · 装置2-1-2）",
+      "layoutZones": "顶部按设备(device)/按测点对象(point)双视角检索栏 + 左栏多通道选择树 + 右上 ECharts 多通道时域滚动曲线（缺测自动断线留空） + 右下时域统计/FFT频谱与桥梁裂缝超限明细表",
+      "boundOperations": [
+        "queryObservations",
+        "listObjects"
+      ],
+      "allowedRoles": [
+        "viewer",
+        "iot",
+        "research",
+        "duty",
+        "integrator"
+      ],
+      "dataSourceMode": "已有契约 + PoC受控样本（限时模拟流驱动）",
+      "contractBoundaryNote": "时序曲线查询走已有契约 GET /observations (queryObservations)；频谱特征计算在前端基于实查时序窗口执行确定性 FFT 变换，模拟流由 stream_simulator.py 限时定量写入。",
+      "verifiableAction": "以 research 角色查询 PT-01（08:10～08:35 水深序列）及桥梁裂缝测点 C01..C04 时序曲线，切换 dark/light 主题并检查缺测时刻渲染",
+      "expectedState": "曲线准确展示 08:10 与 08:15（0.120 m）实测点，在无实测或 null 缺测的 08:30 处严格断线留空（connectNulls: false，严禁画成 0 值伪折线）；C01(0.14mm) 与 C04(0.11mm) 超 0.10mm 阈值高亮告警，切换深浅主题 ECharts 坐标轴与图例配色同步更新",
+      "hardwareBoundary": "PoC全闭环可验（由受控报文与限时模拟流提供输入）",
+      "acceptanceCheck": "时序查询支持设备/测点双视角，缺测点严格断线留空不归零，裂缝超限高亮且 ECharts 随深浅主题实时联动"
+    },
+    {
+      "pageId": "P11",
+      "domain": "专业分析任务",
+      "routePath": "/tasks/algorithms",
+      "componentFile": "src/views/tasks/AlgorithmRegistryAndAdapterView.vue",
+      "titleZh": "算法服务目录与模拟算子适配中心页",
+      "titleEn": "Algorithm Catalog & Adapter Center",
+      "refPrototype": "第5.3节统一模拟算法接入网关",
+      "layoutZones": "左栏算法领域筛选（二维水工栅格/室内进水曲线/结构有限元/桥梁裂缝/建筑能耗） + 中栏已登记服务版本卡片（标明内置基准算子 vs 同岩实服及输入契约） + 右栏通过平台运行接口触发算子试调与动态注册契约预览抽屉。算子目录支持领域筛选、关键字搜索、编号/名称/版本排序和分页。试调成果文件支持独立搜索、排序和分页。",
+      "boundOperations": [
+        "listServices",
+        "createEvent",
+        "createRun",
+        "getRun",
+        "getManifest"
+      ],
+      "allowedRoles": [
+        "research",
+        "integrator"
+      ],
+      "dataSourceMode": "已有契约 + PoC受控样本（前端动态新增注册写接口属待批准补契约）",
+      "contractBoundaryNote": "【严禁将 /mock/pro/v1/* 直接暴露给浏览器！】前端页面仅调用 /poc/v1/services (listServices) 与 /poc/v1/runs (createRun/getRun/getManifest)，由 Java 后端在服务端内部通过 PRO_ALGO_URL 调用 proCatalog / proInvokeTabularMock / proSubmit。浏览器端直接新增动态算子注册写接口标为「待批准补契约」，PoC 期在页面展示 snake_case 映射规范只读预览并通过 createRun 在线试调五大预置算子。",
+      "verifiableAction": "以 research 角色调用 listServices 核验五大预置服务（A04-M-01, A04-S-01, STRUCT-DEMO, ALGO-BRIDGE-CRACK, ALGO-BLDG-ENERGY），并点选 ALGO-BLDG-ENERGY 发起一次试调运行查看成果清单",
+      "expectedState": "浏览器 Network 面板 100% 请求 /poc/v1/*（零 /mock/pro/v1/* 请求）；运行完成后 getManifest 返回含 building-energy-metrics.json 的成果摘要（SPL_088=80.0、SPL_092=92.0、SPL_093=110.0、SPL_094=93.0）",
+      "hardwareBoundary": "PoC对接服务端内置模拟算子侧车；同岩科技私有 Docker 智算引擎正式镜像属外部实联项",
+      "acceptanceCheck": "不暴露 /mock/pro/v1/ 给浏览器的前提下，经平台契约完整列出并试调五大预置算法服务"
+    },
+    {
+      "pageId": "P12",
+      "domain": "专业分析任务",
+      "routePath": "/tasks/runs",
+      "componentFile": "src/views/tasks/SimulationRunOrchestratorView.vue",
+      "titleZh": "试验事件、推演运行编排与成果接收监控页",
+      "titleEn": "Simulation Run Orchestrator & Ingestion",
+      "refPrototype": "05_14套既有专业工作台参考原型/tasks.html（图3.5-1）",
+      "layoutZones": "左栏试验事件与可展开的父子运行树（R-W01 → R-S01/R-S02） + 中栏正交三态看板（compute / ingest / displayState） + 右栏次生进水缺件补齐向导（BOUND/ROOM）与 Manifest 文件 SHA-256 核验补取面板。成果清单支持搜索、排序和分页，清单导出保留原始文件记录。",
+      "boundOperations": [
+        "createEvent",
+        "createRun",
+        "getRun",
+        "collectResult",
+        "getManifest",
+        "listRuns"
+      ],
+      "allowedRoles": [
+        "research",
+        "duty",
+        "integrator"
+      ],
+      "dataSourceMode": "已有契约",
+      "contractBoundaryNote": "事件创建、主/子运行编排、成果入库与清单校验 100% 走已有契约 createEvent / createRun / getRun / collectResult / getManifest。",
+      "verifiableAction": "以 research 角色提交主运行 R-W01（Idempotency-Key: W01-v1）并执行 collectResult；随后提交缺 BOUND/ROOM 的子运行 secondary-missing 验证停在 needsInput，再补齐 BOUND+ROOM 提交 secondary-complete",
+      "expectedState": "R-W01 经历 queued→accepted→running→succeeded 且 ingest=ready；缺件子运行准确停在 compute='needsInput' 且不产出伪曲线；补件子运行成功生成含 INSIDE (inside-curve.json) 的独立室内进水曲线",
+      "hardwareBoundary": "PoC全闭环可验",
+      "acceptanceCheck": "完整验证正交三态流转、缺 BOUND/ROOM 停在 needsInput 补件态、补件后产出独立室内进水曲线及篡改后单独重取"
+    },
+    {
+      "pageId": "P13",
+      "domain": "专业分析任务",
+      "routePath": "/tasks/fem-compare",
+      "componentFile": "src/views/tasks/BridgeFemAndRecomputeCompareView.vue",
+      "titleZh": "桥梁构件有限元位移核查与多期复算对比页",
+      "titleEn": "Bridge FEM Node & Recompute Comparison",
+      "refPrototype": "05_14套既有专业工作台参考原型/displace.html（图6.3-1 · 装置2-4/2-5）",
+      "layoutZones": "工程构件与节点映射、位移及原值对照、同项目快照回放与派生复算。",
+      "boundOperations": [
+        "sampleResult",
+        "replayRun",
+        "createRun",
+        "getRun"
+      ],
+      "allowedRoles": [
+        "research",
+        "visual",
+        "integrator"
+      ],
+      "dataSourceMode": "已有契约",
+      "contractBoundaryNote": "节点采样、历史快照回放与派生复算 100% 走已有契约 sampleResult / replayRun / createRun / getRun。",
+      "verifiableAction": "在桥梁项目核对节点 128 并启动从 R-B01 派生的 R-B02；在沙田项目复核独立的 R-W01/R-W02。",
+      "expectedState": "节点 128 两帧为 2.00 mm 和 3.20 mm；原版与派生版各保留输入快照及独立回放，工程之间不互查。",
+      "hardwareBoundary": "PoC使用单节点精确核值样本与自制 glTF；完整大型桥梁连续有限元网格云图属同岩专业样例扩展项",
+      "acceptanceCheck": "节点128位移精确显示 2.00mm/3.20mm，复算 R-W02 与历史回放 R-W01 版本严格隔离互不污染"
+    },
+    {
+      "pageId": "P14",
+      "domain": "专业分析任务",
+      "routePath": "/tasks/edge-monitor",
+      "componentFile": "src/views/tasks/EdgeBoardComputeMonitorView.vue",
+      "titleZh": "高性能仿真板卡与边缘接入位风险监控页",
+      "titleEn": "Simulation Board & Edge Risk Monitor",
+      "refPrototype": "05_14套既有专业工作台参考原型/edge.html（图7.3-1 · 装置2-5-3）",
+      "layoutZones": "顶部仿真计算队列与板卡槽位状态栏（显式标示“PoC受控调度样本 vs 物理板卡直通待机房实联”） + 左栏 2-5-3 边缘触发事件流 + 中栏重点结构快速评估视口 + 右栏运行成果摘要与转交研判入口",
+      "boundOperations": [
+        "getRun",
+        "getManifest",
+        "sampleResult"
+      ],
+      "allowedRoles": [
+        "research",
+        "duty",
+        "integrator"
+      ],
+      "dataSourceMode": "已有契约 + PoC受控样本（严禁浏览器直调 /mock/pro/v1/；真板卡直通单列硬件验收）",
+      "contractBoundaryNote": "【严禁将 proStatus/proResults (/mock/pro/v1/*) 直接开放给浏览器！】页面运行状态、清单与采样读数统一经平台后端 /poc/v1/runs/* (getRun / getManifest / sampleResult) 获取；算力槽位指标展示受控遥测样本，并醒目挂牌区分 PoC 软件链路验证与物理加速板卡硬件验收。",
+      "verifiableAction": "以 research 角色选取已完成的结构/水工运行记录，通过 getRun 与 sampleResult 加载边缘评估关键指标并点击“推送至逐级研判台（P19）”携带 runId 路由跳转",
+      "expectedState": "零 /mock/pro/v1/* 浏览器请求；界面准确展示运行耗时、compute/ingest 状态与极值采样结果，跳转至 /duty/triage 时完整保留事件与运行上下文；界面明确标注“PoC 受控算力样本（非物理板卡硬件直通已验收）”",
+      "hardwareBoundary": "【硬件分列项】PoC仅验证经平台BFF的运行监控与受控板卡指标样本；同济机房物理加速板卡 PCIe/vGPU 直通与 2-5-3 边缘硬件实联须在硬件到货后单列验收，不得在 PoC 报告中写为硬件已验收",
+      "acceptanceCheck": "经 /poc/v1/runs/* 安全展示边缘评估运行与采样指标，零 /mock/pro/v1/ 暴露，且明确标识物理板卡硬件验收边界"
+    },
+    {
+      "pageId": "P15",
+      "domain": "防灾知识库",
+      "routePath": "/knowledge/graph",
+      "componentFile": "src/views/knowledge/DisasterKnowledgeGraphAndPlansView.vue",
+      "titleZh": "防灾知识图谱拓扑浏览与应急预案条款库页",
+      "titleEn": "Disaster Knowledge Graph & Plan Clauses",
+      "refPrototype": "第5.4节图谱依据与 OpenCypher 预案检索",
+      "layoutZones": "检索栏读取本工程的有效配置、预案库和承灾体目录。日期、时刻与 UTC 偏移就近展示。图谱节点显示灾种、承灾体、触发判据和匹配条款，右侧显示条文及有效期，下方为本工程预案目录。",
+      "boundOperations": [
+        "searchPlans",
+        "listPlans",
+        "createPlan"
+      ],
+      "allowedRoles": [
+        "viewer",
+        "research",
+        "duty",
+        "authorizer",
+        "integrator"
+      ],
+      "dataSourceMode": "已有契约 + PoC受控样本",
+      "contractBoundaryNote": "浏览器端仅调用平台契约 POST /plans/search (searchPlans)，由 Java 后端在服务端内部联合 Apache AGE 图库或适配侧车 proPlans 检索并按业务钟核验有效期，不向浏览器暴露 /mock/pro/v1/plans。",
+      "verifiableAction": "按当前工程的适用灾种和对象检索，查看条款正文与有效期。修改基准日期和时刻并复查超期提示，切换工程后重新选择该工程的条件。",
+      "expectedState": "匹配时显示本工程条款和关联链路；超期时显示超期提示；切换工程、角色或筛选条件后清除上次结果。",
+      "hardwareBoundary": "PoC全闭环可验（PostgreSQL 16 + Apache AGE 扩展）",
+      "acceptanceCheck": "核对沙田和泵站各自的对象、时间、预案正文、超期判定和只读岗位。"
+    },
+    {
+      "pageId": "P16",
+      "domain": "时空孪生场景",
+      "routePath": "/scenes/studio",
+      "componentFile": "src/views/scenes/SceneStudioAndVerifyGateView.vue",
+      "titleZh": "三维场景装配器、双引擎切换与同点核值门禁页",
+      "titleEn": "3D Scene Studio & Verify-Before-Publish Gate",
+      "refPrototype": "05_14套既有专业工作台参考原型/editor.html（图3.6-2）",
+      "layoutZones": "用满工作区的 Cesium 视口、收起式场景图层和数值核对翼板、两帧时间轴。航空影像、公开地形、周边建筑、工程构件、5 m 淹没网格和水尺分层显示。 工程边界外的香港航拍和地形连续接入地球底图；关闭工程航空影像仍可辨认周边河道和城区。",
+      "boundOperations": [
+        "issueSuitgpToken",
+        "saveScene",
+        "sampleResult",
+        "verifyDisplay",
+        "publishScene",
+        "listSceneVersions",
+        "listReadyResults",
+        "listRuns"
+      ],
+      "allowedRoles": [
+        "visual",
+        "research",
+        "integrator"
+      ],
+      "dataSourceMode": "已有契约（首条北入口闭环第3步收口页）",
+      "contractBoundaryNote": "短期令牌签发、草稿保存、栅格采样、服务端核值与正式发布 100% 走 issueSuitgpToken / saveScene / sampleResult / verifyDisplay / publishScene；客户端提交 verifyDisplay 严禁自报 outcome。",
+      "verifiableAction": "【首条业务闭环第3步】以 visual 角色调用 saveScene 保存沙田场景草稿，核验未核值前“发布场景”按钮禁用；对北入口 (E=270, N=-295) 采集 08:15 与 08:30 两帧净水深（0.140m 与 0.310m）提交 verifyDisplay 解锁 publishScene；同时调用 sampleResult 抽检东西跨格对 (267.6,-295) vs (267.4,-295)、南北跨格对 (270,-292.6) vs (270,-292.4)，以及掩膜点 (-1630,1120) 与有效干格点 (-1630,-295)",
+      "expectedState": "整幅与分块统一按 ASC 左上角（整幅 -1632.50,1122.50；分块 182.50,-87.50）换算：北入口 (270,-295) 命中整幅(284,381)/分块(42,18) 得 0.140m/0.310m 并返回 outcome='verified' 解锁发布；08:30 帧在 (267.6,-295) 与 (270,-292.6) 仍精确命中 (284,381)->0.310m，跨格至 (267.4,-295) 命中 (284,380)->0.313m、至 (270,-292.4) 命中 (283,381)->0.312m；(-1630,1120) 识别为 NoData=-9999 空值掩膜，(-1630,-295) 识别为有效干格 0.000m；篡改显示值提交 verifyDisplay 返回 mismatch 并锁死发布",
+      "hardwareBoundary": "PoC内置 Cesium/Three.js 全闭环可验；城建 SUITGP 引擎在线打开授权工程依赖 SUITGP 服务网络可达与有效凭据",
+      "acceptanceCheck": "保留北入口两帧（0.140m/0.310m）verifyDisplay 解锁发布，同时通过东西/南北跨格边界（0.310m vs 0.313m/0.312m）及 NoData=-9999 与 0m 干格精确断言；同一画布显示地球、沙田航空影像、HKPD 地貌、周边白模及淹没图层，支持地球与沙田视点切换"
+    },
+    {
+      "pageId": "P17",
+      "domain": "时空孪生场景",
+      "routePath": "/scenes/cockpit",
+      "componentFile": "src/views/scenes/MultiHazardTwinCockpitView.vue",
+      "titleZh": "多灾种数字孪生综合态势驾驶舱页",
+      "titleEn": "Multi-Hazard Digital Twin Situation Cockpit",
+      "refPrototype": "05_14套既有专业工作台参考原型/gallery.html（图3.6-3）",
+      "layoutZones": "全高场景、图层翼板和时间轴。测点列表与模型双向定位，独立选中标记保留告警色。同一空间位置只绘制一个标签，选中测点优先，列表保留各测点的独立入口和读数。沙田区域与 NS23 隧道各自保存播放进度。两种视图的时间按钮从相同的左侧位置开始，指标靠右；窄屏时按钮在标题下方从左换行，画布占满内容宽度，详情在画布下方。 工程边界外的香港航拍和地形连续接入地球底图；关闭工程航空影像仍可辨认周边河道和城区。",
+      "boundOperations": [
+        "loadScene",
+        "getManifest",
+        "readFile",
+        "sampleResult",
+        "queryObservations",
+        "listTwinInstances",
+        "listSceneVersions",
+        "listReadyResults",
+        "listMeasurementPoints"
+      ],
+      "allowedRoles": [
+        "viewer",
+        "visual",
+        "research",
+        "duty",
+        "authorizer",
+        "integrator"
+      ],
+      "dataSourceMode": "已有契约 + PoC受控样本",
+      "contractBoundaryNote": "区域回放读取两张原始水深栅格，08:35 起按逐格变化率外推。隧道回放按当前项目、设施和模型版本读取专属情景模拟资产，分区和积水边界以设施局部米制坐标表达。",
+      "verifiableAction": "在沙田区域播放并暂停，切换 NS23，从 08:15 播至 09:00，检查水面、分区水深与总积水量，返回后核对两条时间轴各自的进度。",
+      "expectedState": "四平路建筑精确赋色：SPL_088=80.0→rgb(0,255,0)、SPL_092=92.0→rgb(0,0,255)、SPL_093=110.0→rgb(255,0,0)、SPL_094=93.0→rgb(0,0,255)；点选北入口时 08:15 显示模拟净水深 0.140m（外水位 3.340m 未越 3.400m 槛）与实测 0.120m，08:30 显示模拟净水深 0.310m（外水位 3.510m 越槛 0.110m）与实测缺测留空；切换主题/语言不丢失相机视点 三项目独立加载原模型、正射影像及实际高程三维视图，保留沙田工程示意、FBX 选取、同源读数和主题切换视点。参考地图待工程配准。",
+      "hardwareBoundary": "PoC全闭环可验",
+      "acceptanceCheck": "区域 08:30 入口水深为 0.310 m，09:00 为 0.650 m。隧道 08:15 初始为干，08:50 总积水量 31.79 m³，09:00 为 19.65 m³。设施数据缺失、无权或格式错误时显示对应状态，模型仍可独立查看。"
+    },
+    {
+      "pageId": "P18",
+      "domain": "时空孪生场景",
+      "routePath": "/scenes/quad-sync",
+      "componentFile": "src/views/scenes/Quad4kSyncWallView.vue",
+      "titleZh": "四路 4K 多屏联动推演回放指挥墙页",
+      "titleEn": "Quad-Viewport Synchronized Command Wall",
+      "refPrototype": "05_14套既有专业工作台参考原型/mobile.html（图5.4-2 · 装置2-2-4）",
+      "layoutZones": "全幅四屏视区与联动操作翼板；从已有签发或室内运行进入时绑定对应证据。",
+      "boundOperations": [
+        "loadScene",
+        "sampleResult",
+        "queryObservations",
+        "getPublication"
+      ],
+      "allowedRoles": [
+        "viewer",
+        "visual",
+        "duty",
+        "field",
+        "integrator"
+      ],
+      "dataSourceMode": "已有契约 + 浏览器多窗口联动机制（实体四路 4K 大屏单列硬件验收）",
+      "contractBoundaryNote": "四象限业务数据走 loadScene / sampleResult / queryObservations / getPublication；跨屏同步通过浏览器原生 BroadcastChannel('is3-quad-sync') 传递 {simulationTime, selectedObjectId, projectId}。",
+      "verifiableAction": "在 Playwright 中同时打开两个独立浏览器 Page 挂载 /scenes/quad-sync（分别代表主控屏与副屏），在窗口 A 拖动时间轴至 2026-11-16T08:30:00+08:00 并选中 ENT-01，断言窗口 B 的状态响应",
+      "expectedState": "窗口 B 及全部四个象限在百毫秒级内自动切换至 08:30 帧并高亮 ENT-01（显示外水位 3.510m 越槛 0.110m）。摘要待证时显示等待终端证明，服务端核验证据后才显示沙箱终端已实显，重新读取失败时清除旧回执状态。",
+      "hardwareBoundary": "【硬件分列项】PoC验证单屏四象限与多浏览器窗口 BroadcastChannel 毫秒级软件联动；装置 2-2-4 实体四路 4K 显卡多头输出与车载拼接屏物理安装单列硬件验收，不在 PoC 中冒充物理四屏已验收",
+      "acceptanceCheck": "双浏览器窗口 BroadcastChannel 跨屏同步时间轴与选中对象通过自动化断言，且明确切分实体四路 4K 硬件验收边界"
+    },
+    {
+      "pageId": "P19",
+      "domain": "预警与车载站点",
+      "routePath": "/duty/triage",
+      "componentFile": "src/views/duty/RegionalWarningAndFacilityTriageView.vue",
+      "titleZh": "区域预警筛查与重点设施逐级研判台页",
+      "titleEn": "Regional Screening & Facility Risk Triage",
+      "refPrototype": "05_14套既有专业工作台参考原型/warning.html（图8.1-1 · 装置2-6-1）",
+      "layoutZones": "左栏待研判越槛设施优先级队列 + 中栏区域水深栅格叠加建筑轮廓（buildings-footprint.geojson）风险地图 + 右栏入口高程断面核对卡（地面3.200m / 门槛3.400m / 外水位3.340m→3.510m）与一键发起室内进水子运行入口",
+      "boundOperations": [
+        "sampleResult",
+        "createRun",
+        "getRun",
+        "queryObservations"
+      ],
+      "allowedRoles": [
+        "duty",
+        "research",
+        "integrator"
+      ],
+      "dataSourceMode": "已有契约 + PoC受控样本",
+      "contractBoundaryNote": "点位水位核查与次生进水子运行发起走已有契约 sampleResult / queryObservations / createRun / getRun，建筑轮廓底图加载测试集受控 buildings-footprint.geojson。",
+      "verifiableAction": "以 duty 角色加载 R-W01 在 08:15 与 08:30 的北入口采样结果，核对断面高程关系后点击“发起室内进水精细推演”调用 createRun（带 parentRunId='R-W01'、BOUND 与 ROOM 输入）",
+      "expectedState": "断面卡精确显示：08:15 净水深 0.140m、外水位 3.340m（低于门槛 3.400m，未越槛）；08:30 净水深 0.310m、外水位 3.510m（超过门槛 3.400m 达 0.110m，触发高风险待研判标记）；成功创建子运行并展示室内进水响应",
+      "hardwareBoundary": "PoC全闭环可验",
+      "acceptanceCheck": "精确计算并展示 08:15(3.340m未越槛) 与 08:30(3.510m越槛0.110m) 高程关系，支持一键触发次生进水子运行"
+    },
+    {
+      "pageId": "P20",
+      "domain": "预警与车载站点",
+      "routePath": "/duty/plans",
+      "componentFile": "src/views/duty/CandidatePlanAndEvacuationView.vue",
+      "titleZh": "候选预案匹配比选与疏散路径叠加页",
+      "titleEn": "Candidate Plan Matching & Evacuation Route",
+      "refPrototype": "05_14套既有专业工作台参考原型/evacuation.html（图8.2-1 · 装置2-6-2）",
+      "layoutZones": "左栏候选预案列表与适用边界核对 + 中栏积水禁行区与示例步行疏散路线（evacuation-route.geojson）叠加视口 + 右栏条款依据勾选、人工研判意见填写与生成预警发布草稿（draftPublication）面板",
+      "boundOperations": [
+        "searchPlans",
+        "draftPublication"
+      ],
+      "allowedRoles": [
+        "duty",
+        "field",
+        "integrator"
+      ],
+      "dataSourceMode": "已有契约 + PoC受控样本",
+      "contractBoundaryNote": "已有契约 searchPlans 允许值守岗和现场岗，draftPublication 仅允许值守岗。疏散路线图层使用测试集受控样本 evacuation-route.geojson。换路线或条款后需重新确认，确认的路线编号写入草稿正文。",
+      "verifiableAction": "以值守岗 drafter（duty 角色）检索匹配 PLAN-TRAIN-01，叠加渲染 evacuation-route.geojson，填写研判意见并面向沙箱终端 SIM-DISPLAY-01 提交 draftPublication 生成草稿 PUB-01",
+      "expectedState": "地图准确绘制疏散路径折线与避险目标点；draftPublication 返回 status='draft'、mode='sandbox' 且服务端锁定记录 draftBy='drafter'",
+      "hardwareBoundary": "PoC全闭环可验",
+      "acceptanceCheck": "叠加渲染 evacuation-route.geojson 并结合 PLAN-TRAIN-01 条款成功生成模拟预警草稿 PUB-01"
+    },
+    {
+      "pageId": "P21",
+      "domain": "预警与车载站点",
+      "routePath": "/duty/issuance",
+      "componentFile": "src/views/duty/DualAuthIssuanceAndReceiptView.vue",
+      "titleZh": "双岗独立授权签发、撤回与终端实显回执页",
+      "titleEn": "Dual-Control Issuance, Revocation & Receipts",
+      "refPrototype": "05_14套既有专业工作台参考原型/issuance.html（图8.3-1 · 装置2-6-3/2-1-3）",
+      "layoutZones": "左栏按签发单编号和指定版本查询，中栏呈现该版留存正文与复核字段，右栏显示该版保存的受理、送达和实显回执。",
+      "boundOperations": [
+        "approvePublication",
+        "revokePublication",
+        "dispatchSimulated",
+        "recordReceipt",
+        "getPublication",
+        "getPublicationDetails"
+      ],
+      "allowedRoles": [
+        "duty",
+        "authorizer",
+        "terminal",
+        "integrator"
+      ],
+      "dataSourceMode": "已有契约",
+      "contractBoundaryNote": "项目与对象范围内，原草拟人与独立签发岗以 getPublicationDetails 查指定版本的详情和持久化回执，其余岗位继续使用已有授权的状态摘要。历史版只读。13B 公网白名单拒绝详情查询、分发和回执上报路径。",
+      "verifiableAction": "先用同一账号 drafter 尝试批准 PUB-01 验证 403 自审拦截；切换独立授权岗 approver（authorizer 角色）批准并调用 dispatchSimulated；先后提交无凭证 delivered 回执与附 PROOF 资产的 displayed 回执；最后测试超期（09:01）或 revokePublication 撤回后再分发拦截",
+      "expectedState": "自审必返 403；独立授权通过后，无凭证回执仅显示“已送达待核实（delivered）”，附 PROOF 凭证后升级为“沙箱终端已实显（displayed）”；撤回或超期后再次分发返回 409/422 拒绝",
+      "hardwareBoundary": "PoC对接隔离沙箱终端 SIM-DISPLAY-01；市政现场真实户外情报板/声光报警器物理触达属外部实联严控项（PoC严禁触达真实外部终端）",
+      "acceptanceCheck": "严格验证草拟与授权双岗分离（自审403）、无PROOF禁标已实显、撤回与仿真/预案时效基准时刻超期拦截闭环。复查历史版本、刷新后回执留存、403/404 后详情清空及 13B 完整路径默认拒绝。"
+    },
+    {
+      "pageId": "P22",
+      "domain": "预警与车载站点",
+      "routePath": "/sites/vehicle-sync",
+      "componentFile": "src/views/sites/VehicleOfflineAndSyncCenterView.vue",
+      "titleZh": "2-2 移动推演车离线作业包与重联选传中心页",
+      "titleEn": "2-2 Mobile Vehicle Offline & Sync Center",
+      "refPrototype": "05_14套既有专业工作台参考原型/onboard.html（图5.3-1 · 装置2-2）",
+      "layoutZones": "显示服务端只读节点，桥梁项目展示离线包、车载本地求值、重联选传与档案。",
+      "boundOperations": [
+        "prepareOffline",
+        "syncSelected",
+        "putOfflineFile",
+        "getOfflineStatus"
+      ],
+      "allowedRoles": [
+        "field",
+        "data",
+        "integrator"
+      ],
+      "dataSourceMode": "已有契约",
+      "contractBoundaryNote": "离线包签发、重联选传声明、缺失文件流式上传与同步状态查询 100% 走 prepareOffline / syncSelected / putOfflineFile / getOfflineStatus。服务器试部署期车载栈按需拉起、验毕即停。",
+      "verifiableAction": "以 field 角色调用 prepareOffline 导出 OFF-01 清单；在按需拉起的 vehicle 离线实例验证桥梁成果读取；恢复连接后向 fixed 端提交 syncSelected (SYNC-01)，逐件调用 putOfflineFile 上传缺件后查询 getOfflineStatus，并重放同一 SYNC-01 请求验证幂等",
+      "expectedState": "逐件 SHA-256 核验通过后批次状态变为 accepted，中心端运行记录准确标注 originNode='CAR-01'；重复提交同摘要 SYNC-01 原样幂等返回，篡改摘要返回 409",
+      "hardwareBoundary": "PoC通过独立容器栈模拟 2-2 车载断网自治与重联选传；实体越野推演车车载服务器与卫星/5G融合链路属物理装备实联项",
+      "acceptanceCheck": "完整跑通 OFF-01 打包、vehicle 断网自治查询、SYNC-01 逐件 SHA-256 选传归档与重复提交幂等"
+    },
+    {
+      "pageId": "P23",
+      "domain": "智能体与运维",
+      "routePath": "/agent/studio",
+      "componentFile": "src/views/agent/AgentMcpSessionAndBlueprintView.vue",
+      "titleZh": "AI 智能体会话与 TwinBlueprint 沙盒干跑审批台页",
+      "titleEn": "AI Agent Session & Blueprint Dry-Run Studio",
+      "refPrototype": "第2.2节双 MCP 逆向合成蓝图与人工门禁",
+      "layoutZones": "左栏 MCP 能力注册清单（getMcpCapabilityManifest 展示我方/城建/同岩三方 MCP）与会话流 + 中栏 TwinBlueprint 声明式草案树与 dryRunBlueprint 冲突预检沙盒 + 右栏 AI 只读隔离警示与人工批准提交（commitBlueprint）门禁卡",
+      "boundOperations": [
+        "getMcpCapabilityManifest",
+        "dryRunBlueprint",
+        "commitBlueprint"
+      ],
+      "allowedRoles": [
+        "config_assistant",
+        "data",
+        "iot",
+        "visual",
+        "integrator"
+      ],
+      "dataSourceMode": "已有契约",
+      "contractBoundaryNote": "MCP 能力发现、蓝图沙盒干跑与人工批准落库 100% 走 getMcpCapabilityManifest (GET /poc/v1/mcp/manifest) / dryRunBlueprint (POST /poc/v1/blueprints/dry-run) / commitBlueprint (POST /poc/v1/blueprints/{blueprintId}/commit)。注意：13B 公网白名单默认拒绝 GET /poc/v1/mcp/manifest、/mcp/* 及 /poc/v1/blueprints/*。",
+      "verifiableAction": "由配置助手预览原草案后验证提交返回 403，再由独立数据或物联复核人打开同版本和同内容，核对预览并提交。",
+      "expectedState": "manifest 完整包含 ours/chengjian/tongyan 三方 MCP 描述；config_assistant 执行 dryRun 成功（200）但调用 commitBlueprint 必返 403 FORBIDDEN_SCOPE；切换人工身份批准后返回 status='committed' 并完成三路 DAG 落库",
+      "hardwareBoundary": "PoC对接轻量 stub-agent-harness；正式期切向城建自研 Agent Platform",
+      "acceptanceCheck": "直观验证 config_assistant 可干跑预检但直写必返 403，人工复核批准后 commitBlueprint 落库成功"
+    },
+    {
+      "pageId": "P24",
+      "domain": "智能体与运维",
+      "routePath": "/ops/audit-and-shells",
+      "componentFile": "src/views/ops/ApparatusShellsAndSystemAuditView.vue",
+      "titleZh": "五大物理装置独立验收壳切换、仿真/预案时效基准时刻与运行诊断页",
+      "titleEn": "5-Apparatus Acceptance Shells, Demo Clock & Diagnostics",
+      "refPrototype": "第1.3节机房单装置应用壳验收与第2.4/2.5节仿真/预案时效基准时刻及权限治理",
+      "layoutZones": "统一应用壳内的五张装置过滤卡片、当前会话诊断表和仿真/预案时效基准时刻设置。 按岗位核查当前工程授权资产目录、已配置离线批次或 MCP 能力清单。会话请求支持路径等字段搜索、按状态、耗时及真实 UTC 列排序和分页，默认最新请求在前。",
+      "boundOperations": [
+        "openAssets",
+        "getOfflineStatus",
+        "getMcpCapabilityManifest",
+        "listProjectAuditEvents"
+      ],
+      "allowedRoles": [
+        "integrator",
+        "data",
+        "iot",
+        "research",
+        "visual",
+        "duty",
+        "authorizer",
+        "field"
+      ],
+      "dataSourceMode": "已有契约 + 前端请求追踪回显态（服务端全量 audit_event / work_queue 检索 API 属待批准补契约）",
+      "contractBoundaryNote": "工程审计按成员、岗位与对象权限查询。运行控制台使用当前会话追踪。",
+      "verifiableAction": "切换装置并核对验收功能，发起工程资产或已配置批次的核查。检查缺配置和无权限状态，并核对业务时刻与真实 UTC 响应时间。",
+      "expectedState": "进入任一装置壳均准确渲染对应标准装置名称与编号抬头及职责子菜单；会话请求追踪表准确回显刚执行请求的 idemKey、状态码与服务端真实 UTC 时间戳，零私造未定义运维 API 调用",
+      "hardwareBoundary": "PoC全闭环可验（服务端 audit_event 真实 UTC 写入与 work_queue 租约由后端数据库单测兜底验证）",
+      "acceptanceCheck": "五大装置专属验收壳切换准确，角色与仿真/预案时效基准时刻控制台生效，会话追踪回显真实响应元数据且不私造未授权审计接口"
+    }
+  ],
+  "authRoute": {
+    "routePath": "/login",
+    "componentFile": "src/views/auth/LoginView.vue",
+    "public": true,
+    "boundOperations": [
+      "authLogin",
+      "getAuthSession"
+    ]
+  },
+  "magicPathDesignBaseline": [
+    {
+      "pageId": "AUTH",
+      "routePath": "/login",
+      "componentId": "476301386015969280",
+      "revisionId": "478079131880394752",
+      "previewUrl": "https://designs.magicpath.ai/v1/lively-star-1139"
+    },
+    {
+      "pageId": "SPEC",
+      "componentId": "476188702339637248",
+      "revisionId": "478200453008601088",
+      "previewUrl": "https://designs.magicpath.ai/v1/warmly-castle-8055"
+    },
+    {
+      "pageId": "HOME",
+      "routePath": "/",
+      "componentId": "476186979004989440",
+      "revisionId": "479476469068869632",
+      "previewUrl": "https://designs.magicpath.ai/v1/peacefully-garden-9638?fixture=portability"
+    },
+    {
+      "pageId": "P01",
+      "routePath": "/projects/list",
+      "componentId": "476272713627996160",
+      "revisionId": "478517649500942336",
+      "previewUrl": "https://designs.magicpath.ai/v1/fancy-room-7515"
+    },
+    {
+      "pageId": "P02",
+      "routePath": "/space/models",
+      "componentId": "476272711480528896",
+      "revisionId": "478355795726176256",
+      "previewUrl": "https://designs.magicpath.ai/v1/gracefully-city-8034"
+    },
+    {
+      "pageId": "P03",
+      "routePath": "/space/twins",
+      "componentId": "476272708326412288",
+      "revisionId": "478175577904398336",
+      "previewUrl": "https://designs.magicpath.ai/v1/breezy-ocean-1696"
+    },
+    {
+      "pageId": "P04",
+      "routePath": "/data/dictionaries",
+      "componentId": "476274171601629184",
+      "revisionId": "478366823096659968",
+      "previewUrl": "https://designs.magicpath.ai/v1/bold-meadow-6818"
+    },
+    {
+      "pageId": "P05",
+      "routePath": "/data/registry",
+      "componentId": "476186984314974208",
+      "revisionId": "478475032427900928",
+      "previewUrl": "https://designs.magicpath.ai/v1/brightly-gulf-6809?fixture=portability"
+    },
+    {
+      "pageId": "P06",
+      "assetPreviewDesign": {
+        "componentId": "476274176001445888",
+        "revisionId": "479059347582894080"
+      },
+      "routePath": "/data/explorer",
+      "componentId": "476274176001445888",
+      "revisionId": "479105157037174784",
+      "previewUrl": "https://designs.magicpath.ai/v1/rapidly-lake-4033"
+    },
+    {
+      "pageId": "P07",
+      "routePath": "/iot/products",
+      "componentId": "476274173824602112",
+      "revisionId": "479476471853891584",
+      "previewUrl": "https://designs.magicpath.ai/v1/warm-morning-6866?fixture=portability"
+    },
+    {
+      "pageId": "P08",
+      "routePath": "/iot/onboarding",
+      "componentId": "476187048173248512",
+      "revisionId": "479476466082521088",
+      "previewUrl": "https://designs.magicpath.ai/v1/clear-shore-9340?state=loaded"
+    },
+    {
+      "pageId": "P09",
+      "routePath": "/iot/twin-unify",
+      "componentId": "476275435282509824",
+      "revisionId": "478532818629169152",
+      "previewUrl": "https://designs.magicpath.ai/v1/brightly-rock-7583?fixture=portability"
+    },
+    {
+      "pageId": "P10",
+      "routePath": "/iot/signal-lab",
+      "componentId": "476275439673950208",
+      "revisionId": "478517732770451456",
+      "previewUrl": "https://designs.magicpath.ai/v1/wondrously-stream-7088"
+    },
+    {
+      "pageId": "P11",
+      "routePath": "/tasks/algorithms",
+      "componentId": "476275437434191872",
+      "revisionId": "478356004682211328",
+      "previewUrl": "https://designs.magicpath.ai/v1/steadily-space-6923"
+    },
+    {
+      "pageId": "P12",
+      "routePath": "/tasks/runs",
+      "componentId": "476276802445262848",
+      "revisionId": "477963362987282432",
+      "previewUrl": "https://designs.magicpath.ai/v1/zestily-park-1948"
+    },
+    {
+      "pageId": "P13",
+      "routePath": "/tasks/fem-compare",
+      "componentId": "476276800113229824",
+      "revisionId": "478475046881468416",
+      "previewUrl": "https://designs.magicpath.ai/v1/proudly-grass-2364?fixture=portability"
+    },
+    {
+      "pageId": "P14",
+      "routePath": "/tasks/edge-monitor",
+      "componentId": "476276806232707072",
+      "revisionId": "476533197908361216",
+      "previewUrl": "https://designs.magicpath.ai/v1/sharp-door-1892?fixture=portability"
+    },
+    {
+      "pageId": "P15",
+      "routePath": "/knowledge/graph",
+      "componentId": "476278200108986368",
+      "revisionId": "478475148836605952",
+      "previewUrl": "https://designs.magicpath.ai/v1/zealous-world-2061?fixture=portability"
+    },
+    {
+      "pageId": "P16",
+      "routePath": "/scenes/studio",
+      "componentId": "476187036034932736",
+      "revisionId": "478333920845381632",
+      "previewUrl": "https://designs.magicpath.ai/v1/purely-road-4276"
+    },
+    {
+      "pageId": "P17",
+      "routePath": "/scenes/cockpit",
+      "componentId": "476278195646242816",
+      "revisionId": "478532821502267392",
+      "previewUrl": "https://designs.magicpath.ai/v1/joyfully-gulf-7836?fixture=portability"
+    },
+    {
+      "pageId": "P18",
+      "routePath": "/scenes/quad-sync",
+      "componentId": "476278197940535296",
+      "revisionId": "478475136400502784",
+      "previewUrl": "https://designs.magicpath.ai/v1/radiant-peak-9097?fixture=portability"
+    },
+    {
+      "pageId": "P19",
+      "routePath": "/duty/triage",
+      "componentId": "476280180458000384",
+      "revisionId": "478113802014040064",
+      "previewUrl": "https://designs.magicpath.ai/v1/fair-cloud-7390"
+    },
+    {
+      "pageId": "P20",
+      "routePath": "/duty/plans",
+      "componentId": "476280178000138240",
+      "revisionId": "478113799111577600",
+      "previewUrl": "https://designs.magicpath.ai/v1/zealously-sky-3135"
+    },
+    {
+      "pageId": "P21",
+      "routePath": "/duty/issuance",
+      "componentId": "476187079924133888",
+      "revisionId": "478147249659068416",
+      "previewUrl": "https://designs.magicpath.ai/v1/clear-cliff-1714"
+    },
+    {
+      "pageId": "P22",
+      "routePath": "/sites/vehicle-sync",
+      "componentId": "476187084613361664",
+      "revisionId": "478110333878280192",
+      "previewUrl": "https://designs.magicpath.ai/v1/brave-shade-2659"
+    },
+    {
+      "pageId": "P23",
+      "routePath": "/agent/studio",
+      "componentId": "476187041512697856",
+      "revisionId": "478110331126820864",
+      "previewUrl": "https://designs.magicpath.ai/v1/crisp-field-3385"
+    },
+    {
+      "pageId": "P24",
+      "routePath": "/ops/audit-and-shells",
+      "componentId": "476187075201343488",
+      "revisionId": "478532824949989376",
+      "previewUrl": "https://designs.magicpath.ai/v1/breezily-noon-9317"
+    }
+  ],
+  "magicPathProjectId": "476186867658797056",
+  "helpDesignReference": {
+    "routePath": "/help/index.html",
+    "componentId": "477421555631132672",
+    "revisionId": "478049785371308032",
+    "previewUrl": "https://designs.magicpath.ai/v1/wispy-flood-7354"
+  }
+}

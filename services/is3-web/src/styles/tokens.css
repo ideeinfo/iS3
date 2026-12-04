@@ -1,0 +1,20 @@
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; color: var(--text); background: var(--bg); font: 13px/1.54 var(--font); -webkit-font-smoothing: antialiased; }
+::selection { background: var(--accent-soft); color: var(--accent); }
+:where(button, input, select, textarea) { font: inherit; color: inherit; }
+button, select { cursor: pointer; }
+a { color: var(--accent); }
+:where(button, a, input, select, textarea):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+:where(button:disabled) { cursor: not-allowed; }
+code, .numeric { font-variant-numeric: tabular-nums; }
+.is3-panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--card-shadow); min-width: 0; }
+.is3-control {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px;
+  padding: 6px 13px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-raised);
+  color: var(--text); text-decoration: none;
+}
+.is3-control.primary { background: var(--accent); color: var(--accent-contrast); border-color: var(--accent); font-weight: 650; }
+.is3-control:enabled:hover, a.is3-control:hover { border-color: var(--accent); }
+
+.is3-control.primary:is(button, a):hover:not(:disabled) { background: var(--accent-hover); color: var(--accent-contrast); }
+.is3-control:is(button:disabled, .is-disabled) { background: var(--disabled-bg); color: var(--disabled-text); border-color: var(--line); }

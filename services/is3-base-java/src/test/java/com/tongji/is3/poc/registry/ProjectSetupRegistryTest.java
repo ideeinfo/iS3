@@ -1,0 +1,328 @@
+package com.tongji.is3.poc.registry;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.tongji.is3.poc.adapter.DataServiceAdapter;
+import com.tongji.is3.poc.auth.SessionIdentity;
+import com.tongji.is3.poc.common.PlatformException;
+import com.tongji.is3.poc.generated.model.SetupChange;
+import com.tongji.is3.poc.generated.model.SetupIssue;
+import org.junit.jupiter.api.Test;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
+import org.springframework.transaction.support.TransactionTemplate;
+import java.time.Clock;
+import java.util.*;
+import java.util.concurrent.*;
+import static org.assertj.core.api.Assertions.*;
+
+class ProjectSetupRegistryTest {
+    private final ObjectMapper json=new ObjectMapper().findAndRegisterModules();
+    private final SessionIdentity actor=new SessionIdentity("PUMP-DEMO","engineer",Set.of("integrator","viewer"),Set.of(),true);
+    private final Map<String,Object> base=Map.of("schemaVersion",2,"profile",Map.of("caseId","lift",
+        "studioMode","composite-model-studio","registration",Map.of(),"homePreview",Map.of(),"modelLayers",List.of(),"colorRules",List.of()),
+        "runs",List.of(),"capabilities",Map.of("scene",true));
+
+    @Test void reportsLayerPointAndRuleChangesWithoutDependingOnJsonPropertyOrder() throws Exception {
+        var before = json.readTree("""
+            {"profile":{"modelLayers":[{"id":"A","version":"1"}]},"iot":{"points":{"S":{"x":1},"T":{}},
+              "rules":[{"operator":">","threshold":0.004,"alarmLevel":"High"}]}}
+            """);
+        var after = json.readTree("""
+            {"profile":{"modelLayers":[{"version":"1","id":"A"},{"id":"B"}]},"iot":{"points":{"S":{"x":2}},
+              "rules":[{"operator":">","threshold":0.005,"alarmLevel":"High"}]}}
+            """);
+        assertThat(SetupDifferences.compare(before, after)).extracting(d -> d.group()+"/"+d.id()+"/"+d.action())
+            .containsExactly("layers/model/B/added","points/S/changed","points/T/removed","rules/iot/High/changed");
+    }
+
+    @Test void channelAndMetricErrorsIdentifyTheFieldBeforePublication() {
+        var doc = json.valueToTree(base).deepCopy();
+        var root = (com.fasterxml.jackson.databind.node.ObjectNode) doc;
+        root.set("iot", json.valueToTree(Map.of("channels", List.of(
+            Map.of("channel","liquid","productId","unit","productVersion","3","rules",List.of()),
+            Map.of("channel","liquid","productId","unit","productVersion","3","rules",List.of())),
+            "points",Map.of("new-probe",Map.of("channel","unknown")))));
+        ((com.fasterxml.jackson.databind.node.ObjectNode)root.path("profile")).set("resultBindings", json.valueToTree(List.of(
+            Map.of("resultId","level","unit","m","metricLabelZh","液位","metricLabelEn","Level","decimals",40,"objects",List.of()))));
+        assertThat(SetupValidation.check(root,(id,ver) -> true)).extracting(SetupIssue::field)
+            .contains("iot.channels[1].channel","iot.points.new-probe.channel","profile.resultBindings[0].decimals","profile.resultBindings[0].objects");
+    }
+
+    @Test void invalidReferencesKeepTheCurrentVersionAndHistorySupportsRollback() {
+        try (var db=new StepTwoDatabase()) {
+            var registry=prepare(db);
+            var tx=new TransactionTemplate(db.manager);
+            assertThat(registry.state(actor).currentVersion()).isNull();
+            var created=tx.execute(s->registry.publish(actor,new SetupChange(0L,"one",base)));
+            assertThat(created.generation()).isEqualTo(1L);
+            var broken=new LinkedHashMap<>(base);
+            broken.put("referencedAssets",List.of(Map.of("assetId","unregistered","version","42")));
+            var change=new SetupChange(1L,"two",broken);
+            assertThat(registry.preview(actor,change).issues()).extracting(SetupIssue::field).contains("referencedAssets[0]");
+            assertThatThrownBy(()->tx.execute(s->registry.publish(actor,change))).isInstanceOf(PlatformException.class);
+            assertThat(registry.state(actor).currentVersion()).isEqualTo("one");
+            var patched=new LinkedHashMap<>(base); patched.put("capabilities",Map.of("scene",false));
+            var next=tx.execute(s->registry.publish(actor,new SetupChange(1L,"two",patched)));
+            assertThat(next.capabilities()).doesNotContain("scene");
+            assertThat(tx.execute(s->registry.publish(actor,new SetupChange(1L,"two",patched))).generation()).isEqualTo(2);
+            assertThatThrownBy(()->tx.execute(s->registry.publish(actor,new SetupChange(2L,"two",base)))).isInstanceOf(PlatformException.class);
+            var restored=tx.execute(s->registry.publish(actor,new SetupChange(2L,"one",null)));
+            assertThat(restored.history()).hasSize(3);
+            assertThat(restored.capabilities()).contains("scene");
+            var assistant=new SessionIdentity(actor.projectId(),"assistant",Set.of("config_assistant"),Set.of(),true);
+            assertThat(registry.state(assistant).canReadDocument()).isFalse();
+            assertThat(registry.state(assistant).history()).isEmpty();
+        }
+    }
+    @Test void previewAndReactivationRequireTheDeclaredFacilityAnchor() throws Exception {
+        try (var db = new StepTwoDatabase()) {
+            var registry = prepare(db);
+            var tx = new TransactionTemplate(db.manager);
+            tx.execute(s -> registry.publish(actor, new SetupChange(0L, "current", base)));
+            var assets = new DataServiceAdapter(db.jdbc, "../../samples/files", "sandbox", "", "", "us-east-1");
+            for (int schema : List.of(1, 2)) {
+                var doc = (com.fasterxml.jackson.databind.node.ObjectNode) json.valueToTree(base);
+                doc.put("schemaVersion", schema);
+                var profile = (com.fasterxml.jackson.databind.node.ObjectNode) doc.path("profile");
+                profile.putObject("surveyedFacility").put("longitude",7).put("latitude",46).put("heightHKPD",310);
+                var version = "archived-" + schema;
+                assets.uploadAsset(actor, "PROJECT-SETUP", version, new org.springframework.core.io.ByteArrayResource(
+                    json.writeValueAsBytes(doc)), "application/json", "project");
+                var change = new SetupChange(1L, version, null);
+                assertThat(registry.preview(actor, change).issues()).extracting(SetupIssue::field)
+                    .containsExactly("profile.surveyedFacility.anchor");
+                assertThatThrownBy(() -> tx.execute(s -> registry.publish(actor, change)))
+                    .isInstanceOfSatisfying(PlatformException.class, e -> assertThat(e.fields()).contains("profile.surveyedFacility.anchor"));
+            }
+            var active = registry.state(actor);
+            assertThat(active.currentVersion()).isEqualTo("current");
+            assertThat(active.generation()).isEqualTo(1);
+        }
+    }
+
+    @Test void registrationChecksValidateCoordinatesAndExactAssetVersion() {
+        var document = json.valueToTree(base);
+        var registration = (com.fasterxml.jackson.databind.node.ObjectNode) document.at("/profile/registration");
+        registration.put("primaryAssetId","LIFT-MODEL").put("primaryVersion","revised.7");
+        var points = registration.putArray("checkPoints");
+        var first = points.addObject().put("id","CONTROL-N7").put("toleranceM",0.07);
+        first.putArray("target").add(610).add(315).add(7.35);
+        first.putArray("before").add(611).add(315.25).add(7.10);
+        first.putArray("after").add(610.01).add(315.01).add(7.36);
+        var registered = (java.util.function.BiPredicate<String,String>)
+            (id,version) -> "LIFT-MODEL".equals(id) && "revised.7".equals(version);
+        assertThat(SetupValidation.check(document,registered)).isEmpty();
+
+        registration.put("primaryVersion","unregistered");
+        var invalid = points.addObject().put("id","CONTROL-N7").put("toleranceM",0);
+        invalid.putArray("target").add(3).add(4);
+        invalid.putArray("before").add(3).add(4).add("unknown");
+        invalid.putArray("after").add(3).add(4).add(0);
+        assertThat(SetupValidation.check(document,registered)).extracting(SetupIssue::field)
+            .containsExactlyInAnyOrder("profile.registration.primaryVersion", "profile.registration.checkPoints[1].id",
+                "profile.registration.checkPoints[1].target", "profile.registration.checkPoints[1].before",
+                "profile.registration.checkPoints[1].toleranceM");
+    }
+
+    @Test void primaryRegistrationUsesAnExactDeclaredLayerVersion() {
+        var document = json.valueToTree(base);
+        var registration = (com.fasterxml.jackson.databind.node.ObjectNode) document.at("/profile/registration");
+        registration.put("primaryAssetId", "ASSEMBLY");
+        var layers = (com.fasterxml.jackson.databind.node.ArrayNode) document.at("/profile/modelLayers");
+        layers.addObject().put("assetId", "ASSEMBLY").put("version", "r7");
+        assertThat(SetupValidation.check(document, (id, version) -> "ASSEMBLY".equals(id) && "r7".equals(version))).isEmpty();
+        layers.addObject().put("assetId", "ASSEMBLY").put("version", "r9");
+        assertThat(SetupValidation.check(document, (id, version) -> true)).extracting(SetupIssue::field)
+            .containsExactly("profile.registration.primaryVersion");
+        registration.put("primaryVersion", "r7");
+        layers.addObject().put("assetId", "OLD-MODEL");
+        assertThat(SetupValidation.check(document, (id, version) -> true)).extracting(SetupIssue::field)
+            .containsExactly("profile.modelLayers[2].version");
+    }
+
+    @Test void geographyValidationUsesExactReferencesAndFiniteCoordinates() throws Exception {
+        var doc = (com.fasterxml.jackson.databind.node.ObjectNode) json.valueToTree(base);
+        doc.set("geography", json.readTree("""
+            {"scene":{"assetId":"SURVEY","version":"7"},"image":{"assetId":"ORTHO","version":"4"},
+             "attribution":{"labelZh":"测绘资料","labelEn":"Survey data","url":"https://survey.example.org/map"},
+             "region":{"imagery":[{"asset":{"assetId":"VALLEY","version":"r8"},"bounds":[7,46,8,47],
+                                   "minimumLevel":6,"credit":"Valley survey"}]}}
+            """));
+        var facility = ((com.fasterxml.jackson.databind.node.ObjectNode) doc.path("profile"))
+            .putObject("surveyedFacility").putObject("anchor");
+        facility.put("longitude", 7.2).put("latitude", 46.3).put("heightM", 313).put("verticalDatum", "VALLEY-Z");
+        assertThat(SetupValidation.check(doc, (id, version) -> true)).isEmpty();
+        facility.put("latitude", 113).put("heightM", "313");
+        ((com.fasterxml.jackson.databind.node.ObjectNode)doc.at("/geography/region/imagery/0"))
+            .putArray("bounds").add(8).add(46).add(7).add(47);
+        assertThat(SetupValidation.check(doc, (id, version) -> !id.equals("VALLEY"))).extracting(SetupIssue::field)
+            .containsExactlyInAnyOrder("profile.surveyedFacility.anchor.latitude", "profile.surveyedFacility.anchor.heightM",
+                "geography.region.imagery[0].asset", "geography.region.imagery[0].bounds");
+    }
+
+    @Test void historicalInputsNeedTheirExplicitCoordinatesVersionsAndReplayBeforePublication() throws Exception {
+        var doc = (com.fasterxml.jackson.databind.node.ObjectNode) json.valueToTree(base);
+        doc.put("schemaVersion", 1);
+        var profile = (com.fasterxml.jackson.databind.node.ObjectNode) doc.path("profile");
+        ((com.fasterxml.jackson.databind.node.ObjectNode) profile.path("homePreview")).put("timeSeriesAssetId", "VALUES");
+        profile.putObject("surveyedFacility").put("longitude", 7).put("latitude", 46).put("heightHKPD", 310);
+        doc.set("flood", json.readTree("""
+            {"times":["2028-09-14T23:59:40+02:00"]}
+            """));
+        assertThat(SetupValidation.check(doc, (id, version) -> true)).extracting(SetupIssue::field)
+            .containsExactlyInAnyOrder("profile.surveyedFacility.anchor", "profile.homePreview.timeSeriesAsset", "flood.replay");
+    }
+
+    @Test void explicitTerrainMustMatchBothTheRegisteredGridAndTheFacilityDatum() throws Exception {
+        try (var db = new StepTwoDatabase()) {
+            var registry = prepare(db);
+            var data = new DataServiceAdapter(db.jdbc, "../../samples/files", "sandbox", "", "", "us-east-1");
+            var documents = Map.of(
+                "SURVEY", """
+                    {"projectId":"PUMP-DEMO","crs":"EPSG:2056","sources":{"verticalDatum":"VALLEY-Z"}}
+                    """,
+                "ORTHO", "{}",
+                "HEIGHTS", """
+                    {"crs":"EPSG:4326","verticalDatum":"VALLEY-Z","bounds":[7,46,8,47],
+                     "columns":2,"rows":2,"heightsM":"AAABAAIAAwA="}
+                    """);
+            documents.forEach((id, bytes) -> data.uploadAsset(actor, id, "7",
+                new org.springframework.core.io.ByteArrayResource(bytes.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                "application/json", "project"));
+            var doc = (com.fasterxml.jackson.databind.node.ObjectNode) json.valueToTree(base);
+            doc.set("geography", json.readTree("""
+                {"scene":{"assetId":"SURVEY","version":"7"},"image":{"assetId":"ORTHO","version":"7"},
+                 "region":{"imagery":[],"terrain":{"asset":{"assetId":"HEIGHTS","version":"7"},
+                          "verticalDatum":"VALLEY-Z","credit":"Valley survey"}}}
+                """));
+            var facility = ((com.fasterxml.jackson.databind.node.ObjectNode) doc.path("profile"))
+                .putObject("surveyedFacility").putObject("anchor");
+            facility.put("longitude", 7.2).put("latitude", 46.3).put("heightM", 313).put("verticalDatum", "VALLEY-Z");
+            Map<String,Object> source = json.convertValue(doc, new com.fasterxml.jackson.core.type.TypeReference<>() {});
+            assertThat(registry.preview(actor, new SetupChange(0L, "source", source)).valid()).isTrue();
+            var terrain = (com.fasterxml.jackson.databind.node.ObjectNode) doc.at("/geography/region/terrain");
+            terrain.put("verticalDatum", "OTHER-Z");
+            Map<String,Object> incorrect = json.convertValue(doc, new com.fasterxml.jackson.core.type.TypeReference<>() {});
+            assertThat(registry.preview(actor, new SetupChange(0L, "bad", incorrect)).issues()).extracting(SetupIssue::field)
+                .containsExactlyInAnyOrder("profile.surveyedFacility.anchor.verticalDatum", "geography.region.terrain.verticalDatum");
+            assertThat(registry.state(actor).currentVersion()).isNull();
+        }
+    }
+    @Test void associatedDataAndSamplingValidateActualReferences() throws Exception {
+        var document = (com.fasterxml.jackson.databind.node.ObjectNode)json.valueToTree(base);
+        document.set("registry", json.readTree("""
+            {"importSample":{"assetId":"SHIFT-REGISTRY","version":"r4"}}
+            """));
+        document.set("objectDatasets", json.readTree("""
+            [{"id":"shift-output","labelZh":"班次读数","labelEn":"Shift readings",
+              "asset":{"assetId":"SHIFT-VALUES","version":"r3"},"rowsField":"readings","objectField":"station",
+              "columns":[{"field":"velocity","labelZh":"振速","labelEn":"Velocity","unit":"mm/s","decimals":2}]}]
+            """));
+        document.set("iot", json.readTree("""
+            {"trial":{"template":{"templateId":"SHIFT-TEST","version":"r2","field":"velocity",
+              "sourceUnit":"cm/s","targetUnit":"mm/s","factor":10,"offset":0.2,"timeField":"sampledAt"},
+             "bindings":[{"deviceId":"DRIVE-9","channel":"v","pointId":"MON-A7"}],
+             "messages":[{"deviceId":"DRIVE-9","channel":"v","sampledAt":"2028-09-14T23:59:40+08:00","seq":7,
+               "payload":{"velocity":3.2}}]}}
+            """));
+        assertThat(SetupValidation.check(document, (id,ver) ->
+            ("SHIFT-REGISTRY".equals(id) && "r4".equals(ver)) || ("SHIFT-VALUES".equals(id) && "r3".equals(ver)))).isEmpty();
+        var column = (com.fasterxml.jackson.databind.node.ObjectNode)document.at("/objectDatasets/0/columns/0");
+        column.put("decimals", 13);
+        var frame = (com.fasterxml.jackson.databind.node.ObjectNode)document.at("/iot/trial/messages/0");
+        frame.put("sampledAt","2028-09-14").put("channel","different");
+        assertThat(SetupValidation.check(document, (id,ver) -> false)).extracting(SetupIssue::field)
+            .containsExactlyInAnyOrder("registry.importSample", "objectDatasets[0].asset", "objectDatasets[0].columns[0].decimals",
+                "iot.trial.messages[0]", "iot.trial.messages[0].sampledAt");
+    }
+
+    @Test void offlinePreviewChecksTheSameManifestAsTransfer() throws Exception {
+        var source = example("bridge");
+        var transfer = (com.fasterxml.jackson.databind.node.ObjectNode)source.at("/workflows/offline/transfer");
+        try (var factory = jakarta.validation.Validation.buildDefaultValidatorFactory()) {
+            var validator = factory.getValidator();
+            var problems = new ArrayList<SetupIssue>();
+            SetupWorkflowValidation.check(source, problems, json, validator);
+            assertThat(problems).isEmpty();
+            // An index may travel as its own file instead of arriving in the prepared package.
+            var file = ((com.fasterxml.jackson.databind.node.ObjectNode)transfer.at("/files/0")).deepCopy();
+            file.put("assetId", "MESH-B");
+            transfer.withArray("files").add(file);
+            transfer.withArray("assetRefs").add(transfer.at("/resultManifest/index/mappingAsset").deepCopy());
+            SetupWorkflowValidation.check(source, problems, json, validator);
+            assertThat(problems).isEmpty();
+            file.put("sha256", "invalid");
+            ((com.fasterxml.jackson.databind.node.ObjectNode)source.at("/workflows/offline/sample")).put("node",-1);
+            SetupWorkflowValidation.check(source, problems, json, validator);
+            assertThat(problems).extracting(SetupIssue::field)
+                .contains("workflows.offline.transfer.files[1].sha256","workflows.offline.sample");
+        }
+    }
+
+    @Test void blueprintProjectionRequiresProjectScopeAndOnlyReturnsItsNotes() throws Exception {
+        try (var db = new StepTwoDatabase()) {
+            var registry = prepare(db);
+            var doc = example("shatin");
+            var notes = (com.fasterxml.jackson.databind.node.ObjectNode)doc.at("/workflows/blueprintNotesEn");
+            notes.put("extra","outside the draft");
+            var data = new DataServiceAdapter(db.jdbc,"../../samples/files","sandbox","","","us-east-1");
+            data.uploadAsset(actor,"PROJECT-SETUP","1",new org.springframework.core.io.ByteArrayResource(json.writeValueAsBytes(doc)),
+                "application/json","project");
+            ProjectSetupRegistry.adoptSeed(db.jdbc,actor.projectId());
+            var allowed = registry.state(new SessionIdentity(actor.projectId(),"author",Set.of("config_assistant"),Set.of(),true));
+            assertThat(allowed.canReadDocument()).isFalse();
+            assertThat(allowed.blueprintDraft().blueprintId()).isEqualTo(doc.at("/workflows/blueprint/blueprintId").asText());
+            assertThat(allowed.blueprintNotesEn()).hasSize(allowed.blueprintDraft().needsHumanConfirm().size()).doesNotContainKey("extra");
+            var scoped = registry.state(new SessionIdentity(actor.projectId(),"scoped",Set.of("config_assistant"),Set.of("place"),false));
+            assertThat(scoped.blueprintDraft()).isNull();
+            assertThat(scoped.blueprintNotesEn()).isEmpty();
+            ((com.fasterxml.jackson.databind.node.ObjectNode)doc.at("/workflows/blueprint")).put("modelJobs","wrong type");
+            try (var factory = jakarta.validation.Validation.buildDefaultValidatorFactory()) {
+                var problems = new ArrayList<SetupIssue>();
+                SetupWorkflowValidation.check(doc, problems, json, factory.getValidator());
+                assertThat(problems).extracting(SetupIssue::field).contains("workflows.blueprint.modelJobs");
+            }
+        }
+    }
+
+    @Test void dutyConfigurationRejectsWrongResultClockAndTerminal() throws Exception {
+        var doc = json.readTree(java.nio.file.Path.of("../../samples/files/case-spatial/shatin/project-setup-duty.json").toFile());
+        try (var factory = jakarta.validation.Validation.buildDefaultValidatorFactory()) {
+            var problems = new ArrayList<SetupIssue>();
+            SetupWorkflowValidation.check(doc, problems, json, factory.getValidator());
+            assertThat(problems).isEmpty();
+            var triage = (com.fasterxml.jackson.databind.node.ObjectNode)doc.at("/workflows/duty/triage");
+            triage.put("resultId", "absent").put("timeZone", "INVALID_ZONE");
+            ((com.fasterxml.jackson.databind.node.ObjectNode)doc.at("/workflows/duty/publication")).put("mode", "operational");
+            SetupWorkflowValidation.check(doc, problems, json, factory.getValidator());
+            assertThat(problems).extracting(SetupIssue::field).contains("workflows.duty.triage.resultId",
+                "workflows.duty.triage.timeZone", "workflows.duty.publication.mode");
+        }
+    }
+
+    private com.fasterxml.jackson.databind.JsonNode example(String folder) throws java.io.IOException {
+        return json.readTree(java.nio.file.Path.of("../../samples/files/case-spatial",folder,"project-setup-workflows.json").toFile());
+    }
+
+    @Test void staleConcurrentDraftCannotReplaceAnotherPublication() throws Exception {
+        try (var db=new StepTwoDatabase();var executor=Executors.newFixedThreadPool(2)) {
+            var registry=prepare(db);var tx=new TransactionTemplate(db.manager);
+            var latch=new CountDownLatch(1);
+            List<Future<Integer>> calls=new ArrayList<>();
+            for (var version:List.of("a","b")) calls.add(executor.submit(()->{
+                latch.await();
+                try { tx.execute(s->registry.publish(actor,new SetupChange(0L,version,base))); return 200; }
+                catch (PlatformException problem) {return problem.status().value();}
+            }));
+            latch.countDown();
+            assertThat(List.of(calls.get(0).get(8,TimeUnit.SECONDS),calls.get(1).get(8,TimeUnit.SECONDS))).containsExactlyInAnyOrder(200,409);
+            assertThat(registry.state(actor).generation()).isEqualTo(1);
+        }
+    }
+    private ProjectSetupRegistry prepare(StepTwoDatabase db) {
+        db.jdbc.update("INSERT INTO project (project_id,name) VALUES (?,?)",actor.projectId(),"泵站试验");
+        new ResourceDatabasePopulator(new ClassPathResource("db/migration/V13__project_setup_publication.sql")).execute(db.manager.getDataSource());
+        var data=new DataServiceAdapter(db.jdbc,"../../samples/files","sandbox","","","us-east-1");
+        return SetupFixtures.registry(db.jdbc,data,json,Clock.systemUTC());
+    }
+}

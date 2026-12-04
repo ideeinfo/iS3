@@ -1,0 +1,27 @@
+{
+  "resultId": "RES-CRACK-01",
+  "taskId": "MK-CRACK-01",
+  "objectId": "BRG-01",
+  "modelVersion": "BRIDGE-FBX-v1",
+  "gridVersion": "twin-point-v1",
+  "spatialRef": "BRIDGE-ENU",
+  "verticalDatum": "LOCAL-Z",
+  "quantity": "crackWidthAlarm",
+  "unit": "mm",
+  "indexKind": "twin_metric",
+  "index": {
+    "objectKey": "objectId"
+  },
+  "files": [
+    {
+      "simulationTime": "2026-11-16T08:30:00+08:00",
+      "file": {
+        "assetId": "CRACK-OUT",
+        "version": "1",
+        "byteSize": 1039,
+        "sha256": "6e554f6eecc524972835ca517eebfba891de4123898e25d7a017d46fde22d2e6",
+        "mediaType": "application/json"
+      }
+    }
+  ]
+}

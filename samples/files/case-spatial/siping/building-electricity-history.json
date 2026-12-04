@@ -1,0 +1,94 @@
+{
+  "source": {
+    "workbook": "建筑年度电量数据.xlsx",
+    "workbookSha256": "44ba4c767d08c40a063bf83aaf7b9096210fdc0815287b8dc4d917dc24d4e2d5",
+    "floorArea": "building-energy-metrics.json",
+    "workbookRows": "6–17"
+  },
+  "items": [
+    {
+      "objectId": "SPL_088",
+      "year": "2023",
+      "buildingArea": 46240,
+      "yearElectricity": 3699200,
+      "intensity": 80.0
+    },
+    {
+      "objectId": "SPL_088",
+      "year": "2022",
+      "buildingArea": 46240,
+      "yearElectricity": 3606720,
+      "intensity": 78.0
+    },
+    {
+      "objectId": "SPL_088",
+      "year": "2021",
+      "buildingArea": 46240,
+      "yearElectricity": 3791680,
+      "intensity": 82.0
+    },
+    {
+      "objectId": "SPL_092",
+      "year": "2023",
+      "buildingArea": 21434,
+      "yearElectricity": 1971928,
+      "intensity": 92.0
+    },
+    {
+      "objectId": "SPL_092",
+      "year": "2022",
+      "buildingArea": 21434,
+      "yearElectricity": 2036230,
+      "intensity": 95.0
+    },
+    {
+      "objectId": "SPL_092",
+      "year": "2021",
+      "buildingArea": 21434,
+      "yearElectricity": 2036230,
+      "intensity": 95.0
+    },
+    {
+      "objectId": "SPL_093",
+      "year": "2023",
+      "buildingArea": 22225,
+      "yearElectricity": 2444750,
+      "intensity": 110.0
+    },
+    {
+      "objectId": "SPL_093",
+      "year": "2022",
+      "buildingArea": 22225,
+      "yearElectricity": 2555875,
+      "intensity": 115.0
+    },
+    {
+      "objectId": "SPL_093",
+      "year": "2021",
+      "buildingArea": 22225,
+      "yearElectricity": 2289175,
+      "intensity": 103.0
+    },
+    {
+      "objectId": "SPL_094",
+      "year": "2023",
+      "buildingArea": 21434,
+      "yearElectricity": 1993362,
+      "intensity": 93.0
+    },
+    {
+      "objectId": "SPL_094",
+      "year": "2022",
+      "buildingArea": 21434,
+      "yearElectricity": 2014796,
+      "intensity": 94.0
+    },
+    {
+      "objectId": "SPL_094",
+      "year": "2021",
+      "buildingArea": 21434,
+      "yearElectricity": 2014796,
+      "intensity": 94.0
+    }
+  ]
+}

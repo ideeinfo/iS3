@@ -1,0 +1,124 @@
+package com.tongji.is3.poc.iot;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.tongji.is3.poc.adapter.DataServiceAdapter;
+import com.tongji.is3.poc.auth.SessionIdentity;
+import com.tongji.is3.poc.common.PlatformException;
+import com.tongji.is3.poc.generated.model.UnifyIotTwinBindingRequest;
+import com.tongji.is3.poc.registry.ProjectSetupRegistry;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.*;
+
+class PointPlacementVerifierTest {
+    @TempDir Path files;
+    private final ObjectMapper json = new ObjectMapper();
+    private final ProjectSetupRegistry registry = mock(ProjectSetupRegistry.class);
+    private final DataServiceAdapter assets = mock(DataServiceAdapter.class);
+    private final SessionIdentity operator = new SessionIdentity("DELTA", "mapper", Set.of("iot"), Set.of(), true);
+    private PointPlacementVerifier verifier;
+    private ObjectNode request;
+    private ObjectNode coord;
+    private ObjectNode placement;
+
+    @BeforeEach
+    void initialize() throws Exception {
+        var setup = json.readTree("""
+            {"schemaVersion":2,"capabilities":{"iot":true},"profile":{"modelLayers":[
+            {"id":"motor-room","assetId":"EQUIPMENT","version":"7"}]},
+            "geography":{"scene":{"assetId":"GROUND","version":"4"}}}
+            """);
+        when(registry.lockPlacementSetup("DELTA", "commissioned")).thenReturn(setup);
+        register("EQUIPMENT", "7", """
+            {"asset":{"version":"2.0"},"nodes":[{"name":"Housing","extras":{"objectId":"MOTOR-22"}}]}
+            """);
+        register("GROUND", "4", """
+            {"projectId":"DELTA","bounds":[0,0,10,10],"crs":"EPSG:4326",
+             "sources":{"verticalDatum":"Bench A"},"grid":{"rows":2,"cols":2,"heights":[1,2,3,4]}}
+            """);
+        verifier = new PointPlacementVerifier(registry, assets, json);
+        request = (ObjectNode) json.readTree(Path.of("../../samples/requests/unifyIotTwinBinding.json").toFile());
+        request.put("pointId","PROBE-42").put("bimElementId","EQUIPMENT@7/node:0");
+        coord = (ObjectNode) request.get("markerCoord");
+        coord.put("crs","EQUIPMENT:v7/XYZ").put("e",1).put("n",2).put("u",3);
+        placement = coord.putObject("placement");
+        placement.put("method","model-surface").put("layerId","motor-room").put("unit","m")
+            .put("verticalDatum","model-local").put("configurationVersion","commissioned");
+        placement.putObject("asset").put("assetId","EQUIPMENT").put("version","7");
+    }
+
+    private void register(String id, String version, String content) throws Exception {
+        Path blob = Files.writeString(files.resolve(id), content);
+        var asset = mock(DataServiceAdapter.Asset.class);
+        var verified = mock(DataServiceAdapter.VerifiedAsset.class);
+        when(assets.requireAsset(operator, id, version)).thenReturn(asset);
+        when(assets.verify(asset)).thenReturn(verified);
+        when(verified.path()).thenReturn(blob);
+    }
+
+    private void check() throws Exception {
+        verifier.check(operator, json.treeToValue(request, UnifyIotTwinBindingRequest.class));
+    }
+
+    @Test
+    void usesTheActualNativeNodeInTheRegisteredLayer() throws Exception {
+        check();
+        verify(registry).lockPlacementSetup("DELTA", "commissioned");
+        request.put("bimElementId","MOTOR-22");
+        check();
+        request.put("bimElementId","EQUIPMENT@7/node:9");
+        assertThatThrownBy(this::check).isInstanceOf(PlatformException.class).hasMessageContaining("构件");
+        request.put("bimElementId","MOTOR-22");
+        ((ObjectNode) placement.get("asset")).put("version","1");
+        assertThatThrownBy(this::check).isInstanceOf(PlatformException.class).hasMessageContaining("登记");
+    }
+
+    @Test
+    void checksMapBoundsElevationAndDatumAgainstTheProjectGrid() throws Exception {
+        placement.put("method","gis-surface").put("layerId","GROUND").put("verticalDatum","Bench A");
+        placement.set("modelReference",placement.get("asset").deepCopy());
+        placement.putObject("asset").put("assetId","GROUND").put("version","4");
+        coord.put("crs","EPSG:4326").put("e",8).put("n",1).put("u",4);
+        check();
+        coord.put("u",3);
+        assertThatThrownBy(this::check).isInstanceOf(PlatformException.class).hasMessageContaining("高程");
+        coord.put("e",21);
+        assertThatThrownBy(this::check).isInstanceOf(PlatformException.class).hasMessageContaining("范围");
+        coord.put("e",8).put("u",4);
+        placement.put("verticalDatum","other");
+        assertThatThrownBy(this::check).isInstanceOf(PlatformException.class).hasMessageContaining("基准");
+    }
+
+    @Test
+    void anInventoryEntryDoesNotDeclareTheMapForAnOlderRevision() throws Exception {
+        when(registry.lockPlacementSetup("DELTA", "commissioned")).thenReturn(json.readTree("""
+            {"schemaVersion":1,"profile":{"modelLayers":[{"id":"motor-room","assetId":"EQUIPMENT","version":"7"}]},
+             "referencedAssets":[{"assetId":"GIS-SCENE","version":"1"}]}
+            """));
+        register("GIS-SCENE", "1", """
+            {"projectId":"DELTA","bounds":[0,0,10,10],"crs":"EPSG:4326",
+             "sources":{"verticalDatum":"Bench A"},"grid":{"rows":2,"cols":2,"heights":[1,2,3,4]}}
+            """);
+        placement.put("method","gis-surface").put("layerId","GIS-SCENE").put("verticalDatum","Bench A");
+        placement.set("modelReference",placement.get("asset").deepCopy());
+        placement.putObject("asset").put("assetId","GIS-SCENE").put("version","1");
+        coord.put("crs","EPSG:4326").put("e",8).put("n",1).put("u",4);
+        assertThatThrownBy(this::check).isInstanceOf(PlatformException.class).hasMessageContaining("地图未在当前工程修订中登记");
+    }
+
+    @Test
+    void indexesAsciiFbxNativeIdsAndNames() throws Exception {
+        Path fbx = Files.writeString(files.resolve("assembly.fbx"),
+            "; FBX 7.4.0 project fixture\nObjects: {\n  Model: 431, \"Model::Bearing 22\", \"Mesh\" {\n  }\n}");
+        assertThat(new ModelElementIndex(json).read(fbx)).contains("node:431","Bearing 22");
+    }
+}

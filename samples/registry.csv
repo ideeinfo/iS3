@@ -1,0 +1,6 @@
+﻿rowNo,objectId,parentId,kind,name
+2,FAC-001,AREA-01,facility,地下通道-001
+3,ENT-01,FAC-001,entrance,北入口-01
+4,PT-01,ENT-01,point,水深点-01
+5,PT-01,ENT-02,point,水深点-01（冲突行）
+6,PT-03,MISSING,point,水深点-03

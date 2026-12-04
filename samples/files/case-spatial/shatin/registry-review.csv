@@ -1,0 +1,6 @@
+设备或对象编号,上级编号,对象类别,名称
+FAC-001,AREA-01,facility,地下通道-001
+ENT-01,FAC-001,entrance,北入口-01
+PT-01,ENT-01,point,水深点-01
+PT-01,ENT-02,point,水深点-01（冲突行）
+PT-03,MISSING,point,水深点-03

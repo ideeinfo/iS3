@@ -1,0 +1,9 @@
+{
+  "deviceId": "DEV-01",
+  "channel": "h",
+  "seq": 17,
+  "sampledAt": "2026-11-16T08:15:00+08:00",
+  "payload": {
+    "depth_mm": 120
+  }
+}

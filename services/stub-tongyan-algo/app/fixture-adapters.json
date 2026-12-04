@@ -1,0 +1,113 @@
+{
+  "fixtures": [
+    {
+      "service_id": "A04-M-01",
+      "version": "demo.1",
+      "kind": "regional",
+      "required": [
+        "RAIN",
+        "TERRAIN",
+        "DRAIN"
+      ],
+      "manifest": "example-manifest.json",
+      "objects": [
+        "AREA-01"
+      ],
+      "task_aliases": {
+        "R-W01": [
+          "W01",
+          "RES-W01"
+        ],
+        "R-W02": [
+          "W02",
+          "RES-W02"
+        ]
+      }
+    },
+    {
+      "service_id": "A04-S-01",
+      "version": "demo.1",
+      "kind": "interior",
+      "required": [
+        "BOUND",
+        "ROOM"
+      ],
+      "manifest": "manifest-interior.json",
+      "objects": [
+        "ENT-01"
+      ],
+      "task_aliases": {
+        "R-S02": [
+          "S02",
+          "RES-S02"
+        ]
+      }
+    },
+    {
+      "service_id": "STRUCT-DEMO",
+      "version": "demo.1",
+      "kind": "structure",
+      "required": [
+        "MESH-B",
+        "DISPLAY"
+      ],
+      "manifest": "manifest-bridge.json",
+      "objects": [
+        "SPAN-01"
+      ],
+      "task_aliases": {
+        "R-B01": [
+          "B01",
+          "RES-B01"
+        ],
+        "R-B02": [
+          "B02",
+          "RES-B02"
+        ]
+      }
+    },
+    {
+      "service_id": "ALGO-BRIDGE-CRACK",
+      "version": "mock.1",
+      "kind": "monitoring_alarm",
+      "required": [],
+      "manifest": "manifest-crack.json",
+      "objects": [
+        "BRG-01"
+      ],
+      "task_aliases": {
+        "R-CRACK-01": [
+          "MK-CRACK-01",
+          "RES-CRACK-01"
+        ]
+      },
+      "tabular_template": "files/bridge-crack-metrics.json"
+    },
+    {
+      "service_id": "ALGO-BLDG-ENERGY",
+      "version": "mock.1",
+      "kind": "energy_eval",
+      "required": [],
+      "manifest": "manifest-energy.json",
+      "objects": [
+        "AREA-SPL"
+      ],
+      "task_aliases": {
+        "R-ENERGY-01": [
+          "MK-ENERGY-01",
+          "RES-ENERGY-01"
+        ]
+      }
+    }
+  ],
+  "archive_namespace": "TJ-DEMO",
+  "legacy_tabular_projects": [
+    "PRJ-BRIDGE"
+  ],
+  "hazard_aliases": {
+    "flood": "内涝",
+    "flooding": "内涝",
+    "waterlogging": "内涝",
+    "暴雨内涝": "内涝"
+  }
+}

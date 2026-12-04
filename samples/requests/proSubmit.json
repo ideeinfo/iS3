@@ -1,0 +1,49 @@
+{
+  "request_key": "W01-v1",
+  "run": {
+    "run_id": "R-W01",
+    "event_id": "E-W01",
+    "service_id": "A04-M-01",
+    "service_version": "demo.1",
+    "object_id": "AREA-01",
+    "scenario_start": "2026-11-16T08:00:00+08:00",
+    "snapshot_id": "SNAP-W1",
+    "inputs": [
+      {
+        "asset_id": "RAIN",
+        "version": "1"
+      },
+      {
+        "asset_id": "TERRAIN",
+        "version": "1"
+      },
+      {
+        "asset_id": "DRAIN",
+        "version": "1"
+      }
+    ]
+  },
+  "input_files": [
+    {
+      "asset_id": "RAIN",
+      "version": "1",
+      "byte_size": 284,
+      "sha256": "ae58de556bb81ee761c517e9617245bdfbb01f4621529cc3b14eaef9cd6bbd15",
+      "media_type": "application/json"
+    },
+    {
+      "asset_id": "TERRAIN",
+      "version": "1",
+      "byte_size": 151,
+      "sha256": "0069d227d67be73b7b6d8ab2aaf2afff103263d1bd9c76ae9fc6527fc669d368",
+      "media_type": "application/json"
+    },
+    {
+      "asset_id": "DRAIN",
+      "version": "1",
+      "byte_size": 90,
+      "sha256": "c817f66a503810f29b05d2dcde0241a26b081cb59445678f536e932e2dcec4b5",
+      "media_type": "application/json"
+    }
+  ]
+}

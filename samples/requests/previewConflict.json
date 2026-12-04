@@ -1,0 +1,39 @@
+{
+  "rows": [
+    {
+      "rowNo": 2,
+      "objectId": "FAC-001",
+      "parentId": "AREA-01",
+      "kind": "facility",
+      "name": "地下通道-001"
+    },
+    {
+      "rowNo": 3,
+      "objectId": "ENT-01",
+      "parentId": "FAC-001",
+      "kind": "entrance",
+      "name": "北入口-01"
+    },
+    {
+      "rowNo": 4,
+      "objectId": "PT-01",
+      "parentId": "ENT-01",
+      "kind": "point",
+      "name": "水深点-01"
+    },
+    {
+      "rowNo": 5,
+      "objectId": "PT-01",
+      "parentId": "ENT-02",
+      "kind": "point",
+      "name": "水深点-01（冲突行）"
+    },
+    {
+      "rowNo": 6,
+      "objectId": "PT-03",
+      "parentId": "MISSING",
+      "kind": "point",
+      "name": "水深点-03"
+    }
+  ]
+}

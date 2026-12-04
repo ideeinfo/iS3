@@ -1,0 +1,41 @@
+{
+  "resultId": "RES-B01",
+  "taskId": "B01",
+  "objectId": "SPAN-01",
+  "modelVersion": "DISPLAY-v1",
+  "gridVersion": "G-B1",
+  "spatialRef": "BRIDGE-ENU",
+  "verticalDatum": "LOCAL-Z",
+  "quantity": "verticalDisplacement",
+  "unit": "m",
+  "indexKind": "node",
+  "index": {
+    "positive": "down",
+    "mappingAsset": {
+      "assetId": "MESH-B",
+      "version": "1"
+    }
+  },
+  "files": [
+    {
+      "simulationTime": "2026-11-16T08:15:00+08:00",
+      "file": {
+        "assetId": "BRIDGE",
+        "version": "1",
+        "byteSize": 283,
+        "sha256": "62cfb00d81de9752435e1a271180bb7236c172048c16fb025805b998b85ffccc",
+        "mediaType": "application/json"
+      }
+    },
+    {
+      "simulationTime": "2026-11-16T08:30:00+08:00",
+      "file": {
+        "assetId": "BRIDGE",
+        "version": "1",
+        "byteSize": 283,
+        "sha256": "62cfb00d81de9752435e1a271180bb7236c172048c16fb025805b998b85ffccc",
+        "mediaType": "application/json"
+      }
+    }
+  ]
+}

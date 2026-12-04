@@ -1,0 +1,9 @@
+{
+  "objectId": "ENT-01",
+  "modelId": "ROOM-TRAIN",
+  "thresholdM": 3.4,
+  "reference": "DEMO-Z",
+  "volumeM3": 240,
+  "inletWidthM": 2.4,
+  "usage": "模拟几何与边界，只供模拟服务受理"
+}

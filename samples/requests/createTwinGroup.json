@@ -1,0 +1,23 @@
+{
+  "groupId": "TWIN-ENT-GROUP",
+  "templateCode": "TPL-FLOOD-ENTRANCE",
+  "label": "地下通道防灾入口孪生组",
+  "modelId": "DISPLAY",
+  "mainDictCode": "facility_entrance",
+  "mainDictVersion": "1",
+  "filter": {
+    "kind": "entrance"
+  },
+  "subBindings": [
+    {
+      "subName": "入口实时水深",
+      "subType": "mon_water_depth",
+      "category": "telemetry"
+    },
+    {
+      "subName": "片区积水与进水仿真",
+      "subType": "RES-W01",
+      "category": "simulation"
+    }
+  ]
+}

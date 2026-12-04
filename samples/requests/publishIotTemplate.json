@@ -1,0 +1,10 @@
+{
+  "templateId": "INCLINO-DEG",
+  "version": "1",
+  "field": "angle_mdeg",
+  "sourceUnit": "mdeg",
+  "targetUnit": "deg",
+  "factor": 0.001,
+  "offset": 0,
+  "timeField": "sampledAt"
+}

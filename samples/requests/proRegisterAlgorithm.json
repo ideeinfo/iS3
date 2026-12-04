@@ -1,0 +1,18 @@
+{
+  "service_id": "ALGO-BRIDGE-CRACK",
+  "service_version": "mock.1",
+  "provider": "mock_builtin",
+  "input_mode": "tabular_json",
+  "output_kind": "twin_metric",
+  "case_style": "snake_case",
+  "param_mapping": {
+    "objectId": "object_id",
+    "maxValue": "max_value",
+    "crackWidth": "crack_width"
+  },
+  "supported_cases": [
+    "bridge_crack_monitoring",
+    "building_energy_monitoring",
+    "hk_shatin_hydraulics"
+  ]
+}

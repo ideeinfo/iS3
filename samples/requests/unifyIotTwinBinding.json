@@ -1,0 +1,41 @@
+{
+  "bindingId": "UNI-BIND-ENT01",
+  "siteMode": "fixed",
+  "gatewayId": "GW-CPP-01",
+  "deviceId": "DEV-01",
+  "channelCode": "h",
+  "pointId": "PT-01",
+  "productId": "PROD-WATER-GAUGE",
+  "productVersion": "1",
+  "unitFactor": 0.001,
+  "engineMode": "suitgp",
+  "suitgpProjectId": "SUITGP-PRJ-DEMO-01",
+  "bimElementId": "BIM-ENT-NORTH-01",
+  "markerCoord": {
+    "e": 270.0,
+    "n": -295.0,
+    "u": 3.4,
+    "crs": "DEMO-ENU"
+  },
+  "conditionRules": [
+    {
+      "operator": "<",
+      "threshold": 0.15,
+      "color": "rgb(0,180,90)",
+      "alarmLevel": "Normal"
+    },
+    {
+      "operator": ">=",
+      "threshold": 0.15,
+      "color": "rgb(255,165,0)",
+      "alarmLevel": "Medium"
+    },
+    {
+      "operator": ">=",
+      "threshold": 0.3,
+      "color": "rgb(255,40,40)",
+      "alarmLevel": "High"
+    }
+  ],
+  "expectedRevision": 0
+}

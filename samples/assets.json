@@ -1,0 +1,122 @@
+[
+  {
+    "assetId": "PROOF",
+    "version": "1",
+    "file": "terminal-proof.json",
+    "byteSize": 244,
+    "sha256": "8b3efb6c264e2d9dffce10450ce7ca0e6f0b88a2ad5246923c6b8719d920cd8d",
+    "mediaType": "application/json"
+  },
+  {
+    "assetId": "RAIN",
+    "version": "1",
+    "file": "rain.json",
+    "byteSize": 284,
+    "sha256": "ae58de556bb81ee761c517e9617245bdfbb01f4621529cc3b14eaef9cd6bbd15",
+    "mediaType": "application/json"
+  },
+  {
+    "assetId": "TERRAIN",
+    "version": "1",
+    "file": "terrain.json",
+    "byteSize": 151,
+    "sha256": "0069d227d67be73b7b6d8ab2aaf2afff103263d1bd9c76ae9fc6527fc669d368",
+    "mediaType": "application/json"
+  },
+  {
+    "assetId": "DRAIN",
+    "version": "1",
+    "file": "drainage.json",
+    "byteSize": 90,
+    "sha256": "c817f66a503810f29b05d2dcde0241a26b081cb59445678f536e932e2dcec4b5",
+    "mediaType": "application/json"
+  },
+  {
+    "assetId": "DISPLAY",
+    "version": "1",
+    "file": "display.gltf",
+    "byteSize": 1867,
+    "sha256": "e58f612f1622a679c41fe9cbb6a62dc9af6430e7363fc3add94f4c9cb86dd2d4",
+    "mediaType": "model/gltf+json"
+  },
+  {
+    "assetId": "W15",
+    "version": "1",
+    "file": "depth-0815.asc",
+    "byteSize": 2261197,
+    "sha256": "32dd8181686c6e0efba2994b65a456dff9f0f5c6ef5e589e26f8a34d8dbc2a40",
+    "mediaType": "text/plain"
+  },
+  {
+    "assetId": "W30",
+    "version": "1",
+    "file": "depth-0830.asc",
+    "byteSize": 2261197,
+    "sha256": "136f885da532d0d47d57c3cbbbfebddb2cc0fb3a1725a36aed2129bc64fef2c4",
+    "mediaType": "text/plain"
+  },
+  {
+    "assetId": "MESH-B",
+    "version": "1",
+    "file": "mesh-bridge.json",
+    "byteSize": 341,
+    "sha256": "57104c444d5a805504133a1ea6a6c2af40cde8221ac2c236ff32126fd19d5149",
+    "mediaType": "application/json"
+  },
+  {
+    "assetId": "BRIDGE",
+    "version": "1",
+    "file": "bridge-values.json",
+    "byteSize": 283,
+    "sha256": "62cfb00d81de9752435e1a271180bb7236c172048c16fb025805b998b85ffccc",
+    "mediaType": "application/json"
+  },
+  {
+    "assetId": "PLAN",
+    "version": "1",
+    "file": "plan.json",
+    "byteSize": 408,
+    "sha256": "75ac9ad34bd0320200f0004d4aa55e6b42036be3ceb7420141df5ca6a5c93413",
+    "mediaType": "application/json"
+  },
+  {
+    "assetId": "BOUND",
+    "version": "1",
+    "file": "boundary.json",
+    "byteSize": 720,
+    "sha256": "aa39acd53c41c049a9f6e3a5c58859317cd1b2cbfbb68f1b686551b23a50f6a7",
+    "mediaType": "application/json"
+  },
+  {
+    "assetId": "ROOM",
+    "version": "1",
+    "file": "interior.json",
+    "byteSize": 204,
+    "sha256": "bd58bb6998c7924d7517de1a1457b28d36fd1a366d89e3bc0d70fed4a4838fdb",
+    "mediaType": "application/json"
+  },
+  {
+    "assetId": "INSIDE",
+    "version": "1",
+    "file": "inside-curve.json",
+    "byteSize": 324,
+    "sha256": "6a0d64b8b45985240dfddb88e230bcd66746a0d1d8be04af04979f7967dc7f2b",
+    "mediaType": "application/json"
+  },
+  {
+    "assetId": "CRACK-OUT",
+    "version": "1",
+    "file": "bridge-crack-metrics.json",
+    "byteSize": 1039,
+    "sha256": "6e554f6eecc524972835ca517eebfba891de4123898e25d7a017d46fde22d2e6",
+    "mediaType": "application/json"
+  },
+  {
+    "assetId": "ENERGY-OUT",
+    "version": "1",
+    "file": "building-energy-metrics.json",
+    "byteSize": 1177,
+    "sha256": "62fbb4f0442ae5b039db4cf5d78a776df613f1461a91d34612cca2b87096bb90",
+    "mediaType": "application/json"
+  }
+]

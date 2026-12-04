@@ -1,0 +1,21 @@
+services:
+  is3-base-api:
+    image: ${IS3_TRIAL_VEHICLE_IMAGE_PROJECT}-is3-base-api
+    ports: !reset []
+  is3-web:
+    image: ${IS3_TRIAL_VEHICLE_IMAGE_PROJECT}-is3-web
+    ports: !override
+      - "127.0.0.1:${IS3_TRIAL_VEHICLE_WEB_PORT}:80"
+    networks:
+      - default
+      - ingress
+  stub-tongyan-algo:
+    image: ${IS3_TRIAL_VEHICLE_IMAGE_PROJECT}-stub-tongyan-algo
+    ports: !reset []
+  stub-data-pg:
+    image: ${IS3_TRIAL_VEHICLE_IMAGE_PROJECT}-stub-data-pg
+
+networks:
+  default:
+    internal: true
+  ingress: {}

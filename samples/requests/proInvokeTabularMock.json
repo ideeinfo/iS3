@@ -1,0 +1,34 @@
+{
+  "request_key": "CRACK-MOCK-01",
+  "object_scope": "BRG-01",
+  "plugin_data_config": {
+    "field": "crack_width",
+    "max_value": 0.1
+  },
+  "pre_data": [
+    {
+      "object_id": "C01",
+      "device_code": "C_censor01",
+      "crack_width": 0.14,
+      "time": "2026-11-16T08:30:00+08:00"
+    },
+    {
+      "object_id": "C02",
+      "device_code": "C_censor02",
+      "crack_width": 0.05,
+      "time": "2026-11-16T08:30:00+08:00"
+    },
+    {
+      "object_id": "C03",
+      "device_code": "C_censor03",
+      "crack_width": 0.08,
+      "time": "2026-11-16T08:30:00+08:00"
+    },
+    {
+      "object_id": "C04",
+      "device_code": "C_censor04",
+      "crack_width": 0.11,
+      "time": "2026-11-16T08:30:00+08:00"
+    }
+  ]
+}

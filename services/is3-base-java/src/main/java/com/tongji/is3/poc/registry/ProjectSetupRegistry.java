@@ -1,0 +1,296 @@
+package com.tongji.is3.poc.registry;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.MissingNode;
+import com.tongji.is3.poc.adapter.DataServiceAdapter;
+import com.tongji.is3.poc.auth.SessionIdentity;
+import com.tongji.is3.poc.common.AuditEventStore;
+import com.tongji.is3.poc.common.PlatformException;
+import com.tongji.is3.poc.generated.model.TwinBlueprint;
+import com.tongji.is3.poc.generated.model.DutyWorkflow;
+import com.tongji.is3.poc.generated.model.SetupChange;
+import com.tongji.is3.poc.generated.model.SetupCheck;
+import com.tongji.is3.poc.generated.model.SetupIssue;
+import com.tongji.is3.poc.generated.model.SetupRevision;
+import com.tongji.is3.poc.generated.model.RegistryTemplateRef;
+import com.tongji.is3.poc.generated.model.SetupState;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.ConcurrentLruCache;
+
+import java.io.IOException;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+@Service
+public class ProjectSetupRegistry {
+    private static final String ASSET = "PROJECT-SETUP";
+    private final JdbcTemplate jdbc;
+    private final DataServiceAdapter assets;
+    private final ObjectMapper json;
+    private final AuditEventStore audit;
+    private final Clock clock;
+    private final jakarta.validation.Validator validator;
+    private final ConcurrentLruCache<DataServiceAdapter.Asset,JsonNode> cache;
+
+    public ProjectSetupRegistry(JdbcTemplate jdbc, DataServiceAdapter assets, ObjectMapper json, AuditEventStore audit, Clock clock, jakarta.validation.Validator validator) {
+        this.jdbc=jdbc; this.assets=assets; this.json=json; this.audit=audit; this.clock=clock; this.validator=validator;
+        cache=new ConcurrentLruCache<>(64, this::read);
+    }
+
+    static void adoptSeed(JdbcTemplate jdbc, String project) {
+        int created = jdbc.update("""
+            INSERT INTO project_setup_head (project_id,asset_id,version,generation)
+            SELECT project_id,asset_id,version,1 FROM asset_version WHERE project_id=? AND asset_id=? AND version='1'
+            ON CONFLICT (project_id) DO NOTHING
+            """, project, ASSET);
+        if (created==1) jdbc.update("""
+            INSERT INTO project_setup_publication (project_id,generation,asset_id,version,author,published_at)
+            VALUES (?,1,?,'1','seed:v1',?)
+            """, project, ASSET, Instant.now().toString());
+    }
+
+    // Only a pristine, checksum-matched seed can advance. A user's publish or rollback increments the generation.
+    static void advanceSeed(JdbcTemplate jdbc, String project, JsonNode upgrade) {
+        String next = upgrade.required("to").asText();
+        var advanced = jdbc.query("""
+            UPDATE project_setup_head h SET version=?,generation=h.generation+1
+            WHERE h.project_id=? AND h.asset_id=? AND h.version=? AND NOT EXISTS (
+                SELECT 1 FROM project_setup_publication p WHERE p.project_id=h.project_id
+                AND p.author NOT IN ('migration:v1', 'seed:v1', 'seed:workflow-upgrade'))
+              AND EXISTS (SELECT 1 FROM asset_version a WHERE a.project_id=h.project_id AND a.asset_id=h.asset_id
+                          AND a.version=h.version AND a.sha256=?)
+              AND EXISTS (SELECT 1 FROM asset_version a WHERE a.project_id=h.project_id AND a.asset_id=h.asset_id AND a.version=?)
+            RETURNING h.generation
+            """, (row, n) -> row.getLong(1), next, project, ASSET, upgrade.required("from").asText(), upgrade.required("fromSha256").asText(), next);
+        if (!advanced.isEmpty()) jdbc.update("""
+            INSERT INTO project_setup_publication (project_id,generation,asset_id,version,author,published_at)
+            VALUES (?,?,?,?,'seed:workflow-upgrade',?)
+            """, project, advanced.get(0), ASSET, next, Instant.now().toString());
+    }
+
+    private record Head(long generation,String version) {}
+    private Head head(String project) {
+        return jdbc.query("SELECT generation,version FROM project_setup_head WHERE project_id=?",
+            (r,i) -> new Head(r.getLong(1),r.getString(2)), project).stream().findFirst().orElse(new Head(0,null));
+    }
+    private JsonNode read(DataServiceAdapter.Asset asset) {
+        try (var verified=assets.verify(asset)) {
+            JsonNode node=json.readTree(verified.path().toFile());
+            if (node != null && node.isObject()) return node;
+        } catch (IOException e) { throw invalidDocument(); }
+        throw invalidDocument();
+    }
+    private static PlatformException invalidDocument() {
+        return new PlatformException(422,"INVALID_SETUP","工程配置必须是有效的 JSON 对象",List.of("configuration"));
+    }
+    private JsonNode document(String project, String version) {
+        if (version==null) return MissingNode.getInstance();
+        return assets.projectSetup(project,version).map(cache::get)
+            .orElseThrow(() -> new PlatformException(404,"NOT_FOUND","工程配置版本不存在",List.of("version")));
+    }
+    /** Callers consume only the declared capabilities or adapter descriptors for their scoped project. */
+    public JsonNode effectiveDocument(String project) {
+        return document(project,head(project).version());
+    }
+    public record EffectiveRevision(String version, JsonNode document) {}
+
+    public EffectiveRevision effectiveRevision(String project) {
+        var current = head(project);
+        return new EffectiveRevision(current.version(), document(project, current.version()));
+    }
+
+    public EffectiveRevision lockEffectiveRevision(String project) {
+        String version = lockedVersion(project);
+        return new EffectiveRevision(version, document(project, version));
+    }
+
+    /** Keep the referenced revision current throughout the enclosing placement transaction. */
+    public JsonNode lockPlacementSetup(String project, String expected) {
+        String version = lockedVersion(project);
+        if (expected != null && !expected.equals(version))
+            throw new PlatformException(409,"VERSION_CONFLICT","工程配置已变更，请重新选择布点来源",List.of("markerCoord.placement.configurationVersion"));
+        return document(project, version);
+    }
+
+    private String lockedVersion(String project) {
+        return jdbc.query("SELECT version FROM project_setup_head WHERE project_id=? FOR SHARE",
+            (r,i) -> r.getString(1), project).stream().findFirst().orElse(null);
+    }
+
+    @Transactional(readOnly=true)
+    public SetupState state(SessionIdentity identity) {
+        String project=identity.projectId();
+        Head head=head(project);
+        boolean raw=identity.allObjects() && identity.roles().stream().anyMatch(Set.of("viewer","worker","field")::contains);
+        boolean manage=identity.allObjects() && identity.roles().stream().anyMatch(Set.of("integrator","data")::contains);
+        var history=manage ? jdbc.query("""
+            SELECT h.version,a.sha256,h.author,h.published_at FROM project_setup_publication h
+            JOIN asset_version a ON a.project_id=h.project_id AND a.asset_id=h.asset_id AND a.version=h.version
+            WHERE h.project_id=? AND h.generation<=? ORDER BY h.generation DESC
+            """, (r,i) -> new SetupRevision(r.getString(1),r.getString(2),r.getString(3),r.getString(4)),
+            project, head.generation()) : List.<SetupRevision>of();
+        JsonNode doc = document(project, head.version());
+        var draft = doc.path("workflows").path("blueprint");
+        boolean canReadDraft = identity.allObjects() && identity.roles().stream()
+            .anyMatch(Set.of("integrator","data","iot","config_assistant")::contains);
+        TwinBlueprint blueprint = null;
+        if (canReadDraft && doc.path("capabilities").path("blueprint").asBoolean(true) && draft.isObject()) {
+            try { blueprint = json.treeToValue(draft, TwinBlueprint.class); }
+            catch (com.fasterxml.jackson.core.JsonProcessingException unreadable) { throw invalidDocument(); }
+        }
+        var translations = new java.util.LinkedHashMap<String,String>();
+        if (blueprint != null && blueprint.needsHumanConfirm() != null) {
+            var notes = doc.path("workflows").path("blueprintNotesEn");
+            for (String note : blueprint.needsHumanConfirm()) {
+                if (notes.path(note).isTextual()) translations.put(note, notes.get(note).textValue());
+            }
+        }
+        DutyWorkflow duty = null;
+        var definition = doc.path("workflows").path("duty");
+        if (identity.allObjects() && definition.isObject() && doc.path("capabilities").path("duty").asBoolean(true)
+            && identity.roles().stream().anyMatch(Set.of("integrator","data","research","duty","field","viewer","authorizer","worker","adapter")::contains)) {
+            try { duty = json.treeToValue(definition, DutyWorkflow.class); }
+            catch (com.fasterxml.jackson.core.JsonProcessingException unreadable) { throw invalidDocument(); }
+        }
+        var templates = identity.roles().contains("data") ? jdbc.query("""
+            SELECT config_id,version FROM config_version
+            WHERE project_id=? AND kind='registry_template' AND state='published' ORDER BY config_id,version
+            """, (row, i) -> new RegistryTemplateRef(row.getString(1), row.getString(2)), project) : List.<RegistryTemplateRef>of();
+        return new SetupState(head.generation(), head.version(), raw, SetupValidation.capabilities(doc), history, blueprint, translations, duty, templates);
+    }
+
+    private JsonNode candidate(SessionIdentity identity, SetupChange change) {
+        if (!identity.allObjects()) throw new PlatformException(403,"FORBIDDEN_SCOPE","发布需要工程级授权");
+        var existing=assets.projectSetup(identity.projectId(),change.version());
+        if (change._configuration()==null)
+            return existing.map(cache::get).orElseThrow(() -> new PlatformException(404,"NOT_FOUND","请先登记工程配置版本",List.of("version")));
+        JsonNode proposed=json.valueToTree(change._configuration());
+        if (existing.isPresent() && !cache.get(existing.get()).equals(proposed))
+            throw new PlatformException(409,"VERSION_CONFLICT","该版本已登记其他内容，请使用新的版本号",List.of("version"));
+        return proposed;
+    }
+    private List<SetupIssue> validate(SessionIdentity identity, JsonNode proposed) {
+        var issues=new java.util.ArrayList<>(SetupValidation.check(proposed, (id,version) -> {
+            try { assets.requireAsset(identity,id,version); return true; }
+            catch (PlatformException failure) {
+                if (failure.status().value()==404 || failure.status().value()==403) return false;
+                throw failure;
+            }
+        }));
+        SetupWorkflowValidation.check(proposed, issues, json, validator);
+        if (issues.isEmpty()) validateSpatialAssets(identity, proposed, issues);
+        return issues;
+    }
+
+    private void validateSpatialAssets(SessionIdentity identity, JsonNode doc, List<SetupIssue> issues) {
+        var geography = doc.path("geography");
+        var anchor = doc.path("profile").path("surveyedFacility").path("anchor");
+        if (geography.isMissingNode() && anchor.isMissingNode()) return;
+        var scene = spatialDocument(identity, geography.path("scene"), "geography.scene", issues);
+        if (scene != null && (!identity.projectId().equals(scene.path("projectId").asText())
+            || scene.path("crs").asText().isBlank() || scene.path("sources").path("verticalDatum").asText().isBlank()))
+            issues.add(new SetupIssue("geography.scene", "地理清单的工程、坐标系或高程基准不符"));
+
+        var globe = spatialDocument(identity, geography.path("globe"), "geography.globe", issues);
+        if (globe != null && (!identity.projectId().equals(globe.path("projectId").asText())
+            || !validSurfaceMetadata(globe)))
+            issues.add(new SetupIssue("geography.globe", "场景地形的工程、坐标范围或基准不符"));
+
+        var terrain = geography.path("region").path("terrain");
+        var regional = spatialDocument(identity, terrain.path("asset"), "geography.region.terrain.asset", issues);
+        String regionalDatum = terrain.path("verticalDatum").asText();
+        if (regional != null) {
+            if (!validSurfaceMetadata(regional) || !validHeightGrid(regional))
+                issues.add(new SetupIssue("geography.region.terrain.asset", "区域高程格网的坐标范围或尺寸不符"));
+            if (!regionalDatum.equals(regional.path("verticalDatum").asText()))
+                issues.add(new SetupIssue("geography.region.terrain.verticalDatum", "声明基准与格网高程基准不符"));
+            if (globe != null && !regionalDatum.equals(globe.path("verticalDatum").asText()))
+                issues.add(new SetupIssue("geography.region.terrain.verticalDatum", "区域地形与场景地形的高程基准不一致"));
+        }
+
+        if (!anchor.isMissingNode()) {
+            String surfaceDatum = globe != null ? globe.path("verticalDatum").asText() : regional != null ? regionalDatum : "";
+            if (!anchor.path("verticalDatum").asText().equals(surfaceDatum))
+                issues.add(new SetupIssue("profile.surveyedFacility.anchor.verticalDatum", "设施与地形的高程基准不一致"));
+        }
+    }
+
+    private JsonNode spatialDocument(SessionIdentity identity, JsonNode reference, String field, List<SetupIssue> issues) {
+        if (reference.isMissingNode()) return null;
+        try {
+            return read(assets.requireAsset(identity, reference.path("assetId").asText(), reference.path("version").asText()));
+        } catch (PlatformException failure) {
+            if (failure.status().is5xxServerError()) throw failure;
+            issues.add(new SetupIssue(field, "无法读取或校验本工程的地理资料"));
+            return null;
+        }
+    }
+
+    private static boolean validSurfaceMetadata(JsonNode terrain) {
+        return "EPSG:4326".equals(terrain.path("crs").asText())
+            && !terrain.path("verticalDatum").asText().isBlank() && SetupValidation.geographicBounds(terrain.path("bounds"));
+    }
+
+    private static boolean validHeightGrid(JsonNode terrain) {
+        var columns = terrain.path("columns");
+        var rows = terrain.path("rows");
+        if (!columns.isIntegralNumber() || !rows.isIntegralNumber() || !columns.canConvertToInt() || !rows.canConvertToInt()
+            || columns.intValue() < 2 || rows.intValue() < 2) return false;
+        long samples = (long) columns.intValue() * rows.intValue();
+        String encoded = terrain.path("heightsM").asText();
+        if (samples > 1024 * 1024 || encoded.length() != 4 * ((samples * 2 + 2) / 3)) return false;
+        try { return java.util.Base64.getDecoder().decode(encoded).length == samples * 2; }
+        catch (IllegalArgumentException invalid) { return false; }
+    }
+    @Transactional(readOnly=true)
+    public SetupCheck preview(SessionIdentity identity, SetupChange change) {
+        var proposed = candidate(identity, change);
+        var before = head(identity.projectId());
+        if (before.generation() != change.expectedGeneration()) {
+            throw new PlatformException(409, "VERSION_CONFLICT", "工程修订已变化，请刷新后重新预检", List.of("expectedGeneration"));
+        }
+        var issues = validate(identity, proposed);
+        var differences = issues.isEmpty() ? SetupDifferences.compare(document(identity.projectId(), before.version()), proposed)
+            : List.<com.tongji.is3.poc.generated.model.SetupDifference>of();
+        return new SetupCheck(issues.isEmpty(), issues, differences);
+    }
+    @Transactional
+    public SetupState publish(SessionIdentity identity, SetupChange change) {
+        String project=identity.projectId();
+        jdbc.queryForObject("SELECT project_id FROM project WHERE project_id=? FOR UPDATE",String.class,project);
+        Head before=head(project);
+        JsonNode proposed=candidate(identity,change);
+        boolean alreadyCurrent = change.version().equals(before.version());
+        if (!alreadyCurrent && before.generation()!=change.expectedGeneration()) throw new PlatformException(409,"VERSION_CONFLICT","其他人已发布新修订，请刷新后预检",List.of("expectedGeneration"));
+        var issues=validate(identity,proposed);
+        if (!issues.isEmpty()) throw new PlatformException(422,"INVALID_SETUP",issues.getFirst().message(),
+            issues.stream().map(SetupIssue::field).toList());
+        if (alreadyCurrent) return state(identity);
+        if (assets.projectSetup(project,change.version()).isEmpty()) {
+            try {
+                assets.uploadAsset(identity,ASSET,change.version(),new ByteArrayResource(json.writeValueAsBytes(proposed)),
+                    "application/json","project");
+            } catch (IOException e) { throw invalidDocument(); }
+        }
+        long generation=before.generation()+1;
+        jdbc.update("""
+            INSERT INTO project_setup_head (project_id,asset_id,version,generation) VALUES (?,?,?,?)
+            ON CONFLICT (project_id) DO UPDATE SET version=excluded.version,generation=excluded.generation
+            """,project,ASSET,change.version(),generation);
+        jdbc.update("""
+            INSERT INTO project_setup_publication (project_id,generation,asset_id,version,author,published_at)
+            VALUES (?,?,?,?,?,?)
+            """, project,generation,ASSET,change.version(),identity.principal(),clock.instant().toString());
+        var detail=json.createObjectNode().put("version",change.version()).put("generation",generation);
+        if (before.version()!=null) detail.put("previousVersion",before.version());
+        audit.append(project,ASSET,identity.principal(),"publishProjectSetup",detail);
+        return state(identity);
+    }
+}

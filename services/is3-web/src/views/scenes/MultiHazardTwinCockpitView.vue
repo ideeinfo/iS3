@@ -1,0 +1,731 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { Pause, Play } from 'lucide-vue-next'
+import PointDirectory from '../iot/PointDirectory.vue'
+import { modelPosition, usePointCatalog, type ModelPart } from '../iot/pointCatalog'
+import type { IotMarker } from '../../adapters/SceneEngineAdapter'
+import FloatingGlassWing from '../../components/FloatingGlassWing.vue'
+import { platformRasterSource } from '../../adapters/platformRasterSource'
+import ShatinEvidenceMap from '../duty/ShatinEvidenceMap.vue'
+import type { ListedObject } from '../projects/projectCatalog'
+import { observed, useAnalysisWorkflow, type Manifest, type Observation, type Sample, type Scene } from '../tasks/analysisWorkflow'
+import GeographicProjectView from './GeographicProjectView.vue'
+import Flood3dViewport from './Flood3dViewport.vue'
+import OfficialFbxViewport from './OfficialFbxViewport.vue'
+import { evaluateColorRules } from './modelNormalization'
+import { projectSceneProfile, registrationLayers } from './sceneProfiles'
+import { useFacilityReplay } from './useFacilityReplay'
+import SceneLayerProvenance from './SceneLayerProvenance.vue'
+import { findSceneVersion, hasReadyResult, levelAt, metre, readElevation, readFloodScene, type Elevation } from './floodScene'
+import { buildFloodReplay, type ShatinFloodReplayFrame } from './shatinFloodReplay'
+
+const { api, t, signal, project, busy, error, perform, explain, manifest, observation } = useAnalysisWorkflow()
+const sceneProfile = computed(() => projectSceneProfile(project))
+const fallbackModelLayers = computed(() => registrationLayers(sceneProfile.value.registration))
+const facilityView = ref(false)
+const flood = computed(() => project.setup?.flood)
+const isFlood = computed(() => sceneProfile.value.studioMode === 'cesium-flood-gate')
+const entranceId = computed(() => flood.value?.scene.objectId ?? '')
+const entranceText = computed(() => twinLabel.value || entranceId.value)
+const compositeViewport = ref<InstanceType<typeof OfficialFbxViewport>>()
+const floodViewport = ref<InstanceType<typeof Flood3dViewport>>()
+const parts = ref<ModelPart[]>([])
+const selectedPoint = ref('')
+const { points, directory: ledgerDirectory, registeredIds, controls: directoryControls, bindings, loading: pointLoading, reload: reloadPoints, problems: pointProblems } = usePointCatalog()
+const layersActive = ref(false)
+const pointPanelCollapsed = ref(window.matchMedia('(max-width: 560px)').matches)
+const detailCollapsed = ref(window.matchMedia('(max-width: 720px)').matches)
+const metricIndex = ref(0)
+const metricTime = ref('')
+const metricPlaying = ref(false)
+const metricBusy = ref(false)
+const metricError = ref('')
+let pendingMetric: AbortController | undefined
+const metricBindings = computed(() => sceneProfile.value.resultBindings ?? (sceneProfile.value.resultBinding ? [sceneProfile.value.resultBinding] : []))
+const metricBinding = computed(() => metricBindings.value[metricIndex.value])
+const colorRules = computed(() => metricBinding.value?.colorRules ?? sceneProfile.value.colorRules)
+const activeObjects = computed(() => metricBinding.value?.objects ?? [])
+const activeObjectIds = computed(() => activeObjects.value.map(item => String(item.id)))
+const resultObjectIds = computed(() => metricBindings.value.flatMap(item => item.objects.map(object => object.id)))
+const activeColors = computed(() => Object.fromEntries(activeObjectIds.value.map(id => [
+  id,
+  evaluateColorRules(samples.value[id]?.displayValue, colorRules.value)?.color,
+])))
+const selectedRule = computed(() => evaluateColorRules(selectedMetric.value?.displayValue, colorRules.value))
+// Keep already placed markers in the scene when the directory changes page.
+const spatialPoints = computed(() => {
+  const known = new Map(points.value.map(point => [point.objectId, point.name]))
+  const byPoint = new Map<string, typeof bindings.value>()
+  for (const binding of bindings.value) {
+    if (!known.has(binding.pointId)) known.set(binding.pointId, binding.pointId)
+    const locations = byPoint.get(binding.pointId)
+    if (locations) locations.push(binding)
+    else byPoint.set(binding.pointId, [binding])
+  }
+  const ids = registeredIds.value
+  for (const [id, record] of Object.entries(project.setup?.iot?.points ?? {})) {
+    if (record.anchor && ids?.has(id) && !known.has(id)) known.set(id, id)
+  }
+  return Array.from(known, ([id, name]) => {
+    const configured = project.setup?.iot?.points[id]
+    const locations = byPoint.get(id) ?? []
+    const saved = locations.find(row => row.markerCoord.placement) ?? locations[0]
+    const coord = saved?.markerCoord ?? configured?.anchor
+    const element = saved && configured?.componentId !== saved.bimElementId
+      ? saved.bimElementId : (configured?.objectId || saved?.bimElementId || id)
+    const part = parts.value.find(item => item.key === element && (!coord?.placement
+      || item.assetId === coord.placement.asset.assetId && item.version === coord.placement.asset.version))
+    return { id, name, coord, element, part, position: coord && part ? modelPosition(coord, part) : undefined }
+  })
+})
+const directory = computed(() => {
+  const groups = ledgerDirectory.value
+  const pointsById = new Map(spatialPoints.value.map(point => [point.id, point]))
+  const resultsById = new Map(activeObjects.value.map(object => [object.id, object]))
+  function presentation(id: string) {
+    const sample = samples.value[id]
+    return { testId: resultsById.get(id)?.testIdPrefix ? resultsById.get(id)?.testIdPrefix + id : undefined,
+      color: activeColors.value[id], reading: sample?.displayValue == null ? undefined
+        : sample.displayValue.toFixed(metricBinding.value?.decimals ?? 2) + ' ' + sample.displayUnit }
+  }
+  const items = groups.map(entry => {
+    const point = pointsById.get(entry.id)
+    const located = entry.locatable || !!point?.coord || !!point?.part || markers.value.some(marker => marker.pointId === entry.id)
+    return { ...entry, category: entry.category, locatable: located,
+      badge: located ? undefined : t('未布点', 'Unplaced'),
+      ...presentation(entry.id) }
+  })
+  return [...items, ...activeObjects.value.filter(object => !pointsById.has(object.id) && !(registeredIds.value?.has(object.id) ?? project.setup?.iot?.points[object.id]) && directoryControls.value.filters.page === 1).map(object => ({
+    id: object.id, name: t(object.zh, object.en), category: t('成果对象', 'Result objects'), locatable: true,
+    ...presentation(object.id),
+  }))]
+})
+const activePoint = computed(() => spatialPoints.value.find(item => item.id === selectedPoint.value))
+const selectedObject = computed(() => activePoint.value?.element || selected.value)
+const markers = computed<IotMarker[]>(() => spatialPoints.value.flatMap(point => {
+  const scene = flood.value?.scene
+  if (!scene || !point.coord) return []
+  let coord = point.coord
+  if (coord.crs !== scene.view.crs) {
+    const source = coord.placement
+    if (source?.method !== 'model-surface' || source.asset.assetId !== scene.model.assetId
+      || source.asset.version !== scene.model.version) return []
+    const layer = sceneProfile.value.modelLayers.find(item => item.id === source.layerId && item.assetId === scene.model.assetId
+      && (item.version ?? '1') === scene.model.version)
+    // The built-in flood renderer places the registered glTF at the ENU origin (X east, Y up, -Z north).
+    if (!layer || layer.transformOverride || coord.crs !== scene.model.assetId + ':v' + scene.model.version + '/XYZ') return []
+    coord = { e: coord.e, n: -coord.u, u: coord.n, crs: scene.view.crs }
+  }
+  return [{ markerId: point.id, pointId: point.id, bimElementId: point.element, coord,
+    label: (point.id === selectedPoint.value ? '◎ ' : '') + point.id + ' · ' + point.name,
+    color: point.id === selectedPoint.value ? '#fff59d' : '#cdeaff' }]
+}))
+const markerLocationStatus = computed(() => {
+  const point = activePoint.value
+  if (!point) return ''
+  if (point.coord?.placement?.method === 'gis-surface') return t('地图布点', 'Map placement')
+  if (isFlood.value ? markers.value.some(marker => marker.pointId === point.id) : point.part) return t('已定位', 'Located')
+  return t('未布点', 'Unplaced')
+})
+const pendingPointFocus = ref('')
+function selectPoint(id: string) {
+  pendingPointFocus.value = ''
+  selectedPoint.value = id
+  const point = activePoint.value
+  if (!point) return
+  selected.value = point.element
+  if (point.coord?.placement?.method === 'gis-surface') { setView('map'); return }
+  if (activeView.value !== 'model') setView('model')
+  pendingPointFocus.value = id
+}
+function selectDirectoryItem(id: string) {
+  if (spatialPoints.value.some(point => point.id === id)) void selectPoint(id)
+  else {
+    selectCompositeObject(id)
+    if (activeView.value !== 'model') setView('model')
+  }
+}
+function selectCompositeObject(id: string) {
+  const point = spatialPoints.value.find(item => item.id === id)
+  if (point) { void selectPoint(point.id); return }
+  selectedPoint.value = ''
+  selected.value = String(id)
+  pendingPointFocus.value = ''
+  if (activeView.value === 'model' && compositeViewport.value) compositeViewport.value.focusObject(id)
+  else pendingPointFocus.value = id
+}
+function pickPart(id: string) {
+  const matches = spatialPoints.value.filter(item => item.element === id)
+  if (matches.length === 1 && !activeObjectIds.value.includes(id)) void selectPoint(matches[0].id)
+  else selectCompositeObject(id)
+}
+function selectEntrance() {
+  selectedPoint.value = ''
+  selected.value = entranceId.value
+}
+const pointMeasurements = ref<Observation[]>([])
+const pointReadStatus = ref<'idle' | 'loading' | 'ready' | 'unavailable'>('idle')
+
+const route = useRoute()
+const router = useRouter()
+type View = 'model' | 'map' | 'terrain' | 'engineering'
+const activeView = computed<View>(() => {
+  const view = route.query.view
+  if (view === 'map' || view === 'terrain' || view === 'engineering' && flood.value?.engineeringMap) return view
+  return 'model'
+})
+const showEngineeringMap = computed(() => activeView.value === 'engineering')
+const geographicMode = computed(() => activeView.value === 'map' || activeView.value === 'terrain' ? activeView.value : undefined)
+const modelOpened = ref(false)
+function setView(view: View) {
+  void router.replace({ query: { ...route.query, view } })
+}
+const selected = ref(isFlood.value ? entranceId.value : '')
+const samples = ref<Record<string, Sample>>({})
+const result = ref<Manifest>()
+const scene = ref<Scene>()
+const viewportScene = computed(() => scene.value ?? flood.value?.scene)
+const elevation = ref<Elevation>()
+const series = ref<Observation[]>([])
+const twinLabel = ref('')
+const replayFrames = shallowRef<ShatinFloodReplayFrame[]>([])
+const replayPolicy = computed(() => flood.value?.replay)
+const frameIndex = ref(replayPolicy.value?.initialIndex ?? 0)
+const playing = ref(false)
+const cameraMoving = ref(false)
+const microActive = computed(() => facilityView.value && activeView.value === 'model')
+const facility = computed(() => sceneProfile.value.surveyedFacility)
+const facilityReplayConfigured = computed(() => !!facility.value?.replay)
+const { dataset: microData, status: microStatus, index: microIndex, playing: microPlaying, frame: microFrame,
+  volume: microVolume, load: loadMicro, select: selectMicro, toggle: toggleMicro } =
+  useFacilityReplay(api, () => project.currentProjectId, () => facility.value, microActive, cameraMoving)
+const activePlaying = computed(() => microActive.value ? microPlaying.value : playing.value)
+const microZones = computed(() => (microData.value?.zones ?? []).map(z => ({
+  ...z, value: microFrame.value?.zones.find(row => row.zoneId === z.id)?.depthM,
+})))
+const readyFrame = shallowRef<ShatinFloodReplayFrame>()
+const failedFrame = shallowRef<ShatinFloodReplayFrame>()
+const viewAngle = ref(-12)
+const showGisBasemap = ref(true)
+const showGisFootprints = ref(true)
+const frame = computed<ShatinFloodReplayFrame | undefined>(() => replayFrames.value[frameIndex.value])
+const shownFrame = computed(() => frame.value === readyFrame.value ? readyFrame.value : undefined)
+const frameFailed = computed(() => !!frame.value && frame.value === failedFrame.value)
+const observedDepth = computed(() => shownFrame.value ? observed(series.value, shownFrame.value.simulationTime) : null)
+const level = computed(() => levelAt(shownFrame.value, elevation.value))
+const above = computed(() => level.value == null || !elevation.value ? undefined : Math.max(0, level.value - elevation.value.sillM))
+const selectedMetric = computed(() => samples.value[selectedObject.value])
+const pointTimes = computed(() => flood.value?.times ?? result.value?.files.map(entry => entry.simulationTime)
+  ?? (project.setup?.iot?.sampledAt ? [project.setup.iot.sampledAt] : []))
+watch([selectedPoint, pointTimes], async ([id, times], _, clean) => {
+  const request = new AbortController()
+  clean(() => request.abort())
+  pointMeasurements.value = []
+  pointReadStatus.value = 'idle'
+  if (!id || !times.length) return
+  pointReadStatus.value = 'loading'
+  try {
+    const values = await api.json<Observation[]>('/observations', { query: {
+      pointId: id, from: times[0], to: times[times.length - 1],
+    }, signal: request.signal })
+    if (!request.signal.aborted) { pointMeasurements.value = values; pointReadStatus.value = 'ready' }
+  } catch { if (!request.signal.aborted) pointReadStatus.value = 'unavailable' }
+})
+const pointReading = computed(() => {
+  const time = shownFrame.value?.simulationTime ?? (metricTime.value || undefined)
+  return time ? pointMeasurements.value.find(row => Date.parse(row.sampledAt) === Date.parse(time))
+    : pointMeasurements.value[pointMeasurements.value.length - 1]
+})
+
+const projectTime = computed(() => {
+  const timeZone = (isFlood.value ? replayPolicy.value?.timeZone : metricBinding.value?.timeZone) ?? 'UTC'
+  const dates = new Intl.DateTimeFormat('en-CA', { timeZone, dateStyle: 'short' })
+  const frames = microActive.value ? microData.value?.frames.map(f => f.time) : isFlood.value ? replayFrames.value.map(f => f.simulationTime) : metricFrames.value
+  const multipleDays = new Set((frames ?? []).map(time => dates.format(Date.parse(time)))).size > 1
+  return new Intl.DateTimeFormat(t('zh-CN','en-GB'), {
+    timeZone, ...(multipleDays ? { month: '2-digit', day: '2-digit' } as const : {}),
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  })
+})
+const timeLabel = (time: string) => projectTime.value.format(Date.parse(time))
+
+function selectFrame(index: number) {
+  playing.value = false
+  frameIndex.value = index
+}
+
+function togglePlayback() {
+  if (microActive.value) { toggleMicro(); return }
+  if (playing.value) {
+    playing.value = false
+    return
+  }
+  const policy = replayPolicy.value
+  const openingModel = activeView.value !== 'model'
+  if (!policy || (!openingModel && !replayFrames.value.length)) return
+  if (openingModel) setView('model')
+  if (frameIndex.value === replayFrames.value.length - 1) frameIndex.value = policy.initialIndex
+  if (!error.value && !frameFailed.value) playing.value = true
+}
+
+function showFrame(ready: ShatinFloodReplayFrame) {
+  if (ready !== frame.value) return
+  readyFrame.value = ready
+  failedFrame.value = undefined
+}
+
+function stopOnFailedFrame(failed: ShatinFloodReplayFrame) {
+  if (failed !== frame.value) return
+  failedFrame.value = failed
+  readyFrame.value = undefined
+  playing.value = false
+}
+
+watch([playing, shownFrame, activeView, cameraMoving, facilityView], ([active, visible, view, moving, facility], _old, clean) => {
+  if (!active || !visible || facility || view !== 'model' || moving) return
+  if (frameIndex.value === replayFrames.value.length - 1) {
+    playing.value = false
+    return
+  }
+  const timer = window.setTimeout(() => { frameIndex.value += 1 }, 1500)
+  clean(() => window.clearTimeout(timer))
+})
+
+async function loadResults() {
+  const profile = sceneProfile.value
+  if (profile.studioMode === 'cesium-flood-gate') {
+    const config = flood.value
+    if (!config?.replay) return
+    const timeRange = config.times
+    const resultId = config.resultId
+    const [registered, collected] = await Promise.all([
+      findSceneVersion(api, config.scene.sceneId, config.scene.version, signal),
+      hasReadyResult(api, resultId, signal),
+    ])
+    if (!registered || !collected) {
+      playing.value = false
+      scene.value = undefined
+      result.value = undefined
+      replayFrames.value = []
+      return
+    }
+    const [configuration, heights, measured, objects, published] = await Promise.all([
+      readFloodScene(api, signal, config), readElevation(api, signal, config), observation(config.pointId, timeRange),
+      api.json<ListedObject[]>('/objects', { signal }), manifest(resultId),
+    ])
+    const read = platformRasterSource(api, configuration, heights.groundM, published)
+    const sourceFrames = await Promise.all(timeRange.map(simulationTime => read({
+      resultId, gridVersion: configuration.gridVersion, simulationTime, conditionRules: [],
+    }, signal)))
+    const timeline = buildFloodReplay(sourceFrames, timeRange, heights.localXY, config.replay)
+    frameIndex.value = config.replay.initialIndex
+    result.value = published
+    scene.value = configuration
+    elevation.value = heights
+    series.value = measured
+    twinLabel.value = objects.find(item => String(item.objectId) === entranceId.value)?.name ?? ''
+    if (!selectedPoint.value) selected.value = entranceId.value
+    replayFrames.value = timeline
+    return
+  }
+  await readMetricFrame('', true)
+}
+
+const metricFrames = computed(() => (result.value?.files ?? []).map(file => file.simulationTime)
+  .sort((a,b) => Date.parse(a) - Date.parse(b)))
+async function readMetricFrame(time = '', reload = false) {
+  pendingMetric?.abort()
+  const request = new AbortController()
+  pendingMetric = request
+  const binding = metricBinding.value
+  metricError.value = ''
+  samples.value = {}
+  metricTime.value = time
+  if (reload) result.value = undefined
+  if (!binding) { metricBusy.value = false; return }
+  metricBusy.value = true
+  try {
+    if (reload || result.value?.resultId !== binding.resultId) {
+      if (!await hasReadyResult(api, binding.resultId, request.signal)) return
+      const next = await api.json<Manifest>('/results/{resultId}/manifest', { params:{resultId:binding.resultId}, signal:request.signal })
+      if (request.signal.aborted) return
+      result.value = next
+    }
+    const current = result.value
+    const simulationTime = time || metricFrames.value[0]
+    if (!current || !simulationTime) return
+    const data = await Promise.all(binding.objects.map(obj => api.json<Sample>('/results/{resultId}/values', {
+      params: { resultId: current.resultId }, query: { objectId:String(obj.id), simulationTime, gridVersion: current.gridVersion },
+      signal: request.signal,
+    })))
+    if (!request.signal.aborted) {
+      metricTime.value = simulationTime
+      samples.value = Object.fromEntries(data.map(value => [String(value.objectId), value]))
+    }
+  } catch (failure) {
+    if (!request.signal.aborted) { metricError.value = explain(failure); metricPlaying.value = false }
+  } finally { if (!request.signal.aborted) metricBusy.value = false }
+}
+function chooseMetric(index: number) {
+  metricPlaying.value = false
+  metricIndex.value = index
+  const first = metricBinding.value?.objects[0]
+  if (!activeObjects.value.some(obj => obj.id === selectedObject.value)) {
+    pendingPointFocus.value = ''
+    selectedPoint.value = ''
+    selected.value = first?.id ?? ''
+  }
+  void readMetricFrame('', true)
+}
+function chooseMetricTime(time: string) {
+  metricPlaying.value = false
+  void readMetricFrame(time)
+}
+function toggleMetric() {
+  if (metricPlaying.value) { metricPlaying.value = false; return }
+  if (metricTime.value === metricFrames.value.at(-1)) void readMetricFrame(metricFrames.value[0])
+  metricPlaying.value = true
+}
+watch([metricPlaying, metricTime, metricBusy, activeView], ([play, time, loading, view], _, clean) => {
+  if (!play || loading) return
+  const next = metricFrames.value[metricFrames.value.indexOf(time) + 1]
+  if (view !== 'model' || !next) { metricPlaying.value = false; return }
+  const timer = window.setTimeout(() => { void readMetricFrame(next) }, 1500)
+  clean(() => window.clearTimeout(timer))
+})
+onBeforeUnmount(() => pendingMetric?.abort())
+
+function reloadResults() {
+  if (microActive.value) return loadMicro()
+  metricPlaying.value = false
+  playing.value = false
+  return perform(loadResults)
+}
+
+watch([pendingPointFocus, compositeViewport, floodViewport, activeView], async ([id, model, water, view]) => {
+  const point = activePoint.value
+  if (!id || (point && point.id !== id) || view !== 'model') return
+  if (isFlood.value) {
+    const marker = markers.value.find(item => item.pointId === id)
+    if (!water) return
+    if (marker) await water.focusPoint(marker)
+  } else {
+    if (!model) return
+    model.focusObject(point?.element ?? id, point?.position)
+  }
+  if (pendingPointFocus.value === id) pendingPointFocus.value = ''
+}, { flush: 'post' })
+watch(() => project.currentProjectId, () => { layersActive.value = false })
+watch(error, value => { if (value) playing.value = false })
+watch([activeView, () => project.setupLoading, sceneProfile], ([view, loading, profile], previous) => {
+  if (view !== 'model') {
+    playing.value = false
+    return
+  }
+  if (loading || modelOpened.value && previous?.[2] === profile) return
+  modelOpened.value = true
+  void perform(loadResults)
+}, { immediate: true })
+
+
+</script>
+
+<template>
+  <section class="suite-page cockpit-page" data-testid="page-P17">
+    <p v-if="error && activeView === 'model' && !microActive" class="suite-error" role="alert">{{ error }}</p>
+    <Teleport to="#is3-page-actions">
+      <div class="suite-actions">
+        <ElButton v-if="isFlood && (!microActive || facilityReplayConfigured)" class="replay-play" type="primary" data-testid="p17-play-toggle"
+          :disabled="microActive ? microStatus !== 'ready' : !playing && activeView === 'model' && (busy || !frame || !!error || frameFailed)" @click="togglePlayback">
+          <Pause v-if="activePlaying" :size="14" aria-hidden="true" /><Play v-else :size="14" aria-hidden="true" />
+          {{ activePlaying ? t('暂停播放', 'Pause simulation') : microActive ? t('播放设施模拟', 'Play facility simulation') : t('播放模拟', 'Play simulation') }}
+        </ElButton>
+        <ElButtonGroup class="view-switch" role="group" :aria-label="t('空间视图', 'Spatial view')">
+          <ElButton :type="activeView === 'model' ? 'primary' : 'default'" :aria-pressed="activeView === 'model'"
+            data-testid="p17-model-mode" @click="setView('model')">{{ t('三维模型', '3D model') }}</ElButton>
+          <ElButton :type="activeView === 'map' ? 'primary' : 'default'" :aria-pressed="activeView === 'map'"
+            data-testid="p17-ortho-mode" @click="setView('map')">{{ t('正射地图', 'Orthophoto') }}</ElButton>
+          <ElButton :type="activeView === 'terrain' ? 'primary' : 'default'" :aria-pressed="activeView === 'terrain'"
+            data-testid="p17-terrain-mode" @click="setView('terrain')">{{ t('地形', 'Terrain') }}</ElButton>
+          <ElButton v-if="flood?.engineeringMap" :type="showEngineeringMap ? 'primary' : 'default'" :aria-pressed="showEngineeringMap"
+            data-testid="p17-map-mode" @click="setView('engineering')">{{ t('工程示意', 'Engineering map') }}</ElButton>
+        </ElButtonGroup>
+        <ElButton v-if="activeView === 'model' && (!microActive || facilityReplayConfigured)" :type="isFlood ? 'default' : 'primary'" data-testid="p17-load-results"
+          :loading="microActive ? microStatus === 'loading' : busy" @click="reloadResults">
+          {{ microActive ? t('读取设施模拟', 'Load facility simulation') : t('读取对象与成果', 'Load objects and results') }}
+        </ElButton>
+      </div>
+    </Teleport>
+    <section v-if="!isFlood && activeView === 'model' && (metricBindings.length > 1 || metricFrames.length > 1)" class="times" data-testid="p17-metric-replay">
+      <label v-if="metricBindings.length > 1" class="time-picker">
+        {{ t('成果指标', 'Result metric') }}
+        <ElSelect :model-value="metricIndex" data-testid="p17-metric-select" style="width: 190px" @change="chooseMetric">
+          <ElOption v-for="(item,i) in metricBindings" :key="item.resultId" :value="i" :label="t(item.metricLabelZh,item.metricLabelEn) + ' · ' + item.unit"/>
+        </ElSelect>
+      </label>
+      <div v-if="metricFrames.length" class="time-actions" role="group" :aria-label="t('选择模拟时次','Select simulation time')">
+        <ElButton v-for="time in metricFrames" :key="time" size="small" :type="time === metricTime ? 'primary' : 'default'"
+          :aria-pressed="time === metricTime" @click="chooseMetricTime(time)">{{ timeLabel(time) }}</ElButton>
+        <ElButton v-if="metricFrames.length > 1" size="small" :disabled="!!metricError" data-testid="p17-metric-play" @click="toggleMetric">
+          {{ metricPlaying ? t('暂停','Pause') : t('播放','Play') }}
+        </ElButton>
+      </div>
+      <span v-if="metricBusy" class="frame-note" role="status">{{ t('正在读取成果…','Loading results…') }}</span>
+      <span v-else-if="!metricFrames.length && !metricError" class="frame-note" role="status">{{ t('当前指标尚无已接收的成果。','No collected results for this metric.') }}</span>
+      <output v-else-if="selectedMetric">{{ selectedMetric.displayValue ?? '—' }} {{ selectedMetric.displayUnit }}</output>
+    </section>
+    <p v-if="!isFlood && metricError" class="suite-error" role="alert">{{ metricError }}</p>
+    <section v-if="isFlood && activeView === 'model' && !facilityView" class="times" data-testid="p17-replay"
+      :aria-label="t('模拟时次', 'Simulation time steps')" :data-frame="shownFrame && timeLabel(shownFrame.simulationTime)">
+      <div class="time-picker">
+        <strong class="timeline-scene-name" :title="t(sceneProfile.sceneTitleZh, sceneProfile.sceneTitleEn)">{{ t(sceneProfile.sceneTitleZh, sceneProfile.sceneTitleEn) }}</strong>
+        <div class="time-actions" role="group" :aria-label="t('选择模拟时次', 'Select simulation time')">
+          <ElButton v-for="(item, index) in replayFrames" :key="item.simulationTime" size="small"
+            :class="{ 'reference-time': index === 0 }"
+            :title="index === 0 ? timeLabel(item.simulationTime) + ' · ' + t('原始基准', 'Source reference') : undefined"
+            :type="index === frameIndex ? 'primary' : 'default'" :disabled="busy"
+            :aria-pressed="index === frameIndex" @click="selectFrame(index)">{{ timeLabel(item.simulationTime) }}</ElButton>
+        </div>
+      </div>
+      <span v-if="frameFailed" class="frame-note" role="status">{{ t('该时次暂不可用，已暂停。', 'This frame is unavailable. Playback paused.') }}</span>
+      <span v-else-if="busy || frame && !shownFrame" class="frame-note" role="status">{{ t('正在读取模拟帧…', 'Loading simulation frames…') }}</span>
+      <span v-else-if="!shownFrame" class="frame-note" role="status">
+        {{ t('模拟帧暂不可用，请重新读取成果。', 'Simulation frames unavailable. Reload the results.') }}
+      </span>
+      <div v-else class="replay-metrics">
+        <ElTag :type="shownFrame.extrapolated ? 'primary' : 'info'" size="small">
+          {{ shownFrame.extrapolated ? t('外推模拟', 'Extrapolated simulation') : t('原始成果', 'Source result') }}
+        </ElTag>
+        <span class="depth-key"><i aria-hidden="true"></i>
+          {{ t(`深水范围 ≥ ${shownFrame.thresholdM.toFixed(2)} m`, `Water at least ${shownFrame.thresholdM.toFixed(2)} m deep`) }}
+          <strong data-testid="p17-flooded-area">{{ (shownFrame.floodedAreaM2 / 10_000).toFixed(2) }} ha</strong>
+        </span>
+      </div>
+      <SceneLayerProvenance popover :profile="sceneProfile" :scene="scene" :manifest="result"
+        :terrain="flood?.terrain" :active-time="shownFrame?.simulationTime" :extrapolated="shownFrame?.extrapolated" />
+    </section>
+    <section v-if="microActive && facility" class="times facility-times" data-testid="p17-facility-replay"
+      :aria-label="t('设施模拟时次', 'Facility simulation time steps')" :data-frame="microFrame && timeLabel(microFrame.time)">
+      <div class="time-picker">
+        <strong>{{ t(facility.nameZh, facility.nameEn) }}</strong>
+        <div v-if="microData && microFrame" class="time-actions" role="group" :aria-label="t('选择设施模拟时次', 'Select facility simulation time')">
+          <ElButton v-for="(item, i) in microData.frames" :key="item.time" size="small" :aria-pressed="i === microIndex"
+            :type="i === microIndex ? 'primary' : 'default'" @click="selectMicro(i)">{{ timeLabel(item.time) }}</ElButton>
+        </div>
+      </div>
+      <div v-if="microData && microFrame" class="replay-metrics">
+        <ElTag size="small" type="info">{{ t('情景模拟', 'Scenario simulation') }}</ElTag>
+        <span>{{ t('总积水量', 'Stored water') }} <strong data-testid="p17-facility-volume">{{ microVolume.toFixed(2) }} m³</strong></span>
+      </div>
+      <span v-else role="status" class="frame-note">
+        {{ !facilityReplayConfigured ? t('本设施尚未登记模拟数据。', 'Simulation data is not registered for this facility.')
+          : microStatus === 'denied' ? t('当前岗位无权读取设施模拟。', 'This role cannot read the facility simulation.')
+          : microStatus === 'missing' ? t('设施模拟文件暂不可用。', 'The facility simulation file is unavailable.')
+          : microStatus === 'failed' ? t('设施模拟读取失败，请检查文件和模型版本。', 'Could not read the facility simulation. Check the file and model version.')
+          : t('正在读取设施模拟…', 'Loading facility simulation…') }}
+        <ElButton v-if="facilityReplayConfigured && (microStatus === 'failed' || microStatus === 'missing')" size="small" @click="loadMicro">{{ t('重试', 'Retry') }}</ElButton>
+      </span>
+    </section>
+    <div class="cockpit-stage">
+      <GeographicProjectView v-if="geographicMode" immersive :mode="geographicMode" :marker="activePoint?.coord" :point-label="selectedPoint" />
+      <div v-if="modelOpened || showEngineeringMap" v-show="!geographicMode" class="cockpit"
+        :class="{ 'flood-cockpit': isFlood && !showEngineeringMap }">
+      <section class="is3-panel visual" :data-view-angle="viewAngle" data-testid="p17-view">
+        <template v-if="isFlood">
+          <div v-if="showEngineeringMap" class="engineering-map" data-testid="p17-engineering-map">
+            <ShatinEvidenceMap />
+          </div>
+          <div v-if="modelOpened" v-show="!showEngineeringMap" class="water-stage">
+            <div v-if="viewportScene" class="water-map">
+              <Flood3dViewport ref="floodViewport" :markers="markers" :selected-point-id="selectedPoint" :entrance-name="entranceText" :key="JSON.stringify([viewportScene.sceneId,viewportScene.version])" :scene="viewportScene" :elevation="elevation" :frame="frame" :point-id="flood?.pointId" :result-id="flood?.resultId" :highlight="selected === entranceId"
+                :playing="playing" :facility-frame="microActive ? microFrame : undefined" :facility="facility" @facility-view="facilityView = $event" @select-point="selectPoint" @select-entrance="selectEntrance" @frame-ready="showFrame" @frame-error="stopOnFailedFrame"
+                @camera-motion="cameraMoving = $event" @earth-overview="playing = false">
+                <template #points>
+                  <PointDirectory :key="project.currentProjectId" :entries="directory" :controls="directoryControls" :selected="selectedPoint || selected"
+                    :loading="pointLoading" :issue="pointProblems.join(' · ')" @select="selectDirectoryItem" @retry="reloadPoints" />
+                </template>
+              </Flood3dViewport>
+              <ElButton v-if="!facilityView && frame" class="is3-control entrance" data-testid="p17-entrance" :aria-pressed="selected === entranceId"
+                @click="selectEntrance">{{ entranceText }} · {{ entranceId }}</ElButton>
+              <p v-if="!facilityView && frame && scene" class="water-legend">{{ t('净积水深（m）', 'Net flood depth (m)') }}
+                <span v-for="(band, index) in scene.breaksM" :key="band"><i :style="{ background: scene.colorRamp[index + 1] }" />{{ band.toFixed(2) }}</span>
+              </p>
+            </div>
+            <OfficialFbxViewport v-else-if="!busy" :layers="fallbackModelLayers" :allowed-ids="[]" :colors="{}"
+              :selected="selected" :view-angle="viewAngle" />
+          </div>
+        </template>
+        <template v-else>
+          <OfficialFbxViewport :key="project.currentProjectId" ref="compositeViewport" immersive catalog-parts @catalog="parts = $event"
+            :pick-labels="activeObjectIds"
+            enable-gis-basemap :show-gis-basemap="showGisBasemap" :show-gis-footprints="showGisFootprints"
+            :gis-placement="sceneProfile.gisPlacement"
+            :layers="sceneProfile.modelLayers" :allowed-ids="activeObjectIds" :optional-object-ids="resultObjectIds" :colors="activeColors"
+            :selected="selectedObject" :marker-position="activePoint?.position" :marker-label="selectedPoint || selected" :view-angle="viewAngle" :camera-direction="sceneProfile.cameraDirection"
+            @pick="pickPart" />
+        </template>
+      </section>
+      </div>
+      <FloatingGlassWing v-if="!microActive && (geographicMode || !isFlood || showEngineeringMap || !viewportScene)"
+        v-model:collapsed="pointPanelCollapsed" class="cockpit-points" :title="t('测点列表', 'Measurement points')" data-testid="p17-point-list">
+        <div v-if="!isFlood && activeView === 'model'" class="panel-switch" role="group" :aria-label="t('测点与图层', 'Points and layers')">
+          <ElButton size="small" :type="!layersActive ? 'primary' : 'default'" :aria-pressed="!layersActive" @click="layersActive = false">
+            {{ t('测点', 'Points') }}
+          </ElButton>
+          <ElButton size="small" :type="layersActive ? 'primary' : 'default'" :aria-pressed="layersActive" data-testid="p17-layer-panel"
+            @click="layersActive = true">{{ t('图层', 'Layers') }}</ElButton>
+        </div>
+        <div v-show="isFlood || activeView !== 'model' || !layersActive">
+          <PointDirectory :key="project.currentProjectId" :entries="directory" :controls="directoryControls" :selected="selectedPoint || selected"
+            :loading="pointLoading" :issue="pointProblems.join(' · ')" @select="selectDirectoryItem" @retry="reloadPoints" />
+        </div>
+        <div v-if="!isFlood && activeView === 'model'" v-show="layersActive" class="cockpit-layers">
+          <ElCheckbox v-model="showGisBasemap" size="small" data-testid="p17-gis-basemap">{{ t('GIS 底图', 'GIS basemap') }}</ElCheckbox>
+          <ElCheckbox v-model="showGisFootprints" size="small" :disabled="!showGisBasemap" data-testid="p17-gis-footprints">{{ t('矢量轮廓', 'Footprints') }}</ElCheckbox>
+          <div class="suite-actions">
+            <ElButton size="small" data-testid="p17-rotate" @click="viewAngle += 12">{{ t('旋转视点', 'Rotate view') }}</ElButton>
+          </div>
+          <SceneLayerProvenance :profile="sceneProfile" :scene="scene" :manifest="result" />
+          <details v-if="colorRules.length" class="point-legend">
+            <summary>{{ t('状态图例', 'Status legend') }}</summary>
+            <ul class="color-key">
+              <li v-for="rule in colorRules" :key="rule.color + rule.threshold">
+                <i :style="{ background: rule.color }" aria-hidden="true"></i>{{ t(rule.labelZh, rule.labelEn) }}
+              </li>
+            </ul>
+          </details>
+        </div>
+      </FloatingGlassWing>
+      <FloatingGlassWing v-if="microActive && microFrame" class="details" side="right" data-testid="p17-facility-depths"
+        :title="t('分区模拟水深', 'Simulated zone depths')">
+        <dl><template v-for="z in microZones" :key="z.id"><dt>{{ t(z.zh, z.en) }}</dt>
+          <dd :data-zone="z.id">{{ metre(z.value) }}</dd></template></dl>
+        <p class="suite-muted">{{ t('测绘边界 · 假设来水及排水', 'Surveyed boundary · Assumed inflow and drainage') }}</p>
+      </FloatingGlassWing>
+      <FloatingGlassWing v-if="!microActive" v-model:collapsed="detailCollapsed" class="details" data-testid="p17-details" side="right" :title="t('对象详情', 'Object details')">
+        <template v-if="activePoint">
+          <strong>{{ activePoint.id }} · {{ activePoint.name }}</strong>
+          <dl>
+            <dt>{{ t('空间位置', 'Spatial location') }}</dt><dd>{{ activePoint.coord?.crs || markerLocationStatus }}</dd>
+            <dt>{{ t('关联构件', 'Linked component') }}</dt><dd>{{ activePoint.element }}</dd>
+            <dt>{{ t('实测记录', 'Observation') }}</dt><dd data-testid="p17-point-reading">
+              {{ pointReading?.value != null ? pointReading.value + ' ' + pointReading.unit
+                : pointReadStatus === 'loading' ? t('读取中', 'Loading')
+                : pointReadStatus === 'unavailable' ? t('暂无法读取', 'Unavailable') : t('当前时段无记录', 'No observation for this time') }}</dd>
+            <template v-if="!isFlood && selectedMetric">
+              <dt>{{ t(metricBinding?.metricLabelZh ?? '计算成果', metricBinding?.metricLabelEn ?? 'Result') }}</dt>
+              <dd>{{ selectedMetric.displayValue?.toFixed(metricBinding?.decimals ?? 2) ?? '—' }} {{ selectedMetric.displayUnit }}</dd>
+              <template v-if="selectedRule"><dt>{{ t('分级状态', 'Grade') }}</dt><dd>{{ t(selectedRule.labelZh, selectedRule.labelEn) }}</dd></template>
+            </template>
+          </dl>
+        </template>
+        <template v-else-if="showEngineeringMap">
+          <strong>{{ entranceText }} · {{ entranceId }}</strong>
+          <dl v-if="elevation"><dt>{{ t('工程坐标', 'Engineering coordinates') }}</dt>
+            <dd>E {{ elevation.localXY[0] }} m · N {{ elevation.localXY[1] }} m</dd></dl>
+        </template>
+        <p v-else-if="!selected" class="suite-muted">{{ t('请选择对象。', 'Select an object.') }}</p>
+        <template v-else-if="isFlood">
+          <strong>{{ entranceText }} · {{ entranceId }}</strong>
+          <dl>
+            <dt>{{ t('模拟净水深', 'Simulated depth') }}</dt><dd data-testid="p17-simulated">{{ metre(shownFrame?.displayValue) }}</dd>
+            <dt>{{ t('实测净水深', 'Observed depth') }}</dt><dd data-testid="p17-measured">{{ metre(observedDepth) }}</dd>
+            <dt>{{ t('入口外水位', 'Outside water level') }}</dt><dd>{{ metre(level) }}</dd>
+            <dt>{{ t('门槛高程', 'Sill elevation') }}</dt><dd>{{ metre(elevation?.sillM) }}</dd>
+            <dt>{{ t('越槛高度', 'Depth above sill') }}</dt><dd>{{ above === 0 ? t('未越槛', 'Below sill') : metre(above) }}</dd>
+            <dt>{{ t('高程基准', 'Vertical datum') }}</dt><dd>{{ elevation?.verticalDatum }}</dd>
+            <dt>{{ t('模型版本', 'Model version') }}</dt><dd>{{ scene?.model.assetId }} · {{ scene?.model.version }}</dd>
+          </dl>
+        </template>
+        <template v-else>
+          <strong>{{ selected }}</strong>
+          <dl>
+            <dt>{{ t(metricBinding?.metricLabelZh ?? '指标', metricBinding?.metricLabelEn ?? 'Metric') }}</dt>
+            <dd>{{ selectedMetric?.displayValue == null ? '—' : selectedMetric.displayValue.toFixed(metricBinding?.decimals ?? 2) }}
+              {{ metricBinding?.unit ?? selectedMetric?.displayUnit }}</dd>
+            <template v-if="metricBinding?.showExactColor">
+              <dt>{{ t('填充颜色', 'Fill color') }}</dt><dd>{{ selectedRule?.color ?? '—' }}</dd>
+            </template>
+            <template v-if="selectedRule">
+              <dt>{{ t('分级状态', 'Grade status') }}</dt>
+              <dd><ElTag size="small" :type="selectedRule.tagType" effect="plain">{{ t(selectedRule.labelZh, selectedRule.labelEn) }}</ElTag></dd>
+            </template>
+            <dt>{{ t('模型版本', 'Model version') }}</dt><dd>{{ result?.modelVersion }}</dd>
+            <dt>{{ t('高程基准', 'Vertical datum') }}</dt><dd>{{ result?.verticalDatum }}</dd>
+          </dl>
+        </template>
+      </FloatingGlassWing>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.cockpit-page { display: flex; flex-direction: column; height: 100%; min-height: 380px; }
+.cockpit-stage { position: relative; isolation: isolate; display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 342px; }
+.cockpit { position: relative; isolation: isolate; display: flex; flex: 1; min-height: 0; }
+.visual { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.cockpit .visual { padding: 0; }
+.visual > :deep(.fbx) { flex: 1; min-height: 342px; position: relative; }
+.visual > :deep(.fbx .fbx-canvas) { position: absolute; inset: 0; height: auto; min-height: 0; }
+.cockpit-points { width: min(248px, 34%); max-height: calc(100% - 70px); }
+.details { max-height: calc(100% - 70px); }
+.details p { margin: 4px 0; }
+.details strong, .details dd { overflow-wrap: anywhere; }
+.flood-cockpit .visual { border: 0; background: transparent; }
+.panel-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin-bottom: 6px; }
+.panel-switch .el-button { margin: 0; }
+.cockpit-layers { display: grid; gap: 3px; min-width: 0; }
+.cockpit-layers .el-checkbox { margin: 0; }
+.cockpit-layers :deep(.layer-provenance) { padding-inline: 0; font-size: var(--type-meta); }
+.cockpit-layers :deep(.source-readout dl) { grid-template-columns: minmax(0, 1fr); font-size: var(--type-meta); }
+.cockpit-layers :deep(.source-readout dt) { color: var(--muted); overflow-wrap: anywhere; }
+.point-legend { margin-block-start: 6px; padding-block-start: 5px; border-block-start: 1px solid var(--line); font-size: var(--type-meta); }
+.point-legend summary { cursor: pointer; color: var(--muted); }
+.color-key { list-style: none; display: grid; gap: 4px; margin: 5px 0 0; padding: 0; font-size: var(--type-meta); }
+.color-key i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; }
+.visual :deep(.fbx + .fbx) { margin-top: 8px; }
+.engineering-map { max-width: 920px; margin-inline: auto; }
+.water-stage { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.water-map { position: relative; flex: 1; min-height: 300px; }
+.entrance { position: absolute; bottom: 32px; right: 10px; z-index: 2; }
+.replay-play svg { margin-inline-end: 5px; }
+.times { flex-shrink: 0; display: flex; gap: 6px 12px; flex-wrap: wrap; align-items: center;
+  padding: 5px 9px; margin-bottom: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+.time-picker { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: 6px 12px; align-items: center; min-width: 0; max-width: 100%; }
+.timeline-scene-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.facility-times .time-picker > strong { min-width: 0; overflow-wrap: anywhere; }
+.time-actions { display: flex; flex-wrap: wrap; gap: 4px; max-width: 100%; font-variant-numeric: tabular-nums; }
+.time-actions .el-button + .el-button { margin-inline-start: 0; }
+.reference-time { margin-inline-end: 5px; }
+.frame-note { color: var(--muted); font-size: 12px; flex: 1 1 auto; }
+.time-actions:empty { display: none; }
+.replay-metrics { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-inline-start: auto; color: var(--muted); font-size: 12px; }
+.times > :deep(.popover) { margin-inline-start: 0; }
+.replay-metrics strong { margin-inline-start: 4px; color: var(--text); font-variant-numeric: tabular-nums; }
+.depth-key { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.depth-key i { width: 11px; height: 9px; flex-shrink: 0; border: 1px solid #995a04; border-radius: 2px; background: #ffd078; }
+.water-legend { position: absolute; inset-inline-end: 10px; bottom: 5px; z-index: 2; display: flex; gap: 4px 7px;
+  flex-wrap: wrap; align-items: center; margin: 0; padding: 2px 6px; font-size: 12px; border-radius: 4px;
+  background: color-mix(in srgb, var(--panel) 93%, transparent); pointer-events: none; }
+.water-legend span { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.water-legend i { display: inline-block; width: 10px; height: 8px; border: 1px solid var(--line); }
+.details dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); align-items: baseline; gap: 6px 8px; font-size: var(--type-body); }
+.details dt { color: var(--muted); }.details dd { margin: 0; font-variant-numeric: tabular-nums; }
+@media (max-width: 720px) {
+  .cockpit-page { height: auto; min-height: 100%; }
+  .cockpit-stage { flex: auto; }
+  .cockpit .visual { flex: auto; width: 100%; min-height: max(342px, 62dvh); }
+  .cockpit-points { width: min(232px, 64%); max-height: 45dvh; }
+  .cockpit-stage .details { position: relative; inset: auto; width: auto; max-width: none; max-height: none; margin-block-start: 5px; }
+  .water-map > :deep(.water-viewport) { position: absolute; inset: 0; height: auto; }
+  .water-map :deep(.context-layers) { max-height: 45dvh; }
+  .cockpit-stage > :deep(.geographic-view) { min-height: max(342px, 62dvh); }
+}
+@media (max-width: 620px) {
+  .time-picker { grid-template-columns: minmax(0, 1fr); }
+  .view-switch { display: flex; flex-wrap: wrap; gap: 4px; }
+  .view-switch :deep(.el-button) { border-radius: 4px; margin-inline: 0; }
+  .water-legend { inset-inline: 6px; }
+}
+</style>

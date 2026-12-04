@@ -1,0 +1,24 @@
+{
+  "originNode": "CAR-01",
+  "scope": [
+    "SPAN-01"
+  ],
+  "assetRefs": [
+    {
+      "assetId": "DISPLAY",
+      "version": "1"
+    },
+    {
+      "assetId": "MESH-B",
+      "version": "1"
+    },
+    {
+      "assetId": "BRIDGE",
+      "version": "1"
+    }
+  ],
+  "allowedServices": [
+    "STRUCT-DEMO@demo.1"
+  ],
+  "validUntil": "2026-11-16T10:00:00+08:00"
+}

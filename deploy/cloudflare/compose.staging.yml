@@ -1,0 +1,71 @@
+name: is3-poc-staging
+
+services:
+  is3-base-api:
+    image: is3-poc-staging-is3-base-api:${IS3_STAGE_API_RELEASE:-${IS3_STAGE_RELEASE:?set IS3_STAGE_RELEASE}}
+    ports: !reset []
+    environment:
+      IS3_MODE: sandbox
+      IS3_AUTH_COOKIE_SECURE: "true"
+      IS3_AUTH_ALLOW_SHORT_TEST_PASSWORD: "false"
+      IS3_AUTH_SHOW_TEST_ACCOUNTS: "false"
+      IS3_SEED_ENABLED: "false"
+      IS3_SEED_OFFICIAL_CASE_ROOT: ""
+  is3-iot-cpp-gateway:
+    image: is3-poc-staging-is3-iot-cpp-gateway:${IS3_STAGE_RELEASE:?set IS3_STAGE_RELEASE}
+    ports: !reset []
+    environment: &staging_station
+      IS3_IOT_PROJECT_ID: ${IS3_IOT_PROJECT_ID:?set a staging project ID}
+      IS3_GATEWAY_ID: ${IS3_GATEWAY_ID:?set a staging gateway ID}
+  is3-iot-py-service:
+    image: is3-poc-staging-is3-iot-py-service:${IS3_STAGE_RELEASE:?set IS3_STAGE_RELEASE}
+    ports: !reset []
+    environment: *staging_station
+  is3-web:
+    image: &web_image is3-poc-staging-is3-web:${IS3_STAGE_WEB_RELEASE:-${IS3_STAGE_RELEASE:?set IS3_STAGE_RELEASE}}
+    ports: !reset []
+  stub-data-pg:
+    image: is3-poc-staging-stub-data-pg:${IS3_STAGE_RELEASE:?set IS3_STAGE_RELEASE}
+  stub-s3-seaweed:
+    image: is3-poc-staging-stub-s3-seaweed:${IS3_STAGE_RELEASE:?set IS3_STAGE_RELEASE}
+  stub-agent-harness:
+    image: is3-poc-staging-stub-agent-harness:${IS3_STAGE_RELEASE:?set IS3_STAGE_RELEASE}
+    ports: !reset []
+  stub-tongyan-algo:
+    image: is3-poc-staging-stub-tongyan-algo:${IS3_STAGE_RELEASE:?set IS3_STAGE_RELEASE}
+    ports: !reset []
+  valkey-bus:
+    image: is3-poc-staging-valkey-bus:${IS3_STAGE_RELEASE:?set IS3_STAGE_RELEASE}
+  mosquitto-mqtt:
+    image: is3-poc-staging-mosquitto-mqtt:${IS3_STAGE_RELEASE:?set IS3_STAGE_RELEASE}
+  is3-staging-ingress:
+    image: *web_image
+    depends_on:
+      is3-base-api:
+        condition: service_started
+        restart: true
+      is3-web:
+        condition: service_started
+        restart: true
+    ports:
+      - "127.0.0.1:${IS3_STAGE_PORT:?set IS3_STAGE_PORT}:80"
+    volumes:
+      - type: bind
+        source: ${IS3_STAGE_NGINX_CONFIG:?set IS3_STAGE_NGINX_CONFIG}
+        target: /etc/nginx/conf.d/default.conf
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - default
+      - ingress
+    deploy:
+      resources:
+        limits:
+          cpus: "0.10"
+          memory: 128M
+
+networks:
+  default:
+    internal: true
+  ingress: {}

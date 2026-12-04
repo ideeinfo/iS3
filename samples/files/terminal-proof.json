@@ -1,0 +1,9 @@
+{
+  "mode": "sandbox",
+  "target": "SIM-DISPLAY-01",
+  "publicationId": "PUB-01",
+  "version": "1",
+  "observedAt": "2026-11-16T08:39:00+08:00",
+  "stage": "displayed",
+  "witness": "隔离终端模拟器；仅用于完整回执分支测试"
+}

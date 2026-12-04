@@ -1,0 +1,10 @@
+{
+  "templateId": "REG-FACILITY",
+  "version": "1",
+  "fieldMap": {
+    "objectId": "设备或对象编号",
+    "parentId": "上级编号",
+    "kind": "对象类别",
+    "name": "名称"
+  }
+}

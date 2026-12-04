@@ -1,0 +1,142 @@
+import type { components, paths } from '../generated/platform.openapi'
+
+type PlatformPath = Extract<keyof paths, string>
+type Params = Record<string, string | number | null | undefined>
+
+export interface PlatformTrace {
+  method: string
+  path: string
+  status: number
+  serverTime: string | null
+  durationMs: number
+  demoClock?: string
+  idempotencyKey?: string
+  runId?: string
+}
+
+interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
+  params?: Params
+  query?: Params
+  body?: unknown
+  binary?: Blob
+  idempotencyKey?: string
+  signal?: AbortSignal
+  range?: string
+  sceneModel?: boolean
+}
+
+export class PlatformError extends Error {
+  constructor(readonly status: number, readonly code: string, message: string, readonly fields: string[] = [],
+              readonly details?: unknown) {
+    super(message)
+    this.name = 'PlatformError'
+  }
+}
+
+export class PlatformClient {
+  constructor(private readonly session: () => { bearer?: string; demoClock?: string; context?: string },
+              private readonly onTrace?: (trace: PlatformTrace) => void,
+              private readonly onAuthContextError?: () => void) {}
+
+  async json<T>(route: PlatformPath, options: RequestOptions = {}): Promise<T> {
+    const { response, trace, context } = await this.send(route, options)
+    if (response.status === 204) {
+      this.onTrace?.(trace)
+      return undefined as T
+    }
+    const json = await response.json() as T
+    this.checkContext(context)
+    if (json && typeof json === 'object' && 'runId' in json && typeof json.runId === 'string') trace.runId = json.runId
+    this.onTrace?.(trace)
+    return json
+  }
+
+  async readFile(file: Pick<components['schemas']['FileMeta'], 'assetId' | 'version'>,
+                 signal?: AbortSignal, range?: string, sceneModel=false): Promise<Response> {
+    const { response, trace } = await this.send('/assets/{assetId}/versions/{version}/content', {
+      params: { assetId: file.assetId, version: file.version }, signal, range, sceneModel,
+    })
+    this.onTrace?.(trace)
+    return response
+  }
+
+  assetUrl(file: Pick<components['schemas']['FileMeta'], 'assetId' | 'version'>): string {
+    return this.path('/assets/{assetId}/versions/{version}/content', { assetId: file.assetId, version: file.version })
+  }
+
+  sessionContext(): string | undefined {
+    return this.session().context
+  }
+
+  authorization(): string | undefined {
+    const { bearer } = this.session()
+    return bearer ? `Bearer ${bearer}` : undefined
+  }
+
+  putFile<T>(params: { batchId: string; assetId: string; version: string }, file: Blob, signal?: AbortSignal): Promise<T> {
+    return this.json<T>('/offline/imports/{batchId}/files/{assetId}/versions/{version}', {
+      method: 'PUT', params, binary: file, signal,
+    })
+  }
+
+  uploadAsset(params: { assetId: string; version: string }, file: Blob,
+              options?: { mediaType?: string; scope?: 'shared' | 'project' | 'private'; fileName?: string; signal?: AbortSignal }) {
+    return this.json<components['schemas']['CatalogAsset']>('/assets/{assetId}/versions/{version}', {
+      method: 'PUT',
+      params,
+      query: { mediaType: options?.mediaType, scope: options?.scope, fileName: options?.fileName },
+      binary: file,
+      signal: options?.signal,
+    })
+  }
+
+  private async send(route: PlatformPath, options: RequestOptions) {
+    const path = this.path(route, options.params)
+    const query = new URLSearchParams()
+    for (const [name, value] of Object.entries(options.query ?? {})) {
+      if (value !== null && value !== undefined) query.set(name, String(value))
+    }
+    const url = query.size ? `${path}?${query}` : path
+    const method = options.method ?? 'GET'
+    const headers: Record<string, string> = {}
+    const authorization = this.authorization()
+    const { demoClock, context } = this.session()
+    if (authorization) headers.Authorization = authorization
+    if (context && !route.startsWith('/auth/')) headers['X-IS3-Session-Context'] = context
+    if (options.sceneModel) headers.Accept = 'model/gltf-binary, application/octet-stream;q=0.8'
+    if (options.range) headers.Range = options.range
+    if (demoClock) headers['X-Demo-Clock'] = demoClock
+    if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey
+    if (options.binary) headers['Content-Type'] = 'application/octet-stream'
+    else if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+    const started = performance.now()
+    const response = await fetch(url, { method, headers, body: options.binary ?? JSON.stringify(options.body), signal: options.signal,
+      redirect: 'error', credentials: 'same-origin' })
+    this.checkContext(context)
+    const trace: PlatformTrace = { method, path, status: response.status, idempotencyKey: options.idempotencyKey,
+      serverTime: response.headers.get('Date'), durationMs: Math.round(performance.now() - started), demoClock }
+    if (!response.ok) {
+      const error = await response.json().catch(() => undefined) as (components['schemas']['Error'] & { details?: unknown }) | undefined
+      this.onTrace?.(trace)
+      this.checkContext(context)
+      if (response.status === 401 || response.status === 409 && error?.code === 'STALE_CONTEXT') this.onAuthContextError?.()
+      throw new PlatformError(response.status, error?.code ?? 'HTTP_ERROR', error?.message ?? response.statusText, error?.fields, error?.details)
+    }
+    return { response, trace, context }
+  }
+
+  private checkContext(sent?: string) {
+    if (sent && sent !== this.sessionContext()) {
+      throw new PlatformError(409, 'STALE_CONTEXT', '会话上下文已变更，请重新确认后再操作。')
+    }
+  }
+
+  private path(route: PlatformPath, params: Params = {}): string {
+    return '/poc/v1' + route.replace(/\{(\w+)\}/g, (_, key: string) => {
+      const value = params[key]
+      if (value === null || value === undefined || value === '') throw new Error(`Missing route parameter ${key}`)
+      return encodeURIComponent(String(value))
+    })
+  }
+}

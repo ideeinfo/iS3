@@ -1,0 +1,45 @@
+{
+  "serviceId": "ALGO-BRIDGE-CRACK",
+  "serviceVersion": "mock.1",
+  "caseRef": "https://doc.is3.net.cn/use/bridge/",
+  "rule": {
+    "field": "crackWidth",
+    "maxValue": 0.1,
+    "unit": "mm"
+  },
+  "sampledAt": "2026-11-16T08:30:00+08:00",
+  "items": [
+    {
+      "objectId": "C01",
+      "deviceCode": "C_censor01",
+      "crackWidth": 0.14,
+      "alarmStatus": "High",
+      "color": "#D93026",
+      "alarmReason": "Value 0.14 exceeds maxValue 0.10"
+    },
+    {
+      "objectId": "C02",
+      "deviceCode": "C_censor02",
+      "crackWidth": 0.05,
+      "alarmStatus": "Normal",
+      "color": "#1E8E3E",
+      "alarmReason": ""
+    },
+    {
+      "objectId": "C03",
+      "deviceCode": "C_censor03",
+      "crackWidth": 0.08,
+      "alarmStatus": "Normal",
+      "color": "#1E8E3E",
+      "alarmReason": ""
+    },
+    {
+      "objectId": "C04",
+      "deviceCode": "C_censor04",
+      "crackWidth": 0.11,
+      "alarmStatus": "High",
+      "color": "#D93026",
+      "alarmReason": "Value 0.11 exceeds maxValue 0.10"
+    }
+  ]
+}

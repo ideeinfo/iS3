@@ -1,0 +1,27 @@
+{
+  "resultId": "RES-ENERGY-01",
+  "taskId": "MK-ENERGY-01",
+  "objectId": "AREA-SPL",
+  "modelVersion": "SPL-BLDG-FBX-v1",
+  "gridVersion": "twin-bldg-v1",
+  "spatialRef": "ENU:31.285377,121.49563",
+  "verticalDatum": "LOCAL-Z",
+  "quantity": "energyIntensity",
+  "unit": "kWh/m2",
+  "indexKind": "twin_metric",
+  "index": {
+    "objectKey": "objectId"
+  },
+  "files": [
+    {
+      "simulationTime": "2026-11-16T08:30:00+08:00",
+      "file": {
+        "assetId": "ENERGY-OUT",
+        "version": "1",
+        "byteSize": 1188,
+        "sha256": "e1203e25f67df1111e73aa9a5c6c77b4093b7a7f3c9563e9624b969f059dc961",
+        "mediaType": "application/json"
+      }
+    }
+  ]
+}

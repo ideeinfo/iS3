@@ -1,0 +1,31 @@
+{{! Spring generator: use an immutable Java record for object schemas. }}
+public record {{classname}}(
+{{#vars}}
+    @com.fasterxml.jackson.annotation.JsonProperty(value = "{{baseName}}"{{#required}}, required = true{{/required}})
+    {{#useBeanValidation}}{{>beanValidation}}{{/useBeanValidation}}
+    {{{datatypeWithEnum}}} {{name}}{{^-last}},{{/-last}}
+{{/vars}}
+) {
+{{#vars}}
+{{#isEnum}}
+{{^isContainer}}
+    {{>enumClass}}
+{{/isContainer}}
+{{/isEnum}}
+{{#items}}
+{{#isEnum}}
+    {{>enumClass}}
+{{/isEnum}}
+{{/items}}
+{{/vars}}
+    public {{classname}} {
+{{#vars}}
+{{#isArray}}
+        {{name}} = {{name}} == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>({{name}}));
+{{/isArray}}
+{{#isMap}}
+        {{name}} = {{name}} == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>({{name}}));
+{{/isMap}}
+{{/vars}}
+    }
+}

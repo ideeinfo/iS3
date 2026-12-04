@@ -1,0 +1,11 @@
+{
+  "publicationId": "PUB-01",
+  "eventId": "E-W01",
+  "objectId": "ENT-01",
+  "version": "1",
+  "content": "模拟消息：请核查北入口现场通行情况。",
+  "target": "SIM-DISPLAY-01",
+  "channel": "display",
+  "expiresAt": "2026-11-16T09:00:00+08:00",
+  "mode": "sandbox"
+}

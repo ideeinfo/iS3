@@ -1,0 +1,21 @@
+cmake_minimum_required(VERSION 3.18)
+project(is3_iot_cpp_gateway LANGUAGES CXX)
+
+find_package(CURL REQUIRED)
+find_package(nlohmann_json 3.11 REQUIRED)
+find_path(MOSQUITTO_INCLUDE_DIR mosquitto.h REQUIRED)
+find_library(MOSQUITTO_LIBRARY mosquitto REQUIRED)
+
+add_executable(is3-gateway src/main.cpp)
+target_compile_features(is3-gateway PRIVATE cxx_std_20)
+target_include_directories(is3-gateway PRIVATE ${MOSQUITTO_INCLUDE_DIR})
+target_link_libraries(is3-gateway PRIVATE CURL::libcurl nlohmann_json::nlohmann_json ${MOSQUITTO_LIBRARY})
+set_target_properties(is3-gateway PROPERTIES CXX_EXTENSIONS OFF)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(ring-spool-test tests/ring_spool_test.cpp)
+    target_include_directories(ring-spool-test PRIVATE src)
+    target_compile_features(ring-spool-test PRIVATE cxx_std_20)
+    add_test(NAME ring-spool COMMAND ring-spool-test)
+endif()

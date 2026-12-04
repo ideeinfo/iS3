@@ -1,0 +1,15 @@
+{
+  "projectId": "PRJ-CUSTOM-01",
+  "name": "城市综合管廊示范工程",
+  "nameEn": "Urban Utility Tunnel Demo",
+  "caseId": "default",
+  "originLon": 121.5012,
+  "originLat": 31.2816,
+  "localCrs": "ENU-CUSTOM-01",
+  "verticalDatum": "LOCAL-Z",
+  "cellSizeM": null,
+  "defaultView": {
+    "center": [0, 0, 20],
+    "zoom": 16
+  }
+}

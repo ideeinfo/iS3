@@ -1,0 +1,56 @@
+{
+  "serviceId": "ALGO-BLDG-ENERGY",
+  "serviceVersion": "mock.1",
+  "caseRef": "https://doc.is3.net.cn/use/building_electricity/",
+  "year": 2023,
+  "quantity": "energyIntensity",
+  "unit": "kWh/m2",
+  "conditionRules": [
+    [
+      "${value} < 85",
+      "rgb(0,255,0)"
+    ],
+    [
+      "${value} < 100",
+      "rgb(0,0,255)"
+    ],
+    [
+      "${value} < 150",
+      "rgb(255,0,0)"
+    ]
+  ],
+  "items": [
+    {
+      "objectId": "SPL_088",
+      "buildingName": "衷和楼",
+      "yearElectricity": 3699200,
+      "buildingArea": 46240,
+      "value": 80.0,
+      "color": "rgb(0,255,0)"
+    },
+    {
+      "objectId": "SPL_092",
+      "buildingName": "北楼",
+      "yearElectricity": 1971928,
+      "buildingArea": 21434,
+      "value": 92.0,
+      "color": "rgb(0,0,255)"
+    },
+    {
+      "objectId": "SPL_093",
+      "buildingName": "图书馆",
+      "yearElectricity": 2444750,
+      "buildingArea": 22225,
+      "value": 110.0,
+      "color": "rgb(255,0,0)"
+    },
+    {
+      "objectId": "SPL_094",
+      "buildingName": "南楼",
+      "yearElectricity": 1993362,
+      "buildingArea": 21434,
+      "value": 93.0,
+      "color": "rgb(0,0,255)"
+    }
+  ]
+}

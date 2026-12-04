@@ -1,0 +1,19 @@
+{
+  "runId": "R-B01",
+  "eventId": "E-B01",
+  "serviceId": "STRUCT-DEMO",
+  "serviceVersion": "demo.1",
+  "objectId": "SPAN-01",
+  "scenarioStart": "2026-11-16T08:00:00+08:00",
+  "snapshotId": "SNAP-B1",
+  "inputs": [
+    {
+      "assetId": "MESH-B",
+      "version": "1"
+    },
+    {
+      "assetId": "DISPLAY",
+      "version": "1"
+    }
+  ]
+}

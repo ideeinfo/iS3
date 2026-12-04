@@ -1,0 +1,18 @@
+{
+  "objectId": "ENT-01",
+  "modelId": "ROOM-TRAIN",
+  "quantity": "interiorDepth",
+  "unit": "m",
+  "source": "synthetic",
+  "frames": [
+    [
+      "2026-11-16T08:15:00+08:00",
+      0
+    ],
+    [
+      "2026-11-16T08:30:00+08:00",
+      0.025
+    ]
+  ],
+  "note": "独立预置的室内曲线，独立于门槛超高"
+}

@@ -1,0 +1,1770 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "iS3 统一模拟算法接入网关与知识服务接口",
+    "version": "0.2.0",
+    "description": "面向尚未最终锁定的同岩科技算法接口及 iS3 官方案例机理插件，提供统一的模拟算法动态注册、异步文件场仿真、轻量表格/时序模拟执行及防灾知识匹配契约。Python 算法引擎入参采用 snake_case，由平台适配层自动完成 camelCase↔snake_case 映射。"
+  },
+  "servers": [
+    {
+      "url": "/mock/pro/v1"
+    }
+  ],
+  "paths": {
+    "/capabilities": {
+      "get": {
+        "operationId": "proCatalog",
+        "summary": "读取私有服务能力目录",
+        "x-roles": [
+          "worker"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "读取私有服务能力目录成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Service"
+                  }
+                },
+                "example": [
+                  {
+                    "service_id": "A04-M-01",
+                    "service_version": "demo.1",
+                    "mode": "fixture",
+                    "kind": "regional",
+                    "required_inputs": [
+                      "RAIN",
+                      "TERRAIN",
+                      "DRAIN"
+                    ],
+                    "offline": true
+                  },
+                  {
+                    "service_id": "A04-S-01",
+                    "service_version": "demo.1",
+                    "mode": "fixture",
+                    "kind": "interior",
+                    "required_inputs": [
+                      "BOUND",
+                      "ROOM"
+                    ],
+                    "offline": true
+                  },
+                  {
+                    "service_id": "STRUCT-DEMO",
+                    "service_version": "demo.1",
+                    "mode": "fixture",
+                    "kind": "structure",
+                    "required_inputs": [
+                      "MESH-B",
+                      "DISPLAY"
+                    ],
+                    "offline": true
+                  }
+                ]
+              }
+            }
+          },
+          "401": {
+            "description": "凭据无效或已过期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份或项目范围无权访问",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          }
+        ]
+      }
+    },
+    "/tasks": {
+      "post": {
+        "operationId": "proSubmit",
+        "summary": "按固定输入提交专业任务",
+        "x-roles": [
+          "worker"
+        ],
+        "parameters": [
+          {
+            "name": "X-IS3-Project",
+            "in": "header",
+            "required": true,
+            "description": "由平台服务端从当前会话或已登记的运行上下文填入",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "按固定输入提交专业任务成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProStatus"
+                },
+                "example": {
+                  "request_key": "W01-v1",
+                  "task_id": "W01",
+                  "status": "accepted",
+                  "updated_at": "2026-11-16T08:32:00+08:00",
+                  "service_version": "demo.1"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "输入、指令或证明条件不满足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据无效或已过期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份或项目范围无权访问",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "依赖暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "版本、状态或重复请求冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProRequest"
+              },
+              "example": {
+                "request_key": "W01-v1",
+                "run": {
+                  "run_id": "R-W01",
+                  "event_id": "E-W01",
+                  "service_id": "A04-M-01",
+                  "service_version": "demo.1",
+                  "object_id": "AREA-01",
+                  "scenario_start": "2026-11-16T08:00:00+08:00",
+                  "snapshot_id": "SNAP-W1",
+                  "inputs": [
+                    {
+                      "asset_id": "RAIN",
+                      "version": "1"
+                    },
+                    {
+                      "asset_id": "TERRAIN",
+                      "version": "1"
+                    },
+                    {
+                      "asset_id": "DRAIN",
+                      "version": "1"
+                    }
+                  ]
+                },
+                "input_files": [
+                  {
+                    "asset_id": "RAIN",
+                    "version": "1",
+                    "byte_size": 284,
+                    "sha256": "ae58de556bb81ee761c517e9617245bdfbb01f4621529cc3b14eaef9cd6bbd15",
+                    "media_type": "application/json"
+                  },
+                  {
+                    "asset_id": "TERRAIN",
+                    "version": "1",
+                    "byte_size": 151,
+                    "sha256": "0069d227d67be73b7b6d8ab2aaf2afff103263d1bd9c76ae9fc6527fc669d368",
+                    "media_type": "application/json"
+                  },
+                  {
+                    "asset_id": "DRAIN",
+                    "version": "1",
+                    "byte_size": 90,
+                    "sha256": "c817f66a503810f29b05d2dcde0241a26b081cb59445678f536e932e2dcec4b5",
+                    "media_type": "application/json"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tasks/by-request/{requestKey}": {
+      "get": {
+        "operationId": "proFind",
+        "summary": "受理不明时按原请求查找",
+        "x-roles": [
+          "worker"
+        ],
+        "parameters": [
+          {
+            "name": "requestKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "X-IS3-Project",
+            "in": "header",
+            "required": true,
+            "description": "由平台服务端从当前会话或已登记的运行上下文填入",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "受理不明时按原请求查找成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProStatus"
+                },
+                "example": {
+                  "request_key": "W01-v1",
+                  "task_id": "W01",
+                  "status": "accepted",
+                  "updated_at": "2026-11-16T08:32:00+08:00",
+                  "service_version": "demo.1"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据无效或已过期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份或项目范围无权访问",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "获准资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "依赖暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          }
+        ]
+      }
+    },
+    "/tasks/{taskId}": {
+      "get": {
+        "operationId": "proStatus",
+        "summary": "查询专业任务",
+        "x-roles": [
+          "worker"
+        ],
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "X-IS3-Project",
+            "in": "header",
+            "required": true,
+            "description": "由平台服务端从当前会话或已登记的运行上下文填入",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "查询专业任务成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProStatus"
+                },
+                "example": {
+                  "request_key": "W01-v1",
+                  "task_id": "W01",
+                  "status": "succeeded",
+                  "updated_at": "2026-11-16T08:33:00+08:00",
+                  "service_version": "demo.1"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据无效或已过期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份或项目范围无权访问",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "获准资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "依赖暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          }
+        ]
+      }
+    },
+    "/tasks/{taskId}/results": {
+      "get": {
+        "operationId": "proResults",
+        "summary": "提取成果清单与文件索引",
+        "x-roles": [
+          "worker"
+        ],
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "X-IS3-Project",
+            "in": "header",
+            "required": true,
+            "description": "由平台服务端从当前会话或已登记的运行上下文填入",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "提取成果清单与文件索引成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Manifest"
+                  }
+                },
+                "example": [
+                  {
+                    "result_id": "RES-W01",
+                    "task_id": "W01",
+                    "object_id": "AREA-01",
+                    "model_version": "DISPLAY-v1",
+                    "grid_version": "G-W1",
+                    "spatial_ref": "DEMO-ENU",
+                    "vertical_datum": "DEMO-Z",
+                    "quantity": "depth",
+                    "unit": "m",
+                    "index_kind": "raster",
+                    "files": [
+                      {
+                        "simulation_time": "2026-11-16T08:15:00+08:00",
+                        "file": {
+                          "asset_id": "W15",
+                          "version": "1",
+                          "byte_size": 2261197,
+                          "sha256": "32dd8181686c6e0efba2994b65a456dff9f0f5c6ef5e589e26f8a34d8dbc2a40",
+                          "media_type": "text/plain"
+                        }
+                      },
+                      {
+                        "simulation_time": "2026-11-16T08:30:00+08:00",
+                        "file": {
+                          "asset_id": "W30",
+                          "version": "1",
+                          "byte_size": 2261197,
+                          "sha256": "136f885da532d0d47d57c3cbbbfebddb2cc0fb3a1725a36aed2129bc64fef2c4",
+                          "media_type": "text/plain"
+                        }
+                      }
+                    ],
+                    "index": {
+                      "index_base": 1,
+                      "cell_size_m": 5,
+                      "full_upper_left_center": [
+                        -1630,
+                        1120
+                      ],
+                      "tile_upper_left_center": [
+                        185,
+                        -90
+                      ],
+                      "row_direction": "south",
+                      "no_data": -9999
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "401": {
+            "description": "凭据无效或已过期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份或项目范围无权访问",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "获准资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "依赖暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          }
+        ]
+      }
+    },
+    "/knowledge/matches": {
+      "post": {
+        "operationId": "proPlans",
+        "summary": "按灾种对象工况检索预案依据",
+        "x-roles": [
+          "worker"
+        ],
+        "parameters": [
+          {
+            "name": "X-IS3-Project",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "按灾种对象工况检索预案依据成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanMatches"
+                },
+                "example": {
+                  "status": "matched",
+                  "items": [
+                    {
+                      "plan_id": "PLAN-TRAIN-01",
+                      "version": "1",
+                      "clause": "预案样板第2条",
+                      "source": "项目自制标准预案样本",
+                      "valid_until": "2026-11-16T10:00:00+08:00",
+                      "condition": "地下通道入口外水位超过门槛，交值守人员核查"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据无效或已过期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份或项目范围无权访问",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "依赖暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "输入、指令或证明条件不满足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanQuery"
+              },
+              "example": {
+                "event_id": "E-W01",
+                "object_id": "ENT-01",
+                "hazard": "内涝",
+                "as_of": "2026-11-16T08:35:00+08:00",
+                "result_id": "RES-W01"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/algorithms/register": {
+      "post": {
+        "operationId": "proRegisterAlgorithm",
+        "summary": "动态注册模拟算法或待定同岩算法协议映射描述符",
+        "parameters": [
+          {
+            "name": "X-IS3-Project",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlgoRegisterRequest"
+              },
+              "example": {
+                "service_id": "ALGO-BRIDGE-CRACK",
+                "service_version": "mock.1",
+                "provider": "mock_builtin",
+                "input_mode": "tabular_json",
+                "output_kind": "twin_metric",
+                "case_style": "snake_case",
+                "param_mapping": {
+                  "objectId": "object_id",
+                  "maxValue": "max_value",
+                  "crackWidth": "crack_width"
+                },
+                "supported_cases": [
+                  "bridge_crack_monitoring",
+                  "building_energy_monitoring",
+                  "hk_shatin_hydraulics"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "模拟或外部算法描述符注册成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "service_id": {
+                      "type": "string"
+                    },
+                    "service_version": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "registered"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "service_id",
+                    "service_version",
+                    "status"
+                  ]
+                },
+                "example": {
+                  "service_id": "ALGO-BRIDGE-CRACK",
+                  "service_version": "mock.1",
+                  "status": "registered"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据无效或已过期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份或项目范围无权访问",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "版本、状态或重复请求冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "输入、指令或证明条件不满足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/algorithms/{serviceId}/invoke-mock": {
+      "post": {
+        "operationId": "proInvokeTabularMock",
+        "summary": "执行表格/时序类模拟算法（对标官方案例桥梁裂缝报警与建筑能耗强度评估）",
+        "parameters": [
+          {
+            "name": "serviceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "X-IS3-Project",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TabularMockRequest"
+              },
+              "example": {
+                "request_key": "CRACK-MOCK-01",
+                "object_scope": "BRG-01",
+                "plugin_data_config": {
+                  "field": "crack_width",
+                  "max_value": 0.1
+                },
+                "pre_data": [
+                  {
+                    "object_id": "C01",
+                    "device_code": "C_censor01",
+                    "crack_width": 0.14,
+                    "time": "2026-11-16T08:30:00+08:00"
+                  },
+                  {
+                    "object_id": "C02",
+                    "device_code": "C_censor02",
+                    "crack_width": 0.05,
+                    "time": "2026-11-16T08:30:00+08:00"
+                  },
+                  {
+                    "object_id": "C03",
+                    "device_code": "C_censor03",
+                    "crack_width": 0.08,
+                    "time": "2026-11-16T08:30:00+08:00"
+                  },
+                  {
+                    "object_id": "C04",
+                    "device_code": "C_censor04",
+                    "crack_width": 0.11,
+                    "time": "2026-11-16T08:30:00+08:00"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "返回模拟算法计算的孪生指标、报警列表与受控成果清单",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "task_id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "alarm_count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "manifest": {
+                      "$ref": "#/components/schemas/Manifest"
+                    }
+                  },
+                  "required": [
+                    "task_id",
+                    "alarm_count",
+                    "manifest"
+                  ]
+                },
+                "example": {
+                  "task_id": "MK-CRACK-01",
+                  "alarm_count": 2,
+                  "manifest": {
+                    "result_id": "RES-CRACK-01",
+                    "task_id": "MK-CRACK-01",
+                    "object_id": "BRG-01",
+                    "model_version": "BRIDGE-FBX-v1",
+                    "grid_version": "twin-point-v1",
+                    "spatial_ref": "DEMO-ENU",
+                    "vertical_datum": "DEMO-Z",
+                    "quantity": "crackWidthAlarm",
+                    "unit": "mm",
+                    "index_kind": "twin_metric",
+                    "index": {
+                      "object_key": "objectId"
+                    },
+                    "files": [
+                      {
+                        "simulation_time": "2026-11-16T08:30:00+08:00",
+                        "file": {
+                          "asset_id": "CRACK-OUT",
+                          "version": "1",
+                          "byte_size": 1039,
+                          "sha256": "6e554f6eecc524972835ca517eebfba891de4123898e25d7a017d46fde22d2e6",
+                          "media_type": "application/json"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据无效或已过期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份或项目范围无权访问",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "输入、指令或证明条件不满足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "依赖暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "sessionBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "AssetRef": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "asset_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "asset_id",
+          "version"
+        ]
+      },
+      "FileMeta": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "asset_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "byte_size": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "media_type": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "asset_id",
+          "version",
+          "byte_size",
+          "sha256",
+          "media_type"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "retryable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "fields",
+          "retryable"
+        ]
+      },
+      "Service": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "service_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "service_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "fixture",
+              "private",
+              "plugin"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "regional",
+              "interior",
+              "structure",
+              "monitoring_alarm",
+              "energy_eval"
+            ]
+          },
+          "required_inputs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "offline": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "service_id",
+          "service_version",
+          "mode",
+          "kind",
+          "required_inputs",
+          "offline"
+        ]
+      },
+      "RunRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "event_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "service_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "service_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "object_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scenario_start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "snapshot_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssetRef"
+            }
+          },
+          "parent_run_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "relation": {
+            "type": "string",
+            "enum": [
+              "secondary",
+              "recompute"
+            ]
+          },
+          "trigger_time": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "run_id",
+          "event_id",
+          "service_id",
+          "service_version",
+          "object_id",
+          "scenario_start",
+          "snapshot_id",
+          "inputs"
+        ]
+      },
+      "Manifest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "result_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "task_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "object_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "model_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "grid_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "spatial_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "vertical_datum": {
+            "type": "string",
+            "minLength": 1
+          },
+          "quantity": {
+            "type": "string",
+            "minLength": 1
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "index_kind": {
+            "type": "string",
+            "enum": [
+              "raster",
+              "node",
+              "curve",
+              "twin_metric"
+            ]
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "simulation_time": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "file": {
+                  "$ref": "#/components/schemas/FileMeta"
+                }
+              },
+              "required": [
+                "simulation_time",
+                "file"
+              ]
+            }
+          },
+          "index": {
+            "$ref": "#/components/schemas/IndexSpec"
+          }
+        },
+        "required": [
+          "result_id",
+          "task_id",
+          "object_id",
+          "model_version",
+          "grid_version",
+          "spatial_ref",
+          "vertical_datum",
+          "quantity",
+          "unit",
+          "index_kind",
+          "files",
+          "index"
+        ],
+        "description": "raster 说明索引基数、起点、行方向、像元尺寸和掩膜；node 提供方向及同版对照资料；curve 提供对象键。各类型的完整样本见 samples。"
+      },
+      "IndexSpec": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "index_base": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "cell_size_m": {
+            "type": "number"
+          },
+          "full_upper_left_center": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "tile_upper_left_center": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "row_direction": {
+            "type": "string",
+            "minLength": 1
+          },
+          "no_data": {
+            "type": "number"
+          },
+          "positive": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mapping_asset": {
+            "$ref": "#/components/schemas/AssetRef"
+          },
+          "object_key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "items_key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "value_key": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": []
+      },
+      "PlanQuery": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "object_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "hazard": {
+            "type": "string",
+            "minLength": 1
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "result_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "event_id",
+          "object_id",
+          "hazard",
+          "as_of"
+        ]
+      },
+      "PlanMatches": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "matched",
+              "noMatch",
+              "expired"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "plan_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "version": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "clause": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "source": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "valid_until": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "condition": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "plan_id",
+                "version",
+                "clause",
+                "source",
+                "valid_until",
+                "condition"
+              ]
+            }
+          }
+        },
+        "required": [
+          "status",
+          "items"
+        ]
+      },
+      "ProRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "run": {
+            "$ref": "#/components/schemas/RunRequest"
+          },
+          "input_files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FileMeta"
+            }
+          },
+          "execution_context": {
+            "$ref": "#/components/schemas/ProExecutionContext"
+          }
+        },
+        "required": [
+          "request_key",
+          "run",
+          "input_files"
+        ]
+      },
+      "ProStatus": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "task_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "running",
+              "succeeded",
+              "failed"
+            ]
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "service_version": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "request_key",
+          "task_id",
+          "status",
+          "updated_at",
+          "service_version"
+        ]
+      },
+      "AlgoRegisterRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "service_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "service_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "mock_builtin",
+              "python_plugin",
+              "tongyan_adapter"
+            ]
+          },
+          "input_mode": {
+            "type": "string",
+            "enum": [
+              "file_manifest",
+              "tabular_json"
+            ]
+          },
+          "output_kind": {
+            "type": "string",
+            "enum": [
+              "raster",
+              "node",
+              "curve",
+              "twin_metric"
+            ]
+          },
+          "case_style": {
+            "type": "string",
+            "enum": [
+              "snake_case",
+              "camelCase"
+            ]
+          },
+          "param_mapping": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "supported_cases": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "implementation": {
+            "type": "string",
+            "enum": [
+              "crack_width_threshold",
+              "numeric_threshold"
+            ]
+          },
+          "object_ids": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "result_metadata": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "model_version": {
+                "type": "string",
+                "minLength": 1
+              },
+              "grid_version": {
+                "type": "string",
+                "minLength": 1
+              },
+              "spatial_ref": {
+                "type": "string",
+                "minLength": 1
+              },
+              "vertical_datum": {
+                "type": "string",
+                "minLength": 1
+              },
+              "unit": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "model_version",
+              "grid_version",
+              "spatial_ref",
+              "vertical_datum",
+              "unit"
+            ]
+          },
+          "threshold_output": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "quantity",
+              "comparison",
+              "alert_color",
+              "normal_color"
+            ],
+            "properties": {
+              "quantity": {
+                "type": "string",
+                "minLength": 1
+              },
+              "comparison": {
+                "type": "string",
+                "enum": [
+                  "gt",
+                  "gte",
+                  "lt",
+                  "lte"
+                ]
+              },
+              "alert_color": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              "normal_color": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              }
+            }
+          }
+        },
+        "required": [
+          "service_id",
+          "service_version",
+          "provider",
+          "input_mode",
+          "output_kind",
+          "case_style",
+          "param_mapping",
+          "supported_cases"
+        ]
+      },
+      "TabularMockRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "request_key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "object_scope": {
+            "type": "string",
+            "minLength": 1
+          },
+          "plugin_data_config": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "pre_data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "service_version": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "request_key",
+          "object_scope",
+          "plugin_data_config",
+          "pre_data"
+        ]
+      },
+      "ProExecutionContext": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "configuration_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "service_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "service_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "object_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "result_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "output_files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FileMeta"
+            }
+          },
+          "source_schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2
+          },
+          "input_roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProAssetRole"
+            }
+          },
+          "output_roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProAssetRole"
+            }
+          }
+        },
+        "required": [
+          "project_id",
+          "configuration_version",
+          "service_id",
+          "service_version",
+          "object_id",
+          "output_files",
+          "source_schema"
+        ]
+      },
+      "ProAssetRole": {
+        "type": "object",
+        "properties": {
+          "asset_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "role": {
+            "type": "string",
+            "minLength": 1
+          },
+          "simulation_time": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "asset_id",
+          "version",
+          "role"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

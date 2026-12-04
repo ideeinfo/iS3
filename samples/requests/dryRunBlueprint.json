@@ -1,0 +1,204 @@
+{
+  "blueprintId": "BP-FLOOD-NORTH-01",
+  "version": "1",
+  "intentSummary": "构建香港沙田北入口内涝监测孪生场景，水深>=0.30m标红预警，配置SUITGP工程视图",
+  "mcpSources": [
+    "is3_config_mcp",
+    "suitgp_bim_mcp"
+  ],
+  "dictionaries": [
+    {
+      "dictCode": "mon_water_depth",
+      "version": "1",
+      "kind": "timeseries",
+      "label": "入口水深时序感知字典",
+      "fields": [
+        {
+          "code": "deviceCode",
+          "name": "设备编号",
+          "dataType": "string",
+          "tag": "ts_identity"
+        },
+        {
+          "code": "sampledAt",
+          "name": "采集时间",
+          "dataType": "timestamp",
+          "tag": "ts_time"
+        },
+        {
+          "code": "depth_mm",
+          "name": "净水深原值",
+          "dataType": "double",
+          "tag": "ts_field",
+          "unit": "mm"
+        }
+      ]
+    }
+  ],
+  "modelJobs": [
+    {
+      "jobId": "MDL-JOB-01",
+      "modelId": "DISPLAY",
+      "version": "1",
+      "layerRole": "interactive",
+      "sourceFormat": "gltf",
+      "engineMode": "builtin",
+      "sourceAsset": {
+        "assetId": "DISPLAY",
+        "version": "1"
+      },
+      "spatialTransform": {
+        "crs": "DEMO-ENU",
+        "originLonLat": [
+          114.1917,
+          22.3819
+        ],
+        "offsetM": [
+          0,
+          0,
+          0
+        ],
+        "rotationDeg": [
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  ],
+  "iotTasks": [
+    {
+      "taskCode": "IOT-TASK-DEPTH-01",
+      "productId": "PROD-WATER-GAUGE",
+      "productVersion": "1",
+      "targetDictCode": "mon_water_depth",
+      "protocol": "mqtt",
+      "endpoint": {
+        "host": "127.0.0.1",
+        "port": 1883,
+        "topic": "is3/poc/water_depth"
+      },
+      "desiredState": "online"
+    }
+  ],
+  "twinGroups": [
+    {
+      "groupId": "TWIN-ENT-GROUP",
+      "templateCode": "TPL-FLOOD-ENTRANCE",
+      "label": "地下通道防灾入口孪生组",
+      "modelId": "DISPLAY",
+      "mainDictCode": "facility_entrance",
+      "mainDictVersion": "1",
+      "filter": {
+        "kind": "entrance"
+      },
+      "subBindings": [
+        {
+          "subName": "入口实时水深",
+          "subType": "mon_water_depth",
+          "category": "telemetry"
+        },
+        {
+          "subName": "片区积水与进水仿真",
+          "subType": "RES-W01",
+          "category": "simulation"
+        }
+      ]
+    }
+  ],
+  "sceneDraft": {
+    "sceneId": "SC-W-SUITGP",
+    "version": "1",
+    "model": {
+      "assetId": "DISPLAY",
+      "version": "1"
+    },
+    "gridVersion": "G-W1",
+    "layers": [
+      "terrain",
+      "displayModel",
+      "depthRaster",
+      "observations"
+    ],
+    "breaksM": [
+      0.05,
+      0.15,
+      0.3,
+      0.5
+    ],
+    "colorRamp": [
+      "#DBEFF5",
+      "#A7D9ED",
+      "#5AA9CB",
+      "#2879A9",
+      "#174D79"
+    ],
+    "noData": -9999,
+    "rawUnit": "m",
+    "timeField": "simulationTime",
+    "objectId": "ENT-01",
+    "view": {
+      "crs": "DEMO-ENU",
+      "eye": [
+        100,
+        -550,
+        220
+      ],
+      "target": [
+        270,
+        -295,
+        3.2
+      ],
+      "fovDeg": 45
+    },
+    "scopeObjectIds": [
+      "AREA-01",
+      "ENT-01"
+    ],
+    "layerBindings": [
+      {
+        "layerId": "displayModel",
+        "mode": "originalModel",
+        "asset": {
+          "assetId": "DISPLAY",
+          "version": "1"
+        }
+      },
+      {
+        "layerId": "depthRaster",
+        "mode": "groundRaster",
+        "resultId": "RES-W01",
+        "gridVersion": "G-W1"
+      },
+      {
+        "layerId": "observations",
+        "mode": "pointSeries",
+        "pointId": "PT-01"
+      }
+    ],
+    "engineMode": "suitgp",
+    "conditionRules": [
+      {
+        "expr": "${depth} < 0.15",
+        "color": "#5AA9CB"
+      },
+      {
+        "expr": "${depth} >= 0.15 && ${depth} < 0.30",
+        "color": "#2879A9"
+      },
+      {
+        "expr": "${depth} >= 0.30",
+        "color": "#D93026"
+      }
+    ],
+    "suitgp": {
+      "suitgpProjectId": "SUITGP-PRJ-DEMO-01",
+      "viewPositionId": "VP-NORTH-ENTRANCE",
+      "useUE": false
+    }
+  },
+  "needsHumanConfirm": [
+    "台账第4、5行测点 PT-01 重复归属需人工确认保留行",
+    "第6行 PT-03 缺少上级入口待补"
+  ]
+}

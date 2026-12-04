@@ -1,0 +1,11 @@
+{
+  "productId": "PROD-INCLINOMETER",
+  "version": "1",
+  "name": "深层测斜仪产品",
+  "dictionaryCode": "mon_inclinometer",
+  "topic": "is3/poc/inclinometer",
+  "templateRef": {
+    "templateId": "INCLINO-DEG",
+    "version": "1"
+  }
+}

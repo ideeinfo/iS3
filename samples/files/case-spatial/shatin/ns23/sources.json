@@ -1,0 +1,58 @@
+{
+  "facility": {
+    "id": "NS23",
+    "buttonZh": "NS23 行人隧道",
+    "buttonEn": "NS23 Subway",
+    "nameZh": "NS23 · 大涌桥路",
+    "nameEn": "NS23 · Tai Chung Kiu Road",
+    "model": {
+      "assetId": "SHATIN-NS23-GLB",
+      "version": "1"
+    },
+    "longitude": 114.1940571268748,
+    "latitude": 22.38065489118855,
+    "heightHKPD": 3.214,
+    "sourceZh": "公开测绘表面 · 路政署、地政总署",
+    "sourceEn": "Surveyed surfaces · Highways and Lands Departments"
+  },
+  "projectedCRS": "EPSG:2326",
+  "verticalDatum": "HKPD",
+  "gridOrigin": [
+    838037.5543643724,
+    826827.1570976624,
+    3.2140000000072177
+  ],
+  "sheet": "7-SE-11C",
+  "sourceModel": "I380172678704063A0",
+  "sourceRevisionDate": 1743033600000,
+  "footprintAreaM2": 215.57292999348198,
+  "routeIds": [
+    150014551,
+    150014553
+  ],
+  "routeAccuracyM": {
+    "xy": 1,
+    "z": 2
+  },
+  "surfaceTriangles": {
+    "upper": 49,
+    "side": 188,
+    "lower": 38
+  },
+  "sources": {
+    "structure": "https://portal.csdi.gov.hk/server/rest/services/common/hyd_rcd_1632360845029_59241/MapServer/0",
+    "routes": "https://portal.csdi.gov.hk/server/rest/services/common/landsd_rcd_1637222018065_52265/MapServer/0",
+    "routeMetadata": "https://portal.csdi.gov.hk/geoportal/rest/metadata/item/landsd_rcd_1637222018065_52265/xml",
+    "geometry": "https://data.gov.hk/en-data/dataset/hk-landsd-openmap-3d-visualisation-map-individualised-models",
+    "sheet": "https://portal.csdi.gov.hk/server/rest/services/common/landsd_rcd_1671676915450_88604/MapServer/0",
+    "archive": "https://download.map.gov.hk/api/3d-zip/GLTF/7-SE-11C.zip",
+    "name": "https://www.tlb.gov.hk/sc/legislative/transport/special/land/TLB-2-c1_%28SC%29_2025.pdf"
+  },
+  "originalSha256": {
+    "I380172678704063A0.bin": "071d2a36b352ca43bb201000a1c7f9ceca9d5ba9a57f10dac26f4667b94114aa",
+    "I380172678704063A0.gltf": "671c943671cab33b21e26a7e95519730566fe4c1aedc8361aeb936746730d2ea"
+  },
+  "derivation": "官方三维原件按路政署边界裁切，按表面朝向与高程分组着色，叠加现场核查的行人线。设施面为平面投影面积，路网高程不代表净空。",
+  "authorities": "© 香港特别行政区政府路政署、地政总署",
+  "role": "独立测绘参考设施，与北入口模拟、雨洪栅格及门槛高程无绑定。"
+}

@@ -1,0 +1,540 @@
+{
+  "PRJ-SHATIN": {
+    "sampleAssetIds": [
+      "PROOF",
+      "RAIN",
+      "TERRAIN",
+      "DRAIN",
+      "W15",
+      "W30",
+      "PLAN",
+      "BOUND",
+      "ROOM",
+      "INSIDE"
+    ],
+    "scopedAssets": [
+      {
+        "assetId": "DISPLAY",
+        "version": "1",
+        "file": "display-shatin.gltf",
+        "byteSize": 1598,
+        "sha256": "acceac3a70922c912bfd2843ca46d82c2cc9954b7a241b947055973551c6d496",
+        "mediaType": "model/gltf+json"
+      },
+      {
+        "assetId": "GIS-MAP",
+        "version": "1",
+        "file": "case-spatial/shatin/orthophoto.webp",
+        "mediaType": "image/webp",
+        "sha256": "1e451730038a739de4ef7d8c3e1bfa8d151eba10bbd330b7b06fc62dc114e7cd",
+        "byteSize": 54996
+      },
+      {
+        "assetId": "GIS-SCENE",
+        "version": "1",
+        "file": "case-spatial/shatin/scene.json",
+        "mediaType": "application/json",
+        "sha256": "22868559fbf7772d012dca16e19bd87b8e3a81923908033af51b38e145dfd31e",
+        "byteSize": 274008
+      },
+      {
+        "assetId": "GIS-DEM",
+        "version": "1",
+        "file": "case-spatial/shatin/elevation-source.tif",
+        "mediaType": "image/tiff",
+        "sha256": "3a8b6cfec25737a978646fe682f66e97b664a80f0deb7778f92d553b7a452fc2",
+        "byteSize": 105530
+      },
+      {
+        "assetId": "GIS-WHITE",
+        "version": "1",
+        "file": "case-spatial/shatin/reference-buildings.glb",
+        "mediaType": "model/gltf-binary",
+        "sha256": "4623ed74df7b67663acfb832198f273bcc9050c685836d31c63947f325b5ebbf",
+        "byteSize": 2163340
+      },
+      {
+        "assetId": "GIS-GLOBE",
+        "version": "1",
+        "file": "case-spatial/shatin/globe.json",
+        "mediaType": "application/json",
+        "sha256": "a2ae9e315d6db6f765302e9d2e99121f677b1154182cef9160db5cbe6f69d3cb",
+        "byteSize": 484697
+      },
+      {
+        "assetId": "GIS-AERIAL",
+        "version": "1",
+        "file": "case-spatial/shatin/aerial-wgs84.webp",
+        "mediaType": "image/webp",
+        "sha256": "4ea178397e02b57de0c436a24feedd769041e0d164aa3c5eb6b2d0807c2e6b02",
+        "byteSize": 437414
+      },
+      {
+        "assetId": "SHATIN-NS23-GLB",
+        "version": "1",
+        "file": "case-spatial/shatin/ns23/ns23.glb",
+        "mediaType": "model/gltf-binary",
+        "byteSize": 24108,
+        "sha256": "fadd8542076ebccd01b0623db46638132ce78194ac790ef494cee3f0f38bc62d"
+      },
+      {
+        "assetId": "SHATIN-NS23-IFC",
+        "version": "1",
+        "file": "case-spatial/shatin/ns23/ns23.ifc",
+        "mediaType": "application/x-step",
+        "byteSize": 34893,
+        "sha256": "31742034245e9159a7c2ad9ade470148bd489a0cab80d451ab9637b146a64eec"
+      },
+      {
+        "assetId": "SHATIN-NS23-SOURCES",
+        "version": "1",
+        "file": "case-spatial/shatin/ns23/sources.json",
+        "mediaType": "application/json",
+        "byteSize": 2346,
+        "sha256": "74b25900a3485c7a5b1da67239124b8ae9227a333f1f247ddfc2b0014fb8624c"
+      },
+      {
+        "assetId": "SHATIN-NS23-REPLAY",
+        "version": "1",
+        "file": "case-spatial/shatin/ns23/replay.json",
+        "mediaType": "application/json",
+        "byteSize": 17737,
+        "sha256": "cf9d97e648e90f6881da29b50a6c3ac8ce54c4d724b07987219ca2bc772be7ec"
+      },
+      {
+        "assetId": "PROJECT-SETUP",
+        "version": "1",
+        "file": "case-spatial/shatin/project-setup.json",
+        "mediaType": "application/json",
+        "byteSize": 60956,
+        "sha256": "f3e583d7624f3043cc95b95e3ca08b5893df1eaa39b03e5aca8837d1b6286a5a"
+      },
+      {
+        "assetId": "PROJECT-SETUP",
+        "version": "workflow.1",
+        "file": "case-spatial/shatin/project-setup-workflows.json",
+        "mediaType": "application/json",
+        "byteSize": 66469,
+        "sha256": "db06ffae1400ce701fd3ed19eb76b6abb3d1b3d3211a41ad6c571bfd6341adcc"
+      },
+      {
+        "assetId": "DUTY-MAP",
+        "version": "1",
+        "file": "case-spatial/shatin/duty-map.json",
+        "mediaType": "application/json",
+        "byteSize": 14583,
+        "sha256": "1e17c4f2b378809fb6e90b13e1b4d87fbadb1fe81c743f8f8e99ac39c7d44625"
+      },
+      {
+        "assetId": "PROJECT-SETUP",
+        "version": "workflow.2",
+        "file": "case-spatial/shatin/project-setup-duty.json",
+        "mediaType": "application/json",
+        "byteSize": 69543,
+        "sha256": "5b0d6e545945b72a85de356161b26b9aa6d9b6393134e6f0d84e16974198ca99"
+      },
+      {
+        "assetId": "CASE-GUIDE-WATER",
+        "version": "2-43c03843dee1",
+        "file": "case-guides/is3-water-43c03843dee1.zip",
+        "mediaType": "application/zip",
+        "byteSize": 1971396,
+        "sha256": "43c03843dee1a4a018e711294ade82d4c04b84f98dd4fce5084f7050706c7059"
+      },
+      {
+        "assetId": "CASE-GUIDE-WATER",
+        "version": "2-6ad68d136936",
+        "file": "case-guides/is3-water-6ad68d136936.zip",
+        "mediaType": "application/zip",
+        "byteSize": 4709515,
+        "sha256": "6ad68d1369363e3d3e52c56a4cc6b9ff64b31970b8a00ea7cd864e2dee777893"
+      },
+      {
+        "assetId": "PROJECT-SETUP",
+        "version": "spatial.1",
+        "file": "case-spatial/shatin/project-setup-spatial.json",
+        "mediaType": "application/json",
+        "byteSize": 69943,
+        "sha256": "45e1720ef8121665996a1ac0b46380726f1a048c34d675bd20ce9f1dca0e2629"
+      },
+      {
+        "assetId": "REGISTRY-REVIEW",
+        "version": "1",
+        "file": "case-spatial/shatin/registry-review.csv",
+        "mediaType": "text/csv",
+        "byteSize": 246,
+        "sha256": "1727f1e7f6169626d4e72619389112f6da9a0462f5e708608094a3af92a18a21"
+      },
+      {
+        "assetId": "PROJECT-SETUP",
+        "version": "registry.1",
+        "file": "case-spatial/shatin/project-setup-registry.json",
+        "mediaType": "application/json",
+        "byteSize": 70083,
+        "sha256": "226ef9138957838f7186d20799b14aa33fadd925c8659f2c157cb479d500f6c8"
+      },
+      {
+        "assetId": "PROJECT-SETUP",
+        "version": "explicit.1",
+        "file": "case-spatial/shatin/project-setup-explicit.json",
+        "mediaType": "application/json",
+        "sha256": "508ad4337adac039f47ec2ce7831e5bca96e9ced44692b803727359db63a2caa",
+        "byteSize": 73402
+      },
+      {
+        "assetId": "REGION-IMG-1",
+        "version": "1",
+        "file": "case-spatial/shatin/region/delta.jpg",
+        "mediaType": "image/jpeg",
+        "sha256": "3be8c359e7ff5966a78f411a93e54ddbeff631b4ddd7d52839df96b8c5c33651",
+        "byteSize": 538416
+      },
+      {
+        "assetId": "REGION-IMG-2",
+        "version": "1",
+        "file": "case-spatial/shatin/region/hong-kong.jpg",
+        "mediaType": "image/jpeg",
+        "sha256": "17bc61578bdd92a9fafe06b2069c6ef8d60e0e5abaa6a776e6d68d2070db6266",
+        "byteSize": 588662
+      },
+      {
+        "assetId": "REGION-IMG-3",
+        "version": "1",
+        "file": "case-spatial/shatin/region/sha-tin.jpg",
+        "mediaType": "image/jpeg",
+        "sha256": "94511674bf3626a9eeacf9fc62870ed285d494e7530bb0bf45a75b2855284a21",
+        "byteSize": 1454478
+      },
+      {
+        "assetId": "REGION-HEIGHTS",
+        "version": "1",
+        "file": "case-spatial/shatin/region/terrain.json",
+        "mediaType": "application/json",
+        "sha256": "3cc89c85a56bf9e5c3444696e6043607fbde51c48abb26a3d09ede8cf3dc7000",
+        "byteSize": 822310
+      },
+      {
+        "assetId": "PROJECT-SETUP",
+        "version": "explicit.2",
+        "file": "case-spatial/shatin/project-setup-explicit-signal.json",
+        "mediaType": "application/json",
+        "sha256": "d20efb305aa20f42505c7bb3cdc720f0b3fcfdb6879b386ea3744c392ae9da7f",
+        "byteSize": 73651
+      },
+      {
+        "assetId": "CASE-GUIDE-WATER",
+        "version": "2-1820e04beb9b",
+        "file": "case-guides/is3-water-1820e04beb9b.zip",
+        "mediaType": "application/zip",
+        "byteSize": 4709577,
+        "sha256": "1820e04beb9b732b68427229cf0bad9b0ee78b99dccdfea4d5d3ebb4879c6d70"
+      },
+      {
+        "assetId": "CASE-GUIDE-WATER",
+        "version": "3-7a1420074502",
+        "file": "case-guides/is3-water-7a1420074502.zip",
+        "mediaType": "application/zip",
+        "byteSize": 4709820,
+        "sha256": "7a1420074502f88395e5ded4125c470d2262edd3b79b2720d264228eec8e264d"
+      }
+    ],
+    "setupUpgrades": [
+      {
+        "from": "1",
+        "fromSha256": "f3e583d7624f3043cc95b95e3ca08b5893df1eaa39b03e5aca8837d1b6286a5a",
+        "to": "workflow.1"
+      },
+      {
+        "from": "workflow.1",
+        "fromSha256": "db06ffae1400ce701fd3ed19eb76b6abb3d1b3d3211a41ad6c571bfd6341adcc",
+        "to": "workflow.2"
+      },
+      {
+        "from": "workflow.2",
+        "fromSha256": "5b0d6e545945b72a85de356161b26b9aa6d9b6393134e6f0d84e16974198ca99",
+        "to": "spatial.1"
+      },
+      {
+        "from": "spatial.1",
+        "fromSha256": "45e1720ef8121665996a1ac0b46380726f1a048c34d675bd20ce9f1dca0e2629",
+        "to": "registry.1"
+      },
+      {
+        "from": "registry.1",
+        "fromSha256": "226ef9138957838f7186d20799b14aa33fadd925c8659f2c157cb479d500f6c8",
+        "to": "explicit.1"
+      },
+      {
+        "from": "explicit.1",
+        "fromSha256": "508ad4337adac039f47ec2ce7831e5bca96e9ced44692b803727359db63a2caa",
+        "to": "explicit.2"
+      }
+    ]
+  },
+  "PRJ-BRIDGE": {
+    "sampleAssetIds": [
+      "MESH-B",
+      "BRIDGE",
+      "CRACK-OUT"
+    ],
+    "scopedAssets": [
+      {
+        "assetId": "DISPLAY",
+        "version": "1",
+        "file": "display-bridge.gltf",
+        "byteSize": 1597,
+        "sha256": "0811065d11fbd4adf64f44e66c3d1e1c14870501479394e32922e5a726efbc2d",
+        "mediaType": "model/gltf+json"
+      },
+      {
+        "assetId": "GIS-MAP",
+        "version": "1",
+        "file": "case-spatial/bridge/orthophoto.webp",
+        "mediaType": "image/webp",
+        "sha256": "cda28d422f04f8ed60e81884b14593e96cbb600334efdc0f750befa8ebfbba29",
+        "byteSize": 33028
+      },
+      {
+        "assetId": "GIS-SCENE",
+        "version": "1",
+        "file": "case-spatial/bridge/scene.json",
+        "mediaType": "application/json",
+        "sha256": "ee4f65b6b49f2c3329ec637e7e0aac56041f14db3249e313936413a3e91d567e",
+        "byteSize": 61947
+      },
+      {
+        "assetId": "GIS-DEM",
+        "version": "1",
+        "file": "case-spatial/bridge/elevation-source.tif",
+        "mediaType": "image/tiff",
+        "sha256": "9954f9fd2dda1e2c48b58eb7fb97ac738c4428e1d2d46e1b0bc91a1d156d5ae2",
+        "byteSize": 8421
+      },
+      {
+        "assetId": "GIS-WHITE",
+        "version": "1",
+        "file": "case-spatial/bridge/reference-buildings.glb",
+        "mediaType": "model/gltf-binary",
+        "sha256": "1feaea23f8ce8ae376706c3a0c4c7fb812041047d644a48b646abdfd8d087df0",
+        "byteSize": 472228
+      },
+      {
+        "assetId": "PROJECT-SETUP",
+        "version": "1",
+        "file": "case-spatial/bridge/project-setup.json",
+        "mediaType": "application/json",
+        "byteSize": 7311,
+        "sha256": "4c6e26844de67a7136eb988c5b47eff3ca61583d7f1cf9b4140cc4b0fc62b7ec"
+      },
+      {
+        "assetId": "PROJECT-SETUP",
+        "version": "workflow.1",
+        "file": "case-spatial/bridge/project-setup-workflows.json",
+        "mediaType": "application/json",
+        "byteSize": 9949,
+        "sha256": "aa01998de2cfdc5747740323f29119e4302244c338ea3d5cc4fcc25c8ec6e0e6"
+      },
+      {
+        "assetId": "CASE-GUIDE-BRIDGE",
+        "version": "2-8f2b66b6fc68",
+        "file": "case-guides/is3-bridge-8f2b66b6fc68.zip",
+        "mediaType": "application/zip",
+        "byteSize": 37968525,
+        "sha256": "8f2b66b6fc68371851da1d3e8c6af7ad4ecb938c5f293e2faa78e458729ad8d0"
+      },
+      {
+        "assetId": "CASE-GUIDE-BRIDGE",
+        "version": "2-a9f936571583",
+        "file": "case-guides/is3-bridge-a9f936571583.zip",
+        "mediaType": "application/zip",
+        "byteSize": 37968642,
+        "sha256": "a9f936571583b6d95a531be8e63ea70410af9eb4480735ee10e1e6c0a4df74fc"
+      },
+      {
+        "assetId": "PROJECT-SETUP",
+        "version": "explicit.1",
+        "file": "case-spatial/bridge/project-setup-explicit.json",
+        "mediaType": "application/json",
+        "sha256": "bf35a4f8c94232239cd3a28ebebb54a2a11b67e7ae47982453ba90d9ea36408e",
+        "byteSize": 10953
+      },
+      {
+        "assetId": "PROJECT-SETUP",
+        "version": "explicit.2",
+        "file": "case-spatial/bridge/project-setup-explicit-signal.json",
+        "mediaType": "application/json",
+        "sha256": "b1450688383fb58a0aafcbce28529413ff3d1610f4eece3cfaddb0b10397cae5",
+        "byteSize": 11197
+      },
+      {
+        "assetId": "CASE-GUIDE-BRIDGE",
+        "version": "2-842931e6ea79",
+        "file": "case-guides/is3-bridge-842931e6ea79.zip",
+        "mediaType": "application/zip",
+        "byteSize": 37968713,
+        "sha256": "842931e6ea79de752f3d8e6ae5252962dd66a0b45bf43bcd7136736c8f86d2c2"
+      },
+      {
+        "assetId": "CASE-GUIDE-BRIDGE",
+        "version": "3-45f873fca8e5",
+        "file": "case-guides/is3-bridge-45f873fca8e5.zip",
+        "mediaType": "application/zip",
+        "byteSize": 37968955,
+        "sha256": "45f873fca8e53cfbf639b04fe3d84836176ad7542eaff71fbcd33be78b77895b"
+      }
+    ],
+    "setupUpgrades": [
+      {
+        "from": "1",
+        "fromSha256": "4c6e26844de67a7136eb988c5b47eff3ca61583d7f1cf9b4140cc4b0fc62b7ec",
+        "to": "workflow.1"
+      },
+      {
+        "from": "workflow.1",
+        "fromSha256": "aa01998de2cfdc5747740323f29119e4302244c338ea3d5cc4fcc25c8ec6e0e6",
+        "to": "explicit.1"
+      },
+      {
+        "from": "explicit.1",
+        "fromSha256": "bf35a4f8c94232239cd3a28ebebb54a2a11b67e7ae47982453ba90d9ea36408e",
+        "to": "explicit.2"
+      }
+    ]
+  },
+  "PRJ-SIPING": {
+    "sampleAssetIds": [
+      "ENERGY-OUT"
+    ],
+    "scopedAssets": [
+      {
+        "assetId": "GIS-MAP",
+        "version": "1",
+        "file": "case-spatial/siping/orthophoto.webp",
+        "mediaType": "image/webp",
+        "sha256": "50cc4bcca866f15020c8ecedd1a30120d91f40b731a819206c3602b0edd3c138",
+        "byteSize": 26846
+      },
+      {
+        "assetId": "GIS-SCENE",
+        "version": "1",
+        "file": "case-spatial/siping/scene.json",
+        "mediaType": "application/json",
+        "sha256": "f375e2aa1fc159136f1ee761f1a9d88b56b27e2c2a3c568dc637fb92df81c885",
+        "byteSize": 34699
+      },
+      {
+        "assetId": "GIS-DEM",
+        "version": "1",
+        "file": "case-spatial/siping/elevation-source.tif",
+        "mediaType": "image/tiff",
+        "sha256": "c8e14853752176f1daf914b6a4b16b1a9404cab16a942184c5bb05bb28c13b8d",
+        "byteSize": 3872
+      },
+      {
+        "assetId": "GIS-WHITE",
+        "version": "1",
+        "file": "case-spatial/siping/reference-buildings.glb",
+        "mediaType": "model/gltf-binary",
+        "sha256": "02846b3963674daf2374bcfdfc84dc418080e3ca6f9d9b632e78c3df4dba6ce7",
+        "byteSize": 41928
+      },
+      {
+        "assetId": "PROJECT-SETUP",
+        "version": "1",
+        "file": "case-spatial/siping/project-setup.json",
+        "mediaType": "application/json",
+        "byteSize": 5218,
+        "sha256": "0b62377ee3d21ff617ce9fda26ff7e12a4b5d14748c1acb0347b73e207ba412c"
+      },
+      {
+        "assetId": "CASE-GUIDE-ENERGY",
+        "version": "2-8a00aafb377f",
+        "file": "case-guides/is3-energy-8a00aafb377f.zip",
+        "mediaType": "application/zip",
+        "byteSize": 160031,
+        "sha256": "8a00aafb377f49050f45b08a74af34bdaa6450ff44d26ace42c1e994d972ecbf"
+      },
+      {
+        "assetId": "CASE-GUIDE-ENERGY",
+        "version": "2-439c2f5e0b29",
+        "file": "case-guides/is3-energy-439c2f5e0b29.zip",
+        "mediaType": "application/zip",
+        "byteSize": 161925,
+        "sha256": "439c2f5e0b29577deff035a94105fc65fac987157db9328957bad79632c25f36"
+      },
+      {
+        "assetId": "BUILDING-HISTORY",
+        "version": "1",
+        "file": "case-spatial/siping/building-electricity-history.json",
+        "mediaType": "application/json",
+        "byteSize": 2071,
+        "sha256": "626d1ec5fb2d506b2fe08831661506523b41252f4764478eef3daa9171bff4c3"
+      },
+      {
+        "assetId": "PROJECT-SETUP",
+        "version": "datasets.1",
+        "file": "case-spatial/siping/project-setup-datasets.json",
+        "mediaType": "application/json",
+        "byteSize": 6204,
+        "sha256": "9a3976a9ecaabfe4c30ee8597620fe8f5d7b2345ffa7f271f968a3aa46f17a5c"
+      },
+      {
+        "assetId": "PROJECT-SETUP",
+        "version": "explicit.1",
+        "file": "case-spatial/siping/project-setup-explicit.json",
+        "mediaType": "application/json",
+        "sha256": "e454bf49dda753fc10f6b209dfdd05b0934575945e5d7aef4940208e73f68c5b",
+        "byteSize": 6835
+      },
+      {
+        "assetId": "PROJECT-SETUP",
+        "version": "explicit.2",
+        "file": "case-spatial/siping/project-setup-explicit-signal.json",
+        "mediaType": "application/json",
+        "sha256": "4d8164fee05a13d74b73badee00864df60b06923725866b473c85c5cdc17c039",
+        "byteSize": 7049
+      },
+      {
+        "assetId": "CASE-GUIDE-ENERGY",
+        "version": "2-41419d7dc539",
+        "file": "case-guides/is3-energy-41419d7dc539.zip",
+        "mediaType": "application/zip",
+        "byteSize": 161991,
+        "sha256": "41419d7dc539a177a14cb959cd0576b32657d5f30f0e5adead4d3ecda0e427bb"
+      },
+      {
+        "assetId": "CASE-GUIDE-ENERGY",
+        "version": "2-3bd45235699e",
+        "file": "case-guides/is3-energy-3bd45235699e.zip",
+        "mediaType": "application/zip",
+        "byteSize": 160882,
+        "sha256": "3bd45235699e773b594b53c0a002734751cd54401e619c5b2e7be85decb7ba5a"
+      },
+      {
+        "assetId": "CASE-GUIDE-ENERGY",
+        "version": "3-c1c8610154f6",
+        "file": "case-guides/is3-energy-c1c8610154f6.zip",
+        "mediaType": "application/zip",
+        "byteSize": 161127,
+        "sha256": "c1c8610154f6812f6e766574c36be6d7784635d46a3e356c986ffa0b04395d20"
+      }
+    ],
+    "setupUpgrades": [
+      {
+        "from": "1",
+        "fromSha256": "0b62377ee3d21ff617ce9fda26ff7e12a4b5d14748c1acb0347b73e207ba412c",
+        "to": "datasets.1"
+      },
+      {
+        "from": "datasets.1",
+        "fromSha256": "9a3976a9ecaabfe4c30ee8597620fe8f5d7b2345ffa7f271f968a3aa46f17a5c",
+        "to": "explicit.1"
+      },
+      {
+        "from": "explicit.1",
+        "fromSha256": "e454bf49dda753fc10f6b209dfdd05b0934575945e5d7aef4940208e73f68c5b",
+        "to": "explicit.2"
+      }
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+.git
+**/node_modules
+**/target
+**/dist
+**/test-results
+.is3-step12.*
+**/__pycache__
+**/.venv
+.env*
+samples
+verify.py

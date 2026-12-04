@@ -1,0 +1,5 @@
+packages:
+  - services/is3-web
+overrides:
+  '@cesium/engine': 26.3.0
+  '@cesium/widgets': 16.2.0

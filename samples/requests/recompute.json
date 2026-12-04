@@ -1,0 +1,25 @@
+{
+  "runId": "R-W02",
+  "eventId": "E-W01",
+  "serviceId": "A04-M-01",
+  "serviceVersion": "demo.1",
+  "objectId": "AREA-01",
+  "scenarioStart": "2026-11-16T08:00:00+08:00",
+  "snapshotId": "SNAP-W2",
+  "inputs": [
+    {
+      "assetId": "RAIN",
+      "version": "1"
+    },
+    {
+      "assetId": "TERRAIN",
+      "version": "1"
+    },
+    {
+      "assetId": "DRAIN",
+      "version": "1"
+    }
+  ],
+  "parentRunId": "R-W01",
+  "relation": "recompute"
+}

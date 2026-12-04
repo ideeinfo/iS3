@@ -1,0 +1,29 @@
+{
+  "jobId": "MDL-JOB-01",
+  "modelId": "DISPLAY",
+  "version": "1",
+  "layerRole": "interactive",
+  "sourceFormat": "gltf",
+  "engineMode": "builtin",
+  "sourceAsset": {
+    "assetId": "DISPLAY",
+    "version": "1"
+  },
+  "spatialTransform": {
+    "crs": "DEMO-ENU",
+    "originLonLat": [
+      114.1917,
+      22.3819
+    ],
+    "offsetM": [
+      0,
+      0,
+      0
+    ],
+    "rotationDeg": [
+      0,
+      0,
+      0
+    ]
+  }
+}

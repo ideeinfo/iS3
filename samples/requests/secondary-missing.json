@@ -1,0 +1,18 @@
+{
+  "runId": "R-S01",
+  "eventId": "E-W01",
+  "serviceId": "A04-S-01",
+  "serviceVersion": "demo.1",
+  "objectId": "ENT-01",
+  "scenarioStart": "2026-11-16T08:00:00+08:00",
+  "snapshotId": "SNAP-S0",
+  "inputs": [
+    {
+      "assetId": "TERRAIN",
+      "version": "1"
+    }
+  ],
+  "parentRunId": "R-W01",
+  "relation": "secondary",
+  "triggerTime": "2026-11-16T08:30:00+08:00"
+}

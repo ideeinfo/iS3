@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: is3-base-api
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    hikari:
+      maximum-pool-size: 8
+      minimum-idle: 1
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+is3:
+  mode: ${IS3_MODE:local}
+  site: ${IS3_SITE:fixed}
+  demo-clock: ${IS3_DEMO_CLOCK:}
+  session:
+    signing-key-base64: ${IS3_SESSION_SIGNING_KEY_BASE64:}

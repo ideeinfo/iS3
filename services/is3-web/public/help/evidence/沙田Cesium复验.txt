@@ -1,0 +1,1 @@
+{"mode":"local","endpoint":null,"edge":null,"p16":0.8478682170542635,"p17":0.8963178294573644,"p16Pixels":875,"p17Pixels":925,"mainPixels":1032,"applicationOutgoing":[],"geo":[["GIS-GLOBE",200],["GIS-AERIAL",200],["GIS-WHITE",200],["W15",200],["W30",200]],"earth":34,"errors":[],"bad":[],"outgoing":[]}

@@ -1,0 +1,210 @@
+# Fixed and vehicle can run as separate projects with distinct explicit loopback bindings.
+# The default bindings are for local verification. Public is3.ontobase.ai is governed separately.
+name: is3-poc-platform
+
+x-runtime: &runtime
+  init: true
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  is3-base-api:
+    <<: *runtime
+    build:
+      context: .
+      dockerfile: services/is3-base-java/Dockerfile
+    cpus: 0.55
+    mem_limit: 1024m
+    environment:
+      JAVA_TOOL_OPTIONS: "-XX:+UseZGC -XX:+ZGenerational -Xms192m -Xmx416m -XX:SoftMaxHeapSize=320m -XX:ZUncommitDelay=15"
+      SPRING_THREADS_VIRTUAL_ENABLED: "true"
+      IS3_SITE: ${IS3_SITE:-fixed}
+      IS3_MODE: ${IS3_MODE:-sandbox}
+      IS3_DEMO_CLOCK: ${IS3_DEMO_CLOCK:-}
+      IS3_AUTH_SEED_PASSWORD: ${IS3_AUTH_SEED_PASSWORD:-}
+      IS3_AUTH_ALLOW_SHORT_TEST_PASSWORD: ${IS3_AUTH_ALLOW_SHORT_TEST_PASSWORD:-false}
+      IS3_AUTH_SHOW_TEST_ACCOUNTS: ${IS3_AUTH_SHOW_TEST_ACCOUNTS:-false}
+      IS3_AUTH_MOCK_SSO_USERNAME: ${IS3_AUTH_MOCK_SSO_USERNAME:-}
+      IS3_AUTH_MOCK_SSO_PROOF: ${IS3_AUTH_MOCK_SSO_PROOF:-}
+      IS3_AUTH_COOKIE_SECURE: ${IS3_AUTH_COOKIE_SECURE:-false}
+      IS3_SESSION_SIGNING_KEY_BASE64: ${IS3_SESSION_SIGNING_KEY_BASE64:-}
+      IS3_SEED_ENABLED: ${IS3_SEED_ENABLED:-false}
+      IS3_SEED_OFFICIAL_CASE_ROOT: ${IS3_SEED_OFFICIAL_CASE_ROOT:-}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://stub-data-pg:5432/is3_poc
+      SPRING_DATASOURCE_USERNAME: is3
+      SPRING_DATASOURCE_PASSWORD: ${IS3_DB_PASSWORD:-is3_poc_dev_only}
+      DATA_BACKEND_MODE: ${DATA_BACKEND_MODE:-edge_pg_stub}
+      SPRING_DATA_REDIS_URL: redis://valkey-bus:6379
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://stub-s3-seaweed:8333}
+      IS3_ASSETS_BUCKET: ${IS3_ASSETS_BUCKET:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+      AWS_EC2_METADATA_DISABLED: "true"
+      IOT_PY_SERVICE_URL: http://is3-iot-py-service:8082
+      AGENT_PLATFORM_URL: ${AGENT_PLATFORM_URL:-http://stub-agent-harness:8083}
+      PRO_ALGO_URL: ${PRO_ALGO_URL:-http://stub-tongyan-algo:8081/mock/pro/v1}
+      IS3_PRO_WORKER_TOKEN: ${IS3_PRO_WORKER_TOKEN:-}
+      SUITGP_BASE_URL: ${SUITGP_BASE_URL:-}
+    volumes:
+      - ./samples:/samples:ro
+      - model_uploads:/tmp/is3-uploaded-assets
+    ports:
+      - "${IS3_API_BIND:-127.0.0.1:28381:8080}"
+    depends_on:
+      stub-data-pg:
+        condition: service_healthy
+      valkey-bus:
+        condition: service_started
+      stub-s3-seaweed:
+        condition: service_started
+
+  is3-iot-cpp-gateway:
+    <<: *runtime
+    build: ./services/iot-cpp-gateway
+    cpus: 0.20
+    mem_limit: 512m
+    environment:
+      IS3_IOT_PROJECT_ID: ${IS3_IOT_PROJECT_ID:-}
+      IS3_GATEWAY_ID: ${IS3_GATEWAY_ID:-}
+      IS3_SITE: ${IS3_SITE:-fixed}
+      MQTT_BROKER_URL: ${MQTT_BROKER_URL:-mqtt://mosquitto-mqtt:1883}
+      IS3_MQTT_ALLOWED_BROKERS: ${IS3_MQTT_ALLOWED_BROKERS:-}
+      IS3_MQTT_CONTROL_DIR: /var/lib/is3-mqtt-control
+      PY_CONTROL_URL: http://is3-iot-py-service:8082/internal/v1
+      RING_BUFFER_MB: "128"
+    volumes:
+      - gateway_spool:/var/lib/is3-gateway
+      - mqtt_control:/var/lib/is3-mqtt-control
+    ports:
+      - "${IS3_CPP_BIND:-127.0.0.1:28390:9100}"
+    depends_on:
+      - mosquitto-mqtt
+      - is3-iot-py-service
+
+  is3-iot-py-service:
+    <<: *runtime
+    build: ./services/iot-py-service
+    cpus: 0.30
+    mem_limit: 1024m
+    environment:
+      IS3_IOT_PROJECT_ID: ${IS3_IOT_PROJECT_ID:-}
+      IS3_GATEWAY_ID: ${IS3_GATEWAY_ID:-}
+      IS3_SITE: ${IS3_SITE:-fixed}
+      MQTT_BROKER_URL: ${MQTT_BROKER_URL:-mqtt://mosquitto-mqtt:1883}
+      IS3_MQTT_ALLOWED_BROKERS: ${IS3_MQTT_ALLOWED_BROKERS:-}
+      IS3_MQTT_CONTROL_DIR: /var/lib/is3-mqtt-control
+      VALKEY_URL: redis://valkey-bus:6379
+      DATA_BACKEND_MODE: ${DATA_BACKEND_MODE:-edge_pg_stub}
+      PGHOST: stub-data-pg
+      PGPORT: "5432"
+      PGDATABASE: is3_poc
+      PGUSER: is3
+      PGPASSWORD: ${IS3_DB_PASSWORD:-is3_poc_dev_only}
+      IS3_IOT_ADAPTER_TOKEN: ${IS3_IOT_ADAPTER_TOKEN:-}
+    volumes:
+      - mqtt_control:/var/lib/is3-mqtt-control
+    ports:
+      - "${IS3_IOT_BIND:-127.0.0.1:28382:8082}"
+    depends_on:
+      stub-data-pg:
+        condition: service_healthy
+      valkey-bus:
+        condition: service_started
+
+  is3-web:
+    <<: *runtime
+    build:
+      context: .
+      dockerfile: services/is3-web/Dockerfile
+    cpus: 0.10
+    mem_limit: 192m
+    ports:
+      - "${IS3_WEB_BIND:-127.0.0.1:28380:80}"
+    depends_on:
+      - is3-base-api
+
+  stub-data-pg:
+    <<: *runtime
+    build: ./infra/postgres
+    cpus: 0.75
+    mem_limit: 2304m
+    environment:
+      POSTGRES_DB: is3_poc
+      POSTGRES_USER: is3
+      POSTGRES_PASSWORD: ${IS3_DB_PASSWORD:-is3_poc_dev_only}
+      TZ: UTC
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "is3", "-d", "is3_poc"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  stub-s3-seaweed:
+    <<: *runtime
+    image: chrislusf/seaweedfs:3.88
+    cpus: 0.25
+    mem_limit: 768m
+    command: ["server", "-s3", "-dir=/data", "-s3.port=8333"]
+    volumes:
+      - s3_data:/data
+
+  stub-agent-harness:
+    <<: *runtime
+    build: ./services/stub-agent-harness
+    cpus: 0.10
+    mem_limit: 384m
+    environment:
+      IS3_MCP_MANIFEST_URL: http://is3-base-api:8080/poc/v1/mcp/manifest
+      ENFORCE_DRAFT_ONLY: "true"
+    ports:
+      - "${IS3_HARNESS_BIND:-127.0.0.1:28383:8083}"
+
+  stub-tongyan-algo:
+    <<: *runtime
+    build: ./services/stub-tongyan-algo
+    cpus: 0.55
+    mem_limit: 1536m
+    environment:
+      TONGYAN_ADAPTER_MODE: mock_builtin
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://stub-s3-seaweed:8333}
+      IS3_PRO_WORKER_TOKEN: ${IS3_PRO_WORKER_TOKEN:-}
+      IS3_PRO_STATE_DB: /var/lib/is3-pro/state.sqlite3
+    volumes:
+      - ./samples:/samples:ro
+      - pro_state:/var/lib/is3-pro
+    ports:
+      - "${IS3_ALGO_BIND:-127.0.0.1:28384:8081}"
+    depends_on:
+      - stub-s3-seaweed
+
+  valkey-bus:
+    <<: *runtime
+    image: valkey/valkey:8-alpine
+    cpus: 0.12
+    mem_limit: 320m
+    command: ["valkey-server", "--appendonly", "yes", "--maxmemory", "192mb"]
+    volumes:
+      - valkey_data:/data
+
+  mosquitto-mqtt:
+    <<: *runtime
+    image: eclipse-mosquitto:2
+    cpus: 0.08
+    mem_limit: 128m
+    volumes:
+      - ./infra/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+
+volumes:
+  model_uploads:
+  pg_data:
+  valkey_data:
+  pro_state:
+  mqtt_control:
+  gateway_spool:
+  s3_data:

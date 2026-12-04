@@ -1,0 +1,37 @@
+{
+  "resultId": "RES-S02",
+  "taskId": "S02",
+  "objectId": "ENT-01",
+  "modelVersion": "ROOM-TRAIN",
+  "gridVersion": "curve-v1",
+  "spatialRef": "DEMO-ENU",
+  "verticalDatum": "DEMO-Z",
+  "quantity": "interiorDepth",
+  "unit": "m",
+  "indexKind": "curve",
+  "index": {
+    "objectKey": "ENT-01"
+  },
+  "files": [
+    {
+      "simulationTime": "2026-11-16T08:15:00+08:00",
+      "file": {
+        "assetId": "INSIDE",
+        "version": "1",
+        "byteSize": 324,
+        "sha256": "6a0d64b8b45985240dfddb88e230bcd66746a0d1d8be04af04979f7967dc7f2b",
+        "mediaType": "application/json"
+      }
+    },
+    {
+      "simulationTime": "2026-11-16T08:30:00+08:00",
+      "file": {
+        "assetId": "INSIDE",
+        "version": "1",
+        "byteSize": 324,
+        "sha256": "6a0d64b8b45985240dfddb88e230bcd66746a0d1d8be04af04979f7967dc7f2b",
+        "mediaType": "application/json"
+      }
+    }
+  ]
+}

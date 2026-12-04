@@ -1,0 +1,201 @@
+{
+  "schemaVersion": 1,
+  "profile": {
+    "caseId": "energy",
+    "studioMode": "composite-model-studio",
+    "sceneTitleZh": "四平路校区建筑能耗场景",
+    "sceneTitleEn": "Siping Campus Building Energy Scene",
+    "cockpitHintZh": "四平路建筑模型 · 颜色按实际成果强度分段（kWh/m²）。",
+    "cockpitHintEn": "Siping Road model · Colors follow sampled intensity bands (kWh/m²).",
+    "registration": {
+      "primaryAssetId": "BUILDINGS-FBX",
+      "labelZh": "建筑原始模型",
+      "labelEn": "Original building model",
+      "supportsBuiltinJob": false
+    },
+    "modelLayers": [
+      {
+        "id": "campus-buildings",
+        "assetId": "BUILDINGS-FBX",
+        "role": "interactive",
+        "labelZh": "校园建筑三维模型",
+        "labelEn": "Campus buildings 3D model"
+      }
+    ],
+    "resultBinding": {
+      "resultId": "RES-ENERGY-01",
+      "metricLabelZh": "能耗强度",
+      "metricLabelEn": "Energy intensity",
+      "unit": "kWh/m²",
+      "decimals": 1,
+      "showExactColor": true,
+      "objects": [
+        {
+          "id": "SPL_088",
+          "zh": "衷和楼",
+          "en": "Zhonghe Building",
+          "testIdPrefix": "p17-building-"
+        },
+        {
+          "id": "SPL_092",
+          "zh": "北楼",
+          "en": "North Building",
+          "testIdPrefix": "p17-building-"
+        },
+        {
+          "id": "SPL_093",
+          "zh": "图书馆",
+          "en": "Library",
+          "testIdPrefix": "p17-building-"
+        },
+        {
+          "id": "SPL_094",
+          "zh": "南楼",
+          "en": "South Building",
+          "testIdPrefix": "p17-building-"
+        }
+      ]
+    },
+    "colorRules": [
+      {
+        "op": "<",
+        "threshold": 85,
+        "color": "rgb(0,255,0)",
+        "labelZh": "< 85",
+        "labelEn": "< 85",
+        "tagType": "success"
+      },
+      {
+        "op": "<",
+        "threshold": 100,
+        "color": "rgb(0,0,255)",
+        "labelZh": "85–< 100",
+        "labelEn": "85–< 100",
+        "tagType": "primary"
+      },
+      {
+        "op": "<",
+        "threshold": 150,
+        "color": "rgb(255,0,0)",
+        "labelZh": "100–< 150",
+        "labelEn": "100–< 150",
+        "tagType": "danger"
+      }
+    ],
+    "homePreview": {
+      "mode": "gis-metrics",
+      "kpiTitleZh": "峰值能耗强度",
+      "kpiTitleEn": "Peak energy intensity"
+    }
+  },
+  "runs": [
+    {
+      "body": {
+        "runId": "R-ENERGY-01",
+        "eventId": "E-ENERGY-01",
+        "serviceId": "ALGO-BLDG-ENERGY",
+        "serviceVersion": "mock.1",
+        "objectId": "AREA-SPL",
+        "scenarioStart": "2026-11-16T08:00:00+08:00",
+        "snapshotId": "SNAP-ENERGY-01",
+        "inputs": []
+      },
+      "key": "ENERGY-01-v1",
+      "result": "RES-ENERGY-01",
+      "event": {
+        "eventId": "E-ENERGY-01",
+        "objectId": "AREA-SPL",
+        "source": "sandboxNotice",
+        "sourceTime": "2026-11-16T08:00:00+08:00",
+        "summary": "四平路建筑能耗模拟"
+      }
+    }
+  ],
+  "twin": {
+    "group": "TWIN-CAMPUS-GROUP",
+    "template": "TPL-CAMPUS-BLDG",
+    "model": "BUILDINGS-FBX",
+    "dictionary": "dict_building_info",
+    "telemetry": "mon_building_energy",
+    "result": "RES-ENERGY-01",
+    "kind": "facility",
+    "zh": "高校公共建筑能耗孪生体",
+    "en": "Campus building energy twin"
+  },
+  "iot": {
+    "productId": "PROD-CAMPUS-ENERGY",
+    "channel": "electricity",
+    "sampledAt": "2026-11-16T08:00:00+08:00",
+    "modelAsset": {
+      "assetId": "BUILDINGS-FBX",
+      "version": "1"
+    },
+    "rules": [
+      {
+        "operator": ">=",
+        "threshold": 0,
+        "color": "#258768",
+        "alarmLevel": "Normal"
+      }
+    ],
+    "points": {
+      "METER-SPL_088": {
+        "objectId": "SPL_088",
+        "componentId": "SPL_088",
+        "deviceId": "SPL_088",
+        "raw": 423.39
+      },
+      "METER-SPL_092": {
+        "objectId": "SPL_092",
+        "componentId": "SPL_092",
+        "deviceId": "SPL_092",
+        "raw": 220.25
+      },
+      "METER-SPL_093": {
+        "objectId": "SPL_093",
+        "componentId": "SPL_093",
+        "deviceId": "SPL_093",
+        "raw": 276.75
+      },
+      "METER-SPL_094": {
+        "objectId": "SPL_094",
+        "componentId": "SPL_094",
+        "deviceId": "SPL_094",
+        "raw": 224.73
+      }
+    },
+    "productReferences": [
+      {
+        "key": "energy",
+        "registered": false,
+        "name": [
+          "建筑电表（参考样本）",
+          "Building meter (sample)"
+        ],
+        "topic": "building_electricity_case",
+        "detail": [
+          "受控样例 SPL_088 · 年用电量 kWh；可点击「+ 新建物联产品」立即登记并配置实时监听任务。",
+          "Sample SPL_088 (kWh); click \"+ New IoT product\" to register and create live listener tasks."
+        ]
+      }
+    ]
+  },
+  "referencedAssets": [
+    {
+      "assetId": "ENERGY-OUT",
+      "version": "1"
+    },
+    {
+      "assetId": "BUILDINGS-FBX",
+      "version": "1"
+    },
+    {
+      "assetId": "BUILDINGS-XLSX",
+      "version": "1"
+    },
+    {
+      "assetId": "BUILDINGS-ANNUAL-XLSX",
+      "version": "1"
+    }
+  ]
+}

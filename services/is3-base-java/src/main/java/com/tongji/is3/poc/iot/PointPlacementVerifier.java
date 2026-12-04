@@ -1,0 +1,102 @@
+package com.tongji.is3.poc.iot;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.tongji.is3.poc.adapter.DataServiceAdapter;
+import com.tongji.is3.poc.auth.SessionIdentity;
+import com.tongji.is3.poc.common.PlatformException;
+import com.tongji.is3.poc.generated.model.AssetRef;
+import com.tongji.is3.poc.generated.model.PointPlacementSource;
+import com.tongji.is3.poc.generated.model.UnifyIotTwinBindingRequest;
+import com.tongji.is3.poc.generated.model.UnifyIotTwinBindingRequestMarkerCoord;
+import com.tongji.is3.poc.registry.ProjectSetupRegistry;
+import org.springframework.stereotype.Component;
+import org.springframework.util.ConcurrentLruCache;
+import java.io.IOException;
+import java.util.List;
+import java.util.Set;
+
+@Component
+public class PointPlacementVerifier {
+    private final ProjectSetupRegistry registry;
+    private final DataServiceAdapter assets;
+    private final ConcurrentLruCache<DataServiceAdapter.Asset, Set<String>> elements;
+    private final ConcurrentLruCache<DataServiceAdapter.Asset, JsonNode> maps;
+
+    public PointPlacementVerifier(ProjectSetupRegistry registry, DataServiceAdapter assets, ObjectMapper json) {
+        this.registry = registry;
+        this.assets = assets;
+        var index = new ModelElementIndex(json);
+        elements = new ConcurrentLruCache<>(48, asset -> {
+            try (var file = assets.verify(asset)) { return index.read(file.path()); }
+            catch (IOException e) { throw invalid("构件目录无法从当前版本读取"); }
+        });
+        maps = new ConcurrentLruCache<>(8, asset -> {
+            try (var file = assets.verify(asset)) { return json.readTree(file.path().toFile()); }
+            catch (IOException e) { throw invalid("地理图层无法读取"); }
+        });
+    }
+
+    public void check(SessionIdentity identity, UnifyIotTwinBindingRequest binding) {
+        var coord = binding.markerCoord();
+        var source = coord.placement();
+        var doc = registry.lockPlacementSetup(identity.projectId(), source == null ? null : source.configurationVersion());
+        if (!doc.has("schemaVersion")) throw invalid("本工程尚未发布测点绑定配置");
+        if (doc.path("capabilities").path("iot").isBoolean() && !doc.path("capabilities").path("iot").booleanValue())
+            throw invalid("当前配置未启用测点绑定");
+        if (source == null) {
+            if (doc.path("schemaVersion").asInt() >= 2) throw invalid("本配置需要记录布点来源");
+            return;
+        }
+        if (source.configurationVersion() == null || !"m".equals(source.unit())) throw invalid("布点来源缺少有效修订或单位");
+        boolean gis = source.method() == PointPlacementSource.MethodEnum.GIS_SURFACE;
+        AssetRef model = gis ? source.modelReference() : source.asset();
+        if (model == null || !modelListed(doc, model, gis ? null : source.layerId())) throw invalid("所选模型或图层未在该工程修订中登记");
+        var names = elements.get(assets.requireAsset(identity, model.assetId(), model.version()));
+        String id = binding.bimElementId();
+        var alias = doc.path("iot").path("points").path(binding.pointId());
+        if (id.equals(alias.path("componentId").asText()) && !alias.path("objectId").asText().isBlank())
+            id = alias.path("objectId").asText();
+        String prefix = model.assetId() + "@" + model.version() + "/";
+        String key = id.startsWith(prefix) ? id.substring(prefix.length()) : id;
+        if (!names.contains(key)) throw invalid("该构件在指定模型版本中不存在");
+        if (gis) checkMap(identity, doc, source, coord);
+        else if (!coord.crs().equals(model.assetId()+":v"+model.version()+"/XYZ") || !"model-local".equals(source.verticalDatum()))
+            throw invalid("模型布点的坐标系或高程基准与所选版本不符");
+    }
+
+    private static boolean modelListed(JsonNode doc, AssetRef ref, String layerId) {
+        for (JsonNode layer : doc.path("profile").path("modelLayers")) {
+            if (matches(layer, ref) && (layerId == null || layer.path("id").asText().equals(layerId))) return true;
+        }
+        return false;
+    }
+
+    private void checkMap(SessionIdentity identity, JsonNode doc, PointPlacementSource source, UnifyIotTwinBindingRequestMarkerCoord coord) {
+        AssetRef ref = source.asset();
+        if (!matches(doc.path("geography").path("scene"), ref) || !ref.assetId().equals(source.layerId()))
+            throw invalid("地图未在当前工程修订中登记");
+        var map = maps.get(assets.requireAsset(identity, ref.assetId(), ref.version()));
+        var bounds = map.path("bounds");
+        if (!identity.projectId().equals(map.path("projectId").asText()) || !coord.crs().equals(map.path("crs").asText())
+            || !source.verticalDatum().equals(map.path("sources").path("verticalDatum").asText()) || bounds.size() != 4)
+            throw invalid("地图作用域、坐标系或高程基准不符");
+        double west=bounds.get(0).asDouble(), south=bounds.get(1).asDouble(), east=bounds.get(2).asDouble(), north=bounds.get(3).asDouble();
+        double x=coord.e().doubleValue(), y=coord.n().doubleValue();
+        if (east<=west || north<=south || x<west || x>east || y<south || y>north) throw invalid("布点位于地图范围之外");
+        var grid=map.path("grid");
+        int rows=grid.path("rows").asInt(), cols=grid.path("cols").asInt();
+        if (rows<2 || cols<2 || (long)rows*cols!=grid.path("heights").size()) throw invalid("地图地形格网无效");
+        int row=Math.min(rows-1,(int)((north-y)/(north-south)*rows)), col=Math.min(cols-1,(int)((x-west)/(east-west)*cols));
+        JsonNode height=grid.path("heights").get(row*cols+col);
+        if (!height.isNumber() || Math.abs(height.asDouble()-coord.u().doubleValue())>.001) throw invalid("该格网的地形高程与布点不符");
+    }
+
+    private static boolean matches(JsonNode entry, AssetRef ref) {
+        return ref.assetId().equals(entry.path("assetId").asText()) && ref.version().equals(entry.path("version").asText());
+    }
+
+    private static PlatformException invalid(String message) {
+        return new PlatformException(422, "MISSING_INPUT", message, List.of("markerCoord"));
+    }
+}
