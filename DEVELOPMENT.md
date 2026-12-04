@@ -6,24 +6,42 @@
 
 ## 云端开发与 153 发布
 
-推荐用一台带持久 SSD 的原生 x86-64 Linux 云机编辑、构建和调试。开发者可通过 SSH 或 VS Code Remote – SSH 打开云机上的检出目录。本机只需编辑客户端。首次用 **8 vCPU、32 GiB 内存、约 150 GiB SSD** 作为全栈构建的估算起点，跑完一次固定端、车载端和浏览器回归后按峰值调规格。云机停机前将变更提交到私有 Git，工作盘独立保留。[VS Code 远程开发](https://code.visualstudio.com/docs/remote/ssh)
+### Codex Cloud 轻量验证
+
+1. 新建任务时选择已发布的 **iS3 Cloud** 环境和私有仓库 `ideeinfo/iS3`。在 `/workspace/iS3` 核对 `git status --short` 和 `git rev-parse HEAD`，从任务指定的 `main` 提交建分支。
+2. 在仓库根目录用 Bash 执行以下检查。工具链由环境提供。若需重新安装依赖，先用同一工具链执行 `pnpm install --frozen-lockfile`。
+
+```bash
+set -euo pipefail
+cd /workspace/iS3
+toolchain=/workspace/iS3-onboarding/toolchain
+export PATH="$toolchain/node-v22.23.5-linux-x64/bin:$toolchain/pnpm/bin:$PATH"
+node --version
+pnpm --version
+pnpm --filter is3-web typecheck
+node scripts/check-ui-routes-and-i18n.mjs --all
+python3 -m unittest discover -s scripts/tests -p test_check_project_coupling.py
+python3 -m unittest discover -s scripts/tests -p test_preview_project_setup_upgrade.py
+python3 -m unittest discover -s scripts/tests -p test_render_staging_ingress.py
+python3 -m unittest discover -s scripts/tests -p test_verify_field_pilot.py
+git diff --check
+```
+
+3. 记录实测版本、结果和提交号，再由任务分支向 `main` 开 PR。首轮基线 `9e6c4e52dd95` 实测 Node.js `v22.23.5`、pnpm `10.11.0`。类型检查通过，路由检查覆盖 24 个路由、24 个必需页面组件及双语共用的 51 个键，四个 Python 套件分别通过 8、6、3、3 项测试，`git diff --check` 通过。环境同时可访问本地 Docker 服务（`linux/amd64`、API 1.56），Compose 版本为 `v2.40.3`。
+
+**手册交付测试。** 单独运行 `python3 -m unittest discover -s scripts/tests -p test_case_guide_delivery.py` 时，基线缺少 `samples/files/case-guides/` 下的 WATER、ENERGY 案例 ZIP，插图读取检查也有失败。恢复获准使用的交付资料后，在完整回归任务中重跑该套件。
+
+### 独立 amd64 完整验收
+
+完整回归在后续独立的原生 `linux/amd64` 云任务中执行。使用干净检出、隔离的数据库、对象存储、MQTT、密钥和临时卷。准备 Git、JDK 21、Maven、Node.js 22、pnpm 10.11.0、Python 3.11+、Chrome 及 Linux 浏览器依赖，以及带本地 Unix socket 的 Docker Engine、Buildx 和 Compose 2.24.4+。发行打包要求 Docker 客户端和服务端支持 API 1.49+ 及按平台检查和保存镜像。WebGL 用例使用 Chrome 通道与 SwiftShader。
+
+按清单和 SHA-256 还原获准使用的 `samples/` 与三案例资料，将三案例目录只读挂载并设置 `IS3_E2E_OFFICIAL_CASE_ROOT`。若原件须留在内网，在可读取原件的独立 amd64 内网构建机加载同一批候选镜像，以 `IS3_E2E_NO_BUILD=1` 验收。依次执行 Gate-Init、Step 0 和 Step 12，核对固定端、车载端、浏览器回归、数据库集成测试跳过数，以及十镜像和证据清单。实时 Python 联调使用 `IS3_E2E_PYTHON` 指向具备测试依赖的解释器。发布前运行下述候选流程，并保留输入摘要和回退点。
 
 | 位置 | 职责 |
 | --- | --- |
 | 团队私有 Git、云开发机 | Git 保存代码、锁文件、配置样例和测试资料清单。云机使用独立数据库、对象存储、MQTT、密钥和临时卷开发测试。UI 变更继续在原 MagicPath 项目先设计。 |
 | 私有镜像仓库、Cloudflare R2 | 镜像仓库按不可覆盖的版本发布已验收镜像并记录 OCI 摘要。R2 私有桶用于获准上云的模型、GIS 测试资料和交付归档，按对象版本及 SHA-256 还原。开发、制品上传和发布机读取分别授权。第三方云机按其供应商单独计费，R2 的赠金以本账户权益为准。[私有镜像与摘要拉取](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry) · [R2 访问凭据](https://developers.cloudflare.com/r2/api/tokens/) · [创业计划](https://www.cloudflare.com/startups/) |
 | `192.168.2.153` | 同一台主机上的 `is3-poc-staging` 用于候选版本验收，入口为 `127.0.0.1:28480`。`is3-poc-platform` 承载现有试运行发布，通过 `https://is3.ontobase.ai` 和既有 13B/443 访问。两套环境沿用各自卷、配置和会话。发布机从内网管理通道发起出站拉取，开发机无需直连发布数据库或 Docker。[隔离测试 Compose](deploy/cloudflare/compose.staging.yml) · [入口规则](deploy/nginx/is3.ontobase.ai.13b-public.conf) |
-
-若希望开发计算也使用 Cloudflare 赠金，可先用 Sandboxes 试跑单分支任务与工作区快照恢复，再用相同的 Docker API、十镜像验收和断线恢复条件评估整套构建。工作区快照、Git 提交和受控发布制品分别保管。[Cloudflare Sandboxes 工作区快照](https://developers.cloudflare.com/sandbox/files/save-and-restore-a-workspace/)
-
-### 首次迁移
-
-1. **建立可重建的源码基线。** 本次核对的应用目录和上一级项目目录均无 Git 元数据。先确认团队是否已有权威私库，有则以它为起点，逐项核对当前工作区差异；否则将经过检查的应用源码作为私库首个提交。带上父目录中适用的项目协作规则及仍在执行的设计资料。按文件清单检查首次提交，排除环境文件、私钥、会话、验收临时目录、依赖缓存、编译输出和现场原件。首提记录提交号、锁文件、契约和所需资料清单。
-2. **恢复测试数据。** `samples/` 中包含实际模型、影像及内嵌 ZIP，应逐项确定可上传范围。另有不在应用目录下的「测试数据集-三大验证案例」，当前本地目录共 56 个文件、约 43 MiB。把允许使用的文件按清单还原到云机原有相对路径，或将完整三案例目录挂到 `IS3_E2E_OFFICIAL_CASE_ROOT`。如果原件需留在内网，云机用合成资料做开发，完整回归放到能读取原件的独立内网构建机，加载同一批候选镜像并用 `IS3_E2E_NO_BUILD=1` 验收。随发布保留输入清单与摘要。运行栈也需有匹配的 `samples/`、只读原件挂载及发布配置。
-3. **准备云机。** 安装 Git、JDK 21、Maven、Node.js 22、pnpm 10.11.0、Python 3.11+、Chrome 及 Linux 浏览器依赖，配置 Docker Engine、Buildx 和 Compose 插件。Step 12 需要云机本地 Unix Docker socket，Compose 至少 2.24.4。使用发行打包工具时，客户端和服务端须支持 Docker API 1.49+ 及按平台检查/保存镜像。WebGL 用例使用 Chrome 通道与 SwiftShader。GIS 原件重建另装本文件「三案例空间资料」所列 Python 依赖。[开发工具定义](services/is3-web/Dockerfile) · [浏览器配置](services/is3-web/playwright.config.ts) · [Docker 安装](https://docs.docker.com/engine/install/ubuntu/)
-4. **从一次干净检出开始。** 还原资料，设置开发专用变量，先运行本文件的 Gate-Init 和 Step 0，再进行 Step 12。数据库集成测试使用云端隔离库并核查跳过数。需执行实时 Python 联调用例时把 `IS3_E2E_PYTHON` 指向装齐测试依赖的解释器。记录云机重启后能否恢复工作区、重新构建和预览。在首次候选通过全部检查后，才将例行构建移交云端。
-
-**2026-12-04 现状。** 本地的手册交付单测 6 项、24 页路由检查通过。三个当前案例包的实际字节摘要与登记值相符。总预检在 WATER 处首先失败，校验器要求 `2-<摘要前12位>`，制包器及本次三份现行包使用 `3-<摘要前12位>`。`deploy-153.sh --check` 调用同一校验器。首个可发布基线须对齐现行包格式、版本和摘要检查，并重新跑全套验证。此次本机 shell 也没有可调用的 `docker compose` 插件，未执行镜像构建、云资源开通或主机发布。[版本校验](verify.py) · [制包逻辑](scripts/build-case-guides-data.py)
 
 ### 日常构建与发布
 
