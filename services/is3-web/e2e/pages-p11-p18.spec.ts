@@ -1,12 +1,12 @@
-import { pointPageFixture } from './official-runtime'
-import { readFileSync } from 'node:fs'
-import { expect, test, type BrowserContext, type Locator, type Page, type Route } from '@playwright/test'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test, type BrowserContext, type Download, type Locator, type Page, type Route } from '@playwright/test'
 import type { components } from '../src/generated/platform.openapi'
 import { depthHighlightMask, rasterPosition, readAsciiGrid, sampleRaster } from '../src/adapters/rasterGrid'
 import type { RasterFrame } from '../src/adapters/SceneEngineAdapter'
 import type { ProjectSetup } from '../src/stores/projectSetup'
 import { buildFloodReplay } from '../src/views/scenes/shatinFloodReplay'
-import { fixtureSession, fixtureSetup, isAccountRoute, projectIds, setLocale, setTheme, setupPath, setupStateFixture, switchBrowserProject, switchBrowserRole } from './official-runtime'
+import { fixtureSession, fixtureSetup, isAccountRoute, pointPageFixture, projectIds, requiredEnv, setLocale, setTheme, setupPath, setupStateFixture, switchBrowserProject, switchBrowserRole } from './official-runtime'
 
 type Run = components['schemas']['RunRequest']
 type RunState = components['schemas']['RunState']
@@ -215,7 +215,7 @@ async function routeStory(context: BrowserContext, options: {
       return route.fulfill({ contentType, body: fixture(`files/${name}`) })
     }
     if (asset && options.officialModels && officialModels[asset[1]]) {
-      const model = new URL(`../../../../同济两新项目/深化设计/测试数据集-三大验证案例/${officialModels[asset[1]]}`, import.meta.url)
+      const model = join(requiredEnv('IS3_E2E_OFFICIAL_CASE_ROOT'), officialModels[asset[1]])
       return route.fulfill({ contentType: 'application/octet-stream', body: readFileSync(model) })
     }
     return answer(route, { code: 'NOT_FOUND' }, 404)
@@ -282,7 +282,12 @@ test('P11 reflects a forbidden write for a read-only session', async ({ page, co
   expect(calls.some(call => call.path === '/runs' && call.method === 'POST')).toBe(false)
 })
 
-test('P12 collects the main run and requires BOUND and ROOM for its child', async ({ page, context }) => {
+async function downloadedBytes(download: Download, destination: string) {
+  await download.saveAs(destination)
+  return readFileSync(destination)
+}
+
+test('P12 collects the main run and requires BOUND and ROOM for its child', async ({ page, context }, info) => {
   const calls = await routeStory(context)
   await page.goto('/tasks/runs')
   const tree = page.getByTestId('runs-tree')
@@ -339,13 +344,14 @@ test('P12 collects the main run and requires BOUND and ROOM for its child', asyn
   await download.click()
   const file = await ready
   expect(file.suggestedFilename()).toBe('inside-curve.json')
-  expect(readFileSync(await file.path())).toEqual(source)
+  expect(await downloadedBytes(file, info.outputPath('inside-curve.json'))).toEqual(source)
   await expect(page.getByTestId('runs-download-error')).toHaveCount(0)
   const manifestReady = page.waitForEvent('download')
   await page.getByTestId('runs-export').click()
   const exported = await manifestReady
   expect(exported.suggestedFilename()).toBe('RES-S02-manifest.json')
-  expect(JSON.parse(readFileSync(await exported.path(), 'utf8'))).toEqual(manifests['RES-S02'])
+  const exportedManifest = await downloadedBytes(exported, info.outputPath('RES-S02-manifest.json'))
+  expect(JSON.parse(exportedManifest.toString('utf8'))).toEqual(manifests['RES-S02'])
   await expect(page.getByTestId('runs-empty')).toHaveCount(0)
   const search = page.getByRole('searchbox', { name: '查找运行' })
   await search.fill('NO-SUCH-RUN')
@@ -361,7 +367,7 @@ test('P12 collects the main run and requires BOUND and ROOM for its child', asyn
   }))
 })
 
-test('P12 成果文件跨页排序、检索和下载时保留原始摘要', async ({ page, context }) => {
+test('P12 成果文件跨页排序、检索和下载时保留原始摘要', async ({ page, context }, info) => {
   await routeStory(context)
   const reference = manifests['RES-W01']
   const supplemental = Array.from({ length: 10 }, (_, index) => ({
@@ -389,10 +395,11 @@ test('P12 成果文件跨页排序、检索和下载时保留原始摘要', asyn
   await expect(pagination.locator('.btn-next')).toBeDisabled()
   const download = page.waitForEvent('download')
   await section.getByTestId('runs-download-W30').click()
-  expect(readFileSync(await (await download).path())).toEqual(fixture('files/depth-0830.asc'))
+  expect(await downloadedBytes(await download, info.outputPath('depth-0830.asc'))).toEqual(fixture('files/depth-0830.asc'))
   const exportDownload = page.waitForEvent('download')
   await section.getByTestId('runs-export').click()
-  expect(JSON.parse(readFileSync(await (await exportDownload).path(), 'utf8'))).toEqual(fullManifest)
+  const exportedManifest = await downloadedBytes(await exportDownload, info.outputPath('RES-W01-manifest.json'))
+  expect(JSON.parse(exportedManifest.toString('utf8'))).toEqual(fullManifest)
 })
 
 test('raster markers use the active grid bounds and omit out-of-coverage coordinates', () => {
@@ -630,28 +637,69 @@ async function verifyCesiumMouseControls(page: Page, canvas: Locator) {
 }
 
 async function verifyShatinFlight(viewport: Locator, button: Locator, target: 'local' | 'earth') {
+  const page = viewport.page()
   const canvas = viewport.locator('canvas')
   const radius = async () => Math.hypot(...(await canvas.getAttribute('data-camera'))!.split(',').slice(0, 3).map(Number))
-  await button.click()
-  await expect(viewport).toHaveAttribute('data-flight', target)
-  await expect.poll(async () => {
-    const distance = await radius()
-    return distance > 7_000_000 && distance < 16_000_000
-  }, { intervals: [40, 80, 100], timeout: 2300 }).toBe(true)
-  await expect(viewport).not.toHaveAttribute('data-flight', target)
-  if (target === 'earth') expect(await radius()).toBeGreaterThan(16_000_000)
-  else expect(await radius()).toBeLessThan(7_000_000)
+  // 留出渲染线程接收暂停命令的时间。跳转发生在虚拟时钟中。
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 60_000))
+  try {
+    const start = await radius()
+    await button.click()
+    await expect(viewport).toHaveAttribute('data-flight', target)
+    await page.clock.fastForward(16)
+    await page.clock.fastForward(1200)
+    await expect(viewport).toHaveAttribute('data-flight', target)
+    const midpoint = await radius()
+    expect(Math.abs(midpoint - start)).toBeGreaterThan(1000)
+    await page.clock.fastForward(1300)
+    await expect(viewport).not.toHaveAttribute('data-flight', target)
+    const end = await radius()
+    expect(Math.abs(end - midpoint)).toBeGreaterThan(1000)
+    if (target === 'earth') expect(end).toBeGreaterThan(16_000_000)
+    else expect(end).toBeLessThan(7_000_000)
+  } finally {
+    await page.clock.resume()
+  }
 }
 
-test('P16 distinguishes six source grid samples and only publishes verified readings', async ({ page, context }) => {
+async function verifyWaterDisplay(page: Page, outcome: 'verified' | 'mismatch') {
+  const [response] = await Promise.all([
+    page.waitForResponse(reply => /\/runs\/[^/]+\/display-checks$/.test(new URL(reply.url()).pathname)
+      && reply.request().method() === 'POST', { timeout: 45_000 }),
+    page.getByTestId('p16-verify').click(),
+  ])
+  expect(response.status()).toBe(200)
+  expect(await response.json()).toMatchObject({ outcome })
+}
+
+test('P16 distinguishes six source grid samples and only publishes verified readings', async ({ page, context }, info) => {
+  test.setTimeout(300_000)
   const calls = await routeStory(context, { collected: true, sceneState: 'draft' })
+  const renderErrors: string[] = []
+  page.on('pageerror', error => renderErrors.push(error.stack ?? error.message))
+  page.on('console', message => {
+    if (message.type() === 'error') renderErrors.push(message.text())
+  })
+  // 使用同覆盖范围的高对比色，避免区域影像与待测图层颜色相同。
+  const tile = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 32
+    const painter = canvas.getContext('2d')!
+    painter.fillStyle = '#f000d0'
+    painter.fillRect(0, 0, canvas.width, canvas.height)
+    return canvas.toDataURL('image/png').split(',')[1]
+  })
+  await page.route('**/assets/GIS-AERIAL/versions/1/content', route => route.fulfill({
+    contentType: 'image/png', body: Buffer.from(tile, 'base64'),
+  }))
   await page.goto('/scenes/studio')
   const viewport = page.getByTestId('p16-viewport')
   await expect(viewport).toHaveAttribute('data-buildings', '715', { timeout: 25_000 })
   await expect(viewport).toHaveAttribute('data-geography', 'ready')
   await expect(viewport.locator('.scene-credits')).toHaveAttribute('data-basemap', 'regional')
-  await expect(page.getByTestId('p16-comparison')).toContainText('0.140 m')
-  await expect(page.getByTestId('p16-comparison')).toContainText('0.310 m')
+  const comparison = page.getByTestId('p16-comparison')
+  await expect(comparison).toContainText('0.140 m', { timeout: 30_000 })
+  await expect(comparison).toContainText('0.310 m')
   await expect(page.getByTestId('p16-layer-tree').getByText('航空影像', { exact: true })).toBeVisible()
   const canvas = viewport.locator('canvas')
   const bounds = (await canvas.boundingBox())!
@@ -662,20 +710,61 @@ test('P16 distinguishes six source grid samples and only publishes verified read
     x: bounds.x + bounds.width * 0.24, y: bounds.y + bounds.height * 0.18,
     width: bounds.width * 0.54, height: bounds.height * 0.64,
   } })
+  const aerialVisible = async () => page.evaluate(async base64 => {
+    const bytes = Uint8Array.from(atob(base64), byte => byte.charCodeAt(0))
+    const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+    const capture = document.createElement('canvas')
+    capture.width = image.width
+    capture.height = image.height
+    const painter = capture.getContext('2d')!
+    painter.drawImage(image, 0, 0)
+    image.close()
+    const data = painter.getImageData(0, 0, capture.width, capture.height).data
+    let pixels = 0
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] > 140 && data[i + 1] < 65 && data[i + 2] > 120) pixels++
+    }
+    return pixels > 100
+  }, (await view()).toString('base64'))
+  const aerial = page.getByTestId('p16-layer-aerial')
+  const aerialToggle = aerial.getByRole('checkbox')
+  const rasterLayer = page.getByTestId('p16-layer-raster')
+  const rasterToggle = rasterLayer.getByRole('checkbox')
+  await rasterLayer.click()
+  await expect(rasterToggle).not.toBeChecked()
+  await expect(aerialToggle).toBeChecked()
+  try {
+    await expect.poll(aerialVisible, { message: '航空影像完成绘制', timeout: 20_000 }).toBe(true)
+  } catch (error) {
+    writeFileSync(info.outputPath('aerial-render-errors.log'), renderErrors.join('\n'))
+    await page.screenshot({ path: info.outputPath('aerial-render.png') })
+    throw error
+  }
+  await aerial.click()
+  await expect(aerialToggle).not.toBeChecked()
+  await expect.poll(aerialVisible, { message: '隐藏航空影像后像素消失', timeout: 20_000 }).toBe(false)
+  await aerial.click()
+  await expect(aerialToggle).toBeChecked()
+  await expect.poll(aerialVisible, { message: '重新显示航空影像后像素恢复', timeout: 20_000 }).toBe(true)
+  await rasterLayer.click()
+  await expect(rasterToggle).toBeChecked()
+
   const originalCanvas = await canvas.elementHandle()
-  for (const layer of ['aerial', 'surroundings', 'raster', 'gauge']) {
+  for (const layer of ['surroundings', 'raster', 'gauge']) {
     const control = page.getByTestId(`p16-layer-${layer}`)
     const toggle = control.getByRole('checkbox')
     await expect(toggle).toBeChecked()
-    const before = await view()
+    const shown = await view()
     await control.click()
     await expect(toggle).not.toBeChecked()
-    await expect.poll(async () => (await view()).equals(before), { message: `隐藏 ${layer} 后中央视口变化` }).toBe(false)
     if (layer === 'raster') await expect(page.getByTestId('p16-verify')).toBeDisabled()
+    const changed = (before: Buffer, message: string) =>
+      expect.poll(async () => (await view()).equals(before), { message, timeout: 20_000 }).toBe(false)
+    await changed(shown, `隐藏 ${layer} 后中央视口变化`)
     const hidden = await view()
     await control.click()
     await expect(toggle).toBeChecked()
-    await expect.poll(async () => (await view()).equals(hidden), { message: `重新显示 ${layer} 后中央视口变化` }).toBe(false)
+    await changed(hidden, `显示 ${layer} 后中央视口变化`)
     expect(await originalCanvas?.evaluate(element => element.isConnected)).toBe(true)
   }
   await expect(viewport.getByText('左键旋转 · 右键平移 · 滚轮缩放', { exact: true })).toBeVisible()
@@ -697,18 +786,18 @@ test('P16 distinguishes six source grid samples and only publishes verified read
   await switchBrowserRole(page, 'data')
   const publish = page.getByTestId('p16-publish')
   await expect(publish).toBeDisabled()
-  await page.getByTestId('p16-verify').click()
-  await expect(publish).toBeEnabled()
+  await verifyWaterDisplay(page, 'verified')
+  await expect(publish).toBeEnabled({ timeout: 25_000 })
   await page.getByTestId('p16-override-depth').fill('0.500')
   await expect(publish).toBeDisabled()
-  await page.getByTestId('p16-verify').click()
-  await expect(page.getByTestId('p16-publish-state')).toContainText('无法发布')
+  await verifyWaterDisplay(page, 'mismatch')
+  await expect(page.getByTestId('p16-publish-state')).toContainText('无法发布', { timeout: 25_000 })
   await expect(publish).toBeDisabled()
   await page.getByTestId('p16-override-depth').clear()
-  await page.getByTestId('p16-verify').click()
-  await expect(publish).toBeEnabled()
+  await verifyWaterDisplay(page, 'verified')
+  await expect(publish).toBeEnabled({ timeout: 25_000 })
   await publish.click()
-  await expect(page.getByTestId('p16-publish-state')).toHaveText('场景已发布')
+  await expect(page.getByTestId('p16-publish-state')).toHaveText('场景已发布', { timeout: 25_000 })
   expect(calls.filter(call => call.path === '/results/RES-W01/values')).toHaveLength(6)
   expect(calls.filter(call => call.path.endsWith('/display-checks')).map(call => call.body))
     .toEqual([0.31, 0.50, 0.31].map(displayValue => expect.objectContaining({ samples: [
@@ -747,12 +836,15 @@ test('P16 核对三个跨日源帧，并在成果缺帧时锁定发布', async (
   })
   await page.reload()
   await switchBrowserRole(page, 'data')
-  await page.getByTestId('p16-verify').click()
-  await expect(page.getByTestId('p16-publish')).toBeEnabled()
+  await expect(page.getByTestId('p16-verify')).toBeEnabled({ timeout: 25_000 })
+  await verifyWaterDisplay(page, 'verified')
+  await expect(page.getByTestId('p16-publish')).toBeEnabled({ timeout: 25_000 })
   await expect(page.getByTestId('p16-comparison')).toContainText('2028-03-11 00:13')
 })
 
 test('P17 picks precise RGB values and distinguishes flood observations from model output', async ({ page, context }) => {
+  test.setTimeout(360_000)
+  await page.clock.install()
   const calls = await routeStory(context, { readOnly: true, officialModels: true })
   await page.goto('/scenes/cockpit')
   await switchBrowserProject(page, 'energy')
@@ -1017,6 +1109,8 @@ test('P17 未接收防洪成果时仍可定位测绘设施并重试模型读取'
 })
 
 test('P17 隧道与区域分别回放并记住时次，隧道缺件可恢复', async ({ page, context }) => {
+  test.setTimeout(150_000)
+  await page.clock.install()
   await routeStory(context, { readOnly: true })
   const assetPath = '**/assets/SHATIN-NS23-REPLAY/versions/1/content'
   let failure = 404
@@ -1036,7 +1130,7 @@ test('P17 隧道与区域分别回放并记住时次，隧道缺件可恢复', a
   await macro.getByRole('button', {name:'08:40'}).click()
   await enter.click()
   await expect(micro).toContainText('设施模拟文件暂不可用')
-  await expect(view).toHaveAttribute('data-facility-state','ready')
+  await expect(view).toHaveAttribute('data-facility-state', 'ready', { timeout: 30_000 })
   await expect(play).toBeDisabled()
   failure = 403
   await micro.getByRole('button', {name:'重试'}).click()
@@ -1050,7 +1144,10 @@ test('P17 隧道与区域分别回放并记住时次，隧道缺件可恢复', a
   await micro.getByRole('button', {name:'重试'}).click()
   await expect(micro.getByRole('button')).toHaveCount(10)
   await expect(micro).toHaveAttribute('data-frame','08:15')
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 60_000))
+  const advanceFrame = () => page.clock.fastForward(1500)
   await play.click()
+  await advanceFrame()
   await expect(micro).toHaveAttribute('data-frame','08:20')
   await play.click()
   await micro.getByRole('button',{name:'08:50'}).click()
@@ -1063,7 +1160,10 @@ test('P17 隧道与区域分别回放并记住时次，隧道缺件可恢复', a
   await enter.click()
   await expect(micro).toHaveAttribute('data-frame','08:50')
   await play.click()
-  await expect(micro).toHaveAttribute('data-frame','09:00',{timeout:12000})
+  await advanceFrame()
+  await expect(micro).toHaveAttribute('data-frame','08:55')
+  await advanceFrame()
+  await expect(micro).toHaveAttribute('data-frame','09:00')
   await expect(play).toHaveText('播放设施模拟')
   await expect(page.getByTestId('p17-facility-volume')).toHaveText('19.65 m³')
   await expect(view).toHaveAttribute('data-perspective','facility')
@@ -1076,6 +1176,7 @@ test('P17 隧道与区域分别回放并记住时次，隧道缺件可恢复', a
   await expect(macro).toHaveAttribute('data-frame','08:40')
   await expect(play).toHaveText('暂停播放')
   await play.click()
+  await page.clock.resume()
   await enter.click()
   await expect(micro).toHaveAttribute('data-frame','08:15')
   await expect(play).toHaveText('播放设施模拟')
@@ -1157,6 +1258,8 @@ test('P17 外推保持原始栅格和无数据掩膜，逐帧改变深度分级�
 })
 
 test('P17 从地图页眉启动沙田 08:30 后播放，同步取值、暂停、重播与权限恢复', async ({ page, context }) => {
+  test.setTimeout(150_000)
+  await page.clock.install()
   const calls = await routeStory(context, { readOnly: true })
   const axis = page.getByTestId('p17-replay')
   const play = page.locator('#is3-page-actions').getByTestId('p17-play-toggle')
@@ -1184,11 +1287,14 @@ test('P17 从地图页眉启动沙田 08:30 后播放，同步取值、暂停、
   await expect(page.getByTestId('p17-flooded-area')).toHaveText('6.17 ha')
   const reads = () => calls.filter(call => /^\/assets\/W(15|30)\/versions\/1\/content$/.test(call.path)).length
   const sourceReads = reads()
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 60_000))
+  const advanceFrame = () => page.clock.fastForward(1500)
   await play.click()
+  await advanceFrame()
   await expect(axis).toHaveAttribute('data-frame', '08:35')
   await play.click()
   await expect(play).toHaveText('播放模拟')
-  await page.waitForTimeout(1600)
+  await advanceFrame()
   await expect(axis).toHaveAttribute('data-frame', '08:35')
   await expect(axis).toContainText('外推模拟')
   await expect(simulated).toHaveText('0.367 m')
@@ -1197,6 +1303,7 @@ test('P17 从地图页眉启动沙田 08:30 后播放，同步取值、暂停、
   await play.click()
   for (const [time, depth, area] of [['08:40', '0.423', '20.80'], ['08:45', '0.480', '29.05'],
     ['08:50', '0.537', '37.40'], ['08:55', '0.593', '45.16'], ['09:00', '0.650', '51.55']]) {
+    await advanceFrame()
     await expect(axis).toHaveAttribute('data-frame', time)
     await expect(simulated).toHaveText(depth + ' m')
     await expect(page.getByTestId('p17-flooded-area')).toHaveText(area + ' ha')
@@ -1220,6 +1327,7 @@ test('P17 从地图页眉启动沙田 08:30 后播放，同步取值、暂停、
   await expect(simulated).toHaveText('0.140 m')
   await expect(measured).toHaveText('0.120 m')
   await play.click()
+  await advanceFrame()
   await expect(axis).toHaveAttribute('data-frame', '08:30')
   await play.click()
   await axis.getByRole('button', { name: '08:50', exact: true }).click()

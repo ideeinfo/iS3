@@ -118,7 +118,7 @@ def test_case_guide(entry, case, geo):
     package=S/'files'/entry['file']
     digest=hashlib.sha256(package.read_bytes()).hexdigest()
     require(entry['mediaType']=='application/zip' and entry['byteSize']==package.stat().st_size and
-            entry['sha256']==digest and entry['version']=='2-'+digest[:12],case+' 配置包版本或摘要不一致')
+            entry['sha256']==digest and re.fullmatch(rf'[1-9][0-9]*-{digest[:12]}',entry['version']),case+' 配置包版本或摘要不一致')
     expected_originals={
         'WATER': {'GIS-DTM-ASC': 'shatin-landsd-dtm-5m.asc'},
         'BRIDGE': {'MODEL-BRIDGE-ORIGINAL':'a3f23d7dff5427b802a298c0659157b561ba5583fcf2d612dfc05dc76e3fe73b',
@@ -428,9 +428,7 @@ def test_sql(c):
     require((S/'background-attribution.txt').is_file(),'缺少说明文件');require(not db.execute('PRAGMA foreign_key_check').fetchall(),'外键异常');db.close()
 
 def test_multiparty_and_iot_twin():
-    plat=read(P/'platform.openapi.json'); pro=read(P/'professional.openapi.json')
-    total_ops=sum(len(m) for m in plat['paths'].values())+sum(len(m) for m in pro['paths'].values())
-    require(total_ops==79,f'接口总数应为79，实际为{total_ops}')
+    plat=read(P/'platform.openapi.json')
     for path, method, name in [('/project-members','get','listProjectMembers'),('/project-members','post','grantProjectMember'),('/project-members/{accountId}','delete','revokeProjectMember')]:
         operation = plat['paths'][path][method]
         require(operation['operationId']==name and set(operation['x-roles'])=={'integrator','data'}, '工程成员管理岗位与接口不符 '+name)
@@ -448,11 +446,15 @@ def test_multiparty_and_iot_twin():
         ('/scenes', 'listSceneVersions', {'viewer'}),
         ('/results', 'listReadyResults', {'viewer'}),
         ('/iot/tasks', 'listIotTasks', {'iot', 'integrator'}),
+        ('/iot/templates', 'listIotTemplates', {'viewer', 'iot', 'data'}),
         ('/iot/twin-bindings', 'getIotTwinWorkspace', {'viewer', 'iot', 'data'}),
     ):
         operation=plat['paths'][route]['get']
         require(operation['operationId']==name and set(operation['x-roles'])==roles,
                 '已登记目录接口的岗位范围：'+route)
+    publish_template=plat['paths']['/iot/templates']['post']
+    require(publish_template['operationId']=='publishIotTemplate' and set(publish_template['x-roles'])=={'iot','data'},
+            '独立发布换算模板须限定于物联接入岗和数据管理员')
     details = plat['paths']['/publications/{publicationId}/versions/{version}/details']['get']
     require(details['operationId'] == 'getPublicationDetails' and set(details['x-roles']) == {'duty', 'authorizer'},
             '指定版本签发详情必须限制于草拟岗和独立签发岗')

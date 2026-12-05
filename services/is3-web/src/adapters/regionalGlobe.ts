@@ -32,9 +32,10 @@ export async function addGlobeImagery(scene: Scene, api: PlatformClient, signal:
     for (const [index, item] of loaded.entries()) {
       if (item.status !== 'fulfilled') continue
       const spec = layers[index]
+      // 区域底图保留在地球底图之上，局部航拍之下，与加载完成顺序无关。
       scene.imageryLayers.add(new ImageryLayer(item.value, {
         rectangle: Rectangle.fromDegrees(...spec.bounds), minimumTerrainLevel: spec.minimumLevel,
-      }))
+      }), ready + 1)
       ready++
     }
     scene.requestRender()

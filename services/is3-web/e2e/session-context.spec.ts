@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { fixtureSetup, setupPath, setupStateFixture } from './official-runtime'
+import { fixtureSetup, sampleRequest, setupPath, setupStateFixture, type Model } from './official-runtime'
 
 test('多标签同步工程项目与退出，旧项目的写操作不重放', async ({ context }) => {
   const ids = ['PRJ-SHATIN', 'PRJ-BRIDGE']
@@ -14,6 +15,10 @@ test('多标签同步工程项目与退出，旧项目的写操作不重放', as
   const seed = { accountId: 'A01', username: 'local.fixture', displayName: '宋物联', orgUnit: '本地样例',
     role: 'iot', allowedRoles: ['iot', 'viewer'], projectId: ids[0], projectIds: ids, siteMode: 'fixed' }
   let active: typeof seed | null = seed
+  const { desiredState: _desiredState, ...listener } = sampleRequest<Model<'IotTaskRequest'>>('upsertIotTask')
+  const { bindingTemplate } = JSON.parse(readFileSync(new URL('../../../samples/case.json', import.meta.url), 'utf8'))
+  const product = { productId: listener.productId, version: listener.productVersion, dictionaryCode: listener.targetDictCode,
+    template: bindingTemplate }
   const failedWrites: (string | undefined)[] = []
   const authHeaders: (string | undefined)[] = []
 
@@ -43,8 +48,13 @@ test('多标签同步工程项目与退出，旧项目的写操作不重放', as
     if (pathname === '/poc/v1/project-setup') return intercept.fulfill({ json: setupStateFixture(active!.projectId) })
     if (setupPath.test(pathname)) return intercept.fulfill({ json: fixtureSetup(active!.projectId) })
     if (pathname.endsWith('/objects')) return intercept.fulfill({ json: [] })
-    if (pathname.endsWith('/iot/twin-bindings')) return intercept.fulfill({ json: { products: [], bindings: [] } })
-    if (pathname === '/poc/v1/iot/tasks' && request.method() === 'GET') return intercept.fulfill({ json: [] })
+    if (pathname.endsWith('/iot/twin-bindings')) {
+      return intercept.fulfill({ json: { products: active!.projectId === ids[0] ? [product] : [], bindings: [], channelBindings: [] } })
+    }
+    if (pathname === '/poc/v1/iot/templates' && request.method() === 'GET') return intercept.fulfill({ json: [] })
+    if (pathname === '/poc/v1/iot/tasks' && request.method() === 'GET') {
+      return intercept.fulfill({ json: active!.projectId === ids[0] ? [{ ...listener, state: 'draft' }] : [] })
+    }
     throw new Error(`意外平台请求：${pathname}`)
   })
 
@@ -62,12 +72,20 @@ test('多标签同步工程项目与退出，旧项目的写操作不重放', as
   await expect(second.getByTestId('current-project')).toContainText(projectLabels[1])
   await expect(second.getByTestId('p07-catalog')).toContainText('裂缝计')
   await chooseProject(first, projectLabels[0])
-  await expect(second.getByTestId('p07-online')).toBeVisible()
+  await expect(second.getByTestId('current-project')).toContainText(projectLabels[0])
+  await second.goto('/iot/products')
+  await expect(second.getByTestId('p07-task-code')).toHaveValue(listener.taskCode)
+  await expect(second.getByTestId('p07-online')).toBeEnabled()
 
   // 模拟其他客户端已经换了工程项目，当前标签页仍持有旧的项目上下文。
   active = { ...seed, projectId: ids[1] }
-  await second.getByTestId('p07-online').click()
+  const [blocked] = await Promise.all([
+    second.waitForResponse(response => response.url().endsWith('/iot/tasks') && response.request().method() === 'POST'),
+    second.getByTestId('p07-online').click(),
+  ])
+  expect(blocked.status()).toBe(409)
   await expect(second.getByTestId('current-project')).toContainText(projectLabels[1])
+  await second.goto('/iot/products')
   await expect(second.getByTestId('p07-catalog')).toContainText('裂缝计')
   expect(failedWrites).toEqual(['A01:PRJ-SHATIN:iot'])
 

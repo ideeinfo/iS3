@@ -1,8 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
-import { fixtureSession, sampleRequest, setLocale, setTheme } from './official-runtime'
-import { fixtureSetup, setupStateFixture, setupPath } from './official-runtime'
+import { fixtureSession, fixtureSetup, pointPageFixture, sampleRequest, setLocale, setTheme, setupPath, setupStateFixture } from './official-runtime'
 
 const draftState = { publicationId: 'PUB-01', version: '1', approval: 'draft', delivery: 'pending', mode: 'sandbox' }
 
@@ -30,6 +29,9 @@ test.beforeEach(async ({ page }) => {
     }
     if (path === '/poc/v1/results') return intercept.fulfill({ json: [{resultId:'RES-CRACK-01'}] })
     if (path === '/poc/v1/iot/twin-bindings') return intercept.fulfill({ json: { bindings: [], products: [] } })
+    if (path === '/poc/v1/measurement-points' && intercept.request().method() === 'GET') {
+      return intercept.fulfill({ json: pointPageFixture([]) })
+    }
     if (path === '/poc/v1/scenes' || path === '/poc/v1/models/jobs') return intercept.fulfill({json:[]})
     if (path === '/poc/v1/assets/DUTY-MAP/versions/1/content') {
       return intercept.fulfill({ path: resolve(process.cwd(), '../../samples/files/case-spatial/shatin/duty-map.json') })
@@ -218,10 +220,12 @@ test('V1.0.1 补丁：侧栏切换零报错、中等视口不折行、英文无 
     json: { resultId: 'RES-CRACK-01', gridVersion: '1', modelVersion: '1', verticalDatum: 'LOCAL-Z', files: [] },
   }))
   const bridgeSpatialDir = resolve(process.cwd(), '../../samples/files/case-spatial/bridge')
+  const bridgeScene = readFileSync(resolve(bridgeSpatialDir, 'scene.json'))
+  const { crs, sources } = JSON.parse(bridgeScene.toString('utf8'))
   await page.route('**/poc/v1/assets/GIS-SCENE/versions/1/content', route => route.fulfill({
     status: 200,
     contentType: 'application/json',
-    body: readFileSync(resolve(bridgeSpatialDir, 'scene.json')),
+    body: bridgeScene,
   }))
   await page.route('**/poc/v1/assets/GIS-MAP/versions/1/content', route => route.fulfill({
     status: 200,
@@ -264,11 +268,13 @@ test('V1.0.1 补丁：侧栏切换零报错、中等视口不折行、英文无 
   await floating.getByRole('button', { name: '展开面板', exact: true }).click()
   releaseModel()
 
-  // 4. 切换英文查看桥梁正射图：使用 demonstration coordinates，零 exercise
+  // 切换语言后仍显示工程正射影像来源和坐标基准。
   await page.getByTestId('p17-ortho-mode').click()
   await setLocale(page, 'en-US')
-  await expect(page.getByTestId('p17-geographic-view')).toContainText('demonstration coordinates')
-  await expect(page.getByTestId('p17-geographic-view')).not.toContainText(/\bexercise\b/i)
+  const geographic = page.getByTestId('p17-geographic-view')
+  await expect(geographic).toHaveAttribute('data-state', 'ready')
+  await expect(geographic).toContainText(`${sources.image} · ${crs}`)
+  await expect(geographic).not.toContainText(/\bexercise\b/i)
 
   expect(errors.filter(e => e.includes('indexPath') || e.includes('TypeError'))).toEqual([])
 })
@@ -299,7 +305,9 @@ test('页面右上角帮助入口在新窗口打开在线操作手册（登录�
   await expect(popup).toHaveURL(url => url.pathname === '/help/index.html')
   await expect(popup.locator('h1')).toHaveText('三案例配置手册')
   const gettingStarted = popup.locator('section').filter({ has: popup.getByRole('heading', { name: '开始前', exact: true }) })
-  await expect(gettingStarted.getByRole('link', { name: 'iS3 工作台' })).toHaveAttribute('href', 'https://is3.ontobase.ai')
+  const workbench = gettingStarted.getByRole('link', { name: 'iS3 工作台' })
+  await expect(workbench).toHaveAttribute('href', '/login')
+  expect(await workbench.evaluate((link: HTMLAnchorElement) => link.href)).toBe(new URL('/login', page.url()).href)
   await expect(gettingStarted).toContainText('创建工程')
   await expect(popup.locator('main')).not.toContainText(/docker compose|\.env\.example|部署步骤/i)
   await expect(popup.getByRole('link', { name: '下载配置 ZIP' })).toHaveCount(3)

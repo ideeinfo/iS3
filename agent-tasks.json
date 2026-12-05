@@ -150,6 +150,8 @@
         "listIotTasks",
         "getIotTwinWorkspace",
         "createIotProduct",
+        "listIotTemplates",
+        "publishIotTemplate",
         "listBindingRevisions"
       ],
       "sampleFiles": [
@@ -159,7 +161,9 @@
         "samples/requests/activateBindings.json",
         "samples/requests/upsertIotTask.json",
         "samples/requests/listIotTasks.json",
-        "samples/requests/getIotTwinWorkspace.json"
+        "samples/requests/getIotTwinWorkspace.json",
+        "samples/requests/listIotTemplates.json",
+        "samples/requests/publishIotTemplate.json"
       ],
       "gateCommand": "pytest services/iot-py-service && mvn -f services/is3-base-java/pom.xml test -Dtest=IotUnifyTest"
     },

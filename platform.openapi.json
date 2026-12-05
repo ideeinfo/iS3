@@ -6522,7 +6522,8 @@
                 },
                 "example": {
                   "products": [],
-                  "bindings": []
+                  "bindings": [],
+                  "channelBindings": []
                 }
               }
             }

@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { strFromU8, unzipSync } from 'fflate'
 import type { operations } from '../src/generated/platform.openapi'
-import { accepted, api, asBrowser, computeAndCollect, ensureEvent, fixedEvidence, requiredEnv, sampleRequest, trialVehicle, waitApi, type Model } from './official-runtime'
+import type { ProjectSetup } from '../src/stores/projectSetup'
+import { accepted, api, asBrowser, computeAndCollect, ensureEvent, fixedEvidence, fixtureSetup, projectIds, requiredEnv, sampleRequest, trialVehicle, waitApi, type Model } from './official-runtime'
 
 const BRIDGE_DIR = '01_桥梁监测官方案例'
 const BUILDING_DIR = '02_建筑能耗官方案例'
@@ -343,10 +344,16 @@ export function registerBridgeAndEnergyCases() {
       }, 'RES-ENERGY-01', 'ENERGY-01-v1')
       await page.goto('/tasks/edge-monitor')
       await page.getByTestId('edge-load').click()
-      await expect(page.getByTestId('edge-indicators')).toContainText('110.000 kWh/m2')
+      const profile = (fixtureSetup(projectIds.energy) as ProjectSetup).profile
+      const metric = profile.resultBindings?.find(binding => binding.resultId === 'RES-ENERGY-01') ?? profile.resultBinding
+      expect(metric).toMatchObject({ resultId: 'RES-ENERGY-01', decimals: expect.any(Number) })
+      const intensities = official.buildings2023Check.map(building => building.intensity)
+      const format = (intensity: number) => `${intensity.toFixed(metric?.decimals)} kWh/m2`
+      await expect(page.getByTestId('edge-indicators')).toContainText(format(Math.max(...intensities)))
       const samples = page.getByTestId('edge-readings')
       for (const building of official.buildings2023Check) {
-        await expect(samples).toContainText(`${building.buildingId} · ${building.intensity} kWh/m2`)
+        const reading = samples.locator('.suite-tag').filter({ hasText: `${building.buildingId} ·` })
+        await expect(reading).toContainText(format(building.intensity))
       }
       await expect(samples).not.toContainText('08:30')
       await page.goto('/scenes/cockpit')

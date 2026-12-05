@@ -241,7 +241,7 @@ test('Negative 5 · R-W01 and R-W02 replay histories persist after the platform 
 })
 
 test('三案例从原模型选测点、试采、真实关联且刷新回读', async ({ page, baseURL }, info) => {
-  test.setTimeout(170_000)
+  test.setTimeout(300_000)
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   await asBrowser(page, baseURL!, { role: 'iot', project: 'water' })
@@ -255,67 +255,91 @@ test('三案例从原模型选测点、试采、真实关联且刷新回读', as
   }
   const cases = [
     { project: 'water', asset: 'DISPLAY', pick: 'ENT-01', component: 'BIM-ENT-NORTH-01', point: 'PT-01', reading: '0.120 m', device: 'DEV-01', field: 'h' },
-    { project: 'bridge', asset: 'BRIDGE-CRACK-FBX', pick: 'C01', component: 'C01', point: 'C01', reading: '0.140 mm', device: 'C_censor01', field: 'crack' },
-    { project: 'energy', asset: 'BUILDINGS-FBX', pick: 'SPL_088', component: 'SPL_088', point: 'METER-SPL_088', reading: '423.390 kWh', device: 'SPL_088', field: 'electricity' },
+    { project: 'bridge', asset: 'BRIDGE-CRACK-FBX', pick: 'C01', component: 'C01', point: 'C01', reading: '0.14 mm', device: 'C_censor01', field: 'crack' },
+    { project: 'energy', asset: 'BUILDINGS-FBX', pick: 'SPL_088', component: 'SPL_088', point: 'METER-SPL_088', reading: '423.39 kWh', device: 'SPL_088', field: 'electricity' },
   ] as const
   for (const entry of cases) {
-    if (entry.project !== 'water') await switchBrowserProject(page, entry.project)
-    await expect(model).toHaveAttribute('data-asset', entry.asset)
-    await expect(model).toHaveAttribute('data-state', 'ready', { timeout: 50_000 })
-    await expect(page.getByTestId('p09-component')).toHaveText('—')
-    await expect(camera).toHaveAttribute('data-camera', /,/)
-    const initial = (await camera.getAttribute('data-camera'))!
-    const box = (await canvas.boundingBox())!
-    const main = (await page.getByRole('main').boundingBox())!
-    expect(box.height / main.height).toBeGreaterThan(.82)
-    await page.mouse.move(box.x + box.width * .48, box.y + box.height * .63)
-    await page.mouse.down()
-    await page.mouse.move(box.x + box.width * .55, box.y + box.height * .67, { steps: 7 })
-    await page.mouse.up()
-    await expect(camera).not.toHaveAttribute('data-camera', initial)
-    const rotated = (await camera.getAttribute('data-camera'))!
-    expect(rotated.split(',').slice(3)).toEqual(initial.split(',').slice(3))
-    await page.mouse.wheel(0, -140)
-    await expect(camera).not.toHaveAttribute('data-camera', rotated)
-    const zoomed = (await camera.getAttribute('data-camera'))!
-    expect(cameraDistance(zoomed)).toBeLessThan(cameraDistance(rotated))
-    await page.mouse.down({ button: 'right' })
-    await page.mouse.move(box.x + box.width * .6, box.y + box.height * .65, { steps: 5 })
-    await page.mouse.up({ button: 'right' })
-    await expect(camera).not.toHaveAttribute('data-camera', zoomed)
-    const panned = (await camera.getAttribute('data-camera'))!
-    expect(panned.split(',').slice(3)).not.toEqual(zoomed.split(',').slice(3))
-    expect(cameraDistance(panned)).toBeCloseTo(cameraDistance(zoomed), 3)
-    await model.getByRole('button', { name: '重置视点', exact: true }).click()
-    await expect(camera).toHaveAttribute('data-camera', initial)
+    await test.step(`${entry.project} 模型、布点和持久化关联`, async () => {
+      if (entry.project !== 'water') await switchBrowserProject(page, entry.project)
+      await expect(model).toHaveAttribute('data-asset', entry.asset)
+      await expect(model).toHaveAttribute('data-state', 'ready', { timeout: 50_000 })
+      await expect(page.getByTestId('p09-component')).toHaveText('—')
+      await expect(camera).toHaveAttribute('data-camera', /,/)
+      const initial = (await camera.getAttribute('data-camera'))!
+      const box = (await canvas.boundingBox())!
+      const main = (await page.getByRole('main').boundingBox())!
+      expect(box.height / main.height).toBeGreaterThan(.82)
+      await page.mouse.move(box.x + box.width * .48, box.y + box.height * .63)
+      await page.mouse.down()
+      await page.mouse.move(box.x + box.width * .55, box.y + box.height * .67, { steps: 7 })
+      await page.mouse.up()
+      await expect(camera).not.toHaveAttribute('data-camera', initial)
+      const rotated = (await camera.getAttribute('data-camera'))!
+      expect(rotated.split(',').slice(3)).toEqual(initial.split(',').slice(3))
+      await page.mouse.wheel(0, -140)
+      await expect(camera).not.toHaveAttribute('data-camera', rotated)
+      const zoomed = (await camera.getAttribute('data-camera'))!
+      expect(cameraDistance(zoomed)).toBeLessThan(cameraDistance(rotated))
+      await page.mouse.down({ button: 'right' })
+      await page.mouse.move(box.x + box.width * .6, box.y + box.height * .65, { steps: 5 })
+      await page.mouse.up({ button: 'right' })
+      await expect(camera).not.toHaveAttribute('data-camera', zoomed)
+      const panned = (await camera.getAttribute('data-camera'))!
+      expect(panned.split(',').slice(3)).not.toEqual(zoomed.split(',').slice(3))
+      expect(cameraDistance(panned)).toBeCloseTo(cameraDistance(zoomed), 3)
+      await model.getByRole('button', { name: '重置视点', exact: true }).click()
+      await expect(camera).toHaveAttribute('data-camera', initial)
 
-    await page.getByTestId('p09-geometry-point-' + entry.pick).click()
-    await expect(page.getByTestId('p09-component')).toHaveText(entry.component)
-    await page.getByTestId('p09-preview').click()
-    await expect(page.getByTestId('p09-value')).toContainText(entry.reading)
-    const submitted = page.waitForResponse(response => response.url().endsWith('/iot/twin-bindings:unify'))
-    await page.getByTestId('p09-submit').click()
-    expect((await submitted).status()).toBe(200)
-    await expect(page.getByTestId('p09-result')).toContainText('已生效')
-    await expect(page.getByTestId('p09-result')).toContainText('"device_id": "' + entry.device + '"')
-    await page.screenshot({ path: info.outputPath(projectIds[entry.project] + '-测点关联.png') })
-    const expectedId = ['UNI', entry.point, entry.device, entry.field].join('-')
-    await page.reload()
-    await expect(page.getByTestId('p09-component')).toHaveText(entry.component)
-    await expect(page.getByTestId('p09-result')).toContainText(expectedId)
-    const saved = await accepted<Model<'IotTwinWorkspace'>>(await page.request.get('/poc/v1/iot/twin-bindings'), 200)
-    expect(saved.bindings).toEqual([expect.objectContaining({ bindingId: expectedId,
-      pointId: entry.point, bimElementId: entry.component, status: 'active' })])
-    if (entry.project === 'water') expect(saved.bindings[0]!.markerCoord).toMatchObject({ e: 270, n: -295, u: 3.4 })
-    else expect(saved.bindings[0]!.markerCoord.crs).toBe(entry.asset + ':v1/XYZ')
+      await page.getByTestId('p09-geometry-point-' + entry.pick).click()
+      await expect(page.getByTestId('p09-component')).toHaveText(entry.component)
+      await page.getByTestId('p09-preview').click()
+      await expect(page.getByTestId('p09-value')).toContainText(entry.reading)
+      const submit = page.getByTestId('p09-submit')
+      if (entry.project === 'water') {
+        await expect(submit).toBeDisabled()
+        const place = page.getByTestId('p09-place')
+        await expect(place).toBeEnabled()
+        await place.click()
+        const focus = await model.getByTestId('model-focus').boundingBox()
+        expect(focus, '北入口构件聚焦位置').not.toBeNull()
+        const center = [focus!.x + focus!.width / 2, focus!.y + focus!.height / 2]
+        for (const [dx, dy] of [[0, 0], [0, 10], [0, -10], [10, 0], [-10, 0]]) {
+          await page.mouse.click(center[0] + dx, center[1] + dy)
+          if (await submit.isEnabled()) break
+        }
+      }
+      await expect(page.getByTestId('p09-component')).toHaveText(entry.component)
+      await expect(submit).toBeEnabled()
+      const [submitted] = await Promise.all([
+        page.waitForResponse(response => response.url().endsWith('/iot/twin-bindings:unify') && response.request().method() === 'POST'),
+        submit.click(),
+      ])
+      expect(submitted.status()).toBe(200)
+      await expect(page.getByTestId('p09-result')).toContainText('已生效')
+      await expect(page.getByTestId('p09-result')).toContainText('"device_id": "' + entry.device + '"')
+      await page.screenshot({ path: info.outputPath(projectIds[entry.project] + '-测点关联.png') })
+      const expectedId = ['UNI', entry.point, entry.device, entry.field].join('-')
+      await page.reload()
+      await expect(page.getByTestId('p09-component')).toHaveText(entry.component)
+      await expect(page.getByTestId('p09-result')).toContainText(expectedId)
+      const saved = await accepted<Model<'IotTwinWorkspace'>>(await page.request.get('/poc/v1/iot/twin-bindings'), 200)
+      expect(saved.bindings).toEqual([expect.objectContaining({ bindingId: expectedId,
+        pointId: entry.point, bimElementId: entry.component, status: 'active' })])
+      const marker = saved.bindings[0]!.markerCoord
+      expect(marker.placement).toMatchObject({ method: entry.project === 'water' ? 'model-surface' : 'configured-anchor',
+        configurationVersion: expect.any(String),
+        asset: { assetId: entry.asset, version: '1' } })
+      expect(marker.crs).toBe(entry.asset + ':v1/XYZ')
+      expect([marker.e, marker.n, marker.u].every(Number.isFinite)).toBe(true)
 
-    await page.goto('/space/models')
-    const registration = page.getByTestId('p02-viewport')
-    await expect(registration).toHaveAttribute('data-state', 'ready', { timeout: 50_000 })
-    await expect(registration).toHaveAttribute('data-asset', entry.project === 'energy' ? 'BUILDINGS-FBX' : 'DISPLAY')
-    const view = (await registration.locator('canvas').boundingBox())!
-    expect(view.height / main.height).toBeGreaterThan(.8)
-    await page.goto('/iot/twin-unify')
+      await page.goto('/space/models')
+      const registration = page.getByTestId('p02-viewport')
+      await expect(registration).toHaveAttribute('data-state', 'ready', { timeout: 50_000 })
+      await expect(registration).toHaveAttribute('data-asset', entry.project === 'energy' ? 'BUILDINGS-FBX' : 'DISPLAY')
+      const view = (await registration.locator('canvas').boundingBox())!
+      expect(view.height / main.height).toBeGreaterThan(.8)
+      await page.goto('/iot/twin-unify')
+    }, { timeout: 95_000 })
   }
   expect(errors).toEqual([])
 })

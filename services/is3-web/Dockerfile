@@ -12,5 +12,5 @@ RUN pnpm --filter is3-web build
 FROM nginx:1.28-alpine
 COPY services/is3-web/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /workspace/services/is3-web/dist /usr/share/nginx/html
-RUN chmod -R a+rX /usr/share/nginx/html/help
+RUN chmod -R a+rX /usr/share/nginx/html
 EXPOSE 80

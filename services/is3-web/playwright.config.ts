@@ -7,6 +7,9 @@ export default defineConfig({
   use: {
     baseURL: process.env.IS3_WEB_URL ?? 'http://127.0.0.1:28380',
     channel: 'chrome', viewport: { width: 1440, height: 980 },
-    launchOptions: { args: ['--enable-webgl', '--enable-unsafe-swiftshader'] },
+    launchOptions: {
+      executablePath: process.env.IS3_E2E_CHROME_BIN,
+      args: ['--enable-webgl', '--enable-unsafe-swiftshader'],
+    },
   },
 })

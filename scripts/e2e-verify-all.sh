@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+targeted=false
+case "$#:${1:-}" in
+  0:) ;;
+  1:--targeted) targeted=true ;;
+  *) printf 'Usage: %s [--targeted]\n' "$0" >&2; exit 2 ;;
+esac
+
 workspace="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$workspace"
 web="$workspace/services/is3-web"
@@ -41,6 +48,8 @@ export IS3_AUTH_SHOW_TEST_ACCOUNTS=true
 export IS3_AUTH_COOKIE_SECURE=false
 export IS3_PRO_WORKER_TOKEN="$(openssl rand -hex 32)"
 export IS3_IOT_ADAPTER_TOKEN="$(openssl rand -hex 32)"
+export IS3_IOT_PROJECT_ID=PRJ-SHATIN IS3_GATEWAY_ID=GW-CPP-01
+export IS3_MQTT_ALLOWED_BROKERS=mqtt://127.0.0.1:1883
 export IS3_E2E_FIXED_WEB_PORT="${IS3_E2E_FIXED_WEB_PORT:-28480}"
 export IS3_E2E_FIXED_API_PORT="${IS3_E2E_FIXED_API_PORT:-28481}"
 export IS3_E2E_VEHICLE_WEB_PORT="${IS3_E2E_VEHICLE_WEB_PORT:-28580}"
@@ -67,6 +76,7 @@ services:
       - "127.0.0.1:${IS3_E2E_FIXED_WEB_PORT}:80"
   is3-iot-cpp-gateway:
     image: ${IS3_E2E_IMAGE_PROJECT}-is3-iot-cpp-gateway
+    network_mode: service:mosquitto-mqtt
     ports: !reset []
   is3-iot-py-service:
     image: ${IS3_E2E_IMAGE_PROJECT}-is3-iot-py-service
@@ -82,6 +92,16 @@ services:
   stub-data-pg:
     image: ${IS3_E2E_IMAGE_PROJECT}-stub-data-pg
 YAML
+if [[ -n "${IS3_E2E_EXTERNAL_IMAGE_PROJECT:-}" ]]; then
+  cat >>"$IS3_E2E_COMPOSE_OVERRIDE" <<'YAML'
+  stub-s3-seaweed:
+    image: ${IS3_E2E_EXTERNAL_IMAGE_PROJECT}-stub-s3-seaweed
+  valkey-bus:
+    image: ${IS3_E2E_EXTERNAL_IMAGE_PROJECT}-valkey-bus
+  mosquitto-mqtt:
+    image: ${IS3_E2E_EXTERNAL_IMAGE_PROJECT}-mosquitto-mqtt
+YAML
+fi
 cat >"$IS3_E2E_VEHICLE_OVERRIDE" <<'YAML'
 services:
   is3-base-api:
@@ -164,6 +184,7 @@ if [[ "${IS3_E2E_NO_BUILD:-0}" != 1 ]]; then
 fi
 if [[ -n "$expected_platform" ]]; then
   snapshot_images >"$runtime/local-images.tsv"
+  cp "$runtime/local-images.tsv" "$evidence/local-images.tsv"
 fi
 wait_ready() {
   local url="$1" compose="$2" count
@@ -215,20 +236,49 @@ export IS3_E2E_STREAM_FILE="$runtime/official-stream.ndjson"
 python3 "$official/04_模拟时序数据流生成器/stream_simulator.py" \
   --case all --sink stdout --steps 4 --interval-sec 0 --inject-anomalies >"$IS3_E2E_STREAM_FILE"
 cp "$IS3_E2E_STREAM_FILE" "$evidence/official-stream.ndjson"
+python3 - "$IS3_TEST_SAMPLES" "$official" "$IS3_E2E_STREAM_FILE" >"$evidence/test-data.sha256" <<'PY'
+from hashlib import sha256
+from pathlib import Path
+import sys
+
+def digest(path):
+    with path.open('rb') as stream:
+        hashed = sha256()
+        for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+            hashed.update(chunk)
+    return hashed.hexdigest()
+
+for label, directory in zip(('samples', 'official-cases'), sys.argv[1:3]):
+    root = Path(directory)
+    for path in sorted(root.rglob('*')):
+        if path.is_file():
+            print(f'{digest(path)}  {label}/{path.relative_to(root).as_posix()}')
+print(f'{digest(Path(sys.argv[3]))}  official-stream.ndjson')
+PY
 
 result=0
+printf 'group\texit_status\n' >"$evidence/test-groups.tsv"
 check() {
-  local label="$1"
+  local label="$1" status
   shift
-  if ! (cd "$web" && pnpm exec playwright test "$@" --workers=1 --output "$evidence/$label") 2>&1 | tee "$evidence/$label.log"; then
+  if (cd "$web" && pnpm exec playwright test "$@" --workers=1 --output "$evidence/$label") 2>&1 | tee "$evidence/$label.log"; then
+    status=0
+  else
+    status=$?
     result=1
   fi
+  printf '%s\t%s\n' "$label" "$status" >>"$evidence/test-groups.tsv"
 }
 
 renew_sessions
-check auth-and-projects e2e/auth-and-projects.spec.ts e2e/session-context.spec.ts e2e/ui-shell-polish.spec.ts
+if "$targeted"; then
+  check targeted-shell e2e/session-context.spec.ts e2e/ui-shell-polish.spec.ts \
+    --grep '多标签同步工程项目|侧栏切换零报错|页面右上角帮助入口'
+else
+  check auth-and-projects e2e/auth-and-projects.spec.ts e2e/session-context.spec.ts e2e/ui-shell-polish.spec.ts
+fi
 check water-first-slice e2e/slice-north-entrance.spec.ts
-if [[ -n "${IS3_E2E_PYTHON:-}" ]]; then
+if ! "$targeted" && [[ -n "${IS3_E2E_PYTHON:-}" ]]; then
   if ! IS3_TEST_MCP_MANIFEST_URL="$IS3_E2E_API_URL/poc/v1/mcp/manifest" \
        IS3_TEST_MCP_BEARER_TOKEN="$(cat "$IS3_TEST_ASSISTANT_FILE")" \
        "$IS3_E2E_PYTHON" -m pytest -q services/stub-agent-harness/tests/test_draft_harness.py \
@@ -236,8 +286,13 @@ if [[ -n "${IS3_E2E_PYTHON:-}" ]]; then
     result=1
   fi
 fi
-check tier1 e2e/matrix-96.spec.ts
-check tier2-pages-1-18 e2e/pages-p01-p10.spec.ts e2e/pages-p11-p18.spec.ts
+if "$targeted"; then
+  check targeted-scenes e2e/pages-p11-p18.spec.ts \
+    --grep 'P16 distinguishes six source|P16 核对三个跨日|P17 picks precise RGB|P17 隧道与区域分别回放|P17 从地图页眉启动'
+else
+  check tier1 e2e/matrix-96.spec.ts
+  check tier2-pages-1-18 e2e/pages-p01-p10.spec.ts e2e/pages-p11-p18.spec.ts
+fi
 
 renew_sessions
 vehicle_started=true
@@ -253,13 +308,21 @@ vehicle down --volumes >>"$evidence/containers.log" 2>&1
 vehicle_started=false
 
 renew_sessions
-check tier3-energy-water-security e2e/three-cases-e2e.spec.ts --grep-invert 'Case 1'
-check tier2-pages-19-24 e2e/pages-p19-p24.spec.ts
-if [[ -n "$expected_platform" ]]; then
-  if snapshot_images >"$runtime/local-images-after.tsv" &&
-      cmp -s "$runtime/local-images.tsv" "$runtime/local-images-after.tsv"; then
-    if [[ "$result" == 0 ]]; then cp "$runtime/local-images.tsv" "$evidence/local-images.tsv"; fi
+if "$targeted"; then
+  if [[ -n "$(find "$evidence/water-first-slice" -name r-w01-verified.json -type f -print -quit)" ]]; then
+    check targeted-cases e2e/three-cases-e2e.spec.ts \
+      --grep 'Case 2 |Case 3 |Negative 2 |Negative 5 |三案例从原模型'
+    check targeted-triage e2e/pages-p19-p24.spec.ts --grep 'P19 verifies both physical sections'
   else
+    printf 'Step 12 targeted water integration is blocked by water-first-slice.\n' >&2
+  fi
+else
+  check tier3-energy-water-security e2e/three-cases-e2e.spec.ts --grep-invert 'Case 1'
+  check tier2-pages-19-24 e2e/pages-p19-p24.spec.ts
+fi
+if [[ -n "$expected_platform" ]]; then
+  if ! snapshot_images >"$evidence/local-images-after.tsv" ||
+      ! cmp -s "$runtime/local-images.tsv" "$evidence/local-images-after.tsv"; then
     printf 'Step 12 could not verify the same ten image bindings after acceptance.\n' >&2
     result=1
   fi

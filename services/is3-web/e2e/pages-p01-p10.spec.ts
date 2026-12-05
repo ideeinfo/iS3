@@ -1,10 +1,9 @@
-import { pointPageFixture } from './official-runtime'
 import { createHash, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { spectrum } from '../src/views/iot/signalSpectrum'
-import { asBrowser, fixtureSession, fixtureSetup, isAccountRoute, setLocale, setTheme, setupPath, setupStateFixture, switchBrowserProject, switchBrowserRole, projectIds, type ProjectCase } from './official-runtime'
+import { asBrowser, fixtureSession, fixtureSetup, isAccountRoute, pointPageFixture, requiredEnv, setLocale, setTheme, setupPath, setupStateFixture, switchBrowserProject, switchBrowserRole, projectIds, type ProjectCase } from './official-runtime'
 
 const sample = (path: string) => readFileSync(new URL(`../../../samples/${path}`, import.meta.url))
 const geometry = sample('files/display.gltf')
@@ -540,8 +539,10 @@ test('P05 and P08 exercise workbook parsing, registry conflicts, template previe
   await expect(page.getByTestId('registry-catalog-table')).toContainText('AREA-01')
   await expect(page.getByTestId('registry-missing-points')).toContainText('PT-01')
   await page.getByTestId('registry-open-import').click()
-  const workbook = new URL('../../../../同济两新项目/深化设计/测试数据集-三大验证案例/02_建筑能耗官方案例/建筑数据.xlsx', import.meta.url)
-  await page.locator('input[type=file]').setInputFiles(fileURLToPath(workbook))
+  const workbookName = '建筑数据.xlsx'
+  const workbook = join(requiredEnv('IS3_E2E_OFFICIAL_CASE_ROOT'), '02_建筑能耗官方案例', workbookName)
+  await page.locator('input[type=file]').setInputFiles({ name: workbookName,
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: readFileSync(workbook) })
   await expect(page.getByTestId('registry-row-6').locator('xpath=ancestor::tr').getByRole('cell', { name: 'SPL_088', exact: true })).toBeVisible()
   await expect(page.getByTestId('registry-row-9')).toBeVisible()
   await page.getByTestId('registry-default-parent').click()
