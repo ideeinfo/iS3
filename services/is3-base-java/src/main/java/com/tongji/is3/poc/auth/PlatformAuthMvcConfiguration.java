@@ -65,6 +65,7 @@ public class PlatformAuthMvcConfiguration implements WebMvcConfigurer {
             if (!(handler instanceof HandlerMethod method) || method.getBeanType() == AccountAuthController.class) {
                 return true;
             }
+            roles.requireNetwork(method.getMethod().getName(), request);
             var credentials = request.getHeaders(HttpHeaders.AUTHORIZATION);
             SessionIdentity identity;
             if (credentials.hasMoreElements()) {

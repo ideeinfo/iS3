@@ -11,7 +11,8 @@ public record SessionIdentity(
     Set<String> roles,
     Set<String> objectIds,
     boolean allObjects,
-    Set<String> projectIds
+    Set<String> projectIds,
+    GatewayScope gateway
 ) {
     static final Set<String> HUMAN_ROLES = Set.of("project_admin", "iot_engineer", "operator", "authorizer", "viewer");
     static final Set<String> PLATFORM_ROLES = Set.of(
@@ -30,6 +31,9 @@ public record SessionIdentity(
             || (roles.contains("operator") && roles.contains("authorizer"))) {
             throw new IllegalArgumentException("System principals and independent signers require separate identities");
         }
+        if (gateway != null && !roles.equals(Set.of("adapter"))) {
+            throw new IllegalArgumentException("Gateway scope requires an adapter principal");
+        }
         objectIds = Set.copyOf(objectIds);
         if (objectIds.stream().anyMatch(String::isBlank)) {
             throw new IllegalArgumentException("Object IDs cannot be blank");
@@ -37,6 +41,19 @@ public record SessionIdentity(
         projectIds = Set.copyOf(projectIds);
         if (!projectIds.contains(projectId) || projectIds.stream().anyMatch(String::isBlank)) {
             throw new IllegalArgumentException("The current project must belong to the session scope");
+        }
+    }
+
+    public SessionIdentity(String projectId, String principal, Set<String> roles, Set<String> objectIds,
+                           boolean allObjects, Set<String> projectIds) {
+        this(projectId, principal, roles, objectIds, allObjects, projectIds, null);
+    }
+
+    public record GatewayScope(String siteId, String gatewayId) {
+        public GatewayScope {
+            if (siteId == null || siteId.isBlank() || gatewayId == null || gatewayId.isBlank()) {
+                throw new IllegalArgumentException("A gateway scope requires a site and gateway");
+            }
         }
     }
 

@@ -40,6 +40,8 @@ def main():
     scope.add_argument("--object", action="append")
     scope.add_argument("--all-objects", action="store_true")
     parser.add_argument("--ttl-seconds", type=int, default=600)
+    parser.add_argument("--gateway-site")
+    parser.add_argument("--gateway-id")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
 
@@ -48,6 +50,10 @@ def main():
         parser.error("service and agent credentials each require a single role")
     if {"operator", "authorizer"} <= roles:
         parser.error("operators and independent signers need separate credentials")
+
+    if args.gateway_site is not None or args.gateway_id is not None:
+        if roles != {"adapter"} or not (args.gateway_site or "").strip() or not (args.gateway_id or "").strip():
+            parser.error("gateway scope requires an adapter role, site and gateway ID")
 
     if os.environ.get("IS3_MODE") != "sandbox":
         parser.error("local provisioning requires IS3_MODE=sandbox")
@@ -75,6 +81,8 @@ def main():
         "objectIds": sorted(set(args.object or [])),
         "allObjects": args.all_objects,
     }
+    if args.gateway_site is not None:
+        claims.update(gatewaySite=args.gateway_site, gatewayId=args.gateway_id)
     unsigned = b".".join((b64url(compact_json(header)), b64url(compact_json(claims))))
     token = unsigned + b"." + b64url(hmac.digest(key, unsigned, "sha256"))
     if len(token) > 8192:

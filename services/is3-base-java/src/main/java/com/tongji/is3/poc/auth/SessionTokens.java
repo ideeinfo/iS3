@@ -58,9 +58,11 @@ public final class SessionTokens {
             .claim("projectId", identity.projectId())
             .claim("roles", identity.roles().stream().sorted().toList())
             .claim("objectIds", identity.objectIds().stream().sorted().toList())
-            .claim("allObjects", identity.allObjects())
-            .build();
-        var token = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.HS256).type(JOSEObjectType.JWT).build(), claims);
+            .claim("allObjects", identity.allObjects());
+        if (identity.gateway() != null) {
+            claims.claim("gatewaySite", identity.gateway().siteId()).claim("gatewayId", identity.gateway().gatewayId());
+        }
+        var token = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.HS256).type(JOSEObjectType.JWT).build(), claims.build());
         try {
             token.sign(new MACSigner(signingKey));
             String serialized = token.serialize();
@@ -97,9 +99,13 @@ public final class SessionTokens {
                 || (notBefore != null && notBefore.toInstant().isAfter(now))) {
                 throw invalidSession();
             }
-            return new SessionIdentity(claims.getStringClaim("projectId"), claims.getSubject(),
-                claimSet(claims, "roles"), claimSet(claims, "objectIds"),
-                Boolean.TRUE.equals(claims.getBooleanClaim("allObjects")));
+            String project = claims.getStringClaim("projectId");
+            String site = claims.getStringClaim("gatewaySite");
+            String gateway = claims.getStringClaim("gatewayId");
+            var scope = site == null && gateway == null ? null : new SessionIdentity.GatewayScope(site, gateway);
+            return new SessionIdentity(project, claims.getSubject(), claimSet(claims, "roles"),
+                claimSet(claims, "objectIds"), Boolean.TRUE.equals(claims.getBooleanClaim("allObjects")),
+                (project == null ? Set.of() : Set.of(project)), scope);
         } catch (JOSEException | ParseException | IllegalArgumentException e) {
             throw invalidSession();
         }

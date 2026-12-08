@@ -8105,6 +8105,1109 @@
         },
         "description": "从设备试采上传现场报文。按采样时刻查找已生效绑定，以服务端时间记录接收时间。"
       }
+    },
+    "/iot/measurement-versions": {
+      "get": {
+        "operationId": "listMeasurementVersions",
+        "summary": "已发布测量项及字典字段",
+        "responses": {
+          "200": {
+            "description": "操作结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IotMeasurementVersion"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "工程、岗位或对象权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "幂等键、预期修订、版本、原始通道或期间冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "字段、量纲、现场依据或生效条件不满足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "IotDirectory"
+        ],
+        "x-lan-only": true,
+        "x-roles": [
+          "iot_engineer",
+          "operator",
+          "project_admin",
+          "viewer"
+        ],
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "publishMeasurementVersion",
+        "summary": "发布并冻结测量项",
+        "responses": {
+          "200": {
+            "description": "操作结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IotMeasurementVersion"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "工程、岗位或对象权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "幂等键、预期修订、版本、原始通道或期间冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "字段、量纲、现场依据或生效条件不满足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IotMeasurementVersion"
+              }
+            }
+          }
+        },
+        "tags": [
+          "IotDirectory"
+        ],
+        "x-lan-only": true,
+        "x-roles": [
+          "iot_engineer",
+          "project_admin"
+        ],
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/iot/product-versions": {
+      "get": {
+        "operationId": "listProductVersions",
+        "summary": "产品及标准通道清单",
+        "responses": {
+          "200": {
+            "description": "操作结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IotProductDefinition"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "工程、岗位或对象权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "幂等键、预期修订、版本、原始通道或期间冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "字段、量纲、现场依据或生效条件不满足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "IotDirectory"
+        ],
+        "x-lan-only": true,
+        "x-roles": [
+          "iot_engineer",
+          "operator",
+          "project_admin",
+          "viewer"
+        ],
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "publishProductVersion",
+        "summary": "一次发布产品及标准通道",
+        "responses": {
+          "200": {
+            "description": "操作结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IotProductDefinition"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "工程、岗位或对象权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "幂等键、预期修订、版本、原始通道或期间冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "字段、量纲、现场依据或生效条件不满足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IotProductDefinition"
+              }
+            }
+          }
+        },
+        "tags": [
+          "IotDirectory"
+        ],
+        "x-lan-only": true,
+        "x-roles": [
+          "iot_engineer",
+          "project_admin"
+        ],
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/iot/devices": {
+      "post": {
+        "operationId": "registerDevice",
+        "summary": "按版本整机登记及生成所有通道",
+        "responses": {
+          "200": {
+            "description": "操作结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IotDevice"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "工程、岗位或对象权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "幂等键、预期修订、版本、原始通道或期间冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "字段、量纲、现场依据或生效条件不满足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterIotDevice"
+              }
+            }
+          }
+        },
+        "tags": [
+          "IotDirectory"
+        ],
+        "x-lan-only": true,
+        "x-roles": [
+          "iot_engineer"
+        ],
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "get": {
+        "operationId": "listIotDevices",
+        "summary": "当前工程设备目录",
+        "responses": {
+          "200": {
+            "description": "操作结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IotDevice"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "工程、岗位或对象权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "幂等键、预期修订、版本、原始通道或期间冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "字段、量纲、现场依据或生效条件不满足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "IotDirectory"
+        ],
+        "x-lan-only": true,
+        "x-roles": [
+          "iot_engineer",
+          "operator",
+          "project_admin",
+          "viewer"
+        ],
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/iot/device-channels": {
+      "get": {
+        "operationId": "listDeviceChannels",
+        "summary": "通道与当前/候选绑定",
+        "responses": {
+          "200": {
+            "description": "操作结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IotDeviceChannel"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "工程、岗位或对象权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "幂等键、预期修订、版本、原始通道或期间冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "字段、量纲、现场依据或生效条件不满足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "deviceId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "pointId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "measurementCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "tags": [
+          "IotDirectory"
+        ],
+        "x-lan-only": true,
+        "x-roles": [
+          "iot_engineer",
+          "operator",
+          "project_admin",
+          "viewer"
+        ],
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/iot/devices/{deviceId}/source": {
+      "put": {
+        "operationId": "configureDeviceSource",
+        "summary": "登记可信网关及协议地址",
+        "responses": {
+          "200": {
+            "description": "操作结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IotChannelCommandResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "工程、岗位或对象权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "幂等键、预期修订、版本、原始通道或期间冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "字段、量纲、现场依据或生效条件不满足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "deviceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeIotDeviceSource"
+              }
+            }
+          }
+        },
+        "tags": [
+          "IotDirectory"
+        ],
+        "x-lan-only": true,
+        "x-roles": [
+          "iot_engineer"
+        ],
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/iot/device-channels/{channelId}/wire-alias": {
+      "put": {
+        "operationId": "assignWireChannel",
+        "summary": "确认报文原始通道与标准实例",
+        "responses": {
+          "200": {
+            "description": "操作结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IotChannelCommandResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "工程、岗位或对象权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "幂等键、预期修订、版本、原始通道或期间冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "字段、量纲、现场依据或生效条件不满足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetIotWireChannel"
+              }
+            }
+          }
+        },
+        "tags": [
+          "IotDirectory"
+        ],
+        "x-lan-only": true,
+        "x-roles": [
+          "iot_engineer"
+        ],
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/iot/device-channels/{channelId}/draft": {
+      "put": {
+        "operationId": "saveChannelDraft",
+        "summary": "创建或替换唯一候选修订",
+        "responses": {
+          "200": {
+            "description": "操作结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IotChannelCommandResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "工程、岗位或对象权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "幂等键、预期修订、版本、原始通道或期间冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "字段、量纲、现场依据或生效条件不满足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveIotChannelDraft"
+              }
+            }
+          }
+        },
+        "tags": [
+          "IotDirectory"
+        ],
+        "x-lan-only": true,
+        "x-roles": [
+          "iot_engineer"
+        ],
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/iot/channel-trials": {
+      "post": {
+        "operationId": "trialChannelGroups",
+        "summary": "逐组试采，分别返回回执与失败原因",
+        "responses": {
+          "200": {
+            "description": "操作结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IotTrialResults"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "工程、岗位或对象权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "幂等键、预期修订、版本、原始通道或期间冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "字段、量纲、现场依据或生效条件不满足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IotTrialBatch"
+              }
+            }
+          }
+        },
+        "description": "服务端从每条帧核对工程、设备、原始通道与可信来源，按组解析。可签发回执的组须给可见的 channelId 及 expectedRevision。未知或不可见的组只返回调用者提供的设备和原始通道，标记 unmatched。分组成功不触发启用。",
+        "tags": [
+          "IotDirectory"
+        ],
+        "x-lan-only": true,
+        "x-roles": [
+          "iot_engineer"
+        ],
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/iot/device-channels/{channelId}/activate": {
+      "post": {
+        "operationId": "activateChannelRevision",
+        "summary": "P08 和 P25 共用的启用命令",
+        "responses": {
+          "200": {
+            "description": "操作结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IotChannelCommandResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "工程、岗位或对象权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "幂等键、预期修订、版本、原始通道或期间冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "字段、量纲、现场依据或生效条件不满足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivateIotChannel"
+              }
+            }
+          }
+        },
+        "tags": [
+          "IotDirectory"
+        ],
+        "x-lan-only": true,
+        "x-roles": [
+          "iot_engineer"
+        ],
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/iot/device-channels/{channelId}/stop": {
+      "post": {
+        "operationId": "stopChannelCollection",
+        "summary": "关闭有效期并作废回执",
+        "responses": {
+          "200": {
+            "description": "操作结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IotChannelCommandResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "工程、岗位或对象权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "幂等键、预期修订、版本、原始通道或期间冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "字段、量纲、现场依据或生效条件不满足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IotChannelChange"
+              }
+            }
+          }
+        },
+        "tags": [
+          "IotDirectory"
+        ],
+        "x-lan-only": true,
+        "x-roles": [
+          "iot_engineer"
+        ],
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -10421,6 +11524,10 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "iotDirectoryAvailable": {
+            "type": "boolean",
+            "description": "当前接入网络是否允许访问内网设备目录"
+          },
           "accountId": {
             "type": "string",
             "minLength": 1
@@ -12257,6 +13364,609 @@
           "pointId",
           "outcome"
         ]
+      },
+      "IotMeasurementVersion": {
+        "type": "object",
+        "properties": {
+          "measurementCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "dictionary": {
+            "$ref": "#/components/schemas/IotDefinitionRef"
+          },
+          "fieldCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "template": {
+            "$ref": "#/components/schemas/IotDefinitionRef"
+          }
+        },
+        "required": [
+          "measurementCode",
+          "version",
+          "label",
+          "unit",
+          "dictionary",
+          "fieldCode",
+          "template"
+        ],
+        "additionalProperties": false
+      },
+      "IotProductDefinition": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "standardChannels": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/IotStandardChannel"
+            },
+            "maxItems": 64
+          }
+        },
+        "required": [
+          "productId",
+          "version",
+          "name",
+          "standardChannels"
+        ],
+        "additionalProperties": false
+      },
+      "IotStandardChannel": {
+        "type": "object",
+        "properties": {
+          "standardCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "measurement": {
+            "$ref": "#/components/schemas/IotDefinitionRef"
+          },
+          "templateOverride": {
+            "$ref": "#/components/schemas/IotDefinitionRef"
+          },
+          "payloadFieldOverride": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          }
+        },
+        "required": [
+          "standardCode",
+          "measurement"
+        ],
+        "additionalProperties": false
+      },
+      "IotDefinitionRef": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          }
+        },
+        "required": [
+          "code",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "RegisterIotDevice": {
+        "type": "object",
+        "properties": {
+          "deviceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "product": {
+            "$ref": "#/components/schemas/IotDefinitionRef"
+          },
+          "source": {
+            "$ref": "#/components/schemas/IotDeviceSource"
+          }
+        },
+        "required": [
+          "deviceId",
+          "product"
+        ],
+        "additionalProperties": false
+      },
+      "IotDevice": {
+        "type": "object",
+        "properties": {
+          "deviceId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "product": {
+            "$ref": "#/components/schemas/IotDefinitionRef"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "active",
+              "retired",
+              "void"
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          },
+          "source": {
+            "$ref": "#/components/schemas/IotDeviceSource"
+          }
+        },
+        "required": [
+          "deviceId",
+          "product",
+          "state",
+          "revision"
+        ],
+        "additionalProperties": false
+      },
+      "IotDeviceChannel": {
+        "type": "object",
+        "properties": {
+          "channelId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deviceId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "standardCode": {
+            "type": "string",
+            "minLength": 1
+          },
+          "wireChannel": {
+            "type": "string",
+            "minLength": 1
+          },
+          "product": {
+            "$ref": "#/components/schemas/IotDefinitionRef"
+          },
+          "measurement": {
+            "$ref": "#/components/schemas/IotDefinitionRef"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "channelRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          },
+          "currentPointId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "draftPointId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "unbound",
+              "draft",
+              "enabled",
+              "stopped"
+            ]
+          },
+          "payloadField": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sourceUnit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "currentRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "draftRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "channelId",
+          "deviceId",
+          "standardCode",
+          "product",
+          "measurement",
+          "unit",
+          "channelRevision",
+          "state",
+          "payloadField",
+          "sourceUnit"
+        ],
+        "additionalProperties": false
+      },
+      "SetIotWireChannel": {
+        "type": "object",
+        "properties": {
+          "wireChannel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "evidenceRef": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        },
+        "required": [
+          "wireChannel",
+          "evidenceRef",
+          "expectedRevision"
+        ],
+        "additionalProperties": false
+      },
+      "SaveIotChannelDraft": {
+        "type": "object",
+        "properties": {
+          "pointId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          }
+        },
+        "required": [
+          "pointId",
+          "expectedRevision"
+        ],
+        "additionalProperties": false
+      },
+      "ActivateIotChannel": {
+        "type": "object",
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          },
+          "receiptId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "receiptId"
+        ],
+        "additionalProperties": false
+      },
+      "IotTrialBatch": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "sample",
+              "field_file"
+            ]
+          },
+          "inputSHA256": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "groups": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "items": {
+              "$ref": "#/components/schemas/IotTrialGroup"
+            }
+          }
+        },
+        "required": [
+          "source",
+          "inputSHA256",
+          "groups"
+        ],
+        "additionalProperties": false
+      },
+      "IotTrialGroup": {
+        "type": "object",
+        "properties": {
+          "deviceId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "wireChannel": {
+            "type": "string",
+            "minLength": 1
+          },
+          "channelId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          },
+          "frames": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/Raw"
+            },
+            "maxItems": 500
+          }
+        },
+        "required": [
+          "deviceId",
+          "wireChannel",
+          "frames"
+        ],
+        "additionalProperties": false
+      },
+      "IotTrialResult": {
+        "type": "object",
+        "properties": {
+          "deviceId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "wireChannel": {
+            "type": "string",
+            "minLength": 1
+          },
+          "channelId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bindingRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "failed",
+              "stale",
+              "unbound",
+              "unmatched"
+            ]
+          },
+          "receiptId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "samples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IotTrialSample"
+            }
+          }
+        },
+        "required": [
+          "deviceId",
+          "wireChannel",
+          "outcome"
+        ],
+        "additionalProperties": false
+      },
+      "IotTrialSample": {
+        "type": "object",
+        "properties": {
+          "sampledAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "seq": {
+            "type": "integer"
+          },
+          "rawValue": {
+            "type": "number",
+            "nullable": true
+          },
+          "rawUnit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "value": {
+            "type": "number",
+            "nullable": true
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "quality": {
+            "type": "string",
+            "enum": [
+              "good",
+              "missing",
+              "late",
+              "duplicate",
+              "conflict"
+            ]
+          }
+        },
+        "required": [
+          "sampledAt",
+          "seq",
+          "rawUnit",
+          "unit",
+          "quality"
+        ],
+        "additionalProperties": false
+      },
+      "IotTrialResults": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IotTrialResult"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "IotDeviceSource": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "gatewayId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "protocolAddress": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          }
+        },
+        "required": [
+          "siteId",
+          "gatewayId"
+        ],
+        "additionalProperties": false
+      },
+      "ChangeIotDeviceSource": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/IotDeviceSource"
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "source",
+          "expectedRevision",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "IotChannelChange": {
+        "type": "object",
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "IotChannelCommandResult": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          },
+          "resourceId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "revision",
+          "resourceId",
+          "state"
+        ],
+        "additionalProperties": false
       }
     }
   }

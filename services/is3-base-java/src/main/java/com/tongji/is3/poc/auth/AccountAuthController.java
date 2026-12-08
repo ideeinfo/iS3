@@ -33,14 +33,14 @@ public class AccountAuthController {
         var session = sessions.login(body, cookies.token(request));
         var cookie = cookies.cookie(request, session.token(), session.remaining());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-            .header(HttpHeaders.SET_COOKIE, cookie.toString()).body(session.account());
+            .header(HttpHeaders.SET_COOKIE, cookie.toString()).body(session.account().withDirectoryAvailable(InternalClientNetwork.allowsDirectory(request)));
     }
 
     @GetMapping("/me")
     public ResponseEntity<?> getAuthSession(HttpServletRequest request) {
         var account = sessions.session(cookies.token(request));
         if (account.isPresent()) {
-            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(account.get());
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(account.get().withDirectoryAvailable(InternalClientNetwork.allowsDirectory(request)));
         }
         var hints = sessions.hints();
         var error = new LinkedHashMap<String, Object>();

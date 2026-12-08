@@ -45,7 +45,7 @@ class GeneratedPlatformContractTest {
                 }
             })
         );
-        assertThat(expected).hasSize(74)
+        assertThat(expected).hasSize(87)
             .containsEntry("replayTelemetry", "POST /poc/v1/iot/telemetry-replays")
             .containsEntry("listMeasurementPoints", "GET /poc/v1/measurement-points")
             .containsEntry("listProjectAuditEvents", "GET /poc/v1/project-audit-events")

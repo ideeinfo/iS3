@@ -1,0 +1,9 @@
+{
+  "source": {
+    "siteId": "SITE-01",
+    "gatewayId": "GW-02",
+    "protocolAddress": "1001"
+  },
+  "expectedRevision": 1,
+  "reason": "更换现场网关"
+}

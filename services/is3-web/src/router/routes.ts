@@ -21,6 +21,7 @@ export const catalog = [
   ['P05', 'data', '/data/registry', 'data/RegistryImportWorkbenchView', '工程对象台账管理', 'Engineering Object Registry', '工程台账', 'Object Registry'],
   ['P06', 'data', '/data/explorer', 'data/DatasetMasterDetailExplorerView', '工程数据与资产浏览', 'Data & Assets', '数据与资产', 'Data & Assets'],
   ['P07', 'iot', '/iot/products', 'iot/IotProductAndCppGatewayView', '物联产品与边缘网关', 'Products & Gateways', '产品与网关', 'Products & Gateways'],
+  ['P25', 'iot', '/iot/channels', 'iot/DeviceChannelDirectoryView', '设备与通道', 'Devices and Channels', '设备与通道', 'Devices and Channels'],
   ['P08', 'iot', '/iot/onboarding', 'iot/TelemetrySandboxAndTemplateView', '设备试采与换算标定', 'Device Sampling & Templates', '设备试采', 'Device Sampling'],
   ['P09', 'iot', '/iot/twin-unify', 'iot/TwinIotUnifiedStudioView', '测点与构件一体化绑定', 'Devices & Scene Binding', '测点绑定', 'Device Binding'],
   ['P10', 'iot', '/iot/signal-lab', 'iot/RealtimeSignalAndSpectrumLabView', '时序监测与频谱诊断', 'Time Series & Signals', '时序与频谱', 'Signals & Spectrum'],
@@ -42,7 +43,7 @@ export const catalog = [
 
 const views: Partial<Record<string, () => Promise<{ default: Component }>>> = import.meta.glob<{ default: Component }>('../views/**/*.vue')
 export const routes = catalog.map(([id, domain, path, file, zh, en, navZh, navEn]) => ({
-  id, domain, path, zh, en, navZh, navEn, component: views[`../views/${file}.vue`],
+  id, domain, path, zh, en, navZh, navEn, lanOnly: id === 'P25', component: views[`../views/${file}.vue`],
 }))
 
 const spatialRoutes = new Set(['P02', 'P09', 'P16', 'P17', 'P18', 'P19', 'P20'])

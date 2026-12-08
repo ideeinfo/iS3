@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import ViewportTable from '../../components/ViewportTable.vue'
 import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import IotDefinitionCatalog from './IotDefinitionCatalog.vue'
 import { ElDrawer, ElForm, ElFormItem, ElMessage } from 'element-plus'
 import { PlatformError } from '../../api/platformClient'
 import type { components, operations } from '../../generated/platform.openapi'
@@ -26,7 +28,16 @@ const storedProducts = ref<TwinProduct[]>([])
 const channelBindings = ref<Workspace['channelBindings']>([])
 const templates = ref<ConversionTemplate[]>([])
 const templateState = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
-const view = ref<'products' | 'templates'>('products')
+type CatalogView = 'products' | 'templates' | 'versions' | 'measurements'
+const route = useRoute()
+const view = ref<CatalogView>('products')
+const showDefinitions = computed(() => auth.session?.iotDirectoryAvailable === true)
+const definitionView = computed(() => showDefinitions.value && (view.value === 'versions' || view.value === 'measurements')
+  ? view.value : undefined)
+watch([showDefinitions, () => route.query.catalog], ([available, requested]) => {
+  if (available && (requested === 'versions' || requested === 'measurements')) view.value = requested
+  else if (!available && (view.value === 'versions' || view.value === 'measurements')) view.value = 'products'
+}, { immediate: true })
 const channelKey = (row: Workspace['channelBindings'][number]) => JSON.stringify([row.deviceId, row.channelCode])
 const templateVersionKey = (rule: ConversionTemplate) => JSON.stringify([rule.templateId, rule.version])
 const templateList = useClientList(templates, {
@@ -432,17 +443,26 @@ function confirmStop() {
       <ElButton v-if="view === 'products'" type="primary" size="small" :disabled="!canCreateProduct" data-testid="p07-new-product" @click="openNewProduct">
         {{ t('+ 新建物联产品', '+ New IoT product') }}
       </ElButton>
-      <ElButton v-else type="primary" size="small" :disabled="!canCreateProduct" data-testid="p07-new-template" @click="openTemplateForm">
+      <ElButton v-else-if="view === 'templates'" type="primary" size="small" :disabled="!canCreateProduct" data-testid="p07-new-template" @click="openTemplateForm">
         {{ t('+ 发布换算模板', '+ Publish template') }}
       </ElButton>
     </Teleport>
     <div class="case-row" role="group" :aria-label="t('产品与模板', 'Products and templates')">
+      <ElButton v-if="showDefinitions" size="small" :type="view === 'versions' ? 'primary' : undefined"
+        data-testid="p07-version-tab" :aria-pressed="view === 'versions'" @click="view = 'versions'">
+        {{ t('产品版本', 'Product versions') }}
+      </ElButton>
+      <ElButton v-if="showDefinitions" size="small" :type="view === 'measurements' ? 'primary' : undefined"
+        data-testid="p07-measurement-tab" :aria-pressed="view === 'measurements'" @click="view = 'measurements'">
+        {{ t('测量项', 'Measurements') }}
+      </ElButton>
       <ElButton size="small" :type="view === 'products' ? 'primary' : undefined" :aria-pressed="view === 'products'"
         @click="view = 'products'">{{ t('物联产品', 'Products') }}</ElButton>
       <ElButton size="small" :type="view === 'templates' ? 'primary' : undefined" :aria-pressed="view === 'templates'"
         data-testid="p07-template-tab" @click="view = 'templates'">{{ t('换算模板', 'Conversion templates') }}</ElButton>
     </div>
-    <section v-if="view === 'templates'" class="is3-panel case-panel" data-testid="p07-template-catalog">
+    <IotDefinitionCatalog v-if="definitionView" :mode="definitionView" />
+    <section v-else-if="view === 'templates'" class="is3-panel case-panel" data-testid="p07-template-catalog">
       <RoleActionGuard :required-roles="['iot_engineer', 'project_admin']"
         action-label-zh="发布换算模板" action-label-en="publishing conversion templates" />
       <ElForm v-if="templateFormOpen" class="template-edit" label-position="top" @submit.prevent="publishTemplate">

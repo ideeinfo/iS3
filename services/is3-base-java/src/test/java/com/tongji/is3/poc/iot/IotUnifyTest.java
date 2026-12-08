@@ -4,15 +4,28 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.tongji.is3.poc.auth.SessionIdentity;
+import com.tongji.is3.poc.common.AuditEventStore;
 import com.tongji.is3.poc.common.PlatformException;
+import com.tongji.is3.poc.generated.model.ActivateIotChannel;
+import com.tongji.is3.poc.generated.model.ChangeIotDeviceSource;
 import com.tongji.is3.poc.generated.model.CreateIotProductRequest;
 import com.tongji.is3.poc.generated.model.ConversionTemplateRef;
+import com.tongji.is3.poc.generated.model.IotChannelChange;
+import com.tongji.is3.poc.generated.model.IotDeviceSource;
+import com.tongji.is3.poc.generated.model.IotMeasurementVersion;
+import com.tongji.is3.poc.generated.model.IotProductDefinition;
 import com.tongji.is3.poc.generated.model.IotProductVersionRef;
+import com.tongji.is3.poc.generated.model.IotTrialBatch;
+import com.tongji.is3.poc.generated.model.IotTrialGroup;
+import com.tongji.is3.poc.generated.model.IotTrialResult;
 import com.tongji.is3.poc.generated.model.IngestObservation200Response;
 import com.tongji.is3.poc.generated.model.IotTaskRequest;
 import com.tongji.is3.poc.generated.model.Observation;
 import com.tongji.is3.poc.generated.model.PreviewTelemetryRequest;
 import com.tongji.is3.poc.generated.model.Raw;
+import com.tongji.is3.poc.generated.model.RegisterIotDevice;
+import com.tongji.is3.poc.generated.model.SaveIotChannelDraft;
+import com.tongji.is3.poc.generated.model.SetIotWireChannel;
 import com.tongji.is3.poc.generated.model.Template;
 import com.tongji.is3.poc.generated.model.UnifyIotTwinBindingRequest;
 import org.junit.jupiter.api.AfterEach;
@@ -29,10 +42,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -83,6 +98,7 @@ class IotUnifyTest {
         jdbc.update("INSERT INTO iot_product VALUES (?, 'PROD-WATER-GAUGE', '1', 'mon_water_depth', '1', ?)", PROJECT,
             json.createObjectNode().set("template", json.readTree(SAMPLES.resolve("case.json").toFile()).path("bindingTemplate")).toString());
         new ResourceDatabasePopulator(new ClassPathResource("db/migration/V18__iot_product_template_reference.sql")).execute(source);
+        new ResourceDatabasePopulator(new ClassPathResource("db/migration/V19_1__iot_device_channels.sql")).execute(source);
     }
 
     @AfterEach
@@ -306,6 +322,106 @@ class IotUnifyTest {
 
     private TwinIotUnifyService newService(String pythonUrl) {
         return new TwinIotUnifyService(jdbc, json, new IotPythonClient(pythonUrl), SERVER_CLOCK, org.mockito.Mockito.mock(PointPlacementVerifier.class), new com.tongji.is3.poc.common.AuditEventStore(jdbc, SERVER_CLOCK));
+    }
+
+    @Test
+    void registersStandardChannelsAndSwitchesVerifiedCollectionIntervals() throws Exception {
+        var engineer = new SessionIdentity(PROJECT, "engineer", Set.of("iot_engineer"), Set.of(), true);
+        var foreign = new SessionIdentity("P02", "engineer", Set.of("iot_engineer"), Set.of(), true);
+        var definitions = new IotDefinitions(jdbc, json);
+        var python = new IotPythonClient(System.getenv("IS3_TEST_IOT_PY_URL"));
+        var channels = new IotDeviceChannels(jdbc, json, SERVER_CLOCK, python, new AuditEventStore(jdbc, SERVER_CLOCK));
+        var later = Clock.offset(SERVER_CLOCK, Duration.ofMinutes(1));
+        var switched = new IotDeviceChannels(jdbc, json, later, python, new AuditEventStore(jdbc, later));
+        var measurement = sample("publishMeasurementVersion", IotMeasurementVersion.class);
+        var product = sample("publishProductVersion", IotProductDefinition.class);
+        var registration = sample("registerDevice", RegisterIotDevice.class);
+        var rule = json.treeToValue(json.readTree(SAMPLES.resolve("case.json").toFile()).path("bindingTemplate"), Template.class);
+        transaction(() -> service.registerTemplate(engineer, rule));
+        jdbc.update("UPDATE meta_dict SET schema_json=? WHERE project_id=? AND dict_code=?",
+            """
+            {"fields":[{"code":"depthM","dataType":"string","tag":"ts_field","unit":"m"}]}
+            """, PROJECT, measurement.dictionary().code());
+        assertThatThrownBy(() -> transaction(() -> definitions.publishMeasurement(engineer, measurement)))
+            .isInstanceOfSatisfying(PlatformException.class, error -> assertThat(error.status().value()).isEqualTo(422));
+        jdbc.update("UPDATE meta_dict SET schema_json=replace(schema_json, 'string', 'double') WHERE project_id=?", PROJECT);
+        assertThatThrownBy(() -> transaction(() -> definitions.publishMeasurement(foreign, measurement)))
+            .isInstanceOfSatisfying(PlatformException.class, error -> assertThat(error.status().value()).isEqualTo(422));
+        assertThat(transaction(() -> definitions.publishMeasurement(engineer, measurement))).isEqualTo(measurement);
+        assertThat(transaction(() -> definitions.publishProduct(engineer, product))).isEqualTo(product);
+        assertThat(transaction(() -> channels.register(engineer, registration)).revision()).isEqualTo(1L);
+        assertThat(channels.devices(foreign)).isEmpty();
+        var instances = channels.channels(engineer, registration.deviceId(), null, null);
+        assertThat(instances).extracting(row -> row.standardCode()).containsExactly("depth_a", "depth_b");
+        var channel = instances.getFirst().channelId();
+        var backup = instances.getLast().channelId();
+        assertThat(transaction(() -> channels.assignWire(engineer, channel, new SetIotWireChannel("h", "WIRING-001", 1L))).revision())
+            .isEqualTo(2L);
+        assertThatThrownBy(() -> transaction(() -> channels.assignWire(engineer, backup, new SetIotWireChannel("h", "WIRING-001", 1L))))
+            .isInstanceOfSatisfying(PlatformException.class, error -> assertThat(error.status().value()).isEqualTo(409));
+        assertThat(transaction(() -> channels.saveDraft(engineer, channel, new SaveIotChannelDraft("PT-01", 2L))).revision())
+            .isEqualTo(3L);
+        assertThat(count("channel_binding")).isZero();
+        assertThat(count("observation")).isZero();
+
+        var firstTime = SERVER_CLOCK.instant().atOffset(ZoneOffset.UTC).plusSeconds(1);
+        var first = new Raw(registration.deviceId(), "h", 1, firstTime, Map.of("depth_mm", 120));
+        var group = new IotTrialGroup(registration.deviceId(), "h", channel, 3L, List.of(first));
+        var digest = sample("trialChannelGroups", IotTrialBatch.class).inputSHA256();
+        var sampleReceipt = transaction(() -> channels.trial(engineer, new IotTrialBatch(
+            IotTrialBatch.SourceEnum.SAMPLE, digest, List.of(group)))).items().getFirst();
+        assertThatThrownBy(() -> transaction(() -> channels.activate(engineer, channel, new ActivateIotChannel(3L, sampleReceipt.receiptId()))))
+            .isInstanceOfSatisfying(PlatformException.class, error -> assertThat(error.status().value()).isEqualTo(409));
+        var unmatched = new IotTrialGroup(registration.deviceId(), "unknown", null, null,
+            List.of(new Raw(registration.deviceId(), "unknown", 1, firstTime, Map.of())));
+        transaction(() -> channels.assignWire(engineer, backup, new SetIotWireChannel("h2", "WIRING-002", 1L)));
+        transaction(() -> channels.saveDraft(engineer, backup, new SaveIotChannelDraft("PT-02", 2L)));
+        var invalidGroup = new IotTrialGroup(registration.deviceId(), "h2", backup, 3L,
+            List.of(new Raw(registration.deviceId(), "h2", 1, firstTime, Map.of("backup_mm", true))));
+        var trials = transaction(() -> channels.trial(engineer, new IotTrialBatch(
+            IotTrialBatch.SourceEnum.FIELD_FILE, digest, List.of(group, invalidGroup, unmatched)))).items();
+        assertThat(trials).extracting(IotTrialResult::outcome).containsExactly(
+            IotTrialResult.OutcomeEnum.PASSED, IotTrialResult.OutcomeEnum.FAILED, IotTrialResult.OutcomeEnum.UNMATCHED);
+        assertThat(trials.getFirst().samples().getFirst().value()).isEqualByComparingTo("0.120");
+        assertThat(count("observation")).isZero();
+        assertThat(transaction(() -> channels.activate(engineer, channel, new ActivateIotChannel(3L, trials.getFirst().receiptId()))).revision())
+            .isEqualTo(4L);
+
+        var site = registration.source();
+        var signedGateway = new SessionIdentity(PROJECT, "gateway", Set.of("adapter"), Set.of(), true,
+            Set.of(PROJECT), new SessionIdentity.GatewayScope(site.siteId(), site.gatewayId()));
+        assertThatThrownBy(() -> ingest(first)).isInstanceOfSatisfying(PlatformException.class,
+            error -> assertThat(error.status().value()).isEqualTo(403));
+        assertThat(transaction(() -> service.ingest(signedGateway, first, null)).pointId()).isEqualTo("PT-01");
+        assertThat(transaction(() -> channels.saveDraft(engineer, channel, new SaveIotChannelDraft("PT-02", 4L))).revision())
+            .isEqualTo(5L);
+        var beforeSwitch = new Raw(registration.deviceId(), "h", 2, firstTime.plusSeconds(2), Map.of("depth_mm", 123));
+        assertThat(transaction(() -> service.ingest(signedGateway, beforeSwitch, null)).pointId()).isEqualTo("PT-01");
+        assertThatThrownBy(() -> transaction(() -> channels.activate(engineer, channel, new ActivateIotChannel(5L, trials.getFirst().receiptId()))))
+            .isInstanceOfSatisfying(PlatformException.class, error -> assertThat(error.status().value()).isEqualTo(409));
+        var afterSwitch = new Raw(registration.deviceId(), "h", 3, firstTime.plusMinutes(1), Map.of("depth_mm", 125));
+        var change = new IotTrialGroup(registration.deviceId(), "h", channel, 5L, List.of(afterSwitch));
+        var receipt = transaction(() -> switched.trial(engineer, new IotTrialBatch(
+            IotTrialBatch.SourceEnum.FIELD_FILE, digest, List.of(change)))).items().getFirst().receiptId();
+        assertThat(transaction(() -> switched.activate(engineer, channel, new ActivateIotChannel(5L, receipt))).revision()).isEqualTo(6L);
+        var nextSource = new IotDeviceSource(site.siteId(), "GW-02", site.protocolAddress());
+        assertThat(transaction(() -> switched.configureSource(engineer, registration.deviceId(),
+            new ChangeIotDeviceSource(nextSource, 1L, "Gateway replaced"))).revision()).isEqualTo(2L);
+        assertThatThrownBy(() -> transaction(() -> service.ingest(signedGateway, afterSwitch, null)))
+            .isInstanceOfSatisfying(PlatformException.class, error -> assertThat(error.status().value()).isEqualTo(403));
+        var nextGateway = new SessionIdentity(PROJECT, "gateway-2", Set.of("adapter"), Set.of(), true,
+            Set.of(PROJECT), new SessionIdentity.GatewayScope(nextSource.siteId(), nextSource.gatewayId()));
+        assertThat(transaction(() -> service.ingest(nextGateway, afterSwitch, null)).pointId()).isEqualTo("PT-02");
+        var late = new Raw(registration.deviceId(), "h", 4, beforeSwitch.sampledAt().plusSeconds(1), Map.of("depth_mm", 124));
+        assertThat(transaction(() -> service.ingest(signedGateway, late, null))).satisfies(result -> {
+            assertThat(result.pointId()).isEqualTo("PT-01");
+            assertThat(result.outcome()).isEqualTo(IngestObservation200Response.OutcomeEnum.LATE);
+        });
+        assertThat(jdbc.queryForList("SELECT binding_revision FROM observation ORDER BY seq", Long.class))
+            .containsExactly(3L, 3L, 5L, 3L);
+        var stopped = new IotDeviceChannels(jdbc, json, Clock.offset(later, Duration.ofMinutes(1)), python, new AuditEventStore(jdbc, later));
+        assertThat(transaction(() -> stopped.stop(engineer, channel, new IotChannelChange(6L, "Field service"))).state()).isEqualTo("stopped");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM channel_binding WHERE valid_to IS NULL", Integer.class)).isZero();
     }
 
     private IngestObservation200Response ingest(Raw frame) {

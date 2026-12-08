@@ -30,8 +30,8 @@ for (const item of [{ ...auth, pageId: 'AUTH' }, { pageId: 'HOME', routePath: '/
     throw new Error(`路由 ${item.routePath} 缺少 MagicPath 定稿映射`)
   }
 }
-if (designRoutes.size !== 27 || !designRoutes.get('SPEC')?.revisionId) {
-  throw new Error('设计系统与页面定稿未覆盖全部 27 项')
+if (designRoutes.size !== spec.pages.length + 3 || !designRoutes.get('SPEC')?.revisionId) {
+  throw new Error('设计系统与页面定稿未覆盖全部业务页面和公共设计')
 }
 
 function readKeys(file) {

@@ -56,7 +56,7 @@ public final class CasbinRoleGuard {
             if (id.isBlank() || !roles.isArray() || roles.isEmpty()) {
                 throw new IllegalStateException("Operation is missing an ID or roles: " + path.getKey());
             }
-            Route route = new Route(operation.getKey().toUpperCase(Locale.ROOT), API_PREFIX + path.getKey());
+            Route route = new Route(operation.getKey().toUpperCase(Locale.ROOT), API_PREFIX + path.getKey(), node.path("x-lan-only").asBoolean());
             if (loadedRoutes.putIfAbsent(id, route) != null) {
                 throw new IllegalStateException("Duplicate operation: " + id);
             }
@@ -87,8 +87,16 @@ public final class CasbinRoleGuard {
         }
     }
 
+    void requireNetwork(String operationId, jakarta.servlet.http.HttpServletRequest request) {
+        Route route = routes.get(operationId);
+        if (route != null && route.lanOnly() && !InternalClientNetwork.allowsDirectory(request)) {
+            throw forbidden();
+        }
+    }
+
     void requireHttpAllowed(SessionIdentity identity, String operationId, String method, String path) {
-        if (!new Route(method, path).equals(routes.get(operationId))) {
+        Route route = routes.get(operationId);
+        if (route == null || !route.method().equals(method) || !route.path().equals(path)) {
             throw forbidden();
         }
         requireAllowed(identity, operationId);
@@ -98,5 +106,5 @@ public final class CasbinRoleGuard {
         return new PlatformException(403, "FORBIDDEN_SCOPE", "The session cannot perform this operation");
     }
 
-    private record Route(String method, String path) {}
+    private record Route(String method, String path, boolean lanOnly) {}
 }

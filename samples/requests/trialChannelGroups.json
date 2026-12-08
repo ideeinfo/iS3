@@ -1,0 +1,23 @@
+{
+  "source": "sample",
+  "inputSHA256": "77621f7e25f83d91c0e6a13e2304246227853a6d53ad6326eee30bdad1715da0",
+  "groups": [
+    {
+      "deviceId": "DEVICE-NEW-01",
+      "wireChannel": "h",
+      "channelId": "4c70aa58-da84-4f87-bd4f-6affb955905a",
+      "expectedRevision": 3,
+      "frames": [
+        {
+          "deviceId": "DEVICE-NEW-01",
+          "channel": "h",
+          "seq": 1,
+          "sampledAt": "2026-11-16T08:15:00+08:00",
+          "payload": {
+            "depth_mm": 120
+          }
+        }
+      ]
+    }
+  ]
+}

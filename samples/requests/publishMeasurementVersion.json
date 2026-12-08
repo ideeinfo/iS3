@@ -1,0 +1,15 @@
+{
+  "measurementCode": "M-WATER-DEPTH",
+  "version": "1",
+  "label": "工程水深",
+  "unit": "m",
+  "dictionary": {
+    "code": "mon_water_depth",
+    "version": "1"
+  },
+  "fieldCode": "depthM",
+  "template": {
+    "code": "DEPTH-MM",
+    "version": "1"
+  }
+}

@@ -117,7 +117,7 @@ const previewSpec = computed(() => sceneProfile.value.homePreview)
 const allowed = computed(() => auth.session?.allowedRoles.includes('viewer') || auth.session?.role === 'viewer')
 const spatial = computed(() => project.activeProject?.spatial)
 const groups = computed(() => domains.filter(group => group.id !== 'ops').map(group => {
-  const items = routes.filter(route => route.domain === group.id)
+  const items = routes.filter(route => route.domain === group.id && (!route.lanOnly || auth.session?.iotDirectoryAvailable))
   return { ...group, items: items.length, path: items[0].path }
 }))
 

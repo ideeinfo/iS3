@@ -153,7 +153,20 @@
         "createIotProduct",
         "listIotTemplates",
         "publishIotTemplate",
-        "listBindingRevisions"
+        "listBindingRevisions",
+        "listMeasurementVersions",
+        "publishMeasurementVersion",
+        "listProductVersions",
+        "publishProductVersion",
+        "registerDevice",
+        "listIotDevices",
+        "listDeviceChannels",
+        "configureDeviceSource",
+        "assignWireChannel",
+        "saveChannelDraft",
+        "trialChannelGroups",
+        "activateChannelRevision",
+        "stopChannelCollection"
       ],
       "sampleFiles": [
         "samples/telemetry.ndjson",
@@ -559,7 +572,20 @@
       "POST /poc/v1/iot/telemetry-replays",
       "POST /poc/v1/offline/packages",
       "POST /poc/v1/offline/imports",
-      "PUT /poc/v1/offline/imports/{batchId}/files/{assetId}/versions/{version}"
+      "PUT /poc/v1/offline/imports/{batchId}/files/{assetId}/versions/{version}",
+      "GET /poc/v1/iot/measurement-versions",
+      "POST /poc/v1/iot/measurement-versions",
+      "GET /poc/v1/iot/product-versions",
+      "POST /poc/v1/iot/product-versions",
+      "POST /poc/v1/iot/devices",
+      "GET /poc/v1/iot/devices",
+      "GET /poc/v1/iot/device-channels",
+      "PUT /poc/v1/iot/devices/{deviceId}/source",
+      "PUT /poc/v1/iot/device-channels/{channelId}/wire-alias",
+      "PUT /poc/v1/iot/device-channels/{channelId}/draft",
+      "POST /poc/v1/iot/channel-trials",
+      "POST /poc/v1/iot/device-channels/{channelId}/activate",
+      "POST /poc/v1/iot/device-channels/{channelId}/stop"
     ],
     "mustDenyPrefixes13B": [
       "/mcp",

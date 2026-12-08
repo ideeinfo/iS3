@@ -344,7 +344,17 @@ public class AccountSessions implements ApplicationRunner {
 
     public record AuthSession(String accountId, String username, String displayName, String orgUnit,
                               String role, List<String> allowedRoles, String projectId, List<String> projectIds,
-                              String siteMode) {}
+                              String siteMode, boolean iotDirectoryAvailable) {
+        AuthSession(String accountId, String username, String displayName, String orgUnit, String role,
+                    List<String> allowedRoles, String projectId, List<String> projectIds, String siteMode) {
+            this(accountId, username, displayName, orgUnit, role, allowedRoles, projectId, projectIds, siteMode, false);
+        }
+
+        AuthSession withDirectoryAvailable(boolean available) {
+            return new AuthSession(accountId, username, displayName, orgUnit, role, allowedRoles, projectId, projectIds,
+                siteMode, available);
+        }
+    }
 
     public record TestAccountHint(String username, String displayName, String role) {}
 

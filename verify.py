@@ -243,7 +243,7 @@ def test_apis():
         for route,methods in spec['paths'].items():
             for method,o in methods.items():
                 op=o['operationId']; require(op not in ops,'重复操作 '+op); ops[op]=(spec,o)
-                require(set(re.findall(r'{(\w+)}',route))=={x['name'] for x in o['parameters'] if x['in']=='path'},'路径参数 '+route)
+                require(set(re.findall(r'{(\w+)}',route))=={x['name'] for x in o.get('parameters',[]) if x['in']=='path'},'路径参数 '+route)
                 req=o.get('requestBody',{}).get('content',{}).get('application/json')
                 if req: schema(spec,req['schema'],read(S/'requests'/(op+'.json')))
                 for rs,r in o['responses'].items():
@@ -517,19 +517,19 @@ def test_agent_execution_dag():
     require(covered_ops==all_ops,f'执行计划未100%覆盖全部平台与专业侧 OpenAPI 操作，遗漏: {all_ops-covered_ops}')
     ui=read(P/'ui-routes-spec.json'); pages=ui['pages']
     require(ui.get('specVersion')=='V1.0','ui-routes-spec.json 版本必须为 V1.0')
-    require(len(pages)==24 and [p['pageId'] for p in pages]==[f'P{i:02d}' for i in range(1,25)],'UI路由规格必须严格包含P01..P24共24个独立页面')
+    require(len(pages)==25 and [p['pageId'] for p in pages]==[f'P{i:02d}' for i in range(1,26)],'UI路由规格必须严格包含P01..P25共25个独立页面')
     auth = ui['authRoute']
     require(auth['routePath'] == '/login' and auth.get('public') is True and set(auth['boundOperations']) == {'authLogin','getAuthSession'}, '登录路由契约不完整')
     require((P/'services/is3-web'/auth['componentFile']).is_file(), '登录页面缺失')
     designs = ui['magicPathDesignBaseline']
     expected_ids = ['AUTH','SPEC','HOME',*(p['pageId'] for p in pages)]
-    require([entry['pageId'] for entry in designs] == expected_ids, 'MagicPath 定稿须覆盖全部 27 项')
+    require([entry['pageId'] for entry in designs] == expected_ids, 'MagicPath 定稿须覆盖全部 28 项')
     require(ui['magicPathProjectId'] == '476186867658797056'
-            and len({x['componentId'] for x in designs}) == len({x['revisionId'] for x in designs}) == 27
+            and len({x['componentId'] for x in designs}) == len({x['revisionId'] for x in designs}) == 28
             and all(re.fullmatch(r'[0-9]{18}', x[key]) for x in designs for key in ('componentId','revisionId')),
             'MagicPath 项目和定稿编号不完整')
     require([x['routePath'] for x in designs[3:]] == [x['routePath'] for x in pages], 'MagicPath 定稿路由与业务路由不一致')
-    require(len({p['routePath'] for p in pages})==24 and len({p['componentFile'] for p in pages})==24,'24个页面routePath与componentFile必须唯一且独立')
+    require(len({p['routePath'] for p in pages})==25 and len({p['componentFile'] for p in pages})==25,'25个页面routePath与componentFile必须唯一且独立')
     req_page_fields=('allowedRoles','dataSourceMode','contractBoundaryNote','verifiableAction','expectedState','hardwareBoundary')
     for p in pages:
         require(all(op in plat_ops for op in p['boundOperations']),f"{p['pageId']} 浏览器端严禁直接绑定专业侧/mock/pro/v1或未知接口: {set(p['boundOperations'])-plat_ops}")
@@ -558,7 +558,9 @@ def test_r3_governance_and_budget():
     require(len(deny_set)>0 and deny_set<=real_method_paths,f'13B封禁反向验收单存在非真实OpenAPI路径: {deny_set-real_method_paths}')
     require(allow_set.isdisjoint(deny_set),'13B白名单与必拒名单存在冲突交集')
     reads={path for path in real_method_paths if path.startswith('GET ')}
-    require(reads<=allow_set and not (reads & deny_set),'443 平台读接口必须和内网共用应用授权')
+    lan_only={f"{m.upper()} /poc/v1{r}" for r,ms in plat['paths'].items() for m,op in ms.items()
+              if op.get('x-lan-only') is True}
+    require((reads-lan_only)<=allow_set and lan_only<=deny_set,'443 公网读范围与内网 API 隔离声明不一致')
     for must_block in ('POST /poc/v1/publications/{publicationId}/dispatch','POST /poc/v1/observations'):
         require(must_block in deny_set and must_block not in allow_set,f'13B 未保留既有公网写操作范围: {must_block}')
     for doc_name in ('README.md','AGENT_CODING_GUIDE.md'):
@@ -586,7 +588,7 @@ def main():
         ('三大案例模拟算法与AI蓝图权限边界',test_mock_cases),
         ('数据库约束及补取状态',lambda:test_sql(c)),
         ('Java 21主栈、三方分工、C++/Python物联孪生一体化与双态编排',test_multiparty_and_iot_twin),
-        ('AI Agent十四步DAG拓扑、24页可测契约与浏览器BFF隔离',test_agent_execution_dag),
+        ('AI Agent十四步DAG拓扑、25页可测契约与浏览器BFF隔离',test_agent_execution_dag),
         ('V1.0 契约、8GiB/3核预算与分阶段发布规则',test_r3_governance_and_budget),
     ]:
         ret=fn();print('通过  '+name+(f'（{ret}项操作）' if ret else ''))

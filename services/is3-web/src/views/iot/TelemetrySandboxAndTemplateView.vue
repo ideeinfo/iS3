@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import ViewportTable from '../../components/ViewportTable.vue'
 import { computed, onScopeDispose, ref, watch } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
+import RegisteredChannelSampling from './RegisteredChannelSampling.vue'
 import { ElMessage } from 'element-plus'
 import { PlatformError } from '../../api/platformClient'
 import type { components, operations } from '../../generated/platform.openapi'
@@ -27,6 +28,10 @@ type Product = Workspace['products'][number]
 const bindingKey = (row: { deviceId: string; channelCode: string }) => JSON.stringify([row.deviceId, row.channelCode])
 const productKey = (product: Product) => JSON.stringify([product.productId, product.version])
 const { api, auth, bearer, project, north, sampling, t, locale } = useWorkbench()
+const route = useRoute()
+const registeredAvailable = computed(() => auth.session?.iotDirectoryAvailable === true)
+const registeredMode = computed(() => registeredAvailable.value
+  && (route.query.registered === '1' || typeof route.query.channelId === 'string'))
 const trial = computed(() => project.setup?.iot?.trial)
 const trialFrames = computed(() => trial.value?.messages ?? [])
 const trialBindings = computed(() => trial.value?.bindings ?? [])
@@ -554,14 +559,20 @@ function reading(value: number | null | undefined, unit: string, converted = fal
 <template>
   <article class="case-page telemetry-workbench" data-testid="p08-page">
     <Teleport defer to="#is3-page-actions">
-      <ElButton type="primary" size="small" data-testid="p08-open-sandbox" :disabled="!canIot" @click="sandboxOpen = true">
+      <RouterLink v-if="registeredAvailable && !registeredMode" to="/iot/onboarding?registered=1">
+        {{ t('已登记通道试采', 'Sample registered channels') }}
+      </RouterLink>
+      <RouterLink v-if="registeredMode" to="/iot/onboarding">{{ t('查看现有绑定', 'View existing bindings') }}</RouterLink>
+      <ElButton v-if="!registeredMode" type="primary" size="small" data-testid="p08-open-sandbox" :disabled="!canIot" @click="sandboxOpen = true">
         {{ t('+ 新增试采与报文导入', '+ New sampling & import') }}
       </ElButton>
-      <RouterLink v-if="trialVerified" to="/scenes/studio" data-testid="p08-next">
+      <RouterLink v-if="trialVerified && !registeredMode" to="/scenes/studio" data-testid="p08-next">
         <ElButton size="small" type="success" plain>{{ t('前往场景核对', 'Go to scene verification') }}</ElButton>
       </RouterLink>
     </Teleport>
 
+    <RegisteredChannelSampling v-if="registeredMode" />
+    <template v-else>
     <RoleActionGuard
       :required-roles="['iot_engineer']"
       action-label-zh="设备样板试采、模板激活与报文回放上报"
@@ -880,6 +891,7 @@ function reading(value: number | null | undefined, unit: string, converted = fal
         <ElButton @click="sandboxOpen = false">{{ t('关闭', 'Close') }}</ElButton>
       </template>
     </ElDialog>
+    </template>
   </article>
 </template>
 

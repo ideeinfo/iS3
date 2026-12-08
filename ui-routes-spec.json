@@ -33,16 +33,16 @@
         "routePath": "/iot/products",
         "routeStatus": "existing",
         "componentId": "476274173824602112",
-        "revisionId": "479522053486153728",
+        "revisionId": "480894802070740992",
         "previewUrl": "https://designs.magicpath.ai/v1/warm-morning-6866"
       },
       {
         "pageId": "P25",
         "titleZh": "设备与通道",
         "routePath": "/iot/channels",
-        "routeStatus": "proposed",
+        "routeStatus": "lan",
         "componentId": "479489970395037696",
-        "revisionId": "479522047131795456",
+        "revisionId": "480894796098048000",
         "previewUrl": "https://designs.magicpath.ai/v1/daring-grass-4542"
       },
       {
@@ -51,7 +51,7 @@
         "routePath": "/iot/onboarding",
         "routeStatus": "existing",
         "componentId": "476187048173248512",
-        "revisionId": "479522562582388736",
+        "revisionId": "480894791169740800",
         "previewUrl": "https://designs.magicpath.ai/v1/clear-shore-9340"
       },
       {
@@ -331,7 +331,12 @@
         "createIotProduct",
         "listIotTemplates",
         "publishIotTemplate",
-        "getIotTwinWorkspace"
+        "getIotTwinWorkspace",
+        "listMeasurementVersions",
+        "publishMeasurementVersion",
+        "listProductVersions",
+        "publishProductVersion",
+        "listDictionaryVersions"
       ],
       "allowedRoles": [
         "iot_engineer",
@@ -357,7 +362,10 @@
         "previewTelemetry",
         "activateBindings",
         "replayTelemetry",
-        "queryObservations"
+        "queryObservations",
+        "listDeviceChannels",
+        "trialChannelGroups",
+        "activateChannelRevision"
       ],
       "allowedRoles": [
         "iot_engineer",
@@ -805,6 +813,40 @@
       "expectedState": "进入任一装置壳均准确渲染对应标准装置名称与编号抬头及职责子菜单；会话请求追踪表准确回显刚执行请求的 idemKey、状态码与服务端真实 UTC 时间戳，零私造未定义运维 API 调用",
       "hardwareBoundary": "PoC全闭环可验（服务端 audit_event 真实 UTC 写入与 work_queue 租约由后端数据库单测兜底验证）",
       "acceptanceCheck": "五大装置专属验收壳切换准确，角色与仿真/预案时效基准时刻控制台生效，会话追踪回显真实响应元数据且不私造未授权审计接口"
+    },
+    {
+      "pageId": "P25",
+      "domain": "物联感知中心",
+      "routePath": "/iot/channels",
+      "componentFile": "src/views/iot/DeviceChannelDirectoryView.vue",
+      "titleZh": "设备与通道",
+      "titleEn": "Devices and Channels",
+      "refPrototype": "原 iS3 MagicPath P25，见本设计区组件及修订。",
+      "layoutZones": "左侧设备目录可筛选；右侧显示已生成通道的原始及标准身份、当前区间、候选测点、版本与现场回执。",
+      "boundOperations": [
+        "listIotDevices",
+        "listProductVersions",
+        "listDeviceChannels",
+        "listMeasurementPoints",
+        "registerDevice",
+        "configureDeviceSource",
+        "assignWireChannel",
+        "saveChannelDraft",
+        "stopChannelCollection"
+      ],
+      "allowedRoles": [
+        "iot_engineer",
+        "project_admin",
+        "viewer",
+        "operator"
+      ],
+      "dataSourceMode": "工程测量项、产品标准通道及设备实例。未签存量保持原记录。",
+      "contractBoundaryNote": "iot 经工程及对象授权写入；其他获授岗位只读可见设备、通道和测点，结果按对象与岗位裁剪传输信息。",
+      "verifiableAction": "从同一产品版本登记两台设备，先为生成通道设置原始编号和测点，再进入设备试采。",
+      "expectedState": "整机原子生成通道，候选测点在试采后才可启用，新的生效区间保留旧读数。",
+      "hardwareBoundary": "建档、试采、监听和现场在线分别核验。文件试采只能证明该文件在指定修订下的换算结果。",
+      "acceptanceCheck": "按版本登记两台设备、核对通道生成、按设备和测点筛选、改绑、只读、冲突及窄屏。",
+      "routeVisibility": "lan"
     }
   ],
   "authRoute": {
@@ -887,14 +929,14 @@
       "pageId": "P07",
       "routePath": "/iot/products",
       "componentId": "476274173824602112",
-      "revisionId": "479476471853891584",
+      "revisionId": "480894802070740992",
       "previewUrl": "https://designs.magicpath.ai/v1/warm-morning-6866?fixture=portability"
     },
     {
       "pageId": "P08",
       "routePath": "/iot/onboarding",
       "componentId": "476187048173248512",
-      "revisionId": "480880153644380160",
+      "revisionId": "480894791169740800",
       "previewUrl": "https://designs.magicpath.ai/v1/clear-shore-9340?state=loaded"
     },
     {
@@ -1008,6 +1050,13 @@
       "componentId": "476187075201343488",
       "revisionId": "478532824949989376",
       "previewUrl": "https://designs.magicpath.ai/v1/breezily-noon-9317"
+    },
+    {
+      "pageId": "P25",
+      "routePath": "/iot/channels",
+      "componentId": "479489970395037696",
+      "revisionId": "480894796098048000",
+      "previewUrl": "https://designs.magicpath.ai/v1/daring-grass-4542"
     }
   ],
   "magicPathProjectId": "476186867658797056",

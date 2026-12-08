@@ -142,6 +142,8 @@ public class TwinIotUnifyService {
         }
         List<Binding> bindings = preview.bindings().stream()
             .sorted(Comparator.comparing(Binding::deviceId).thenComparing(Binding::channel)).toList();
+        bindings.stream().map(Binding::deviceId).distinct()
+            .forEach(device -> requireLegacyDevice(identity.projectId(), device));
         for (Binding binding : bindings) {
             requirePoint(identity, binding.pointId());
             lockChannel(identity.projectId(), binding.deviceId(), binding.channel());
@@ -162,7 +164,11 @@ public class TwinIotUnifyService {
         String project = identity.projectId();
         String device = message.deviceId();
         String channel = message.channel();
-        OffsetDateTime sampledAt = utc(message.sampledAt().toInstant());
+        OffsetDateTime sampledAt = utc(message.sampledAt().toInstant()).truncatedTo(ChronoUnit.MICROS);
+        IotDeviceChannels.lockDevice(jdbc, project, device);
+        if (identity.roles().contains("adapter") && IotDeviceChannels.registered(jdbc, project, device)) {
+            requireGatewaySource(identity, device, sampledAt);
+        }
         lockChannel(project, device, channel);
 
         var previous = jdbc.query("""
@@ -179,12 +185,13 @@ public class TwinIotUnifyService {
             return new IngestObservation200Response(existing.pointId(), IngestObservation200Response.OutcomeEnum.DUPLICATE);
         }
         var binding = jdbc.query("""
-            SELECT b.point_id, c.config_json FROM channel_binding b
+            SELECT b.point_id, c.config_json, b.channel_id, b.binding_revision FROM channel_binding b
             JOIN config_version c ON c.project_id=b.project_id AND c.config_id=b.template_id AND c.version=b.template_ver
             WHERE b.project_id=? AND b.device_id=? AND b.channel=? AND b.valid_from::timestamptz<=?::timestamptz
               AND (b.valid_to IS NULL OR b.valid_to::timestamptz>?::timestamptz)
             ORDER BY b.valid_from DESC LIMIT 1
-            """, (result, index) -> new ActiveBinding(result.getString(1), decode(result.getString(2), Template.class)),
+            """, (result, index) -> new ActiveBinding(result.getString(1), decode(result.getString(2), Template.class),
+                result.getObject(3, UUID.class), result.getObject(4, Long.class)),
             project, device, channel, sampledAt, sampledAt).stream().findFirst()
             .orElseThrow(() -> invalid("该时刻的设备通道没有已激活的测点绑定"));
         identity.requireObject(project, binding.pointId());
@@ -198,11 +205,11 @@ public class TwinIotUnifyService {
         Observation result = observation(binding.pointId(), binding.template(), sampledAt, received, conversion);
         jdbc.update("""
             INSERT INTO observation (project_id, device_id, channel, sampled_at, seq, point_id, received_at, raw_hash,
-              raw_json, raw_value, raw_unit, value_si, unit_si, quality, template_id, template_ver)
-            VALUES (?, ?, ?, ?::timestamptz, ?, ?, ?::timestamptz, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              raw_json, raw_value, raw_unit, value_si, unit_si, quality, template_id, template_ver, channel_id, binding_revision)
+            VALUES (?, ?, ?, ?::timestamptz, ?, ?, ?::timestamptz, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, project, device, channel, sampledAt, message.seq(), result.pointId(), result.receivedAt(), fingerprint, original,
             result.rawValue(), result.rawUnit(), result.value(), result.unit(), result.quality().getValue(),
-            binding.template().templateId(), binding.template().version());
+            binding.template().templateId(), binding.template().version(), binding.channelId(), binding.revision());
         return new IngestObservation200Response(binding.pointId(),
             IngestObservation200Response.OutcomeEnum.fromValue(conversion.outcome()));
     }
@@ -371,6 +378,8 @@ public class TwinIotUnifyService {
             FROM iot_product product JOIN config_version rule ON rule.project_id=product.project_id
               AND rule.config_id=product.template_id AND rule.version=product.template_ver
             WHERE product.project_id=? AND rule.kind='iotTemplate' AND rule.state='published'
+              AND NOT EXISTS (SELECT 1 FROM iot_standard_channel c
+                  WHERE (c.project_id,c.product_id,c.product_ver)=(product.project_id,product.product_id,product.version))
             ORDER BY product.product_id, product.version
             """, (row, index) -> new IotTwinProduct(row.getString("product_id"), row.getString("version"),
             row.getString("dict_code"), decode(row.getString("template"), Template.class),
@@ -420,6 +429,7 @@ public class TwinIotUnifyService {
             request.channelCode(), request.pointId(),
             UnifyIotTwinBindingResultPythonDispatchSnakeCase.SiteModeEnum.fromValue(request.siteMode().getValue()), template.factor());
         python.validateDispatch(dispatch);
+        requireLegacyDevice(project, request.deviceId());
         lockChannel(project, request.deviceId(), request.channelCode());
         var previous = jdbc.query("""
             SELECT binding_id, point_id, bim_element_id, marker_coord_json, revision
@@ -506,6 +516,8 @@ public class TwinIotUnifyService {
               AND rule.config_id=product.template_id AND rule.version=product.template_ver
               AND rule.kind='iotTemplate' AND rule.state='published'
             WHERE product.project_id=? AND product.product_id=? AND product.version=?
+              AND NOT EXISTS (SELECT 1 FROM iot_standard_channel c
+                  WHERE (c.project_id,c.product_id,c.product_ver)=(product.project_id,product.product_id,product.version))
             """, (result, index) -> new Product(result.getString(1), result.getString(2)), project, id, version)
             .stream().findFirst().orElseThrow(() -> invalid("找不到所选产品版本"));
     }
@@ -580,6 +592,23 @@ public class TwinIotUnifyService {
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, project, binding.deviceId(), binding.channel(), effective, binding.pointId(), template.templateId(),
             template.version(), product.productId(), product.version());
+    }
+
+    private void requireGatewaySource(SessionIdentity identity, String device, OffsetDateTime sampledAt) {
+        var scope = identity.gateway();
+        if (scope == null || !Boolean.TRUE.equals(jdbc.queryForObject("""
+            SELECT EXISTS (SELECT 1 FROM iot_device_source_period WHERE project_id=? AND device_id=?
+                AND site_id=? AND gateway_id=? AND valid_from<=? AND (valid_to IS NULL OR valid_to>?))
+            """, Boolean.class, identity.projectId(), device, scope.siteId(), scope.gatewayId(), sampledAt, sampledAt))) {
+            throw new PlatformException(403, "FORBIDDEN_SCOPE", "报文来源与该设备的有效站点、网关不一致");
+        }
+    }
+
+    private void requireLegacyDevice(String project, String device) {
+        IotDeviceChannels.lockDevice(jdbc, project, device);
+        if (IotDeviceChannels.registered(jdbc, project, device)) {
+            throw conflict("已建档设备请使用设备通道目录管理绑定");
+        }
     }
 
     private void lockChannel(String project, String device, String channel) {
@@ -678,7 +707,7 @@ public class TwinIotUnifyService {
     private record PreviewDefinition(Template template, List<Binding> bindings, IotProductVersionRef product) {}
     private record PreviewRow(PreviewDefinition definition, String state) {}
     private record KnownFrame(String pointId, String hash) {}
-    private record ActiveBinding(String pointId, Template template) {}
+    private record ActiveBinding(String pointId, Template template, UUID channelId, Long revision) {}
     private record CurrentChannel(String pointId, String templateId, String templateVersion, String validFrom,
                                   String productId, String productVersion) {}
     private record Product(String dictionary, String templateJson) {}

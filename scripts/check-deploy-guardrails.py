@@ -111,7 +111,7 @@ def api_rule(entry):
 
 def web_rules():
     routes = json.loads((ROOT / "ui-routes-spec.json").read_text())["pages"]
-    entries = "|".join(re.escape(item["routePath"]) for item in routes)
+    entries = "|".join(re.escape(item["routePath"]) for item in routes if item.get("routeVisibility") != "lan")
     return (*STATIC_RULES, f"^(?:GET|HEAD):(?:{entries})$")
 
 
@@ -254,7 +254,12 @@ def check_public(tasks, openapi):
     require(set(allowlist + blocked) <= platform_operations, "13B 清单包含未登记在平台 OpenAPI 的操作。")
     require(set(allowlist).isdisjoint(blocked), "13B 白名单与拒绝清单有交集。")
     reads = {entry for entry in platform_operations if entry.startswith(("GET ", "HEAD "))}
-    require(reads <= set(allowlist) and not reads.intersection(blocked), "公网和内网的平台读操作范围必须一致。")
+    lan_only = {f"{method.upper()} /poc/v1{path}" for path, operations in openapi["paths"].items()
+                for method, operation in operations.items() if operation.get("x-lan-only") is True}
+    require((reads - lan_only) <= set(allowlist) and lan_only <= set(blocked),
+            "公网读范围与应用的内网 API 隔离声明不一致。")
+    private_rules = tuple(api_rule(entry) for entry in lan_only)
+
     rules = public_api_rules(allowlist)
     public = ROOT / "deploy/nginx/is3.ontobase.ai.13b-public.conf"
     actual = normalized_public_config(public.read_text())
@@ -262,6 +267,10 @@ def check_public(tasks, openapi):
     require(actual == expected, "13B Nginx 配置与 443 平台读取、原公网写入范围、缓存或回环转发要求不一致。")
 
     def allows(method, path):
+        # The checked vhost overwrites X-Real-IP. The application denies these operations before authentication.
+        api_method = "GET" if method == "HEAD" else method
+        if any(re.fullmatch(rule, f"{api_method}:{path}") for rule in private_rules):
+            return False
         return any(re.fullmatch(rule, f"{method}:{path}") for rule in (*rules, *web_rules(), HELP_RULE))
 
     for entry in allowlist:
@@ -291,7 +300,7 @@ def check_public(tasks, openapi):
                          ("GET", "/assets/cesium/Workers/../secret.js"), ("GET", "/unknown"),
                          ("POST", "/help/index.html"), ("GET", "/help/private.env"), ("GET", "/help/packages/example.zip")):
         require(not allows(method, path), f"静态规则超出准入范围：{method} {path}")
-    print(f"13B 通过：443 读取沿用应用授权，{len(reads)} 个平台读取声明和 {len(blocked)} 个既有公网写操作反向核验。")
+    print(f"13B 通过：443 读取沿用应用授权，{len(reads - lan_only)} 个公网读取声明和 {len(blocked)} 项公网拒绝核验。")
 
 
 def check_restricted():

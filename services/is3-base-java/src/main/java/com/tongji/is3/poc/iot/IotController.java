@@ -21,6 +21,19 @@ import com.tongji.is3.poc.generated.model.Template;
 import com.tongji.is3.poc.generated.model.UnifyIotTwinBindingRequest;
 import com.tongji.is3.poc.generated.model.UnifyIotTwinBindingResult;
 import com.tongji.is3.poc.generated.model.UpsertIotTask200Response;
+import com.tongji.is3.poc.generated.model.IotMeasurementVersion;
+import com.tongji.is3.poc.generated.model.IotProductDefinition;
+import com.tongji.is3.poc.generated.model.RegisterIotDevice;
+import com.tongji.is3.poc.generated.model.IotDevice;
+import com.tongji.is3.poc.generated.model.IotDeviceChannel;
+import com.tongji.is3.poc.generated.model.IotChannelCommandResult;
+import com.tongji.is3.poc.generated.model.ChangeIotDeviceSource;
+import com.tongji.is3.poc.generated.model.SetIotWireChannel;
+import com.tongji.is3.poc.generated.model.SaveIotChannelDraft;
+import com.tongji.is3.poc.generated.model.IotTrialBatch;
+import com.tongji.is3.poc.generated.model.IotTrialResults;
+import com.tongji.is3.poc.generated.model.ActivateIotChannel;
+import com.tongji.is3.poc.generated.model.IotChannelChange;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -29,15 +42,21 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 public class IotController implements IotApi, ObservationsApi {
     private final TwinIotUnifyService service;
+    private final IotDefinitions definitions;
+    private final IotDeviceChannels channels;
     private final HttpCommandExecutor commands;
     private final HttpServletRequest request;
     private final com.tongji.is3.poc.registry.ProjectAuditQueries audit;
 
-    public IotController(TwinIotUnifyService service, HttpCommandExecutor commands, HttpServletRequest request, com.tongji.is3.poc.registry.ProjectAuditQueries audit) {
+    public IotController(TwinIotUnifyService service, IotDefinitions definitions, IotDeviceChannels channels,
+                         HttpCommandExecutor commands, HttpServletRequest request, com.tongji.is3.poc.registry.ProjectAuditQueries audit) {
+        this.definitions = definitions;
+        this.channels = channels;
         this.audit = audit;
         this.service = service;
         this.commands = commands;
@@ -121,5 +140,87 @@ public class IotController implements IotApi, ObservationsApi {
     @Override
     public ResponseEntity<UnifyIotTwinBindingResult> unifyIotTwinBinding(UnifyIotTwinBindingRequest input) {
         return ResponseEntity.ok(service.unify(SessionIdentity.require(request), input));
+    }
+
+    @Override
+    public ResponseEntity<List<IotMeasurementVersion>> listMeasurementVersions() {
+        return ResponseEntity.ok(definitions.measurements(SessionIdentity.require(request)));
+    }
+
+    @Override
+    public ResponseEntity<IotMeasurementVersion> publishMeasurementVersion(String key, IotMeasurementVersion input) {
+        return commands.execute(request, "publishMeasurementVersion", IotMeasurementVersion.class,
+            result -> result.measurementCode() + ":" + result.version(),
+            () -> ResponseEntity.status(HttpStatus.CREATED).body(definitions.publishMeasurement(SessionIdentity.require(request), input)));
+    }
+
+    @Override
+    public ResponseEntity<List<IotProductDefinition>> listProductVersions() {
+        return ResponseEntity.ok(definitions.products(SessionIdentity.require(request)));
+    }
+
+    @Override
+    public ResponseEntity<IotProductDefinition> publishProductVersion(String key, IotProductDefinition input) {
+        return commands.execute(request, "publishProductVersion", IotProductDefinition.class,
+            result -> result.productId() + ":" + result.version(),
+            () -> ResponseEntity.status(HttpStatus.CREATED).body(definitions.publishProduct(SessionIdentity.require(request), input)));
+    }
+
+    @Override
+    public ResponseEntity<List<IotDevice>> listIotDevices() {
+        return ResponseEntity.ok(channels.devices(SessionIdentity.require(request)));
+    }
+
+    @Override
+    public ResponseEntity<IotDevice> registerDevice(String key, RegisterIotDevice input) {
+        return commands.execute(request, "registerDevice", IotDevice.class, IotDevice::deviceId,
+            () -> ResponseEntity.status(HttpStatus.CREATED).body(channels.register(SessionIdentity.require(request), input)));
+    }
+
+    @Override
+    public ResponseEntity<List<IotDeviceChannel>> listDeviceChannels(String device, String point, String measurement) {
+        return ResponseEntity.ok(channels.channels(SessionIdentity.require(request), device, point, measurement));
+    }
+
+    @Override
+    public ResponseEntity<IotChannelCommandResult> configureDeviceSource(String deviceId, String key, ChangeIotDeviceSource input) {
+        return commands.execute(request, "configureDeviceSource", IotChannelCommandResult.class,
+            IotChannelCommandResult::resourceId,
+            () -> ResponseEntity.ok(channels.configureSource(SessionIdentity.require(request), deviceId, input)));
+    }
+
+    @Override
+    public ResponseEntity<IotChannelCommandResult> assignWireChannel(UUID id, String key, SetIotWireChannel input) {
+        return commands.execute(request, "assignWireChannel", IotChannelCommandResult.class,
+            IotChannelCommandResult::resourceId,
+            () -> ResponseEntity.ok(channels.assignWire(SessionIdentity.require(request), id, input)));
+    }
+
+    @Override
+    public ResponseEntity<IotChannelCommandResult> saveChannelDraft(UUID id, String key, SaveIotChannelDraft input) {
+        return commands.execute(request, "saveChannelDraft", IotChannelCommandResult.class,
+            IotChannelCommandResult::resourceId,
+            () -> ResponseEntity.ok(channels.saveDraft(SessionIdentity.require(request), id, input)));
+    }
+
+    @Override
+    public ResponseEntity<IotTrialResults> trialChannelGroups(String key, IotTrialBatch input) {
+        return commands.execute(request, "trialChannelGroups", IotTrialResults.class,
+            result -> "iot-channel-trial:" + input.inputSHA256(),
+            () -> ResponseEntity.ok(channels.trial(SessionIdentity.require(request), input)));
+    }
+
+    @Override
+    public ResponseEntity<IotChannelCommandResult> activateChannelRevision(UUID id, String key, ActivateIotChannel input) {
+        return commands.execute(request, "activateChannelRevision", IotChannelCommandResult.class,
+            IotChannelCommandResult::resourceId,
+            () -> ResponseEntity.ok(channels.activate(SessionIdentity.require(request), id, input)));
+    }
+
+    @Override
+    public ResponseEntity<IotChannelCommandResult> stopChannelCollection(UUID id, String key, IotChannelChange input) {
+        return commands.execute(request, "stopChannelCollection", IotChannelCommandResult.class,
+            IotChannelCommandResult::resourceId,
+            () -> ResponseEntity.ok(channels.stop(SessionIdentity.require(request), id, input)));
     }
 }

@@ -1,0 +1,22 @@
+{
+  "productId": "DUAL-DEPTH-METER",
+  "version": "1",
+  "name": "双通道水位计",
+  "standardChannels": [
+    {
+      "standardCode": "depth_a",
+      "measurement": {
+        "code": "M-WATER-DEPTH",
+        "version": "1"
+      }
+    },
+    {
+      "standardCode": "depth_b",
+      "measurement": {
+        "code": "M-WATER-DEPTH",
+        "version": "1"
+      },
+      "payloadFieldOverride": "backup_mm"
+    }
+  ]
+}

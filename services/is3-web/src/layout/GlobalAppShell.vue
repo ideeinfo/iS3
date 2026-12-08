@@ -17,7 +17,9 @@ const router = useRouter()
 const copy = computed(() => locale.value === 'zh-CN' ? zhCN : enUS)
 const preferredCollapsed = ref(window.matchMedia('(max-width: 850px)').matches)
 const collapsed = ref(false)
-const groups = domains.map(group => ({ ...group, items: routes.filter(item => item.domain === group.id) }))
+const groups = computed(() => domains.map(group => ({ ...group, items: routes.filter(item =>
+  item.domain === group.id && (!item.lanOnly || auth.session?.iotDirectoryAvailable)),
+})))
 const icons = { project: Layers3, data: Database, iot: Antenna, analysis: ChartNoAxesColumn,
   scene: Box, duty: ShieldCheck, ops: Crosshair }
 const activePath = computed(() => routes.some(item => item.path === route.path) ? route.path : '')

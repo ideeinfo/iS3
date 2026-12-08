@@ -1,0 +1,12 @@
+{
+  "deviceId": "DEVICE-NEW-01",
+  "product": {
+    "code": "DUAL-DEPTH-METER",
+    "version": "1"
+  },
+  "source": {
+    "siteId": "SITE-01",
+    "gatewayId": "GW-01",
+    "protocolAddress": "1001"
+  }
+}
