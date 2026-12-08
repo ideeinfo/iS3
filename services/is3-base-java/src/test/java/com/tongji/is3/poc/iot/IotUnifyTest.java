@@ -29,6 +29,7 @@ import com.tongji.is3.poc.generated.model.PreviewTelemetryRequest;
 import com.tongji.is3.poc.generated.model.Raw;
 import com.tongji.is3.poc.generated.model.RegisterIotDevice;
 import com.tongji.is3.poc.generated.model.SaveIotChannelDraft;
+import com.tongji.is3.poc.generated.model.SavePointLocation;
 import com.tongji.is3.poc.generated.model.SetIotWireChannel;
 import com.tongji.is3.poc.generated.model.Template;
 import com.tongji.is3.poc.generated.model.UnifyIotTwinBindingRequest;
@@ -108,6 +109,35 @@ class IotUnifyTest {
         new ResourceDatabasePopulator(new ClassPathResource("db/migration/V18__iot_product_template_reference.sql")).execute(source);
         new ResourceDatabasePopulator(new ClassPathResource("db/migration/V19_1__iot_device_channels.sql")).execute(source);
         new ResourceDatabasePopulator(new ClassPathResource("db/migration/V19_2__iot_facility_zone_bindings.sql")).execute(source);
+        new ResourceDatabasePopulator(new ClassPathResource("db/migration/V19_3__measurement_point_location.sql")).execute(source);
+    }
+
+    @Test
+    void pointLocationIsRevisionedScopedAndIndependentOfCollection() throws Exception {
+        var location = new PointLocationStore(jdbc, json, mock(PointPlacementVerifier.class), new AuditEventStore(jdbc, SERVER_CLOCK));
+        var first = json.readValue("""
+            {"coordinate":{"e":270,"n":-295,"u":3.4,"crs":"ENU","placement":{"method":"gis-surface",
+              "asset":{"assetId":"GIS-SCENE","version":"1"},"layerId":"GIS-SCENE","verticalDatum":"LOCAL-Z",
+              "unit":"m","configurationVersion":"1"}},"expectedRevision":0}
+            """, SavePointLocation.class);
+        var second = json.readValue("""
+            {"coordinate":{"e":271,"n":-295,"u":3.5,"crs":"ENU","placement":{"method":"gis-surface",
+              "asset":{"assetId":"GIS-SCENE","version":"1"},"layerId":"GIS-SCENE","verticalDatum":"LOCAL-Z",
+              "unit":"m","configurationVersion":"1"}},"expectedRevision":1}
+            """, SavePointLocation.class);
+        assertThat(transactions.execute(status -> location.save(iot, "PT-01", first)).revision()).isEqualTo(1);
+        assertThat(transactions.execute(status -> location.save(iot, "PT-01", second)).revision()).isEqualTo(2);
+        assertThatThrownBy(() -> transactions.execute(status -> location.save(iot, "PT-01", first)))
+            .isInstanceOf(PlatformException.class).hasMessageContaining("位置已更新");
+        assertThatThrownBy(() -> location.save(viewer, "PT-02", first)).isInstanceOf(PlatformException.class);
+        assertThat(location.list(new SessionIdentity(PROJECT, "limited", Set.of("viewer"), Set.of("PT-02"), false))).isEmpty();
+        assertThat(location.list(viewer)).singleElement().satisfies(found -> {
+            assertThat(found.coordinate()).isEqualTo(second.coordinate());
+            assertThat(found.revision()).isEqualTo(2);
+        });
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM channel_binding", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM iot_task", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_event WHERE action='savePointLocation'", Integer.class)).isEqualTo(2);
     }
 
     @AfterEach

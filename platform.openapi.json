@@ -9245,6 +9245,99 @@
         ]
       }
     },
+    "/iot/point-placements/{pointId}": {
+      "put": {
+        "operationId": "savePointLocation",
+        "summary": "保存测点的模型或 GIS 位置",
+        "parameters": [
+          {
+            "name": "pointId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePointLocation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "已保存的位置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointLocation"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "工程、岗位或对象权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "测点不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "位置或布点配置已更新",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "坐标或来源不符合工程配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-roles": [
+          "iot_engineer"
+        ],
+        "tags": [
+          "iot"
+        ],
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
     "/iot/facility-zone-bindings": {
       "get": {
         "operationId": "getFacilityZoneBindings",
@@ -12145,6 +12238,85 @@
           }
         }
       },
+      "PointLocationCoordinate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "e",
+          "n",
+          "u",
+          "crs",
+          "placement"
+        ],
+        "properties": {
+          "e": {
+            "type": "number"
+          },
+          "n": {
+            "type": "number"
+          },
+          "u": {
+            "type": "number"
+          },
+          "crs": {
+            "type": "string",
+            "minLength": 2
+          },
+          "placement": {
+            "$ref": "#/components/schemas/PointPlacementSource"
+          }
+        },
+        "description": "模型局部 XYZ、已配准 ENU 或地图声明的坐标。新布点记录保留来源和版本。"
+      },
+      "PointLocation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pointId",
+          "coordinate",
+          "revision"
+        ],
+        "properties": {
+          "pointId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "coordinate": {
+            "$ref": "#/components/schemas/PointLocationCoordinate"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "bimElementId": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "SavePointLocation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "coordinate",
+          "expectedRevision"
+        ],
+        "properties": {
+          "coordinate": {
+            "$ref": "#/components/schemas/PointLocationCoordinate"
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "bimElementId": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
       "IotTwinWorkspace": {
         "type": "object",
         "additionalProperties": false,
@@ -12170,6 +12342,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/IotChannelBindingRecord"
+            }
+          },
+          "pointLocations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PointLocation"
             }
           }
         }

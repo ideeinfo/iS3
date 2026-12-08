@@ -243,7 +243,7 @@ test('Negative 5 · R-W01 and R-W02 replay histories persist after the platform 
   } finally { await fixed.dispose() }
 })
 
-test('三案例从原模型选测点、试采、真实关联且刷新回读', async ({ page, baseURL }, info) => {
+test('三案例从原模型选测点、拾取位置并刷新回读', async ({ page, baseURL }, info) => {
   test.setTimeout(300_000)
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
@@ -257,13 +257,14 @@ test('三案例从原模型选测点、试采、真实关联且刷新回读', as
     return Math.hypot(...values.slice(0, 3).map((position, axis) => position - values[axis + 3]))
   }
   const cases = [
-    { project: 'water', asset: 'DISPLAY', pick: 'ENT-01', component: 'BIM-ENT-NORTH-01', point: 'PT-01', reading: '0.120 m', device: 'DEV-01', field: 'h' },
-    { project: 'bridge', asset: 'BRIDGE-CRACK-FBX', pick: 'C01', component: 'C01', point: 'C01', reading: '0.14 mm', device: 'C_censor01', field: 'crack' },
-    { project: 'energy', asset: 'BUILDINGS-FBX', pick: 'SPL_088', component: 'SPL_088', point: 'METER-SPL_088', reading: '423.39 kWh', device: 'SPL_088', field: 'electricity' },
+    { project: 'water', asset: 'DISPLAY', pick: 'ENT-01', component: 'BIM-ENT-NORTH-01', point: 'PT-01' },
+    { project: 'bridge', asset: 'BRIDGE-CRACK-FBX', pick: 'C01', component: 'C01', point: 'C01' },
+    { project: 'energy', asset: 'BUILDINGS-FBX', pick: 'SPL_088', component: 'SPL_088', point: 'METER-SPL_088' },
   ] as const
   for (const entry of cases) {
-    await test.step(`${entry.project} 模型、布点和持久化关联`, async () => {
+    await test.step(`${entry.project} 模型、布点和位置回读`, async () => {
       if (entry.project !== 'water') await switchBrowserProject(page, entry.project)
+      if (entry.project === 'water') await page.getByRole('button', { name: '构件布点', exact: true }).click()
       await expect(model).toHaveAttribute('data-asset', entry.asset)
       await expect(model).toHaveAttribute('data-state', 'ready', { timeout: 50_000 })
       await expect(page.getByTestId('p09-component')).toHaveText('—')
@@ -295,45 +296,35 @@ test('三案例从原模型选测点、试采、真实关联且刷新回读', as
 
       await page.getByTestId('p09-geometry-point-' + entry.pick).click()
       await expect(page.getByTestId('p09-component')).toHaveText(entry.component)
-      await page.getByTestId('p09-preview').click()
-      await expect(page.getByTestId('p09-value')).toContainText(entry.reading)
       const submit = page.getByTestId('p09-submit')
-      if (entry.project === 'water') {
-        await expect(submit).toBeDisabled()
-        const place = page.getByTestId('p09-place')
-        await expect(place).toBeEnabled()
-        await place.click()
-        const focus = await model.getByTestId('model-focus').boundingBox()
-        expect(focus, '北入口构件聚焦位置').not.toBeNull()
-        const center = [focus!.x + focus!.width / 2, focus!.y + focus!.height / 2]
-        for (const [dx, dy] of [[0, 0], [0, 10], [0, -10], [10, 0], [-10, 0]]) {
-          await page.mouse.click(center[0] + dx, center[1] + dy)
-          if (await submit.isEnabled()) break
-        }
+      await expect(submit).toBeDisabled()
+      await page.getByTestId('p09-place').click()
+      const focus = await model.getByTestId('model-focus').boundingBox()
+      expect(focus, '构件聚焦位置').not.toBeNull()
+      const center = [focus!.x + focus!.width / 2, focus!.y + focus!.height / 2]
+      for (const [dx, dy] of [[0, 0], [0, 10], [0, -10], [10, 0], [-10, 0], [0, 24]]) {
+        await page.mouse.click(center[0] + dx, center[1] + dy)
+        if (await submit.isEnabled()) break
       }
-      await expect(page.getByTestId('p09-component')).toHaveText(entry.component)
       await expect(submit).toBeEnabled()
       const [submitted] = await Promise.all([
-        page.waitForResponse(response => response.url().endsWith('/iot/twin-bindings:unify') && response.request().method() === 'POST'),
+        page.waitForResponse(response => response.url().endsWith('/iot/point-placements/' + entry.point)
+          && response.request().method() === 'PUT'),
         submit.click(),
       ])
-      expect(submitted.status()).toBe(200)
-      await expect(page.getByTestId('p09-result')).toContainText('已生效')
-      await expect(page.getByTestId('p09-result')).toContainText('"device_id": "' + entry.device + '"')
+      const location = await accepted<Model<'PointLocation'>>(submitted, 200)
+      await expect(page.getByTestId('p09-result')).toContainText('位置已保存')
       await page.screenshot({ path: info.outputPath(projectIds[entry.project] + '-测点关联.png') })
-      const expectedId = ['UNI', entry.point, entry.device, entry.field].join('-')
       await page.reload()
-      await expect(page.getByTestId('p09-component')).toHaveText(entry.component)
-      await expect(page.getByTestId('p09-result')).toContainText(expectedId)
+      if (entry.project === 'water') await page.getByRole('button', { name: '构件布点', exact: true }).click()
+      await page.getByTestId('point-row-' + entry.point).click()
+      await expect(page.getByTestId('p09-result')).toContainText('v' + location.revision)
       const saved = await accepted<Model<'IotTwinWorkspace'>>(await page.request.get('/poc/v1/iot/twin-bindings'), 200)
-      expect(saved.bindings).toEqual([expect.objectContaining({ bindingId: expectedId,
-        pointId: entry.point, bimElementId: entry.component, status: 'active' })])
-      const marker = saved.bindings[0]!.markerCoord
-      expect(marker.placement).toMatchObject({ method: entry.project === 'water' ? 'model-surface' : 'configured-anchor',
-        configurationVersion: expect.any(String),
-        asset: { assetId: entry.asset, version: '1' } })
-      expect(marker.crs).toBe(entry.asset + ':v1/XYZ')
-      expect([marker.e, marker.n, marker.u].every(Number.isFinite)).toBe(true)
+      expect(saved.pointLocations?.find(row => row.pointId === entry.point)).toEqual(location)
+      expect(location.coordinate.placement).toMatchObject({ method: 'model-surface',
+        configurationVersion: expect.any(String), asset: { assetId: entry.asset, version: '1' } })
+      expect(location.coordinate.crs).toBe(entry.asset + ':v1/XYZ')
+      expect([location.coordinate.e, location.coordinate.n, location.coordinate.u].every(Number.isFinite)).toBe(true)
 
       await page.goto('/space/models')
       const registration = page.getByTestId('p02-viewport')

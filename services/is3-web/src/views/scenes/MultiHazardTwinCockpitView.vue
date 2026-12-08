@@ -33,7 +33,7 @@ const compositeViewport = ref<InstanceType<typeof OfficialFbxViewport>>()
 const floodViewport = ref<InstanceType<typeof Flood3dViewport>>()
 const parts = ref<ModelPart[]>([])
 const selectedPoint = ref('')
-const { points, directory: ledgerDirectory, registeredIds, controls: directoryControls, bindings,
+const { points, directory: ledgerDirectory, registeredIds, controls: directoryControls, bindings, pointLocations,
   loading: pointLoading, reload: reloadPoints, problems: pointProblems } = usePointCatalog()
 const layersActive = ref(false)
 const pointPanelCollapsed = ref(window.matchMedia('(max-width: 560px)').matches)
@@ -58,6 +58,8 @@ const selectedRule = computed(() => evaluateColorRules(selectedMetric.value?.dis
 // Keep already placed markers in the scene when the directory changes page.
 const spatialPoints = computed(() => {
   const known = new Map(points.value.map(point => [point.objectId, point.name]))
+  const locationsByPoint = new Map(pointLocations.value.map(location => [location.pointId, location]))
+  for (const id of locationsByPoint.keys()) if (!known.has(id)) known.set(id, id)
   const byPoint = new Map<string, typeof bindings.value>()
   for (const binding of bindings.value) {
     if (!known.has(binding.pointId)) known.set(binding.pointId, binding.pointId)
@@ -73,11 +75,14 @@ const spatialPoints = computed(() => {
     const configured = project.setup?.iot?.points[id]
     const locations = byPoint.get(id) ?? []
     const saved = locations.find(row => row.markerCoord.placement) ?? locations[0]
-    const coord = saved?.markerCoord ?? configured?.anchor
-    const element = saved && configured?.componentId !== saved.bimElementId
-      ? saved.bimElementId : (configured?.objectId || saved?.bimElementId || id)
+    const location = locationsByPoint.get(id)
+    const coord = location?.coordinate ?? saved?.markerCoord ?? configured?.anchor
+    const component = location ? location.bimElementId : saved?.bimElementId
+    const element = component && component !== configured?.componentId ? component : configured?.objectId || component || id
+    const source = coord?.placement
+    const asset = source?.method === 'gis-surface' ? source.modelReference : source?.asset
     const part = parts.value.find(item => item.key === element && (!coord?.placement
-      || item.assetId === coord.placement.asset.assetId && item.version === coord.placement.asset.version))
+      || item.assetId === asset?.assetId && item.version === asset.version))
     return { id, name, coord, element, part, position: coord && part ? modelPosition(coord, part) : undefined }
   })
 })

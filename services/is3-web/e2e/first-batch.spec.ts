@@ -67,7 +67,7 @@ function bundle(version: string, document: unknown) {
   const record = {assetId:'PROJECT-SETUP',version,path:'setup.json',mediaType:'application/json',sha256:createHash('sha256').update(content).digest('hex')}
   return { name:version+'.zip', mimeType:'application/zip',buffer:Buffer.from(zipSync({'assets.json':strToU8(JSON.stringify({schemaVersion:1,assets:[record]})),'setup.json':strToU8(content)})) }
 }
-test('资料草稿跨刷新保留，发布按差异确认，0.004 阈值与实际分类一致',async({page,baseURL})=>{
+test('资料草稿跨刷新保留，发布按差异确认，时序窗口使用 0.004 阈值',async({page,baseURL})=>{
   test.setTimeout(120000)
   await asBrowser(page,baseURL!)
   const head=async()=>(await (await page.request.get(prefix+'project-setup')).json())
@@ -111,17 +111,14 @@ test('资料草稿跨刷新保留，发布按差异确认，0.004 阈值与实�
     await expect(tid('list').getByRole('row').filter({hasText:version})).toContainText('已生效')
     expect((await head()).currentVersion).toBe(version)
     await tid('panel').getByRole('button',{name:'关闭',exact:true}).click()
-    await switchBrowserRole(page,'iot_engineer')
-    await page.goto('/iot/twin-unify')
-    await page.getByTestId('point-row-PT-01').click()
-    await expect(page.locator('.binding-rules')).toContainText('0.004')
-    for(const [raw,value,level] of [['3.9','0.0039','正常'],['4','0.004','高']]){
-      const field=page.getByTestId('p09-raw').locator('input')
-      await field.fill(raw);await field.press('Tab')
-      await page.getByTestId('p09-preview').click()
-      await expect(page.getByTestId('p09-value')).toContainText(value+' m')
-      await expect(page.getByTestId('p09-sample-level')).toHaveText(level)
-    }
+    await switchBrowserRole(page,'viewer')
+    await page.goto('/iot/signal-lab')
+    await expect(page.getByTestId('p10-page')).toContainText('>= 0.004')
+    await page.getByText('按设备',{exact:true}).click()
+    await page.getByTestId('p10-device').getByRole('combobox').click()
+    await page.getByRole('option',{name:/PT-01/}).click()
+    await page.getByTestId('p10-refresh').click()
+    await expect(page.getByTestId('p10-point-PT-01')).toHaveAttribute('data-window-alarm','true')
   }finally{
     await context(page,initial.history[0]?.projectId ?? 'PRJ-SHATIN')
     const current=await head()

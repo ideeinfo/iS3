@@ -545,9 +545,9 @@ data-sha256="c1c8610154f6812f6e766574c36be6d7784635d46a3e356c986ffa0b04395d20" d
 完成「1. 执行试采预览」后点「2. 激活通道绑定」。在内网或独立沙箱，用当前岗位回放报文。
 <code>telemetry/</code> 是泵站案例 ZIP 解压后的设备报文文件夹，和 <code>02-assets.zip</code> 同级。每个 <code>.ndjson</code> 文件按行保存采样记录。
 切到只读巡检员，在「物联接入 → 时序与频谱」逐一选择测点读取数据，确认单位分别为 mm/s 和 m。<a href="功能与列表操作.html#workspace-roles">查看岗位职责与交接</a>。</li>
-<li><strong>在模型或 GIS 上布点。</strong>进入「物联接入 → 测点绑定」，用左侧测点列表的分类和搜索找到测点，在右侧「模型与构件」选定构件。
-选择模型或 GIS，点「在模型上布点」或「在 GIS 上布点」，再单击可见表面。在右侧核对构件、坐标和高程基准，
-预览换算后提交关联。刷新页面重选同一测点，核对保存的位置。重复为第二个点布设。</li>
+<li><strong>在模型或 GIS 上布点。</strong>进入「物联接入 → 测点绑定」，选择「构件布点」，在左侧选择测点。
+选择「模型」或「GIS 地图」，点击对应的布点按钮。已有位置时点击「重新布点」。左键拖拽旋转，右键拖拽平移，滚轮缩放。
+单击构件或地形表面，在右侧核对坐标和位置来源，点「保存位置」。刷新后重选同一测点核对，重复为第二个点布设。</li>
 </ol><figure><a href="images/rebuild-pump-02-preflight.png" target="_blank" rel="noopener"><img loading="lazy" width="1512" height="982" src="images/rebuild-pump-02-preflight.png" alt="泵站资料暂存后，核对预检差异并发布"></a><figcaption>泵站资料暂存后，核对预检差异并发布。点击可放大。</figcaption></figure><figure><a href="images/rebuild-pump-03-active.png" target="_blank" rel="noopener"><img loading="lazy" width="1512" height="982" src="images/rebuild-pump-03-active.png" alt="泵站配置发布后的生效回执"></a><figcaption>泵站配置发布后的生效回执。点击可放大。</figcaption></figure><figure><a href="images/rebuild-pump-13-consolidated-binding.png" target="_blank" rel="noopener"><img loading="lazy" width="1512" height="982" src="images/rebuild-pump-13-consolidated-binding.png" alt="测点绑定中独立选择的泵站测点和设备构件"></a><figcaption>测点绑定中独立选择的泵站测点和设备构件。点击可放大。</figcaption></figure>
 <p>例图中，VS-P17 点在 MOTOR-AX 模型表面，坐标按模型局部米制保存；LS-4 点在 SITE-GRID 地图上，经纬度和 RIDGE-Z 高程随关联保存。
 重新登录后选择 VS-P17 会返回高亮的模型表面，选择 LS-4 会返回地图标记。自行布点时，坐标随点击位置而变。</p><figure><a href="images/rebuild-pump-13a-model-placement.png" target="_blank" rel="noopener"><img loading="lazy" width="1512" height="982" src="images/rebuild-pump-13a-model-placement.png" alt="在 MOTOR-AX 表面实际拾取后保存的坐标"></a><figcaption>在 MOTOR-AX 表面实际拾取后保存的坐标。点击可放大。</figcaption></figure><figure><a href="images/rebuild-pump-13b-gis-placement.png" target="_blank" rel="noopener"><img loading="lazy" width="1512" height="982" src="images/rebuild-pump-13b-gis-placement.png" alt="给 LS-4 在场地正射图上选点并保存高程"></a><figcaption>给 LS-4 在场地正射图上选点并保存高程。点击可放大。</figcaption></figure>

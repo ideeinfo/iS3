@@ -16,17 +16,20 @@ async function main() {
     const context = await browser.newContext({ viewport:{ width:1512, height:982 }, locale:'zh-CN' })
     const p = await context.newPage()
     const reply = await p.request.post(origin + '/poc/v1/auth/login', { headers:{Origin:origin},
-      data:{mode:'password', username:'qian.iot@is3.test', password, projectId:project, role:'iot'} })
+      data:{mode:'password', username:'qian.iot@is3.test', password, projectId:project, role:'iot_engineer'} })
     expect(reply.status()).toBe(200)
-    expect(await reply.json()).toMatchObject({projectId:project,role:'iot'})
+    expect(await reply.json()).toMatchObject({projectId:project,role:'iot_engineer'})
     p.setDefaultTimeout(12000)
     await p.goto(origin + '/iot/twin-unify')
+    const tabs = p.getByRole('group', { name:'绑定方式', exact:true })
+    await expect(tabs.or(p.getByTestId('p09-mode')).first()).toBeVisible()
+    if (await tabs.isVisible()) await tabs.getByRole('button', { name:'构件布点', exact:true }).click()
     return p
   }
   async function bindings(page) {
     const reply = await page.request.get(origin+'/poc/v1/iot/twin-bindings')
     expect(reply.status()).toBe(200)
-    return (await reply.json()).bindings
+    return (await reply.json()).pointLocations
   }
   async function select(page,id) {
     await page.getByTestId('p09-point').getByTestId('point-row-'+id).click()
@@ -41,9 +44,9 @@ async function main() {
     const isModel = method==='model-surface'
     const modeLabel=isModel?'模型':'GIS 地图'
     await tid('p09-mode').getByText(modeLabel,{exact:true}).click()
-    const viewport = isModel ? tid('p09-geometry').locator('canvas') : tid('p17-ortho-viewport').locator('svg')
+    const viewport = isModel ? tid('p09-geometry').locator('canvas') : tid('p09-gis-canvas')
     await expect(viewport).toBeVisible()
-    if (!isModel) await expect(tid('p17-geographic-view')).toHaveAttribute('data-state','ready')
+    if (!isModel) await expect(tid('p09-gis-viewport')).toHaveAttribute('data-state','ready')
     const button = tid('p09-place')
     await expect(button).toBeEnabled()
     await button.click()
@@ -61,21 +64,22 @@ async function main() {
     }
     expect(found,method+' 没有拾取到表面').toBe(true)
     const [response] = await Promise.all([
-      p.waitForResponse(r=>new URL(r.url()).pathname==='/poc/v1/iot/twin-bindings:unify' && r.request().method()==='POST'),
+      p.waitForResponse(r=>new URL(r.url()).pathname==='/poc/v1/iot/point-placements/'+encodeURIComponent(pointId)
+        && r.request().method()==='PUT'),
       tid('p09-submit').click(),
     ])
     const outcome=await response.json()
     expect(response.status(),outcome.code+' '+outcome.message).toBe(200)
     const sent=response.request().postDataJSON()
-    expect(sent.pointId).toBe(pointId)
-    expect(sent.markerCoord.placement).toMatchObject({method,unit:'m'})
-    expect(sent.markerCoord.placement.asset.version).toBeTruthy()
-    expect(sent.markerCoord.placement.configurationVersion).toBeTruthy()
-    await expect(tid('p09-result')).toContainText('关联已生效')
-    const recorded=(await bindings(p)).find(x=>x.pointId===pointId && x.siteMode===sent.siteMode)
-    expect(recorded.markerCoord).toEqual(sent.markerCoord)
+    expect(outcome.pointId).toBe(pointId)
+    expect(sent.coordinate.placement).toMatchObject({method,unit:'m'})
+    expect(sent.coordinate.placement.asset.version).toBeTruthy()
+    expect(sent.coordinate.placement.configurationVersion).toBeTruthy()
+    await expect(tid('p09-result')).toContainText('位置已保存')
+    const recorded=(await bindings(p)).find(x=>x.pointId===pointId)
+    expect(recorded.coordinate).toEqual(sent.coordinate)
     await p.screenshot({path:join(report,isModel?'13a-model-placement.png':'13b-gis-placement.png')})
-    return {pointId,component:sent.bimElementId,site:sent.siteMode,coordinate:recorded.markerCoord}
+    return {pointId,component:sent.bimElementId,coordinate:recorded.coordinate}
   }
   try {
     const other=await login(otherProject), before=await bindings(other)
@@ -84,19 +88,18 @@ async function main() {
     await p.context().close()
     const reread=await login(projectId)
     for (const item of placements) {
-      await reread.reload()
       await select(reread,item.pointId)
       await expect(reread.locator('main')).toContainText(coordinateLabel(item.coordinate))
-      await expect(reread.getByTestId('p09-component')).toHaveText(item.component)
+      await expect(reread.getByTestId('p09-component')).toHaveText(item.component ?? '—')
       await expect(reread.getByTestId('p09-point')).toContainText(item.pointId)
-      const stored=(await bindings(reread)).find(x=>x.pointId===item.pointId && x.siteMode===item.site)
-      expect(stored.markerCoord).toEqual(item.coordinate)
+      const stored=(await bindings(reread)).find(x=>x.pointId===item.pointId)
+      expect(stored.coordinate).toEqual(item.coordinate)
       if (item.coordinate.placement.method==='gis-surface') {
         await expect(reread.getByTestId('gis-focus')).toBeVisible()
-        await expect(reread.getByTestId('gis-focus').locator('title')).toHaveText(item.pointId)
+        await expect(reread.getByTestId('gis-focus')).toHaveText(item.pointId)
       } else {
         await expect(reread.getByTestId('model-focus')).toBeVisible()
-        await expect(reread.getByTestId('model-focus')).toContainText(item.component)
+        await expect(reread.getByTestId('model-focus')).toContainText(item.pointId)
       }
     }
     expect(await bindings(other)).toEqual(before)

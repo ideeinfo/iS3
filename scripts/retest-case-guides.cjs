@@ -373,30 +373,30 @@ async function testCase(browser, key) {
     await capture('12-signal-readback')
     ok(step)
 
-    step = '09 关联测点构件'
+    step = '09 保存测点位置'
     await role('iot')
     await goto('/iot/twin-unify')
-    const pairs = Object.entries(setup.iot.points).filter(([index, row], position, list) =>
+    const componentTab = page.getByRole('button', {name:'构件布点',exact:true})
+    await expect(componentTab.or(tid('p09-mode')).first()).toBeVisible()
+    if (await componentTab.isVisible()) await componentTab.click()
+    const pairs = Object.entries(setup.iot.points).filter(([, row], position, list) =>
       list.findIndex(([, other]) => other.componentId === row.componentId) === position)
     for (const [index, [point, row]] of pairs.entries()) {
       await tid('p09-point').getByTestId('point-row-' + point).click()
       await expect(tid('p09-component')).toHaveText(row.componentId)
-      await watched('/poc/v1/iot/previews','POST',()=>tid('p09-preview').click(),200)
-      await expect(tid('p09-value')).toContainText((row.raw * productFor(row).template.factor).toFixed(3))
-      if (setup.schemaVersion >= 2 && row.anchor && !row.anchor.placement) {
-        await expect(tid('p09-submit')).toBeDisabled()
-        await expect(tid('p09-placement-required')).toBeVisible()
-        await tid('p09-mode').getByText('GIS 地图', {exact:true}).click()
-        const map = tid('p17-geographic-view')
-        await expect(map).toHaveAttribute('data-state','ready')
-        await tid('p09-place').click()
-        const box = await tid('p17-ortho-viewport').locator('svg').boundingBox()
-        if (!box) throw Error('无法读取可用于布点的正射地图')
-        await page.mouse.click(box.x + box.width * .525, box.y + box.height * .522)
-        await expect(tid('p09-submit')).toBeEnabled()
+      await tid('p09-mode').getByText('GIS 地图', {exact:true}).click()
+      await expect(tid('p09-gis-viewport')).toHaveAttribute('data-state','ready')
+      await tid('p09-place').click()
+      const box = await tid('p09-gis-canvas').boundingBox()
+      if (!box) throw Error('无法读取可用于布点的 GIS 地形')
+      const save = tid('p09-submit')
+      for (const [x, y] of [[.5,.5],[.525,.522],[.47,.54],[.53,.57]]) {
+        await page.mouse.click(box.x + box.width * x, box.y + box.height * y)
+        if (await save.isEnabled()) break
       }
-      await watched('/iot/twin-bindings:unify','POST',()=>tid('p09-submit').click(),200)
-      await expect(tid('p09-result')).toContainText('关联已生效')
+      await expect(save).toBeEnabled()
+      await watched('/iot/point-placements/'+encodeURIComponent(point), 'PUT', () => save.click(), 200)
+      await expect(tid('p09-result')).toContainText('位置已保存')
       if (index === 0) await capture('13-consolidated-binding')
     }
     ok(step)

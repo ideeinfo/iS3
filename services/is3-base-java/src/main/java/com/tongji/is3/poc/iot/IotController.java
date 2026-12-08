@@ -37,6 +37,8 @@ import com.tongji.is3.poc.generated.model.IotChannelChange;
 import com.tongji.is3.poc.generated.model.FacilityZoneBindingState;
 import com.tongji.is3.poc.generated.model.SaveFacilityZoneBindings;
 import com.tongji.is3.poc.generated.model.LegacyDeviceChannel;
+import com.tongji.is3.poc.generated.model.PointLocation;
+import com.tongji.is3.poc.generated.model.SavePointLocation;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -53,16 +55,18 @@ public class IotController implements IotApi, ObservationsApi {
     private final IotDefinitions definitions;
     private final IotDeviceChannels channels;
     private final IotFacilityZoneBindings facilityBindings;
+    private final PointLocationStore pointLocations;
     private final HttpCommandExecutor commands;
     private final HttpServletRequest request;
     private final com.tongji.is3.poc.registry.ProjectAuditQueries audit;
 
     public IotController(TwinIotUnifyService service, IotDefinitions definitions, IotDeviceChannels channels,
-                         IotFacilityZoneBindings facilityBindings,
+                         IotFacilityZoneBindings facilityBindings, PointLocationStore pointLocations,
                          HttpCommandExecutor commands, HttpServletRequest request, com.tongji.is3.poc.registry.ProjectAuditQueries audit) {
         this.definitions = definitions;
         this.channels = channels;
         this.facilityBindings = facilityBindings;
+        this.pointLocations = pointLocations;
         this.audit = audit;
         this.service = service;
         this.commands = commands;
@@ -140,7 +144,15 @@ public class IotController implements IotApi, ObservationsApi {
 
     @Override
     public ResponseEntity<IotTwinWorkspace> getIotTwinWorkspace() {
-        return ResponseEntity.ok(service.readWorkspace(SessionIdentity.require(request)));
+        var identity = SessionIdentity.require(request);
+        var workspace = service.readWorkspace(identity);
+        return ResponseEntity.ok(new IotTwinWorkspace(workspace.products(), workspace.bindings(),
+            workspace.channelBindings(), pointLocations.list(identity)));
+    }
+
+    @Override
+    public ResponseEntity<PointLocation> savePointLocation(String pointId, SavePointLocation input) {
+        return ResponseEntity.ok(pointLocations.save(SessionIdentity.require(request), pointId, input));
     }
 
     @Override

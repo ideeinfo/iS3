@@ -406,7 +406,7 @@ public class TwinIotUnifyService {
             row.getString(3), row.getString(4), row.getString(5), row.getString(6), row.getString(7)), project).stream()
             .filter(row -> identity.allObjects() || identity.objectIds().contains(row.pointId()))
             .toList();
-        return new IotTwinWorkspace(products, bindings, channels);
+        return new IotTwinWorkspace(products, bindings, channels, List.of());
     }
 
     @Transactional

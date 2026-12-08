@@ -386,14 +386,11 @@
       "titleZh": "IoT × SUITGP 数字孪生一体化挂接工作台页",
       "titleEn": "IoT × SUITGP Unified Binding Studio",
       "refPrototype": "第2.2与3.3节四元一体化配置核心创新页",
-      "layoutZones": "有设施模拟的工程默认进入设施分区。显示模型和模拟来源、时次、测点及已启用通道，直接保存。构件布点使用既有三维及 GIS 界面。",
+      "layoutZones": "有设施模拟的工程默认进入设施分区。显示模型和模拟来源、时次、测点及已启用通道，直接保存。构件布点在模型或交互式 GIS 中拾取位置，右侧显示来源和坐标。",
       "boundOperations": [
-        "unifyIotTwinBinding",
-        "previewTelemetry",
-        "listObjects",
+        "savePointLocation",
         "getIotTwinWorkspace",
         "listMeasurementPoints",
-        "listBindingRevisions",
         "getFacilityZoneBindings",
         "saveFacilityZoneBindings"
       ],
@@ -403,11 +400,11 @@
         "iot_engineer"
       ],
       "dataSourceMode": "已有契约",
-      "contractBoundaryNote": "设施分区通过独立 IoT 写接口保存并校验版本、工程、设施、测点和启用通道。构件挂接继续走 POST /iot/twin-bindings:unify。",
-      "verifiableAction": "按分区选择设施下的测点及已启用通道，预览原时次的模拟水深后保存。从驾驶舱回读对应分区。",
+      "contractBoundaryNote": "设施分区通过独立 IoT 写接口保存并校验版本、工程、设施、测点和启用通道。测点位置使用 PUT /iot/point-placements/{pointId} 保存，校验测点权限、资产与位置修订。驾驶舱从 getIotTwinWorkspace 读取。",
+      "verifiableAction": "按分区选择设施下的测点及已启用通道，预览原时次的模拟水深后保存。选择测点，首次布点或重新布点，保存并从驾驶舱回读位置。",
       "expectedState": "分区关联保存后可刷新回读，工程发布代次保持原值。只读无写入入口，失效关联有状态，冲突提示刷新。",
       "hardwareBoundary": "PoC验证内置视口与 SUITGP 适配契约；城建 SUITGP 线上工程锚点持久化随外部引擎环境联调",
-      "acceptanceCheck": "验证正确关联、重复测点、错通道和并发版本。原构件布点、换算预览与权限验证继续覆盖。"
+      "acceptanceCheck": "验证正确关联、重复测点、错通道和并发版本。验证模型表面、GIS 高程、旋转、平移、缩放、取消修改、重新布点与只读权限。"
     },
     {
       "pageId": "P10",
@@ -947,7 +944,7 @@
       "pageId": "P09",
       "routePath": "/iot/twin-unify",
       "componentId": "476275435282509824",
-      "revisionId": "481019912672915456",
+      "revisionId": "481073601521528832",
       "previewUrl": "https://designs.magicpath.ai/v1/brightly-rock-7583"
     },
     {

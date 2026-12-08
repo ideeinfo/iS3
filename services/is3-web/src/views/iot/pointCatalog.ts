@@ -40,6 +40,7 @@ export function usePointCatalog() {
   const bindingError = ref('')
   const revision = ref(0)
   const bindings = computed(() => workspace.value?.bindings.filter(row => row.siteMode === project.site) ?? [])
+  const pointLocations = computed(() => workspace.value?.pointLocations ?? [])
   const points = computed(() => page.known.value.map(p => ({ ...p, kind: 'point', parentId: p.parentId ?? null })))
   const directory = computed(() => page.data.value.items.map(p => ({
     id: p.objectId, name: p.name, category: p.category, context: [p.parentName,p.channel].filter(Boolean).join(' · '),
@@ -58,7 +59,7 @@ export function usePointCatalog() {
       if (!request.signal.aborted) bindingError.value = t('绑定目录读取失败。','Binding catalog could not be loaded.')
     }
   },{ immediate:true })
-  return { points, directory, registeredIds:page.ids, controls: page.controls, workspace, bindings,
+  return { points, directory, registeredIds:page.ids, controls: page.controls, workspace, bindings, pointLocations,
     problems: computed(() => [page.error.value,bindingError.value].filter(Boolean)), loading:page.loading,
     reload: () => { page.reload(); revision.value++ } }
 }

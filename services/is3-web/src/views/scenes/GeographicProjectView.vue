@@ -4,11 +4,13 @@ import { PlatformError } from '../../api/platformClient'
 import { useWorkbench } from '../../workbench/context'
 import GeographicTerrainViewport from './GeographicTerrainViewport.vue'
 import type { MarkerCoordinate } from '../iot/pointCatalog'
+import type { components } from '../../generated/platform.openapi'
 import { geographicAssets, checkGeographicScene, geographicOutlinePaths, type GeographicScene } from './geographicScene'
 
-const props = defineProps<{ mode: 'map' | 'terrain'; placing?: boolean; marker?: MarkerCoordinate; pointLabel?: string; immersive?: boolean }>()
-const emit = defineEmits<{ place: [coordinate: MarkerCoordinate]; miss: [] }>()
-const mapGroup = ref<SVGGElement>()
+type PlacementCoordinate = components['schemas']['PointLocationCoordinate']
+const props = defineProps<{ mode: 'map' | 'terrain'; interactive?: boolean; placing?: boolean; marker?: MarkerCoordinate;
+  pointLabel?: string; immersive?: boolean }>()
+const emit = defineEmits<{ place: [coordinate: PlacementCoordinate]; miss: []; ready: [available: boolean] }>()
 const { api, project, sessionKey, t } = useWorkbench()
 const scene = ref<GeographicScene>()
 const photo = ref('')
@@ -31,20 +33,13 @@ watch([mark, () => props.pointLabel, () => props.placing], ([position, label, pl
   if (position && label && !placing) zoom.value = Math.max(zoom.value, 1.75)
 }, { immediate: true })
 
-function pickSurface(event: MouseEvent) {
-  if (!props.placing || !scene.value || !refs.value) return
-  const matrix = mapGroup.value?.getScreenCTM()
-  if (!matrix) return
-  const hit = new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse())
-  const u=hit.x/w, v=hit.y/h.value
-  if (u<0 || u>1 || v<0 || v>1) { emit('miss'); return }
-  const {grid,bounds,crs,sources}=scene.value
-  const row=Math.min(grid.rows-1,Math.floor(v*grid.rows)), col=Math.min(grid.cols-1,Math.floor(u*grid.cols))
-  const z=grid.heights[row*grid.cols+col]
-  if (typeof z !== 'number' || !Number.isFinite(z)) { emit('miss'); return }
-  emit('place',{e:bounds[0]+u*(bounds[2]-bounds[0]), n:bounds[3]-v*(bounds[3]-bounds[1]), u:z, crs,
-    placement:{method:'gis-surface',asset:refs.value.scene,layerId:refs.value.scene.assetId,
-      configurationVersion:project.setupState?.currentVersion, verticalDatum:sources.verticalDatum,unit:'m'}})
+function placeSurface(coordinate: MarkerCoordinate) {
+  const asset = refs.value?.scene
+  if (!props.placing || !scene.value || !asset) return
+  emit('place', { ...coordinate, placement: {
+    method: 'gis-surface', asset, layerId: asset.assetId, verticalDatum: scene.value.sources.verticalDatum,
+    configurationVersion: project.setupState?.currentVersion, unit: 'm',
+  } })
 }
 watch([sessionKey, () => props.mode, refs, reload], async ([session, mode], _, onCleanup) => {
   const projectId = String(project.currentProjectId)
@@ -55,6 +50,7 @@ watch([sessionKey, () => props.mode, refs, reload], async ([session, mode], _, o
     if (imageUrl) URL.revokeObjectURL(imageUrl)
   })
   scene.value = undefined
+  emit('ready', false)
   photo.value = ''
   status.value = 'loading'
   zoom.value = 1
@@ -108,9 +104,12 @@ watch([sessionKey, () => props.mode, refs, reload], async ([session, mode], _, o
       <ElButton size="small" @click="reload++">{{ t('重试', 'Retry') }}</ElButton>
     </ElAlert>
     <template v-else-if="scene">
-      <div v-if="props.mode === 'map'" class="map-surface" data-testid="p17-ortho-viewport">
-        <svg :class="{placing}" @click="pickSurface" :viewBox="`0 0 ${w} ${h}`" role="img" :aria-label="t('项目区域真实正射影像', 'Real orthophoto of project area')">
-          <g ref="mapGroup" :transform="`translate(${w / 2} ${h / 2}) scale(${zoom}) translate(${-focus[0]} ${-focus[1]})`">
+      <GeographicTerrainViewport v-if="props.mode === 'map' && interactive" :key="photo" :scene="scene" :photo="photo"
+        :placing="placing" :marker="marker" :point-label="pointLabel" @ready="emit('ready', $event)" @place="placeSurface"
+        @miss="emit('miss')" @retry="reload++" />
+      <div v-else-if="props.mode === 'map'" class="map-surface" data-testid="p17-ortho-viewport">
+        <svg :viewBox="`0 0 ${w} ${h}`" role="img" :aria-label="t('项目区域真实正射影像', 'Real orthophoto of project area')">
+          <g :transform="`translate(${w / 2} ${h / 2}) scale(${zoom}) translate(${-focus[0]} ${-focus[1]})`">
             <image :href="photo" :width="w" :height="h" preserveAspectRatio="none" />
             <path :d="paths" class="footprint" fill-rule="evenodd" data-testid="p17-geographic-footprints" />
             <g v-if="mark" :transform="`translate(${mark[0]} ${mark[1]})`" data-testid="gis-focus"><circle r="9" fill="none" stroke="white" stroke-width="4"/><circle r="7" fill="#1262be" stroke="#ffffff" stroke-width="2"/><title>{{ pointLabel }}</title></g>
@@ -135,7 +134,6 @@ watch([sessionKey, () => props.mode, refs, reload], async ([session, mode], _, o
 </template>
 
 <style scoped>
-.placing { cursor: crosshair; }
 .geographic-view { display: flex; flex: 1; flex-direction: column; min-height: 350px; }
 .geographic-view :deep(.el-card__body) { display: flex; flex: 1; min-height: 0; flex-direction: column; }
 .geographic-header { justify-content: space-between; flex-wrap: wrap; }

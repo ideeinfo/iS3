@@ -1054,12 +1054,11 @@ test('P05 多个根对象时由用户选择上级', async ({ page }) => {
 })
 
 for (const role of ['iot_engineer', 'project_admin']) {
-  test(`P09 拾取构件并核对 ${role} 岗位的关联权限`, async ({ page }) => {
+  test(`P09 拾取构件并核对 ${role} 岗位的布点权限`, async ({ page }) => {
     await fixtureSession(page, [role, 'viewer'])
     let submissions = 0
-    const storedBindings: Record<string, unknown>[] = []
+    const storedLocations: Record<string, unknown>[] = []
     const model = page.getByTestId('p09-geometry')
-    const template = JSON.parse(sample('case.json').toString()).bindingTemplate
     await platform(page, (route, url) => {
       if (url.pathname.endsWith('/iot/facility-zone-bindings')) return route.fulfill({
         status: 404, json: { code: 'NOT_FOUND', message: 'No facility bindings in this fixture' },
@@ -1075,18 +1074,18 @@ for (const role of ['iot_engineer', 'project_admin']) {
         ...facilities,
         { objectId: 'PT-SPAN-01', parentId: 'SPAN-01', kind: 'point', name: '中跨测点' },
       ])})
-      if (url.pathname.endsWith('/iot/twin-bindings')) return route.fulfill({ json: { bindings: storedBindings,
-        products: [{ productId: 'PROD-WATER-GAUGE', version: '1', dictionaryCode: 'mon_water_depth', template }] } })
-      if (url.pathname.endsWith('/iot/previews')) return route.fulfill({ json: { previewId: 'IOT-P1', samples: [observation('PT-01', '15', .12)] } })
-      if (!url.pathname.endsWith('/twin-bindings:unify')) return
+      if (url.pathname.endsWith('/iot/twin-bindings')) return route.fulfill({ json: {
+        bindings: [], products: [], channelBindings: [], pointLocations: storedLocations,
+      } })
+      if (!url.pathname.endsWith('/iot/point-placements/PT-01')) return
       submissions++
-      expect(route.request().postDataJSON()).toMatchObject({ gatewayId: 'GW-CPP-01', deviceId: 'DEV-01',
-        pointId: 'PT-01', bimElementId: 'BIM-ENT-NORTH-01', channelCode: 'h', markerCoord: {
+      expect(route.request().postDataJSON()).toMatchObject({ expectedRevision: 0, bimElementId: 'BIM-ENT-NORTH-01', coordinate: {
           crs: 'DISPLAY:v1/XYZ', placement: { method: 'model-surface', configurationVersion: setupStateFixture(projectIds.water).currentVersion },
         } })
-      storedBindings.push({ ...route.request().postDataJSON(), bindingId: 'UNI-PT-01-DEV-01-h', revision:1, status: 'active' })
-      return route.fulfill({ json: { bindingId: 'UNI-PT-01-DEV-01-h', revision:1, status: 'active', iotTaskId: 'IOT-TASK', suitgpMarkerId: 'SUITGP-TAG-PT01',
-        pythonDispatchSnakeCase: { gateway_id: 'GW-CPP-01', device_id: 'DEV-01', point_id: 'PT-01', channel_code: 'h' } } })
+      const { coordinate, bimElementId } = route.request().postDataJSON()
+      const location = { pointId: 'PT-01', coordinate, bimElementId, revision: 1 }
+      storedLocations.push(location)
+      return route.fulfill({ json: location })
     })
     await page.goto('/iot/twin-unify')
     await page.getByRole('button', { name: '构件布点', exact: true }).click()
@@ -1107,16 +1106,13 @@ for (const role of ['iot_engineer', 'project_admin']) {
     await expect(directory.getByTestId('point-row-PT-01')).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByTestId('p09-component')).toHaveText('BIM-ENT-NORTH-01')
     if (role !== 'iot_engineer') {
-      await expect(page.getByTestId('p09-preview')).toBeDisabled()
-      await expect(page.getByTestId('p09-submit')).toBeDisabled()
+      await expect(page.getByTestId('p09-place')).toHaveCount(0)
+      await expect(page.getByTestId('p09-submit')).toHaveCount(0)
       expect(submissions).toBe(0)
       return
     }
     const submit = page.getByTestId('p09-submit')
     await expect(submit).toBeDisabled()
-    await expect(page.getByTestId('p09-placement-required')).toContainText('请在当前模型或 GIS 上布点后提交')
-    await page.getByTestId('p09-preview').click()
-    await expect(page.getByTestId('p09-value')).toContainText('0.120 m')
     const placement = page.getByTestId('p09-place')
     await placement.click()
     const canvas = (await model.locator('canvas').boundingBox())!
@@ -1132,8 +1128,8 @@ for (const role of ['iot_engineer', 'project_admin']) {
     }
     await expect(submit).toBeEnabled()
     await submit.click()
-    await expect(page.getByTestId('p09-result')).toContainText('SUITGP-TAG-PT01')
-    await expect(page.getByTestId('p09-result')).toContainText('"gateway_id": "GW-CPP-01"')
+    await expect(page.getByTestId('p09-result')).toContainText('位置已保存 · v1')
+    await expect(placement).toHaveText('重新布点')
     expect(submissions).toBe(1)
     await expectFullWidthWithCollapsedWings(page, 'p09')
   })

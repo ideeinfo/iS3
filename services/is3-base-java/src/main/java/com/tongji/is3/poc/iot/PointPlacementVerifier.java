@@ -7,8 +7,8 @@ import com.tongji.is3.poc.auth.SessionIdentity;
 import com.tongji.is3.poc.common.PlatformException;
 import com.tongji.is3.poc.generated.model.AssetRef;
 import com.tongji.is3.poc.generated.model.PointPlacementSource;
+import com.tongji.is3.poc.generated.model.SavePointLocation;
 import com.tongji.is3.poc.generated.model.UnifyIotTwinBindingRequest;
-import com.tongji.is3.poc.generated.model.UnifyIotTwinBindingRequestMarkerCoord;
 import com.tongji.is3.poc.registry.ProjectSetupRegistry;
 import org.springframework.stereotype.Component;
 import org.springframework.util.ConcurrentLruCache;
@@ -39,7 +39,21 @@ public class PointPlacementVerifier {
 
     public void check(SessionIdentity identity, UnifyIotTwinBindingRequest binding) {
         var coord = binding.markerCoord();
+        check(identity, binding.pointId(), binding.bimElementId(), coord.crs(), coord.e().doubleValue(),
+            coord.n().doubleValue(), coord.u().doubleValue(), coord.placement());
+    }
+
+    public void check(SessionIdentity identity, String pointId, SavePointLocation input) {
+        var coord = input.coordinate();
         var source = coord.placement();
+        if (source == null || source.method() == PointPlacementSource.MethodEnum.CONFIGURED_ANCHOR)
+            throw invalid("请重新拾取模型表面或 GIS 地形");
+        check(identity, pointId, input.bimElementId(), coord.crs(), coord.e().doubleValue(),
+            coord.n().doubleValue(), coord.u().doubleValue(), source);
+    }
+
+    private void check(SessionIdentity identity, String pointId, String element, String crs,
+                       double east, double north, double height, PointPlacementSource source) {
         var doc = registry.lockPlacementSetup(identity.projectId(), source == null ? null : source.configurationVersion());
         if (!doc.has("schemaVersion")) throw invalid("本工程尚未发布测点绑定配置");
         if (doc.path("capabilities").path("iot").isBoolean() && !doc.path("capabilities").path("iot").booleanValue())
@@ -49,20 +63,27 @@ public class PointPlacementVerifier {
             return;
         }
         if (source.configurationVersion() == null || !"m".equals(source.unit())) throw invalid("布点来源缺少有效修订或单位");
+        if (!Double.isFinite(east) || !Double.isFinite(north) || !Double.isFinite(height)) throw invalid("布点坐标无效");
         boolean gis = source.method() == PointPlacementSource.MethodEnum.GIS_SURFACE;
         AssetRef model = gis ? source.modelReference() : source.asset();
-        if (model == null || !modelListed(doc, model, gis ? null : source.layerId())) throw invalid("所选模型或图层未在该工程修订中登记");
+        if (!gis || element != null || model != null) {
+            if (model == null || element == null || !modelListed(doc, model, gis ? null : source.layerId()))
+                throw invalid("所选模型或图层未在该工程修订中登记");
+            checkElement(identity, doc, pointId, element, model);
+        }
+        if (gis) checkMap(identity, doc, source, crs, east, north, height);
+        else if (!crs.equals(model.assetId()+":v"+model.version()+"/XYZ") || !"model-local".equals(source.verticalDatum()))
+            throw invalid("模型布点的坐标系或高程基准与所选版本不符");
+    }
+
+    private void checkElement(SessionIdentity identity, JsonNode doc, String pointId, String id, AssetRef model) {
         var names = elements.get(assets.requireAsset(identity, model.assetId(), model.version()));
-        String id = binding.bimElementId();
-        var alias = doc.path("iot").path("points").path(binding.pointId());
+        var alias = doc.path("iot").path("points").path(pointId);
         if (id.equals(alias.path("componentId").asText()) && !alias.path("objectId").asText().isBlank())
             id = alias.path("objectId").asText();
         String prefix = model.assetId() + "@" + model.version() + "/";
         String key = id.startsWith(prefix) ? id.substring(prefix.length()) : id;
         if (!names.contains(key)) throw invalid("该构件在指定模型版本中不存在");
-        if (gis) checkMap(identity, doc, source, coord);
-        else if (!coord.crs().equals(model.assetId()+":v"+model.version()+"/XYZ") || !"model-local".equals(source.verticalDatum()))
-            throw invalid("模型布点的坐标系或高程基准与所选版本不符");
     }
 
     private static boolean modelListed(JsonNode doc, AssetRef ref, String layerId) {
@@ -72,24 +93,24 @@ public class PointPlacementVerifier {
         return false;
     }
 
-    private void checkMap(SessionIdentity identity, JsonNode doc, PointPlacementSource source, UnifyIotTwinBindingRequestMarkerCoord coord) {
+    private void checkMap(SessionIdentity identity, JsonNode doc, PointPlacementSource source, String crs,
+                          double x, double y, double elevation) {
         AssetRef ref = source.asset();
         if (!matches(doc.path("geography").path("scene"), ref) || !ref.assetId().equals(source.layerId()))
             throw invalid("地图未在当前工程修订中登记");
         var map = maps.get(assets.requireAsset(identity, ref.assetId(), ref.version()));
         var bounds = map.path("bounds");
-        if (!identity.projectId().equals(map.path("projectId").asText()) || !coord.crs().equals(map.path("crs").asText())
+        if (!identity.projectId().equals(map.path("projectId").asText()) || !crs.equals(map.path("crs").asText())
             || !source.verticalDatum().equals(map.path("sources").path("verticalDatum").asText()) || bounds.size() != 4)
             throw invalid("地图作用域、坐标系或高程基准不符");
         double west=bounds.get(0).asDouble(), south=bounds.get(1).asDouble(), east=bounds.get(2).asDouble(), north=bounds.get(3).asDouble();
-        double x=coord.e().doubleValue(), y=coord.n().doubleValue();
         if (east<=west || north<=south || x<west || x>east || y<south || y>north) throw invalid("布点位于地图范围之外");
         var grid=map.path("grid");
         int rows=grid.path("rows").asInt(), cols=grid.path("cols").asInt();
         if (rows<2 || cols<2 || (long)rows*cols!=grid.path("heights").size()) throw invalid("地图地形格网无效");
         int row=Math.min(rows-1,(int)((north-y)/(north-south)*rows)), col=Math.min(cols-1,(int)((x-west)/(east-west)*cols));
         JsonNode height=grid.path("heights").get(row*cols+col);
-        if (!height.isNumber() || Math.abs(height.asDouble()-coord.u().doubleValue())>.001) throw invalid("该格网的地形高程与布点不符");
+        if (!height.isNumber() || Math.abs(height.asDouble()-elevation)>.001) throw invalid("该格网的地形高程与布点不符");
     }
 
     private static boolean matches(JsonNode entry, AssetRef ref) {
