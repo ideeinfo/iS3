@@ -9196,6 +9196,210 @@
           }
         ]
       }
+    },
+    "/iot/legacy-device-channels": {
+      "get": {
+        "operationId": "listLegacyDeviceChannels",
+        "summary": "列出仍经存量绑定采集的待补全通道",
+        "responses": {
+          "200": {
+            "description": "操作结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LegacyDeviceChannel"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "工程、岗位或对象权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-roles": [
+          "iot_engineer",
+          "operator",
+          "project_admin",
+          "viewer"
+        ],
+        "tags": [
+          "iot"
+        ],
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/iot/facility-zone-bindings": {
+      "get": {
+        "operationId": "getFacilityZoneBindings",
+        "summary": "读取本工程设施分区、模拟资产及已关联通道",
+        "responses": {
+          "200": {
+            "description": "操作结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacilityZoneBindingState"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "工程、岗位或对象权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "没有可用的设施模拟",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "模型或模拟资源不匹配",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-roles": [
+          "iot_engineer",
+          "operator",
+          "project_admin",
+          "viewer"
+        ],
+        "tags": [
+          "iot"
+        ],
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "saveFacilityZoneBindings",
+        "summary": "保存设施分区与台账测点和已启用通道的关联",
+        "responses": {
+          "200": {
+            "description": "操作结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacilityZoneBindingState"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "工程、岗位或对象权限不足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "没有可用的设施模拟",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "来源或关联修订发生变化",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "分区或设备通道关系不成立",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-roles": [
+          "iot_engineer"
+        ],
+        "tags": [
+          "iot"
+        ],
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveFacilityZoneBindings"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -13959,6 +14163,184 @@
           "state"
         ],
         "additionalProperties": false
+      },
+      "FacilityChannelOption": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "channelId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "pointId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "deviceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "wireChannel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          }
+        },
+        "required": [
+          "channelId",
+          "pointId",
+          "deviceId",
+          "wireChannel"
+        ]
+      },
+      "FacilityZoneBindingChoice": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "zoneId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "channelId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "pointId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          }
+        },
+        "required": [
+          "zoneId",
+          "channelId",
+          "pointId"
+        ]
+      },
+      "FacilityZoneBinding": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "zoneId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "channel": {
+            "$ref": "#/components/schemas/FacilityChannelOption"
+          }
+        },
+        "required": [
+          "zoneId"
+        ]
+      },
+      "FacilityZoneBindingState": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "facilityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "model": {
+            "$ref": "#/components/schemas/AssetRef"
+          },
+          "source": {
+            "$ref": "#/components/schemas/AssetRef"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "canWrite": {
+            "type": "boolean"
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FacilityChannelOption"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FacilityZoneBinding"
+            },
+            "maxItems": 64
+          }
+        },
+        "required": [
+          "facilityId",
+          "model",
+          "source",
+          "revision",
+          "canWrite",
+          "choices",
+          "links"
+        ]
+      },
+      "SaveFacilityZoneBindings": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "facilityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "source": {
+            "$ref": "#/components/schemas/AssetRef"
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FacilityZoneBindingChoice"
+            },
+            "maxItems": 64
+          }
+        },
+        "required": [
+          "facilityId",
+          "source",
+          "expectedRevision",
+          "links"
+        ]
+      },
+      "LegacyDeviceChannel": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "deviceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "wireChannel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "pointId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          }
+        },
+        "required": [
+          "deviceId",
+          "wireChannel",
+          "pointId"
+        ]
       }
     }
   }

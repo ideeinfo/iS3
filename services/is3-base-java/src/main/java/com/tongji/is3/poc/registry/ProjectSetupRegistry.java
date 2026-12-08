@@ -208,17 +208,7 @@ public class ProjectSetupRegistry {
             if (ref.isMissingNode()) issues.add(new SetupIssue(prefix, "请先登记设施模拟资产及版本"));
             return;
         }
-        var model = facility.path("model");
-        var anchor = facility.path("anchor");
-        if (!"scenario-simulation".equals(replay.path("kind").asText())
-            || !"m".equals(replay.path("unit").asText())
-            || !"facility-local-ENU".equals(replay.path("coordinateSystem").asText())
-            || !anchor.path("verticalDatum").asText().equals(replay.path("verticalDatum").asText())
-            || !replay.path("referenceHeightM").isNumber()
-            || anchor.path("heightM").asDouble() != replay.path("referenceHeightM").asDouble()
-            || !facility.path("id").asText().equals(replay.path("objectId").asText())
-            || !model.path("assetId").asText().equals(replay.path("modelRef").path("assetId").asText())
-            || !model.path("version").asText().equals(replay.path("modelRef").path("version").asText())) {
+        if (!matchesFacilityReplay(facility, replay)) {
             issues.add(new SetupIssue(prefix, "模拟资产的设施、模型版本、工程单位或坐标基准不符"));
             return;
         }
@@ -255,6 +245,33 @@ public class ProjectSetupRegistry {
                 """, Boolean.class, identity.projectId(), point, device, wire, facility.path("id").asText()));
             if (!active) issues.add(new SetupIssue(field, "所选测点须属于该设施，并与已启用的米制通道一致"));
         }
+    }
+
+    public JsonNode requireFacilityReplay(SessionIdentity identity, JsonNode facility) {
+        var replayRef = facility.path("replay");
+        if (!replayRef.isObject())
+            throw new PlatformException(404, "NOT_FOUND", "本工程暂无设施模拟资料");
+        identity.requireObject(identity.projectId(), facility.path("id").asText());
+        var model = facility.path("model");
+        assets.requireAsset(identity, model.path("assetId").asText(), model.path("version").asText());
+        JsonNode replay = read(assets.requireAsset(identity, replayRef.path("assetId").asText(), replayRef.path("version").asText()));
+        if (!matchesFacilityReplay(facility, replay))
+            throw new PlatformException(422, "FACILITY_SOURCE_MISMATCH", "模拟资产的设施、模型版本、工程单位或坐标基准不符");
+        return replay;
+    }
+
+    private static boolean matchesFacilityReplay(JsonNode facility, JsonNode replay) {
+        var model = facility.path("model");
+        var anchor = facility.path("anchor");
+        return "scenario-simulation".equals(replay.path("kind").asText())
+            && "m".equals(replay.path("unit").asText())
+            && "facility-local-ENU".equals(replay.path("coordinateSystem").asText())
+            && anchor.path("verticalDatum").asText().equals(replay.path("verticalDatum").asText())
+            && anchor.path("heightM").isNumber() && replay.path("referenceHeightM").isNumber()
+            && anchor.path("heightM").asDouble() == replay.path("referenceHeightM").asDouble()
+            && facility.path("id").asText().equals(replay.path("objectId").asText())
+            && model.path("assetId").asText().equals(replay.path("modelRef").path("assetId").asText())
+            && model.path("version").asText().equals(replay.path("modelRef").path("version").asText());
     }
 
     private void validateSpatialAssets(SessionIdentity identity, JsonNode doc, List<SetupIssue> issues) {

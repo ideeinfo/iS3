@@ -1,0 +1,15 @@
+{
+  "facilityId": "FAC-01",
+  "source": {
+    "assetId": "FACILITY-REPLAY",
+    "version": "1"
+  },
+  "expectedRevision": 0,
+  "links": [
+    {
+      "zoneId": "north",
+      "channelId": "5ded7204-6eaa-4db5-8b02-e8649b0efa3c",
+      "pointId": "POINT-01"
+    }
+  ]
+}

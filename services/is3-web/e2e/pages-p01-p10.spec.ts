@@ -1061,6 +1061,12 @@ for (const role of ['iot_engineer', 'project_admin']) {
     const model = page.getByTestId('p09-geometry')
     const template = JSON.parse(sample('case.json').toString()).bindingTemplate
     await platform(page, (route, url) => {
+      if (url.pathname.endsWith('/iot/facility-zone-bindings')) return route.fulfill({
+        status: 404, json: { code: 'NOT_FOUND', message: 'No facility bindings in this fixture' },
+      })
+      if (url.pathname.endsWith('/assets/SHATIN-NS23-REPLAY/versions/1/content')) return route.fulfill({
+        contentType: 'application/json', body: sample('files/case-spatial/shatin/ns23/replay.json'),
+      })
       if (url.pathname.endsWith('/objects')) return route.fulfill({ json: [
         ...facilities,
         { objectId: 'PT-SPAN-01', parentId: 'SPAN-01', kind: 'point', name: '中跨测点' },
@@ -1083,6 +1089,7 @@ for (const role of ['iot_engineer', 'project_admin']) {
         pythonDispatchSnakeCase: { gateway_id: 'GW-CPP-01', device_id: 'DEV-01', point_id: 'PT-01', channel_code: 'h' } } })
     })
     await page.goto('/iot/twin-unify')
+    await page.getByRole('button', { name: '构件布点', exact: true }).click()
     await expect(model).toHaveAttribute('data-state', 'ready')
     const directory = page.getByTestId('p09-point')
     const search = directory.getByRole('textbox', { name: '搜索测点编号或名称' })

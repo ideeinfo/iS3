@@ -6,6 +6,7 @@ import PointDirectory from '../iot/PointDirectory.vue'
 import { modelPosition, usePointCatalog, type ModelPart } from '../iot/pointCatalog'
 import type { IotMarker } from '../../adapters/SceneEngineAdapter'
 import FloatingGlassWing from '../../components/FloatingGlassWing.vue'
+import type { components } from '../../generated/platform.openapi'
 import { platformRasterSource } from '../../adapters/platformRasterSource'
 import ShatinEvidenceMap from '../duty/ShatinEvidenceMap.vue'
 import type { ListedObject } from '../projects/projectCatalog'
@@ -32,7 +33,7 @@ const compositeViewport = ref<InstanceType<typeof OfficialFbxViewport>>()
 const floodViewport = ref<InstanceType<typeof Flood3dViewport>>()
 const parts = ref<ModelPart[]>([])
 const selectedPoint = ref('')
-const { points, directory: ledgerDirectory, registeredIds, controls: directoryControls, bindings, workspace,
+const { points, directory: ledgerDirectory, registeredIds, controls: directoryControls, bindings,
   loading: pointLoading, reload: reloadPoints, problems: pointProblems } = usePointCatalog()
 const layersActive = ref(false)
 const pointPanelCollapsed = ref(window.matchMedia('(max-width: 560px)').matches)
@@ -198,15 +199,31 @@ const cameraMoving = ref(false)
 const microActive = computed(() => facilityView.value && activeView.value === 'model')
 const facility = computed(() => sceneProfile.value.surveyedFacility)
 const facilityReplayConfigured = computed(() => !!facility.value?.replay)
+const facilityLinks = shallowRef<components['schemas']['FacilityZoneBindingState']['links']>([])
+watch([microActive, () => api.sessionContext(), () => facility.value?.id, () => facility.value?.replay?.assetId,
+  () => facility.value?.replay?.version, () => facility.value?.model.assetId, () => facility.value?.model.version],
+async ([active], _, cleanup) => {
+  facilityLinks.value = []
+  const site = facility.value
+  if (!active || !site?.replay) return
+  const request = new AbortController()
+  cleanup(() => request.abort())
+  try {
+    const response = await api.json<components['schemas']['FacilityZoneBindingState']>('/iot/facility-zone-bindings', { signal: request.signal })
+    if (!request.signal.aborted && response.facilityId === site.id && response.source.assetId === site.replay.assetId
+        && response.source.version === site.replay.version && response.model.assetId === site.model.assetId
+        && response.model.version === site.model.version) facilityLinks.value = response.links
+  } catch {
+    // The simulation can still be played by roles that can read the asset.
+  }
+}, { immediate: true })
 const { dataset: microData, status: microStatus, index: microIndex, playing: microPlaying, frame: microFrame,
   volume: microVolume, load: loadMicro, select: selectMicro, toggle: toggleMicro } =
   useFacilityReplay(api, () => project.currentProjectId, () => facility.value, microActive, cameraMoving)
 const activePlaying = computed(() => microActive.value ? microPlaying.value : playing.value)
 const microZones = computed(() => (microData.value?.zones ?? []).map(zone => {
-  const configured = facility.value?.replayBindings?.find(link => link.zoneId === zone.id)
-  const bound = configured && workspace.value?.channelBindings?.some(row => row.pointId === configured.pointId
-    && row.deviceId === configured.deviceId && row.channelCode === configured.channelCode)
-  return { ...zone, configured: !!configured, link: bound ? configured : undefined,
+  const configured = facilityLinks.value.find(link => link.zoneId === zone.id)
+  return { ...zone, configured: !!configured, link: configured?.channel,
     value: microFrame.value?.zones.find(row => row.zoneId === zone.id)?.depthM }
 }))
 const facilityMarkers = computed<FacilityMarker[]>(() => microZones.value.flatMap(zone => {
@@ -617,7 +634,7 @@ watch([activeView, () => project.setupLoading, sceneProfile], ([view, loading, p
             <dt>{{ t(zone.zh, zone.en) }}</dt><dd :data-zone="zone.id">{{ metre(zone.value) }}</dd>
             <dd v-if="zone.link" class="facility-data-link" :data-linked-zone="zone.id">
               <code>{{ zone.link.pointId }}</code><br>
-              <code>{{ zone.link.deviceId }} / {{ zone.link.channelCode }}</code>
+              <code>{{ zone.link.deviceId }} / {{ zone.link.wireChannel }}</code>
             </dd>
             <dd v-else-if="zone.configured" class="facility-data-link">
               {{ t('当前通道关联不可用', 'Channel link unavailable') }}

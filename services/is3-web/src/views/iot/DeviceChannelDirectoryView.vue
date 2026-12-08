@@ -20,6 +20,7 @@ const pointRows = computed(() => points.data.value.items.map(item => ({
 })))
 const devices = ref<IotDevice[]>([])
 const channels = ref<DeviceChannel[]>([])
+const legacyChannels = ref<components['schemas']['LegacyDeviceChannel'][] | undefined>()
 const products = ref<IotProductDefinition[]>([])
 const selectedDevice = ref('')
 const selectedChannel = ref('')
@@ -47,6 +48,12 @@ const visibleDevices = computed(() => {
     (!status.value || item.state === status.value) &&
     [device.deviceId, definitionLabel(device.product), item.standardCode, item.wireChannel, item.draftPointId, item.currentPointId]
       .some(text => text?.toLocaleLowerCase().includes(term))))
+})
+const visibleLegacy = computed(() => {
+  if (status.value) return []
+  const term = query.value.trim().toLocaleLowerCase()
+  return (legacyChannels.value ?? []).filter(row =>
+    [row.deviceId, row.wireChannel, row.pointId].some(text => text.toLocaleLowerCase().includes(term)))
 })
 const activeDevice = computed(() => visibleDevices.value.find(item => item.deviceId === selectedDevice.value) ?? visibleDevices.value[0])
 const activeRows = computed(() => activeDevice.value ? rowsByDevice.value.get(activeDevice.value.deviceId) ?? [] : [])
@@ -90,15 +97,17 @@ async function read() {
   loading.value = true
   problem.value = ''
   try {
-    const [knownDevices, knownChannels, publishedProducts] = await Promise.all([
+    const [knownDevices, knownChannels, publishedProducts, pendingChannels] = await Promise.all([
       api.json<IotDevice[]>('/iot/devices', { signal }),
       api.json<DeviceChannel[]>('/iot/device-channels', { signal }),
       api.json<IotProductDefinition[]>('/iot/product-versions', { signal }),
+      api.json<components['schemas']['LegacyDeviceChannel'][]>('/iot/legacy-device-channels', { signal }).catch(() => undefined),
     ])
     if (signal.aborted) return
     devices.value = knownDevices
     channels.value = knownChannels
     products.value = publishedProducts
+    legacyChannels.value = pendingChannels
   } catch {
     if (!signal.aborted) problem.value = t('设备目录读取失败。请刷新后重试。', 'Could not load devices. Refresh and try again.')
   } finally { if (!signal.aborted) loading.value = false }
@@ -106,6 +115,7 @@ async function read() {
 watch(sessionKey, (_, _old, cleanup) => {
   devices.value = []
   channels.value = []
+  legacyChannels.value = undefined
   products.value = []
   selectedDevice.value = ''
   selectedChannel.value = ''
@@ -210,8 +220,21 @@ async function save() {
               <small>{{ t(`${rowsByDevice.get(device.deviceId)?.length ?? 0} 路`, `${rowsByDevice.get(device.deviceId)?.length ?? 0} channels`) }}</small>
             </button>
           </div>
-          <ElEmpty v-else-if="!loading" :image-size="42"
+          <ElEmpty v-else-if="!loading && !visibleLegacy.length" :image-size="42"
             :description="devices.length ? t('没有匹配的设备', 'No matching devices') : t('本工程暂无已建档设备', 'No devices registered in this project')" />
+          <section v-if="visibleLegacy.length" class="legacy-directory" data-testid="p25-legacy-devices"
+            :aria-label="t('待补全设备', 'Devices pending registration')">
+            <h3>{{ t('待补全设备', 'Devices pending registration') }}</h3>
+            <p class="case-caption">{{ t('已有通道和测点关系，待核对产品版本和标准通道。', 'Existing channel-to-point links. Product versions and standard channels await confirmation.') }}</p>
+            <ul>
+              <li v-for="row in visibleLegacy" :key="JSON.stringify([row.deviceId, row.wireChannel])">
+                <strong>{{ row.deviceId }}</strong><code>{{ row.wireChannel }} → {{ row.pointId }}</code>
+              </li>
+            </ul>
+          </section>
+          <p v-else-if="!loading && !problem && legacyChannels === undefined" class="case-caption" role="status">
+            {{ t('待补全设备读取失败，请刷新后重试。', 'Could not load devices pending registration. Refresh and try again.') }}
+          </p>
         </section>
         <section class="is3-panel directory-panel" data-testid="p25-detail">
           <template v-if="activeDevice">
@@ -296,6 +319,10 @@ async function save() {
 .directory-panel { display: flex; min-width: 0; min-height: 0; flex-direction: column; gap: 12px; padding: 16px; }
 .directory-list, .channel-list { min-height: 0; overflow: auto; }
 .directory-list { flex: 1; }
+.legacy-directory { border-top: 1px solid var(--line); padding-top: 10px; }
+.legacy-directory h3 { margin: 0; font-size: var(--type-body); }
+.legacy-directory ul { list-style: none; padding: 0; margin: 0; max-height: 28vh; overflow: auto; }
+.legacy-directory li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 10px; padding: 6px 0; overflow-wrap: anywhere; }
 .directory-row { width: 100%; display: flex; gap: 8px; justify-content: space-between; align-items: center;
   text-align: start; padding: 10px 12px; border: 1px solid var(--el-border-color-lighter); border-radius: 6px;
   color: var(--el-text-color-primary); background: var(--el-bg-color); font: inherit; cursor: pointer; overflow-wrap: anywhere; }

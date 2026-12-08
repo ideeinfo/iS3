@@ -42,7 +42,7 @@
         "routePath": "/iot/channels",
         "routeStatus": "public",
         "componentId": "479489970395037696",
-        "revisionId": "480909375410675712",
+        "revisionId": "481020609397133312",
         "previewUrl": "https://designs.magicpath.ai/v1/daring-grass-4542"
       },
       {
@@ -60,7 +60,7 @@
         "routePath": "/iot/twin-unify",
         "routeStatus": "existing",
         "componentId": "476275435282509824",
-        "revisionId": "479522559189200896",
+        "revisionId": "481019912672915456",
         "previewUrl": "https://designs.magicpath.ai/v1/brightly-rock-7583"
       },
       {
@@ -386,14 +386,16 @@
       "titleZh": "IoT × SUITGP 数字孪生一体化挂接工作台页",
       "titleEn": "IoT × SUITGP Unified Binding Studio",
       "refPrototype": "第2.2与3.3节四元一体化配置核心创新页",
-      "layoutZones": "全高交互式三维模型，可旋转、缩放、平移和复位。左翼列出台账测点和模型构件，工具栏可切换三维模型与 GIS 正射图。点选构件表面或地图设置落点，右翼显示坐标基准、试采和绑定回读。",
+      "layoutZones": "有设施模拟的工程默认进入设施分区。显示模型和模拟来源、时次、测点及已启用通道，直接保存。构件布点使用既有三维及 GIS 界面。",
       "boundOperations": [
         "unifyIotTwinBinding",
         "previewTelemetry",
         "listObjects",
         "getIotTwinWorkspace",
         "listMeasurementPoints",
-        "listBindingRevisions"
+        "listBindingRevisions",
+        "getFacilityZoneBindings",
+        "saveFacilityZoneBindings"
       ],
       "allowedRoles": [
         "viewer",
@@ -401,11 +403,11 @@
         "iot_engineer"
       ],
       "dataSourceMode": "已有契约",
-      "contractBoundaryNote": "读取本项目的产品与绑定并点选原模型。试采预览走物联接口。四元关联仍走 POST /iot/twin-bindings:unify，由 Java 校验岗位和工程范围并组织 Python snake_case 下发载荷。",
-      "verifiableAction": "沙田、桥梁、四平路分别点选模型并预览试采；物联或数据岗位提交关联，刷新后按工程回读；只读岗位保持可操作视点，接口直写返回 403。",
-      "expectedState": "两次切换项目均读取各自模型与授权目录。报文换算正确，提交返回 200，刷新回读已保存记录。只读岗位无写入入口。",
+      "contractBoundaryNote": "设施分区通过独立 IoT 写接口保存并校验版本、工程、设施、测点和启用通道。构件挂接继续走 POST /iot/twin-bindings:unify。",
+      "verifiableAction": "按分区选择设施下的测点及已启用通道，预览原时次的模拟水深后保存。从驾驶舱回读对应分区。",
+      "expectedState": "分区关联保存后可刷新回读，工程发布代次保持原值。只读无写入入口，失效关联有状态，冲突提示刷新。",
       "hardwareBoundary": "PoC验证内置视口与 SUITGP 适配契约；城建 SUITGP 线上工程锚点持久化随外部引擎环境联调",
-      "acceptanceCheck": "一次提交同步返回 Python snake_case 下发参数与三维标签配置，且严格拦截 config_assistant 越权直写（403）"
+      "acceptanceCheck": "验证正确关联、重复测点、错通道和并发版本。原构件布点、换算预览与权限验证继续覆盖。"
     },
     {
       "pageId": "P10",
@@ -614,7 +616,8 @@
         "listTwinInstances",
         "listSceneVersions",
         "listReadyResults",
-        "listMeasurementPoints"
+        "listMeasurementPoints",
+        "getFacilityZoneBindings"
       ],
       "allowedRoles": [
         "viewer",
@@ -822,7 +825,7 @@
       "titleZh": "设备与通道",
       "titleEn": "Devices and Channels",
       "refPrototype": "原 iS3 MagicPath P25，见本设计区组件及修订。",
-      "layoutZones": "左侧设备目录可筛选；右侧显示已生成通道的原始及标准身份、当前区间、候选测点、版本与现场回执。",
+      "layoutZones": "左侧设备目录可筛选；右侧显示已生成通道的原始及标准身份、当前区间、候选测点、版本与现场回执。 设备目录可查看和搜索仍有通道与测点关系的待补全设备。",
       "boundOperations": [
         "listIotDevices",
         "listProductVersions",
@@ -832,7 +835,8 @@
         "configureDeviceSource",
         "assignWireChannel",
         "saveChannelDraft",
-        "stopChannelCollection"
+        "stopChannelCollection",
+        "listLegacyDeviceChannels"
       ],
       "allowedRoles": [
         "iot_engineer",
@@ -943,8 +947,8 @@
       "pageId": "P09",
       "routePath": "/iot/twin-unify",
       "componentId": "476275435282509824",
-      "revisionId": "478532818629169152",
-      "previewUrl": "https://designs.magicpath.ai/v1/brightly-rock-7583?fixture=portability"
+      "revisionId": "481019912672915456",
+      "previewUrl": "https://designs.magicpath.ai/v1/brightly-rock-7583"
     },
     {
       "pageId": "P10",
@@ -1055,7 +1059,7 @@
       "pageId": "P25",
       "routePath": "/iot/channels",
       "componentId": "479489970395037696",
-      "revisionId": "480909375410675712",
+      "revisionId": "481020609397133312",
       "previewUrl": "https://designs.magicpath.ai/v1/daring-grass-4542"
     }
   ],

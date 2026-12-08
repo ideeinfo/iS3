@@ -6,6 +6,10 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.tongji.is3.poc.auth.SessionIdentity;
 import com.tongji.is3.poc.common.AuditEventStore;
 import com.tongji.is3.poc.common.PlatformException;
+import com.tongji.is3.poc.generated.model.AssetRef;
+import com.tongji.is3.poc.generated.model.FacilityZoneBinding;
+import com.tongji.is3.poc.generated.model.FacilityZoneBindingChoice;
+import com.tongji.is3.poc.generated.model.SaveFacilityZoneBindings;
 import com.tongji.is3.poc.generated.model.ActivateIotChannel;
 import com.tongji.is3.poc.generated.model.ChangeIotDeviceSource;
 import com.tongji.is3.poc.generated.model.CreateIotProductRequest;
@@ -28,6 +32,7 @@ import com.tongji.is3.poc.generated.model.SaveIotChannelDraft;
 import com.tongji.is3.poc.generated.model.SetIotWireChannel;
 import com.tongji.is3.poc.generated.model.Template;
 import com.tongji.is3.poc.generated.model.UnifyIotTwinBindingRequest;
+import com.tongji.is3.poc.registry.ProjectSetupRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -54,6 +59,9 @@ import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 @EnabledIfEnvironmentVariable(named = "IS3_TEST_JDBC_URL", matches = ".+")
 @EnabledIfEnvironmentVariable(named = "IS3_TEST_IOT_PY_URL", matches = ".+")
@@ -99,6 +107,7 @@ class IotUnifyTest {
             json.createObjectNode().set("template", json.readTree(SAMPLES.resolve("case.json").toFile()).path("bindingTemplate")).toString());
         new ResourceDatabasePopulator(new ClassPathResource("db/migration/V18__iot_product_template_reference.sql")).execute(source);
         new ResourceDatabasePopulator(new ClassPathResource("db/migration/V19_1__iot_device_channels.sql")).execute(source);
+        new ResourceDatabasePopulator(new ClassPathResource("db/migration/V19_2__iot_facility_zone_bindings.sql")).execute(source);
     }
 
     @AfterEach
@@ -123,6 +132,10 @@ class IotUnifyTest {
         assertThat(published.count()).isEqualTo(2);
         assertThat(count("config_version")).isEqualTo(1);
         assertThat(count("channel_binding")).isEqualTo(2);
+        var directory = new IotDeviceChannels(jdbc, json, SERVER_CLOCK, null, new AuditEventStore(jdbc, SERVER_CLOCK));
+        assertThat(directory.legacyChannels(iot)).extracting(row -> row.pointId()).containsExactly("PT-01", "PT-02");
+        assertThat(directory.legacyChannels(new SessionIdentity(PROJECT, "scoped", Set.of("viewer"), Set.of("PT-02"), false)))
+            .extracting(row -> row.pointId()).containsExactly("PT-02");
         assertThat(service.readWorkspace(iot).channelBindings())
             .allSatisfy(row -> {
                 assertThat(row.productId()).isEqualTo("PROD-WATER-GAUGE");
@@ -386,6 +399,7 @@ class IotUnifyTest {
         assertThat(count("observation")).isZero();
         assertThat(transaction(() -> channels.activate(engineer, channel, new ActivateIotChannel(3L, trials.getFirst().receiptId()))).revision())
             .isEqualTo(4L);
+        var facilityBindings = verifyFacilityZoneBindings(engineer, registration.deviceId(), channel, backup);
 
         var site = registration.source();
         var signedGateway = new SessionIdentity(PROJECT, "gateway", Set.of("adapter"), Set.of(), true,
@@ -404,6 +418,7 @@ class IotUnifyTest {
         var receipt = transaction(() -> switched.trial(engineer, new IotTrialBatch(
             IotTrialBatch.SourceEnum.FIELD_FILE, digest, List.of(change)))).items().getFirst().receiptId();
         assertThat(transaction(() -> switched.activate(engineer, channel, new ActivateIotChannel(5L, receipt))).revision()).isEqualTo(6L);
+        assertThat(facilityBindings.read(engineer).links().getFirst().channel()).isNull();
         var nextSource = new IotDeviceSource(site.siteId(), "GW-02", site.protocolAddress());
         assertThat(transaction(() -> switched.configureSource(engineer, registration.deviceId(),
             new ChangeIotDeviceSource(nextSource, 1L, "Gateway replaced"))).revision()).isEqualTo(2L);
@@ -422,6 +437,49 @@ class IotUnifyTest {
         var stopped = new IotDeviceChannels(jdbc, json, Clock.offset(later, Duration.ofMinutes(1)), python, new AuditEventStore(jdbc, later));
         assertThat(transaction(() -> stopped.stop(engineer, channel, new IotChannelChange(6L, "Field service"))).state()).isEqualTo("stopped");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM channel_binding WHERE valid_to IS NULL", Integer.class)).isZero();
+    }
+
+    private IotFacilityZoneBindings verifyFacilityZoneBindings(SessionIdentity engineer, String device, UUID channel, UUID backup)
+        throws Exception {
+        jdbc.update("INSERT INTO facility VALUES (?, 'TUNNEL', 'facility', 'Tunnel')", PROJECT);
+        jdbc.update("INSERT INTO object_relation VALUES (?, 'PT-01', 'TUNNEL', '0001-01-01', NULL)", PROJECT);
+        jdbc.update("INSERT INTO asset_version VALUES (?, 'REPLAY', '1', 'application/json', 0, ?, 'fixture:replay', 'shared')",
+            PROJECT, "a".repeat(64));
+        var document = json.readTree("""
+            {"profile":{"surveyedFacility":{"id":"TUNNEL","model":{"assetId":"MODEL","version":"1"},
+              "replay":{"assetId":"REPLAY","version":"1"},
+              "replayBindings":[{"zoneId":"north","pointId":"PT-01","deviceId":"%s","channelCode":"h"}]}}}
+            """.formatted(device));
+        var replay = json.readTree("""
+            {"zones":[{"id":"north","ring":[[0,0],[1,0],[0,1]]},{"id":"south","ring":[[1,0],[2,0],[1,1]]}]}
+            """);
+        var setups = mock(ProjectSetupRegistry.class);
+        when(setups.effectiveDocument(PROJECT)).thenReturn(document);
+        when(setups.lockEffectiveRevision(PROJECT)).thenReturn(new ProjectSetupRegistry.EffectiveRevision("before", document));
+        when(setups.requireFacilityReplay(any(), any())).thenReturn(replay);
+        var bindings = new IotFacilityZoneBindings(jdbc, json, setups);
+        var initial = bindings.read(engineer);
+        assertThat(initial.revision()).isZero();
+        assertThat(initial.links()).singleElement().satisfies(link -> assertThat(link.channel().channelId()).isEqualTo(channel));
+        var valid = new FacilityZoneBindingChoice("north", channel, "PT-01");
+        var invalid = new FacilityZoneBindingChoice("north", backup, "PT-01");
+        var duplicatePoint = new FacilityZoneBindingChoice("south", channel, "PT-01");
+        for (var wrong : List.of(List.of(invalid), List.of(valid, duplicatePoint))) {
+            var bad = new SaveFacilityZoneBindings("TUNNEL", new AssetRef("REPLAY", "1"), 0L, wrong);
+            assertThatThrownBy(() -> transaction(() -> bindings.save(engineer, bad)))
+                .isInstanceOfSatisfying(PlatformException.class, error -> assertThat(error.status().value()).isEqualTo(422));
+        }
+        var input = new SaveFacilityZoneBindings("TUNNEL", new AssetRef("REPLAY", "1"), 0L, List.of(valid));
+        var reader = new SessionIdentity(PROJECT, "inspector", Set.of("viewer"), Set.of("TUNNEL"), false);
+        assertThatThrownBy(() -> transaction(() -> bindings.save(reader, input)))
+            .isInstanceOfSatisfying(PlatformException.class, error -> assertThat(error.status().value()).isEqualTo(403));
+        assertThat(transaction(() -> bindings.save(engineer, input)).revision()).isEqualTo(1L);
+        assertThat(bindings.read(engineer).links()).isEqualTo(initial.links());
+        assertThat(bindings.read(reader).choices()).isEmpty();
+        assertThat(bindings.read(reader).links()).singleElement().satisfies(link -> assertThat(link.channel()).isNull());
+        assertThatThrownBy(() -> transaction(() -> bindings.save(engineer, input)))
+            .isInstanceOfSatisfying(PlatformException.class, error -> assertThat(error.status().value()).isEqualTo(409));
+        return bindings;
     }
 
     private IngestObservation200Response ingest(Raw frame) {

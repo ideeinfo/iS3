@@ -25,6 +25,7 @@ import com.tongji.is3.poc.generated.model.IotTrialGroup;
 import com.tongji.is3.poc.generated.model.IotTrialResult;
 import com.tongji.is3.poc.generated.model.IotTrialResults;
 import com.tongji.is3.poc.generated.model.IotTrialSample;
+import com.tongji.is3.poc.generated.model.LegacyDeviceChannel;
 import com.tongji.is3.poc.generated.model.RegisterIotDevice;
 import com.tongji.is3.poc.generated.model.SaveIotChannelDraft;
 import com.tongji.is3.poc.generated.model.SetIotWireChannel;
@@ -111,6 +112,17 @@ public class IotDeviceChannels {
             """, this::channelRow, who.projectId(), device, device, measurement, measurement, point, point, point)
             .stream().filter(row -> who.allObjects() || visible(who, row.activePoint()) || visible(who, row.draftPoint()))
             .map(row -> row.view(who)).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<LegacyDeviceChannel> legacyChannels(SessionIdentity who) {
+        return jdbc.query("""
+            SELECT b.device_id,b.channel,b.point_id FROM channel_binding b
+            WHERE b.project_id=? AND b.valid_to IS NULL AND b.channel_id IS NULL
+            AND NOT EXISTS (SELECT 1 FROM iot_device d WHERE (d.project_id,d.device_id)=(b.project_id,b.device_id))
+            ORDER BY b.device_id,b.channel
+            """, (row, i) -> new LegacyDeviceChannel(row.getString(1), row.getString(2), row.getString(3)), who.projectId())
+            .stream().filter(row -> visible(who, row.pointId())).toList();
     }
 
     @Transactional

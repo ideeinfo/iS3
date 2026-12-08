@@ -34,6 +34,9 @@ import com.tongji.is3.poc.generated.model.IotTrialBatch;
 import com.tongji.is3.poc.generated.model.IotTrialResults;
 import com.tongji.is3.poc.generated.model.ActivateIotChannel;
 import com.tongji.is3.poc.generated.model.IotChannelChange;
+import com.tongji.is3.poc.generated.model.FacilityZoneBindingState;
+import com.tongji.is3.poc.generated.model.SaveFacilityZoneBindings;
+import com.tongji.is3.poc.generated.model.LegacyDeviceChannel;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -49,14 +52,17 @@ public class IotController implements IotApi, ObservationsApi {
     private final TwinIotUnifyService service;
     private final IotDefinitions definitions;
     private final IotDeviceChannels channels;
+    private final IotFacilityZoneBindings facilityBindings;
     private final HttpCommandExecutor commands;
     private final HttpServletRequest request;
     private final com.tongji.is3.poc.registry.ProjectAuditQueries audit;
 
     public IotController(TwinIotUnifyService service, IotDefinitions definitions, IotDeviceChannels channels,
+                         IotFacilityZoneBindings facilityBindings,
                          HttpCommandExecutor commands, HttpServletRequest request, com.tongji.is3.poc.registry.ProjectAuditQueries audit) {
         this.definitions = definitions;
         this.channels = channels;
+        this.facilityBindings = facilityBindings;
         this.audit = audit;
         this.service = service;
         this.commands = commands;
@@ -175,6 +181,23 @@ public class IotController implements IotApi, ObservationsApi {
     public ResponseEntity<IotDevice> registerDevice(String key, RegisterIotDevice input) {
         return commands.execute(request, "registerDevice", IotDevice.class, IotDevice::deviceId,
             () -> ResponseEntity.status(HttpStatus.CREATED).body(channels.register(SessionIdentity.require(request), input)));
+    }
+
+    @Override
+    public ResponseEntity<List<LegacyDeviceChannel>> listLegacyDeviceChannels() {
+        return ResponseEntity.ok(channels.legacyChannels(SessionIdentity.require(request)));
+    }
+
+    @Override
+    public ResponseEntity<FacilityZoneBindingState> getFacilityZoneBindings() {
+        return ResponseEntity.ok(facilityBindings.read(SessionIdentity.require(request)));
+    }
+
+    @Override
+    public ResponseEntity<FacilityZoneBindingState> saveFacilityZoneBindings(String key, SaveFacilityZoneBindings input) {
+        return commands.execute(request, "saveFacilityZoneBindings", FacilityZoneBindingState.class,
+            FacilityZoneBindingState::facilityId,
+            () -> ResponseEntity.ok(facilityBindings.save(SessionIdentity.require(request), input)));
     }
 
     @Override

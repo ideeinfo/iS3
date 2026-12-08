@@ -4,6 +4,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import PointDirectory from './PointDirectory.vue'
 import { useMeasurementPage } from './measurementPage'
 import BindingRevisionHistory from './BindingRevisionHistory.vue'
+import FacilityZoneBindingForm from './FacilityZoneBindingForm.vue'
 import FloatingGlassWing from '../../components/FloatingGlassWing.vue'
 import RoleActionGuard from '../../components/RoleActionGuard.vue'
 import { PlatformError } from '../../api/platformClient'
@@ -25,6 +26,12 @@ type Anchor = [number, number, number]
 
 const { api, auth, bearer, project, t } = useWorkbench()
 const sceneProfile = computed(() => projectSceneProfile(project))
+const facility = computed(() => sceneProfile.value.surveyedFacility)
+const hasFacilityReplay = computed(() => !!facility.value?.replay)
+const view = ref<'facility' | 'model'>('model')
+watch([() => project.currentProjectId, hasFacilityReplay], ([, hasReplay]) => {
+  view.value = hasReplay ? 'facility' : 'model'
+}, { immediate: true })
 const configured = computed(() => project.setup?.iot)
 const profile = computed(() => {
   const setup = configured.value
@@ -209,7 +216,7 @@ watch([pointId, device, gateway, channel, raw], () => {
   issue.value = ''
 })
 
-watch([bearer, generation, configured, () => project.setupLoading], async ([session], _, onCleanup) => {
+watch([bearer, generation, configured, () => project.setupLoading, view], async ([session], _, onCleanup) => {
   const controller = new AbortController()
   onCleanup(() => controller.abort())
   workspace.value = undefined
@@ -221,7 +228,10 @@ watch([bearer, generation, configured, () => project.setupLoading], async ([sess
   device.value = ''
   raw.value = undefined
   catalogIssue.value = ''
-  if (!session || project.setupLoading) return
+  if (!session || project.setupLoading || view.value === 'facility') {
+    catalogLoading.value = false
+    return
+  }
   catalogLoading.value = true
   try {
     const entry = await api.json<Workspace>('/iot/twin-bindings', { signal: controller.signal })
@@ -300,6 +310,14 @@ async function submit(kind: 'preview' | 'unify') {
 
 <template>
   <article class="case-page binding-page" data-testid="p09-page">
+    <div v-if="hasFacilityReplay" class="case-row binding-views" role="group" :aria-label="t('绑定方式', 'Binding mode')">
+      <ElButton size="small" :type="view === 'facility' ? 'primary' : 'default'" :aria-pressed="view === 'facility'"
+        @click="view = 'facility'">{{ t('设施分区', 'Facility zones') }}</ElButton>
+      <ElButton size="small" :type="view === 'model' ? 'primary' : 'default'" :aria-pressed="view === 'model'"
+        @click="view = 'model'">{{ t('构件布点', 'Component placement') }}</ElButton>
+    </div>
+    <FacilityZoneBindingForm v-if="view === 'facility' && facility" :key="project.currentProjectId" :facility="facility" />
+    <template v-else>
     <RoleActionGuard
       :required-roles="['iot_engineer']"
       action-label-zh="物联测点与三维构件四元一体化挂接"
@@ -409,11 +427,14 @@ async function submit(kind: 'preview' | 'unify') {
         </FloatingGlassWing>
       </div>
     </section>
+    </template>
   </article>
 </template>
 
 <style scoped>
 .binding-page { display: flex; flex-direction: column; height: 100%; min-height: 395px; }
+.binding-views { flex-wrap: wrap; gap: 6px; }
+.binding-views .el-button { margin: 0; }
 .binding-layout { display: flex; flex-direction: column; flex: 1; min-height: 0; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
 .binding-toolbar { padding: 5px 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .binding-toolbar .el-button { margin: 0; }

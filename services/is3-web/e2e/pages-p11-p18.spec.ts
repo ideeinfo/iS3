@@ -67,9 +67,10 @@ const indoorFrames = json<{ frames: [string, number][] }>('files/inside-curve.js
 const plan = json<{ validUntil: string; text: string }>('files/plan.json')
 
 async function routeStory(context: BrowserContext, options: {
-  collected?: boolean; sceneState?: 'draft' | 'published'; readOnly?: boolean; officialModels?: boolean; publicationDelivery?: () => PublicationDelivery | null
+  collected?: boolean; sceneState?: 'draft' | 'published'; readOnly?: boolean; officialModels?: boolean; publicationDelivery?: () => PublicationDelivery | null;
+  roles?: string[]
 } = {}) {
-  const session = await fixtureSession(context, options.readOnly ? ['viewer'] : ['operator', 'project_admin', 'viewer'])
+  const session = await fixtureSession(context, options.roles ?? (options.readOnly ? ['viewer'] : ['operator', 'project_admin', 'viewer']))
   const objects = {
     [projectIds.water]: [{ objectId: 'ENT-01', parentId: 'FAC-001', kind: 'entrance', name: '北入口-01' }],
     [projectIds.bridge]: [{ objectId: 'BRG-01', parentId: 'AREA-BRIDGE', kind: 'facility', name: '监测桥梁' }],
@@ -1110,18 +1111,11 @@ test('P17 未接收防洪成果时仍可定位测绘设施并重试模型读取'
 
 test('P17 设施模拟只为匹配的有效通道显示分区关联和模型标记', async ({ page, context }) => {
   await routeStory(context, { readOnly: true })
-  const setup = fixtureSetup(projectIds.water) as ProjectSetup
-  setup.profile.surveyedFacility!.replayBindings = [
-    { zoneId: 'NW', pointId: 'P-SIM-NW', deviceId: 'SIM-FACILITY', channelCode: 'north' },
-    { zoneId: 'MID', pointId: 'P-SIM-MID', deviceId: 'SIM-FACILITY', channelCode: 'middle' },
-    { zoneId: 'SE', pointId: 'P-SIM-SE', deviceId: 'SIM-FACILITY', channelCode: 'south' },
-  ]
-  await page.route(setupPath, route => route.fulfill({ json: setup }))
-  await page.route('**/poc/v1/iot/twin-bindings', route => route.fulfill({
-    json: { bindings: [], products: [], channelBindings: [
-      { pointId: 'P-SIM-NW', deviceId: 'SIM-FACILITY', channelCode: 'north' },
-      { pointId: 'P-OTHER', deviceId: 'SIM-FACILITY', channelCode: 'middle' },
-    ] },
+  const facility = (fixtureSetup(projectIds.water) as ProjectSetup).profile.surveyedFacility!
+  await page.route('**/poc/v1/iot/facility-zone-bindings', route => route.fulfill({
+    json: { facilityId: facility.id, model: facility.model, source: facility.replay, revision: 1, canWrite: false, choices: [],
+      links: [{ zoneId: 'NW', channel: { pointId: 'P-SIM-NW', deviceId: 'SIM-FACILITY', wireChannel: 'north' } },
+        { zoneId: 'MID' }, { zoneId: 'SE' }] },
   }))
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/scenes/cockpit')
@@ -1140,6 +1134,54 @@ test('P17 设施模拟只为匹配的有效通道显示分区关联和模型标�
   await expect(view.locator('canvas')).toHaveAttribute('data-facility-point-ids', 'P-SIM-NW')
   await view.getByRole('button', { name: '回到沙田', exact: true }).click()
   await expect(view.locator('canvas')).not.toHaveAttribute('data-facility-point-ids', 'P-SIM-NW')
+})
+
+test('P09 保存设施分区后独立回读，冲突时保留选择', async ({ page, context }) => {
+  const calls = await routeStory(context, { roles: ['iot_engineer', 'viewer'] })
+  const facility = (fixtureSetup(projectIds.water) as ProjectSetup).profile.surveyedFacility!
+  const channel = { channelId: '3257011e-758d-417a-a1dd-359c352ec733', deviceId: 'SIM-METER', wireChannel: 'depth', pointId: 'PT-NORTH' }
+  let revision = 0
+  let links: { zoneId: string; channel: typeof channel }[] = []
+  let conflict = true
+  let readOnly = false
+  await page.route('**/poc/v1/iot/facility-zone-bindings', async route => {
+    if (route.request().method() === 'PUT') {
+      expect(route.request().headers()['idempotency-key']).toBeTruthy()
+      expect(route.request().postDataJSON()).toEqual({ facilityId: facility.id, source: facility.replay,
+        expectedRevision: revision, links: [{ zoneId: 'NW', pointId: channel.pointId, channelId: channel.channelId }] })
+      if (conflict) return route.fulfill({ status: 409, json: { code: 'FACILITY_BINDING_CONFLICT', message: 'Conflict' } })
+      revision += 1
+      links = [{ zoneId: 'NW', channel }]
+    }
+    return route.fulfill({ json: { facilityId: facility.id, model: facility.model, source: facility.replay,
+      choices: [channel], revision, canWrite: !readOnly, links } })
+  })
+  await page.goto('/iot/twin-unify')
+  const form = page.getByTestId('p09-facility-bindings')
+  const save = form.getByTestId('p09-facility-save')
+  const point = form.getByLabel('西北段测点', { exact: true })
+  const wire = form.getByLabel('西北段设备通道', { exact: true })
+  await form.getByTestId('p09-simulation-time').selectOption('6')
+  await expect(form.locator('[data-zone=NW]')).toContainText('0.346 m')
+  await point.selectOption(channel.pointId)
+  await expect(save).toBeDisabled()
+  await wire.selectOption(channel.channelId)
+  await save.click()
+  await expect(form.getByRole('alert')).toContainText('刷新后再保存')
+  await expect(wire).toHaveValue(channel.channelId)
+  await expect(save).toBeDisabled()
+  conflict = false
+  await form.getByRole('button', { name: '刷新', exact: true }).click()
+  await point.selectOption(channel.pointId)
+  await wire.selectOption(channel.channelId)
+  await save.click()
+  await expect(form.getByTestId('p09-facility-saved')).toBeVisible()
+  await expect(form).toHaveAttribute('data-revision', '1')
+  readOnly = true
+  await page.reload()
+  await expect(form.locator('[data-zone=NW]')).toContainText('SIM-METER / depth')
+  await expect(save).toHaveCount(0)
+  expect(calls.filter(call => call.path.startsWith('/project-setup') && call.method !== 'GET')).toEqual([])
 })
 
 test('P17 隧道与区域分别回放并记住时次，隧道缺件可恢复', async ({ page, context }) => {
