@@ -33,7 +33,7 @@
         "routePath": "/iot/products",
         "routeStatus": "existing",
         "componentId": "476274173824602112",
-        "revisionId": "480909395279101952",
+        "revisionId": "480914983673282560",
         "previewUrl": "https://designs.magicpath.ai/v1/warm-morning-6866"
       },
       {
@@ -929,7 +929,7 @@
       "pageId": "P07",
       "routePath": "/iot/products",
       "componentId": "476274173824602112",
-      "revisionId": "480909395279101952",
+      "revisionId": "480914983673282560",
       "previewUrl": "https://designs.magicpath.ai/v1/warm-morning-6866?fixture=portability"
     },
     {

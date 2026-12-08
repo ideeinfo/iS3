@@ -906,7 +906,7 @@ test('P07 使用服务端回执并保留原任务启停与重试参数', async (
     if (calls.length === 1 || desiredState === 'stopped') stored = [{ ...properties, state: desiredState, listenerState: desiredState === 'online' ? 'pending' : 'stopped' }]
     return route.fulfill({ json: { taskCode: body.taskCode, state: desiredState } })
   })
-  await page.goto('/iot/products')
+  await page.goto('/iot/products?catalog=gateway')
   await expect(page.getByTestId('p07-task-code')).toHaveValue('')
   await expect(page.getByTestId('p07-host')).toHaveValue('')
   await expect(page.getByTestId('p07-port').locator('input')).toHaveValue('')
@@ -962,7 +962,7 @@ test('P07 仅本工程登记产品支持监听并可检索、排序和换页容�
     taskRequests.push(route.request().method())
     return route.fulfill({ status: 403, json: denied })
   })
-  await page.goto('/iot/products')
+  await page.goto('/iot/products?catalog=gateway')
   await expect(page.getByTestId('p07-configured-gateway')).toContainText('GATEWAY-CUSTOM-25')
   await expect(page.getByText('128 MiB', { exact: true })).toHaveCount(0)
   const rows = page.getByTestId('p07-catalog').locator('tbody tr')
@@ -1381,7 +1381,7 @@ test('台账手工新增、移除确认、重新映射保留修订并提交对�
 
 test('监听任务跨刷新新增、编辑、停止以及岗位限制', async ({ page, baseURL }, info) => {
   await asBrowser(page, baseURL!, { account: 'project_admin', role: 'iot_engineer' })
-  await page.goto('/iot/products')
+  await page.goto('/iot/products?catalog=gateway')
   const code = `IOT-REVIEW-${randomUUID().slice(0, 8)}`
   const list = page.getByTestId('p07-tasks')
   const row = list.getByRole('row').filter({ hasText: code })

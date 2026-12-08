@@ -9,6 +9,7 @@ import type { components, operations } from '../../generated/platform.openapi'
 import RoleActionGuard from '../../components/RoleActionGuard.vue'
 import { useWorkbench } from '../../workbench/context'
 import { useClientList } from '../../workbench/useClientList'
+import type { DefinitionRef } from './iotDirectory'
 
 type Task = components['schemas']['IotTaskRequest']
 type StoredTask = components['schemas']['IotTaskRecord']
@@ -25,18 +26,21 @@ import type { ProductReference as ProductEntry } from '../../stores/projectSetup
 const { api, auth, bearer, project, t } = useWorkbench()
 
 const storedProducts = ref<TwinProduct[]>([])
+const loadingProducts = ref(false)
+const productReadError = ref(false)
 const channelBindings = ref<Workspace['channelBindings']>([])
 const templates = ref<ConversionTemplate[]>([])
 const templateState = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
-type CatalogView = 'products' | 'templates' | 'versions' | 'measurements'
+type CatalogView = 'products' | 'templates' | 'measurements' | 'gateway'
 const route = useRoute()
 const view = ref<CatalogView>('products')
 const showDefinitions = computed(() => auth.session?.iotDirectoryAvailable === true)
-const definitionView = computed(() => showDefinitions.value && (view.value === 'versions' || view.value === 'measurements')
+const definitionView = computed(() => view.value === 'products' || view.value === 'measurements'
   ? view.value : undefined)
 watch([showDefinitions, () => route.query.catalog], ([available, requested]) => {
-  if (available && (requested === 'versions' || requested === 'measurements')) view.value = requested
-  else if (!available && (view.value === 'versions' || view.value === 'measurements')) view.value = 'products'
+  if (available && requested === 'measurements') view.value = 'measurements'
+  else if (requested === 'gateway' || requested === 'templates') view.value = requested
+  else if (requested === 'versions' || (!available && view.value === 'measurements')) view.value = 'products'
 }, { immediate: true })
 const channelKey = (row: Workspace['channelBindings'][number]) => JSON.stringify([row.deviceId, row.channelCode])
 const templateVersionKey = (rule: ConversionTemplate) => JSON.stringify([rule.templateId, rule.version])
@@ -251,17 +255,27 @@ function selectProduct(entry?: ProductEntry) {
   else startNew()
 }
 
+function openGateway(ref: DefinitionRef) {
+  view.value = 'gateway'
+  selectProduct(allProducts.value.find(item => item.id === ref.code && item.version === ref.version))
+}
+
 async function readProducts(signal?: AbortSignal) {
   const canQueryWorkspace = canRead.value || auth.session?.role === 'project_admin'
     || auth.session?.role === 'viewer' || auth.session?.allowedRoles.includes('viewer')
-  if (!canQueryWorkspace) return
+  if (!canQueryWorkspace || loadingProducts.value) return
+  const session = bearer.value
+  loadingProducts.value = true
+  productReadError.value = false
   try {
     const ws = await api.json<Workspace>('/iot/twin-bindings', { signal })
-    if (signal?.aborted) return
+    if (session !== bearer.value || signal?.aborted) return
     storedProducts.value = ws.products ?? []
     channelBindings.value = ws.channelBindings ?? []
   } catch {
-    // The published project references remain available.
+    if (session === bearer.value && !signal?.aborted) productReadError.value = true
+  } finally {
+    if (session === bearer.value && !signal?.aborted) loadingProducts.value = false
   }
 }
 
@@ -294,6 +308,8 @@ async function readTasks(signal?: AbortSignal, initial = false, background = fal
 
 watch(bearer, async (session, _, onCleanup) => {
   busy.value = false
+  loadingProducts.value = false
+  productReadError.value = false
   loadingTasks.value = false
   taskReadError.value = false
   productDrawerOpen.value = false
@@ -354,10 +370,10 @@ async function submitNewProduct() {
     ]
     selectProduct(allProducts.value.find(item => item.id === created.productId && item.version === created.version))
     productDrawerOpen.value = false
-    ElMessage.success(t(`物联产品 ${created.productId} v${created.version} 已登记，可直接新建监听任务`, `Product ${created.productId} registered`))
+    ElMessage.success(t(`网关接入版本 ${created.productId} v${created.version} 已登记`, `Gateway version ${created.productId} v${created.version} registered`))
   } catch (error) {
     if (session === bearer.value) productError.value = error instanceof PlatformError ? `${error.code} · ${error.message}`
-      : t('产品登记失败，请重试。', 'Failed to create IoT product.')
+      : t('网关接入版本登记失败，请重试。', 'Failed to register the gateway version.')
   } finally {
     if (session === bearer.value) creatingProduct.value = false
   }
@@ -440,28 +456,30 @@ function confirmStop() {
 <template>
   <article class="case-page" data-testid="p07-page">
     <Teleport defer to="#is3-page-actions">
-      <ElButton v-if="view === 'products'" type="primary" size="small" :disabled="!canCreateProduct" data-testid="p07-new-product" @click="openNewProduct">
-        {{ t('+ 新建物联产品', '+ New IoT product') }}
+      <ElButton v-if="view === 'gateway' && canCreateProduct" type="primary" size="small"
+        data-testid="p07-register-gateway" @click="openNewProduct">
+        {{ t('登记网关接入版本', 'Register gateway version') }}
       </ElButton>
       <ElButton v-else-if="view === 'templates'" type="primary" size="small" :disabled="!canCreateProduct" data-testid="p07-new-template" @click="openTemplateForm">
         {{ t('+ 发布换算模板', '+ Publish template') }}
       </ElButton>
     </Teleport>
-    <div class="case-row" role="group" :aria-label="t('产品与模板', 'Products and templates')">
-      <ElButton v-if="showDefinitions" size="small" :type="view === 'versions' ? 'primary' : undefined"
-        data-testid="p07-version-tab" :aria-pressed="view === 'versions'" @click="view = 'versions'">
-        {{ t('产品版本', 'Product versions') }}
-      </ElButton>
+    <div class="case-row" role="group" :aria-label="t('物联配置', 'IoT configuration')">
+      <ElButton size="small" :type="view === 'products' ? 'primary' : undefined" :aria-pressed="view === 'products'"
+        @click="view = 'products'">{{ t('物联产品', 'Products') }}</ElButton>
       <ElButton v-if="showDefinitions" size="small" :type="view === 'measurements' ? 'primary' : undefined"
         data-testid="p07-measurement-tab" :aria-pressed="view === 'measurements'" @click="view = 'measurements'">
         {{ t('测量项', 'Measurements') }}
       </ElButton>
-      <ElButton size="small" :type="view === 'products' ? 'primary' : undefined" :aria-pressed="view === 'products'"
-        @click="view = 'products'">{{ t('物联产品', 'Products') }}</ElButton>
       <ElButton size="small" :type="view === 'templates' ? 'primary' : undefined" :aria-pressed="view === 'templates'"
         data-testid="p07-template-tab" @click="view = 'templates'">{{ t('换算模板', 'Conversion templates') }}</ElButton>
+      <ElButton size="small" :type="view === 'gateway' ? 'primary' : undefined" :aria-pressed="view === 'gateway'"
+        data-testid="p07-gateway-tab" @click="view = 'gateway'">{{ t('网关监听', 'Gateway listeners') }}</ElButton>
     </div>
-    <IotDefinitionCatalog v-if="definitionView" :mode="definitionView" />
+    <IotDefinitionCatalog v-if="definitionView" :mode="definitionView" :gateway-products="storedProducts"
+      :gateway-busy="loadingProducts" :gateway-read-failed="productReadError"
+      @refresh="readProducts()" @measurements="view = 'measurements'" @templates="view = 'templates'"
+      @gateway="openGateway" />
     <section v-else-if="view === 'templates'" class="is3-panel case-panel" data-testid="p07-template-catalog">
       <RoleActionGuard :required-roles="['iot_engineer', 'project_admin']"
         action-label-zh="发布换算模板" action-label-en="publishing conversion templates" />
@@ -511,10 +529,14 @@ function confirmStop() {
       action-label-zh="启停协议监听任务"
       action-label-en="starting or stopping protocol listeners"
     />
+    <ElAlert v-if="productReadError" :title="t('网关接入版本读取失败。', 'Could not read gateway versions.')"
+      type="error" :closable="false">
+      <ElButton size="small" link @click="readProducts()">{{ t('刷新', 'Refresh') }}</ElButton>
+    </ElAlert>
     <div class="case-split">
       <section class="is3-panel case-panel">
         <div class="case-row" style="justify-content: space-between; margin-bottom: 8px;">
-          <h2 style="margin: 0;">{{ t('工程产品目录', 'Project product catalog') }}</h2>
+          <h2 style="margin: 0;">{{ t('网关接入版本', 'Gateway versions') }}</h2>
           <ElTag size="small" :type="gatewayId ? 'info' : 'warning'" data-testid="p07-configured-gateway">
             {{ gatewayId ? `${t('工程网关', 'Project gateway')} · ${gatewayId}` : t('网关未配置', 'Gateway unconfigured') }}
           </ElTag>
@@ -670,7 +692,7 @@ function confirmStop() {
       </template>
     </ElDialog>
 
-    <ElDrawer v-model="productDrawerOpen" :title="t('新建物联产品', 'Create IoT product')" size="min(480px, 95vw)">
+    <ElDrawer v-model="productDrawerOpen" :title="t('登记网关接入版本', 'Register gateway version')" size="min(480px, 95vw)">
       <ElForm label-position="top" @submit.prevent="submitNewProduct">
         <div class="case-row" style="gap: 10px;">
           <ElFormItem :label="t('产品编号 (productId)', 'Product ID')" required style="flex: 1;">
@@ -707,7 +729,7 @@ function confirmStop() {
         <div class="case-row">
           <ElButton @click="productDrawerOpen = false">{{ t('取消', 'Cancel') }}</ElButton>
           <ElButton type="primary" native-type="submit" :loading="creatingProduct" :disabled="!selectedRule || !canCreateProduct" data-testid="p07-prod-submit">
-            {{ t('保存并登记产品', 'Save IoT product') }}
+            {{ t('保存网关接入版本', 'Save gateway version') }}
           </ElButton>
         </div>
       </ElForm>

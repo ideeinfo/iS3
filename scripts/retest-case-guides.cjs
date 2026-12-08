@@ -297,9 +297,9 @@ async function testCase(browser, key) {
       await watched('/poc/v1/iot/templates','POST',()=>tid('p07-template-submit').click(),201)
       await expect(tid('p07-template-catalog')).toContainText(rule.templateId)
     }
-    await page.getByRole('button',{name:'物联产品',exact:true}).click()
+    await tid('p07-gateway-tab').click()
     for (const product of products) {
-      await tid('p07-new-product').click()
+      await tid('p07-register-gateway').click()
       for (const [id, value] of [['id',product.productId],['ver',product.version],['name',product.name],
         ['dict',product.dictionaryCode],['topic',product.topic]]) await fill('p07-prod-' + id, value)
       await option(tid('p07-prod-template'), product.template.templateId + ' · v' + product.template.version)

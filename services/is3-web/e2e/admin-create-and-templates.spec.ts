@@ -221,7 +221,7 @@ test.describe('V1.0.6 全平台新建入口、标准数据模板、admin 顶部�
 
     // 4. 切换至桥梁项目，验证 P07/P08/P15 管理列表为主 + 弹窗导入/新建
     currentProjectId = 'PRJ-BRIDGE'
-    await page.goto('/iot/products')
+    await page.goto('/iot/products?catalog=gateway')
     await expect(page.getByTestId('role-action-guard')).toBeVisible()
     await page.getByTestId('workspace-role-iot_engineer').click()
     await expect(page.getByTestId('role-action-guard')).toHaveCount(0)
@@ -233,8 +233,8 @@ test.describe('V1.0.6 全平台新建入口、标准数据模板、admin 顶部�
     await page.getByTestId('p07-template-target').fill('mm')
     await page.getByTestId('p07-template-submit').click()
     await expect(page.getByTestId('p07-template-catalog')).toContainText('BRIDGE-CRACK-MM')
-    await page.getByRole('button', { name: '物联产品', exact: true }).click()
-    await page.getByTestId('p07-new-product').click()
+    await page.getByTestId('p07-gateway-tab').click()
+    await page.getByTestId('p07-register-gateway').click()
     await page.getByTestId('p07-prod-id').fill('PROD-BRG-CRACK')
     await page.getByTestId('p07-prod-ver').fill('2')
     await page.getByTestId('p07-prod-name').fill('桥梁裂缝计')

@@ -61,7 +61,7 @@ test('多标签同步工程项目与退出，旧项目的写操作不重放', as
   const first = await context.newPage()
   const second = await context.newPage()
   await first.goto('/projects/list')
-  await second.goto('/iot/products')
+  await second.goto('/iot/products?catalog=gateway')
 
   async function chooseProject(page: Page, name: string) {
     await page.getByTestId('current-project').click()
@@ -73,7 +73,7 @@ test('多标签同步工程项目与退出，旧项目的写操作不重放', as
   await expect(second.getByTestId('p07-catalog')).toContainText('裂缝计')
   await chooseProject(first, projectLabels[0])
   await expect(second.getByTestId('current-project')).toContainText(projectLabels[0])
-  await second.goto('/iot/products')
+  await second.goto('/iot/products?catalog=gateway')
   await expect(second.getByTestId('p07-task-code')).toHaveValue(listener.taskCode)
   await expect(second.getByTestId('p07-online')).toBeEnabled()
 
@@ -85,7 +85,7 @@ test('多标签同步工程项目与退出，旧项目的写操作不重放', as
   ])
   expect(blocked.status()).toBe(409)
   await expect(second.getByTestId('current-project')).toContainText(projectLabels[1])
-  await second.goto('/iot/products')
+  await second.goto('/iot/products?catalog=gateway')
   await expect(second.getByTestId('p07-catalog')).toContainText('裂缝计')
   expect(failedWrites).toEqual(['A01:PRJ-SHATIN:iot_engineer'])
 

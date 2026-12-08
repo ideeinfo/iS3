@@ -264,7 +264,7 @@ async function save() {
                 :label="item.name + ' · ' + definitionLabel(productRef(item))" :value="definitionKey(productRef(item))" />
             </ElSelect>
           </ElFormItem>
-          <p v-if="!products.length"><RouterLink to="/iot/products?catalog=versions">{{ t('发布带标准通道的产品版本', 'Publish a product version with standard channels') }}</RouterLink></p>
+          <p v-if="!products.length"><RouterLink to="/iot/products">{{ t('发布带标准通道的产品版本', 'Publish a product version with standard channels') }}</RouterLink></p>
           <p v-if="chosenProduct" data-testid="p25-slot-preview">{{ t('将生成', 'Channels to generate') }} {{ chosenProduct.standardChannels.map(item => item.standardCode).join('、') }}</p>
         </template>
         <ElFormItem v-else-if="edit === 'wire'" :label="t('报文原始通道号', 'Wire channel ID')" required>

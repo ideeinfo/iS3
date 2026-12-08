@@ -537,7 +537,7 @@ data-sha256="c1c8610154f6812f6e766574c36be6d7784635d46a3e356c986ffa0b04395d20" d
 <li><strong>发布模型。</strong>工程与数据管理员进入「项目空间 → 模型配准」，选择 <code>MECH-SHELL</code> 的当前版本、核对本地坐标系，发布并等候成功。
 在「项目空间 → 孪生组装」以工程与数据管理员创建 <code>GUIDE-PUMP-TWINS</code>，配置文件的 <code>twin</code> 内列有模型、字典和装配范围。</li>
 <li><strong>接入两种传感器。</strong>用物联接入工程师打开「物联接入 → 产品与网关」，切到「换算模板」，按 <code>06-template.json</code> 和 <code>06b-template-level.json</code> 分别发布振动和液位模板。
-切到「物联产品」，用 <code>06-product.json</code> 登记振动产品，用 <code>06b-product-level.json</code> 登记液位产品。依据 <code>templateRef</code> 选择已发布的模板版本。
+切到「网关监听」，点「登记网关接入版本」，用 <code>06-product.json</code> 登记振动产品，用 <code>06b-product-level.json</code> 登记液位产品。依据 <code>templateRef</code> 选择已发布的模板版本。保存后，在「物联产品」选中产品查看版本记录。
 再进入「物联接入 → 设备试采」，点页头右侧「+ 新增试采与报文导入」。
 给 AXLE-17 选择振动通道 <code>vel</code>、测点 VS-P17，给 FLOAT-4 选择液位通道 <code>head</code>、测点 LS-4。
 在弹窗中点「选择 NDJSON / CSV 报文文件」，分别导入 <code>telemetry/AXLE-17.ndjson</code>、<code>telemetry/FLOAT-4.ndjson</code>。

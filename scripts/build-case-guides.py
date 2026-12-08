@@ -187,15 +187,15 @@ def case_page(key, archive_dir, download_item, offline=False):
          if key != "water" else "核对发布版本、输入原件与输出摘要。沙田的地形与洪水深度来自独立的空间资料及成果栅格。"),
     ], "作业状态已发布，供当前工程孪生组选择。",
         model_photos)
-    add("发布换算模板并登记产品", [
-        f"在顶部岗位栏展开「物联接入」，选择「物联接入工程师」。打开左侧「物联接入 → 产品与网关」，切到「换算模板」，点「+ 发布换算模板」。按案例 ZIP 解压后的 {code('06-template.json')} 填写并点「发布模板版本」。",
+    add("发布换算模板并登记网关接入版本", [
+        f"在顶部岗位栏选择「物联接入工程师」。打开左侧「物联接入 → 产品与网关」，切到「换算模板」，点「+ 发布换算模板」。按案例 ZIP 解压后的 {code('06-template.json')} 填写并点「发布模板版本」。",
         table(["模板字段", "本案例的值"], [
             ("模板编号与版本", code(f"{template['templateId']} · v{template['version']}")),
             ("载荷数值字段", code(template["field"])),
             ("源单位 → 目标单位", f"{code(template['sourceUnit'])} → {code(template['targetUnit'])}"),
             ("乘法系数 / 偏置量", f"{code(template['factor'])} / {code(template['offset'])}"),
         ]),
-        f"切到「物联产品」，点「+ 新建物联产品」。根据 {code('06-product.json')} 填写产品编号、版本、名称、入库时序字典、默认订阅主题。",
+        f"本案例报文使用网关接入版本。切到「网关监听」，点「登记网关接入版本」。根据 {code('06-product.json')} 填写产品编号、版本、名称、入库时序字典和默认订阅主题。",
         table(["产品字段", "在产品 JSON 中的位置", "本案例的值"], [
             ("产品编号", code("productId"), code(product["productId"])),
             ("版本", code("version"), code(product["version"])),
@@ -204,9 +204,9 @@ def case_page(key, archive_dir, download_item, offline=False):
             ("默认订阅主题", code("topic"), code(product["topic"])),
             ("换算模板版本", code("templateRef.templateId / version"), code(f"{template['templateId']} · v{template['version']}")),
         ]),
-        "在「换算模板版本」选中刚发布的规则，核对字段、单位和系数后点「保存并登记产品」。产品版本和模板版本分别管理。",
-        "建立监听时，在产品目录选中已登记的产品版本，填写任务编号、协议、主机、端口和订阅主题。",
-    ], f"产品目录显示 {code(product['productId'])} v{escape(str(product['version']))}。在产品通道绑定中可查询使用该版本的多台设备与测点。", [])
+        "在「换算模板版本」选择刚发布的规则，核对字段、单位和系数后点「保存网关接入版本」。回到「物联产品」，选中产品即可在「版本记录」看到这一版。",
+        "建立监听时，在「网关监听」选中已登记版本，填写任务编号、协议、主机、端口和订阅主题。",
+    ], f"在「物联产品」可查到 {code(product['productId'])} v{escape(str(product['version']))}。在「网关监听」可查询使用该版本的设备与测点。", [])
     rows = [(code(f'telemetry/{entry["deviceId"]}.ndjson'), code(point), code(entry["componentId"]),
              f'{entry["raw"]} {template["sourceUnit"]}', f'{entry["raw"]*template["factor"]:.3f} {template["targetUnit"]}')
             for point, entry in items.items()]
