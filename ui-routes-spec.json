@@ -33,16 +33,16 @@
         "routePath": "/iot/products",
         "routeStatus": "existing",
         "componentId": "476274173824602112",
-        "revisionId": "480894802070740992",
+        "revisionId": "480909395279101952",
         "previewUrl": "https://designs.magicpath.ai/v1/warm-morning-6866"
       },
       {
         "pageId": "P25",
         "titleZh": "设备与通道",
         "routePath": "/iot/channels",
-        "routeStatus": "lan",
+        "routeStatus": "public",
         "componentId": "479489970395037696",
-        "revisionId": "480894796098048000",
+        "revisionId": "480909375410675712",
         "previewUrl": "https://designs.magicpath.ai/v1/daring-grass-4542"
       },
       {
@@ -51,7 +51,7 @@
         "routePath": "/iot/onboarding",
         "routeStatus": "existing",
         "componentId": "476187048173248512",
-        "revisionId": "480894791169740800",
+        "revisionId": "480909386936631296",
         "previewUrl": "https://designs.magicpath.ai/v1/clear-shore-9340"
       },
       {
@@ -846,7 +846,7 @@
       "expectedState": "整机原子生成通道，候选测点在试采后才可启用，新的生效区间保留旧读数。",
       "hardwareBoundary": "建档、试采、监听和现场在线分别核验。文件试采只能证明该文件在指定修订下的换算结果。",
       "acceptanceCheck": "按版本登记两台设备、核对通道生成、按设备和测点筛选、改绑、只读、冲突及窄屏。",
-      "routeVisibility": "lan"
+      "routeVisibility": "public"
     }
   ],
   "authRoute": {
@@ -929,14 +929,14 @@
       "pageId": "P07",
       "routePath": "/iot/products",
       "componentId": "476274173824602112",
-      "revisionId": "480894802070740992",
+      "revisionId": "480909395279101952",
       "previewUrl": "https://designs.magicpath.ai/v1/warm-morning-6866?fixture=portability"
     },
     {
       "pageId": "P08",
       "routePath": "/iot/onboarding",
       "componentId": "476187048173248512",
-      "revisionId": "480894791169740800",
+      "revisionId": "480909386936631296",
       "previewUrl": "https://designs.magicpath.ai/v1/clear-shore-9340?state=loaded"
     },
     {
@@ -1055,7 +1055,7 @@
       "pageId": "P25",
       "routePath": "/iot/channels",
       "componentId": "479489970395037696",
-      "revisionId": "480894796098048000",
+      "revisionId": "480909375410675712",
       "previewUrl": "https://designs.magicpath.ai/v1/daring-grass-4542"
     }
   ],

@@ -60,6 +60,9 @@ class AccountAuthTest {
     private static final String ME = "/poc/v1/auth/me";
     private static final String LOGOUT = "/poc/v1/auth/logout";
     private static final String OBJECTS = "/poc/v1/objects";
+    private static final String CHANNELS = "/poc/v1/iot/device-channels";
+    private static final String DEVICES = "/poc/v1/iot/devices";
+    private static final String REPLAYS = "/poc/v1/iot/telemetry-replays";
     private static final String INTEGRATOR = "wd.zhang@tongji.edu.cn";
     private static final String VIEWER = "lu.viewer@is3.test";
     private static final String ASSISTANT = "he.assistant@is3.test";
@@ -108,6 +111,28 @@ class AccountAuthTest {
         mvc.perform(get(ME).cookie(cookie)).andExpect(status().isUnauthorized());
         mvc.perform(get(OBJECTS).cookie(cookie)).andExpect(status().isUnauthorized());
         mvc.perform(post(LOGOUT).cookie(cookie)).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void allowsPublicDeviceSetupUnderTheCurrentRoleAndRestrictsReportReplayToLan() throws Exception {
+        String publicPeer = "203.0.113.21";
+        mvc.perform(get(CHANNELS).header("X-Real-IP", publicPeer)).andExpect(status().isUnauthorized());
+        Cookie engineer = issue(mvc.perform(post(LOGIN).secure(true).header("X-Real-IP", publicPeer)
+                .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(password("iot"))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.role").value("iot_engineer"))
+            .andExpect(jsonPath("$.iotDirectoryAvailable").value(true))
+            .andExpect(jsonPath("$.telemetryReplayAvailable").value(false)));
+        mvc.perform(get(CHANNELS).cookie(engineer).header("X-Real-IP", publicPeer)).andExpect(status().isOk());
+        mvc.perform(post(DEVICES).cookie(engineer).header("X-Real-IP", publicPeer)).andExpect(status().isOk());
+        mvc.perform(post(REPLAYS).cookie(engineer).header("X-Real-IP", publicPeer)).andExpect(status().isForbidden());
+        mvc.perform(get(ME).cookie(engineer).header("X-Real-IP", "192.168.2.50")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.telemetryReplayAvailable").value(true));
+        mvc.perform(post(REPLAYS).cookie(engineer).header("X-Real-IP", "192.168.2.50")).andExpect(status().isOk());
+
+        Cookie viewer = issue(login(password(VIEWER)).andExpect(status().isOk()));
+        mvc.perform(get(CHANNELS).cookie(viewer).header("X-Real-IP", publicPeer)).andExpect(status().isOk());
+        mvc.perform(post(DEVICES).cookie(viewer).header("X-Real-IP", publicPeer)).andExpect(status().isForbidden());
     }
 
     @Test
@@ -388,5 +413,14 @@ class AccountAuthTest {
 
         @PostMapping("/poc/v1/iot/twin-bindings:unify")
         void unifyIotTwinBinding() {}
+
+        @GetMapping(CHANNELS)
+        void listDeviceChannels() {}
+
+        @PostMapping(DEVICES)
+        void registerDevice() {}
+
+        @PostMapping(REPLAYS)
+        void replayTelemetry() {}
     }
 }

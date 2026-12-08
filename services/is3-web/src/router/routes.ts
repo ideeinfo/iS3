@@ -43,7 +43,7 @@ export const catalog = [
 
 const views: Partial<Record<string, () => Promise<{ default: Component }>>> = import.meta.glob<{ default: Component }>('../views/**/*.vue')
 export const routes = catalog.map(([id, domain, path, file, zh, en, navZh, navEn]) => ({
-  id, domain, path, zh, en, navZh, navEn, lanOnly: id === 'P25', component: views[`../views/${file}.vue`],
+  id, domain, path, zh, en, navZh, navEn, requiresIotDirectory: id === 'P25', component: views[`../views/${file}.vue`],
 }))
 
 const spatialRoutes = new Set(['P02', 'P09', 'P16', 'P17', 'P18', 'P19', 'P20'])

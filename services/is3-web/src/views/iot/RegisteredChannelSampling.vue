@@ -48,7 +48,8 @@ const groups = computed<TrialGroup[]>(() => {
 })
 const selectedGroup = computed(() => groups.value.find(group => group.channelId === selected.value))
 const groupsToTrial = computed(() => selectedGroup.value ? [selectedGroup.value] : groups.value)
-const eligibleForReplay = computed(() => !!selectedGroup.value?.frames.length && !!chosen.value?.currentRevision)
+const eligibleForReplay = computed(() => auth.session?.telemetryReplayAvailable === true
+  && !!selectedGroup.value?.frames.length && !!chosen.value?.currentRevision)
 const outcomes = {
   passed: ['通过', 'Passed'], failed: ['失败', 'Failed'], stale: ['已变更', 'Changed'],
   unbound: ['待绑定', 'Unbound'], unmatched: ['未匹配', 'Unmatched'],

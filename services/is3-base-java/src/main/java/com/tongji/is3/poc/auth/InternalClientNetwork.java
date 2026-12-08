@@ -10,7 +10,7 @@ final class InternalClientNetwork {
 
     private InternalClientNetwork() {}
 
-    static boolean allowsDirectory(HttpServletRequest request) {
+    static boolean isInternal(HttpServletRequest request) {
         // Public 443 overwrites X-Real-IP. The 8443 ingress, API port and Docker peers are already restricted.
         var values = request.getHeaders(HEADER);
         if (!values.hasMoreElements()) return true;

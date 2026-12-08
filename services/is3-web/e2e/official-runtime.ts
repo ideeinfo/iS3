@@ -123,7 +123,8 @@ export async function fixtureSession(page: Page | BrowserContext, roles: string[
   const allowedRoles = roles.filter((role): role is Role => Object.hasOwn(accounts, role))
   const role = allowedRoles[0] ?? 'viewer'
   const session: Model<'AuthSession'> = { accountId: 'UI-CONTRACT', username: accounts[role], displayName: '联调用户',
-    orgUnit: '验收测试组', role, allowedRoles, projectId: projectIds[project], projectIds: Object.values(projectIds), siteMode }
+    orgUnit: '验收测试组', role, allowedRoles, projectId: projectIds[project], projectIds: Object.values(projectIds), siteMode,
+    telemetryReplayAvailable: role === 'iot_engineer' }
   await setPreferences(page, { clock })
   await page.route('**/poc/v1/project-setup', route => route.fulfill({ json: setupStateFixture(session.projectId) }))
   await page.route(setupPath, route => {
@@ -135,7 +136,10 @@ export async function fixtureSession(page: Page | BrowserContext, roles: string[
   await page.route('**/poc/v1/auth/login', async route => {
     const change = route.request().postDataJSON() as Partial<Model<'AuthLoginRequest'>>
     if (change.projectId) session.projectId = change.projectId
-    if (change.role) session.role = change.role
+    if (change.role) {
+      session.role = change.role
+      session.telemetryReplayAvailable = change.role === 'iot_engineer'
+    }
     await route.fulfill({ json: session })
   })
   return session

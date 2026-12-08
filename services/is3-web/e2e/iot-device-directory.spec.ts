@@ -35,7 +35,9 @@ test('P07, P25 and P08 configure a new device before sampling its registered cha
       { code: 'sampledAt', name: 'Time', dataType: 'timestamp', tag: 'ts_time' },
       { code: 'depth', name: 'Depth', dataType: 'double', tag: 'ts_field', unit: 'm' }],
   }), 201)
-  await login('iot_engineer')
+  const engineer = await login('iot_engineer')
+  expect(engineer.iotDirectoryAvailable).toBe(true)
+  if (process.env.IS3_E2E_IOT_PUBLIC === '1') expect(engineer.telemetryReplayAvailable).toBe(false)
   await accepted(await post('/iot/templates', { templateId: 'METRES', version: '1', field: 'depth_mm',
     sourceUnit: 'mm', targetUnit: 'm', factor: 0.001, offset: 0, timeField: 'sampledAt' }), 201)
   const input = (testId: string) => `input[data-testid="${testId}"], [data-testid="${testId}"] input`
@@ -49,6 +51,7 @@ test('P07, P25 and P08 configure a new device before sampling its registered cha
   }
 
   await page.goto('/iot/products?catalog=measurements')
+  await expect(page.getByRole('menuitem', { name: '设备与通道' })).toBeVisible()
   await page.getByRole('button', { name: '新建测量项', exact: true }).click()
   await fill('p07-definition-id', 'DEPTH')
   await fill('p07-definition-version', '1')
@@ -115,6 +118,9 @@ test('P07, P25 and P08 configure a new device before sampling its registered cha
   await page.locator('.el-message-box').getByRole('button', { name: /确认|确定|OK/ }).click()
   expect((await activation).status()).toBe(200)
   await expect(results.first()).toContainText('已启用')
+  if (process.env.IS3_E2E_IOT_PUBLIC === '1') {
+    await expect(page.getByTestId('p08-replay-registered')).toHaveCount(0)
+  }
 
   const list = await accepted<Model<'IotDeviceChannel'>[]>(await page.request.get(origin + '/poc/v1/iot/device-channels'), 200)
   expect(list).toEqual(expect.arrayContaining([

@@ -18,7 +18,7 @@ const copy = computed(() => locale.value === 'zh-CN' ? zhCN : enUS)
 const preferredCollapsed = ref(window.matchMedia('(max-width: 850px)').matches)
 const collapsed = ref(false)
 const groups = computed(() => domains.map(group => ({ ...group, items: routes.filter(item =>
-  item.domain === group.id && (!item.lanOnly || auth.session?.iotDirectoryAvailable)),
+  item.domain === group.id && (!item.requiresIotDirectory || auth.session?.iotDirectoryAvailable)),
 })))
 const icons = { project: Layers3, data: Database, iot: Antenna, analysis: ChartNoAxesColumn,
   scene: Box, duty: ShieldCheck, ops: Crosshair }

@@ -82,14 +82,18 @@ public final class CasbinRoleGuard {
             && !READ_METHODS.contains(route.method()) && !"dryRunBlueprint".equals(operationId)) {
             throw forbidden();
         }
-        if (identity.roles().stream().noneMatch(role -> casbin.enforce(role, operationId))) {
+        if (!hasAllowedRole(identity.roles(), operationId)) {
             throw forbidden();
         }
     }
 
+    boolean hasAllowedRole(Set<String> roles, String operationId) {
+        return roles.stream().anyMatch(role -> casbin.enforce(role, operationId));
+    }
+
     void requireNetwork(String operationId, jakarta.servlet.http.HttpServletRequest request) {
         Route route = routes.get(operationId);
-        if (route != null && route.lanOnly() && !InternalClientNetwork.allowsDirectory(request)) {
+        if (route != null && route.lanOnly() && !InternalClientNetwork.isInternal(request)) {
             throw forbidden();
         }
     }

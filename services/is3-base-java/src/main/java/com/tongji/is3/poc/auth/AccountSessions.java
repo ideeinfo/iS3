@@ -127,9 +127,7 @@ public class AccountSessions implements ApplicationRunner {
         if (expectedContext != null && !context.equals(expectedContext)) {
             throw new PlatformException(409, "STALE_CONTEXT", "会话的工程或岗位已切换，请刷新后重试");
         }
-        Set<String> roles = readOnly && !"viewer".equals(session.role()) && session.allowedRoles().contains("viewer")
-            ? Set.of(session.role(), "viewer") : Set.of(session.role());
-        return new SessionIdentity(session.projectId(), session.accountId(), roles, Set.of(), true,
+        return new SessionIdentity(session.projectId(), session.accountId(), session.rolesFor(readOnly), Set.of(), true,
             Set.copyOf(session.projectIds()));
     }
 
@@ -344,15 +342,20 @@ public class AccountSessions implements ApplicationRunner {
 
     public record AuthSession(String accountId, String username, String displayName, String orgUnit,
                               String role, List<String> allowedRoles, String projectId, List<String> projectIds,
-                              String siteMode, boolean iotDirectoryAvailable) {
+                              String siteMode, boolean iotDirectoryAvailable, boolean telemetryReplayAvailable) {
         AuthSession(String accountId, String username, String displayName, String orgUnit, String role,
                     List<String> allowedRoles, String projectId, List<String> projectIds, String siteMode) {
-            this(accountId, username, displayName, orgUnit, role, allowedRoles, projectId, projectIds, siteMode, false);
+            this(accountId, username, displayName, orgUnit, role, allowedRoles, projectId, projectIds, siteMode, false, false);
         }
 
-        AuthSession withDirectoryAvailable(boolean available) {
+        Set<String> rolesFor(boolean readOnly) {
+            return readOnly && !"viewer".equals(role) && allowedRoles.contains("viewer")
+                ? Set.of(role, "viewer") : Set.of(role);
+        }
+
+        AuthSession withIotCapabilities(boolean directoryAvailable, boolean replayAvailable) {
             return new AuthSession(accountId, username, displayName, orgUnit, role, allowedRoles, projectId, projectIds,
-                siteMode, available);
+                siteMode, directoryAvailable, replayAvailable);
         }
     }
 

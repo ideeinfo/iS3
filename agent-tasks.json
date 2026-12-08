@@ -561,18 +561,7 @@
       "DELETE /poc/v1/project-members/{accountId}",
       "GET /poc/v1/measurement-points",
       "GET /poc/v1/iot/twin-bindings/{bindingId}/revisions",
-      "GET /poc/v1/project-audit-events"
-    ],
-    "mustDenyPlatformOps13B": [
-      "POST /poc/v1/publications/{publicationId}/dispatch",
-      "POST /poc/v1/publications/{publicationId}/receipts",
-      "POST /poc/v1/blueprints/dry-run",
-      "POST /poc/v1/blueprints/{blueprintId}/commit",
-      "POST /poc/v1/observations",
-      "POST /poc/v1/iot/telemetry-replays",
-      "POST /poc/v1/offline/packages",
-      "POST /poc/v1/offline/imports",
-      "PUT /poc/v1/offline/imports/{batchId}/files/{assetId}/versions/{version}",
+      "GET /poc/v1/project-audit-events",
       "GET /poc/v1/iot/measurement-versions",
       "POST /poc/v1/iot/measurement-versions",
       "GET /poc/v1/iot/product-versions",
@@ -586,6 +575,17 @@
       "POST /poc/v1/iot/channel-trials",
       "POST /poc/v1/iot/device-channels/{channelId}/activate",
       "POST /poc/v1/iot/device-channels/{channelId}/stop"
+    ],
+    "mustDenyPlatformOps13B": [
+      "POST /poc/v1/publications/{publicationId}/dispatch",
+      "POST /poc/v1/publications/{publicationId}/receipts",
+      "POST /poc/v1/blueprints/dry-run",
+      "POST /poc/v1/blueprints/{blueprintId}/commit",
+      "POST /poc/v1/observations",
+      "POST /poc/v1/iot/telemetry-replays",
+      "POST /poc/v1/offline/packages",
+      "POST /poc/v1/offline/imports",
+      "PUT /poc/v1/offline/imports/{batchId}/files/{assetId}/versions/{version}"
     ],
     "mustDenyPrefixes13B": [
       "/mcp",

@@ -234,7 +234,8 @@ def normalized_public_config(config):
 def probe_path(contract_path):
     samples = {"runId": "R-W01", "resultId": "RES-W01", "assetId": "DISPLAY", "version": "1",
                "groupId": "TWIN-ENT-GROUP", "sceneId": "SC-W", "publicationId": "PUB-01",
-               "blueprintId": "BP-FLOOD-NORTH-01", "batchId": "SYNC-01"}
+               "blueprintId": "BP-FLOOD-NORTH-01", "batchId": "SYNC-01",
+               "channelId": "bd9dc547-5bb5-46ab-9b16-553846274d31"}
     return re.sub(r"\{([A-Za-z][A-Za-z0-9]*)\}", lambda match: samples.get(match[1], "GUARDRAIL-SAMPLE"), contract_path)
 
 
@@ -264,7 +265,7 @@ def check_public(tasks, openapi):
     public = ROOT / "deploy/nginx/is3.ontobase.ai.13b-public.conf"
     actual = normalized_public_config(public.read_text())
     expected = normalized_public_config(public_configuration(domain, target["tlsCertDir"], rules))
-    require(actual == expected, "13B Nginx 配置与 443 平台读取、原公网写入范围、缓存或回环转发要求不一致。")
+    require(actual == expected, "13B Nginx 配置与 443 公网读写清单、缓存或回环转发要求不一致。")
 
     def allows(method, path):
         # The checked vhost overwrites X-Real-IP. The application denies these operations before authentication.
@@ -292,6 +293,7 @@ def check_public(tasks, openapi):
     for method, path in (("GET", "/"), ("HEAD", "/index.html"), ("GET", "/login"), ("HEAD", "/login"), ("GET", "/assets/index-C7MtbOwu.js"),
                          ("GET", "/assets/three.module-d0yTp6cH.js"),
                          ("GET", "/assets/cesium/ThirdParty/draco_decoder.wasm"), ("GET", "/projects/list"), ("GET", "/scenes/cockpit"),
+                         ("GET", "/iot/channels"),
                          ("GET", "/help/index.html"), ("HEAD", "/help/01-香港沙田防洪.html"),
                          ("GET", "/help/images/rebuild-water-19-cockpit-playback.png"), ("GET", "/assets/is3-guide-water-a6ec3374f5cf.js")):
         require(allows(method, path), f"前端运行所需静态资源未匹配：{path}")

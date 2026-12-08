@@ -179,7 +179,7 @@ async function save() {
 <template>
   <article class="case-page device-directory" data-testid="p25-page">
     <ElAlert v-if="!canRead" type="info" :closable="false"
-      :title="t('设备通道配置仅限内网', 'Device and channel setup is available on the internal network')" />
+      :title="t('当前岗位无权查看设备与通道', 'Your current role cannot view devices and channels')" />
     <template v-else>
       <RoleActionGuard :required-roles="['iot_engineer']"
         action-label-zh="登记设备与设置通道" action-label-en="registering devices and configuring channels" />

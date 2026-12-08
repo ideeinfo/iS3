@@ -30,6 +30,7 @@ const productKey = (product: Product) => JSON.stringify([product.productId, prod
 const { api, auth, bearer, project, north, sampling, t, locale } = useWorkbench()
 const route = useRoute()
 const registeredAvailable = computed(() => auth.session?.iotDirectoryAvailable === true)
+const replayAvailable = computed(() => auth.session?.telemetryReplayAvailable === true)
 const registeredMode = computed(() => registeredAvailable.value
   && (route.query.registered === '1' || typeof route.query.channelId === 'string'))
 const trial = computed(() => project.setup?.iot?.trial)
@@ -372,7 +373,7 @@ async function activateBindings() {
 async function runTrial() {
   const entries = expectations.value
   const state = trialState.value
-  if (activity.value || !canIot.value || !trialReady.value || !activationVerified.value || !entries || !state || state.verified) return
+  if (activity.value || !replayAvailable.value || !canIot.value || !trialReady.value || !activationVerified.value || !entries || !state || state.verified) return
   const request = startActivity('replay')
   try {
     for (let index = state.receipts.length; index < entries.length; index++) {
@@ -507,7 +508,7 @@ async function runGenericActivate() {
 }
 
 async function runGenericIngest() {
-  if (genericBusy.value || genericIngestBlock.value) return
+  if (!replayAvailable.value || genericBusy.value || genericIngestBlock.value) return
   const session = bearer.value
   const inputKey = genericInputKey.value
   const frames = selectedFrames.value
@@ -715,7 +716,7 @@ function reading(value: number | null | undefined, unit: string, converted = fal
             <ElButton :type="previewVerified && !activationVerified ? 'primary' : 'default'" size="small" :loading="activity === 'activate'"
               :disabled="activity !== null || !canIot || !trialReady || !previewVerified || activationVerified"
               data-testid="p08-activate" @click="activateBindings">{{ t('2. 确认启用', '2. Confirm activation') }}</ElButton>
-            <ElButton :type="activationVerified && !trialVerified ? 'primary' : 'default'" size="small" :loading="activity === 'replay'"
+            <ElButton v-if="replayAvailable" :type="activationVerified && !trialVerified ? 'primary' : 'default'" size="small" :loading="activity === 'replay'"
               :disabled="activity !== null || !canIot || !trialReady || !activationVerified || trialVerified"
               data-testid="p08-run-samples" @click="runTrial">{{ t('3. 运行样例（内网）', '3. Run samples (LAN)') }}</ElButton>
           </div>
@@ -843,7 +844,7 @@ function reading(value: number | null | undefined, unit: string, converted = fal
                 {{ genericActivateBlock || t('确认换算结果后激活。', 'Activate after checking the conversion.') }}
               </p>
             </div>
-            <div>
+            <div v-if="replayAvailable">
               <ElButton size="small" :loading="genericActivity === 'replay'" :disabled="genericBusy || !!genericIngestBlock"
                 aria-describedby="sampling-ingest-hint" data-testid="p08-gen-ingest" @click="runGenericIngest">
                 {{ t('3. 批量回放（内网）', '3. Replay frames (LAN)') }}

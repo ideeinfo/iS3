@@ -20,10 +20,12 @@ import java.util.List;
 public class AccountAuthController {
     private final AccountSessions sessions;
     private final AccountSessionCookies cookies;
+    private final CasbinRoleGuard roles;
 
-    AccountAuthController(AccountSessions sessions, AccountSessionCookies cookies) {
+    AccountAuthController(AccountSessions sessions, AccountSessionCookies cookies, CasbinRoleGuard roles) {
         this.sessions = sessions;
         this.cookies = cookies;
+        this.roles = roles;
     }
 
     @PostMapping(path = "/login", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -33,14 +35,14 @@ public class AccountAuthController {
         var session = sessions.login(body, cookies.token(request));
         var cookie = cookies.cookie(request, session.token(), session.remaining());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-            .header(HttpHeaders.SET_COOKIE, cookie.toString()).body(session.account().withDirectoryAvailable(InternalClientNetwork.allowsDirectory(request)));
+            .header(HttpHeaders.SET_COOKIE, cookie.toString()).body(withCapabilities(request, session.account()));
     }
 
     @GetMapping("/me")
     public ResponseEntity<?> getAuthSession(HttpServletRequest request) {
         var account = sessions.session(cookies.token(request));
         if (account.isPresent()) {
-            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(account.get().withDirectoryAvailable(InternalClientNetwork.allowsDirectory(request)));
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(withCapabilities(request, account.get()));
         }
         var hints = sessions.hints();
         var error = new LinkedHashMap<String, Object>();
@@ -52,6 +54,12 @@ public class AccountAuthController {
             error.put("details", hints);
         }
         return ResponseEntity.status(401).cacheControl(CacheControl.noStore()).body(error);
+    }
+
+    private AccountSessions.AuthSession withCapabilities(HttpServletRequest request, AccountSessions.AuthSession account) {
+        return account.withIotCapabilities(
+            roles.hasAllowedRole(account.rolesFor(true), "listDeviceChannels"),
+            InternalClientNetwork.isInternal(request) && roles.hasAllowedRole(account.rolesFor(false), "replayTelemetry"));
     }
 
     @PostMapping("/logout")
