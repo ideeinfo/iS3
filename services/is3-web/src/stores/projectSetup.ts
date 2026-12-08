@@ -187,8 +187,14 @@ function validObjectDatasets(value: ObjectDataset[] | undefined): boolean {
 }
 
 function validSurveyedFacility(site: NonNullable<SceneProfile['surveyedFacility']>) {
+  const bindings = site.replayBindings
   return [site.id, site.buttonZh, site.buttonEn, site.nameZh, site.nameEn, site.sourceZh, site.sourceEn].every(isText)
     && isAssetRef(site.model) && (site.replay === undefined || isAssetRef(site.replay))
+    && (bindings === undefined || (Array.isArray(bindings) && bindings.length <= 64
+      && (!bindings.length || isAssetRef(site.replay))
+      && bindings.every(item => !!item && [item.zoneId, item.pointId, item.deviceId, item.channelCode].every(isText))
+      && new Set(bindings.map(item => item.zoneId)).size === bindings.length
+      && new Set(bindings.map(item => item.pointId)).size === bindings.length))
 }
 
 function validFacilityAnchor(anchor: NonNullable<SceneProfile['surveyedFacility']>['anchor'] | undefined) {

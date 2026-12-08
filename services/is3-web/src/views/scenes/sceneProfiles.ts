@@ -1,6 +1,8 @@
 import type { ColorRule, ModelTransformOverride } from './modelNormalization'
 import type { ProjectSetup } from '../../stores/projectSetup'
 
+export type FacilityReplayBinding = { zoneId: string; pointId: string; deviceId: string; channelCode: string }
+
 type FacilityResources = {
   id: string
   buttonZh: string
@@ -11,6 +13,7 @@ type FacilityResources = {
   sourceEn: string
   model: { assetId: string; version: string }
   replay?: { assetId: string; version: string }
+  replayBindings?: FacilityReplayBinding[]
 }
 
 export type SurveyedFacility = FacilityResources & {

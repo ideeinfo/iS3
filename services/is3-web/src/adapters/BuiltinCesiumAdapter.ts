@@ -14,7 +14,7 @@ import { FacilityDatumMismatch } from './SceneEngineAdapter'
 import { rasterTexture, ruleColor, sampleRaster } from './rasterGrid'
 import { ShatinCesiumContext, type ShatinGeographyOptions, type ShatinLayer } from './ShatinCesiumContext'
 import type { PlatformClient } from '../api/platformClient'
-import type { FacilityFrame } from '../views/scenes/useFacilityReplay'
+import type { FacilityFrame, FacilityMarker } from '../views/scenes/useFacilityReplay'
 import type { SurveyedFacility } from '../views/scenes/sceneProfiles'
 
 interface GeographicOrigin { longitude: number; latitude: number; height: number; crs: string }
@@ -45,6 +45,7 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
   private surveyedModel?: Model
   private surveyedAsset?: SurveyedFacility['model']
   private facilityWater?: Primitive
+  private facilityLabels?: LabelCollection
   private cutawayNode?: ReturnType<Model['getNode']>
   private buildingOutlines?: PolylineCollection
   private frameLayer?: Primitive | PointPrimitiveCollection
@@ -90,6 +91,10 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
       widget.scene.backgroundColor = Color.fromCssColorString(sceneColor || '#10202d')
       this.markerBackground = Color.fromCssColorString(markerColor || '#152535')
       for (const marker of this.markers.values()) marker.backgroundColor = this.markerBackground
+      const facilityLabels = this.facilityLabels
+      if (facilityLabels) {
+        for (let i = 0; i < facilityLabels.length; i++) facilityLabels.get(i).backgroundColor = this.markerBackground
+      }
       widget.scene.requestRender()
     }
     applyAppearance()
@@ -350,11 +355,14 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
     })
   }
 
-  setFacilityWater(site?: SurveyedFacility, frame?: FacilityFrame): number {
+  setFacilityWater(site?: SurveyedFacility, frame?: FacilityFrame, markers: FacilityMarker[] = []): number {
     const scene = this.widget?.scene
     if (!scene) return 0
     if (this.facilityWater) scene.primitives.remove(this.facilityWater)
+    if (this.facilityLabels) scene.primitives.remove(this.facilityLabels)
     this.facilityWater = undefined
+    this.facilityLabels = undefined
+    delete scene.canvas.dataset.facilityPointIds
     if (this.cutawayNode) this.cutawayNode.show = true
     this.cutawayNode = undefined
     scene.requestRender()
@@ -362,6 +370,20 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
     this.cutawayNode = this.surveyedModel.getNode(site.id + '-upper')
     if (this.cutawayNode) this.cutawayNode.show = false
     const anchor = this.surveyedModel.modelMatrix
+    if (markers.length) {
+      const labels = new LabelCollection()
+      this.facilityLabels = scene.primitives.add(labels)
+      for (const point of markers) {
+        labels.add({
+          text: point.label,
+          position: Matrix4.multiplyByPoint(anchor, new Cartesian3(...point.position), new Cartesian3()),
+          font: '13px sans-serif', showBackground: true, backgroundColor: this.markerBackground,
+          pixelOffset: new Cartesian2(0, -24),
+          verticalOrigin: VerticalOrigin.BOTTOM, disableDepthTestDistance: Number.POSITIVE_INFINITY,
+        })
+      }
+      scene.canvas.dataset.facilityPointIds = markers.map(point => point.pointId).join(',')
+    }
     const instances = frame.zones.filter(z => z.wetRing.length >= 3).map(z => {
       const positions = z.wetRing.map(([e, n]) => Matrix4.multiplyByPoint(anchor,
         new Cartesian3(e, n, z.depthM + .015), new Cartesian3()))
@@ -576,6 +598,7 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
     this.model = undefined
     this.surveyedModel = undefined
     this.facilityWater = undefined
+    this.facilityLabels = undefined
     this.cutawayNode = undefined
     this.buildingOutlines = undefined
     this.nodeObjects.clear()

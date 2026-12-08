@@ -3,7 +3,8 @@ import { PlatformError, type PlatformClient } from '../../api/platformClient'
 import type { SurveyedFacility } from './sceneProfiles'
 
 type Ring = [number, number][]
-interface Zone { id: string; zh: string; en: string; areaM2: number }
+interface Zone { id: string; zh: string; en: string; areaM2: number; ring?: Ring }
+export type FacilityMarker = { pointId: string; label: string; position: [number, number, number] }
 export interface FacilityFrame {
   time: string
   zones: { zoneId: string; depthM: number; volumeM3: number; wetAreaM2: number; wetRing: Ring }[]
@@ -24,6 +25,7 @@ interface FacilityReplay {
 }
 
 const nonnegative = (value: number) => Number.isFinite(value) && value >= 0
+const coordinatePair = (p: unknown): p is [number, number] => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)
 function readReplay(value: unknown, site: SurveyedFacility): FacilityReplay {
   const data = value as Partial<FacilityReplay> | null
   if (!data || data.schemaVersion !== 1 || data.kind !== 'scenario-simulation' || data.unit !== 'm'
@@ -37,6 +39,8 @@ function readReplay(value: unknown, site: SurveyedFacility): FacilityReplay {
   for (const z of data.zones) {
     if (!z || typeof z.id !== 'string' || !z.id || ids.has(z.id) || typeof z.zh !== 'string' || typeof z.en !== 'string'
         || !Number.isFinite(z.areaM2) || z.areaM2 <= 0) throw new Error('设施分区无效')
+    if (z.ring !== undefined && (!Array.isArray(z.ring) || z.ring.length < 3 || !z.ring.every(coordinatePair)))
+      throw new Error('设施分区范围无效')
     ids.set(z.id, z.areaM2)
   }
   let previous = -Infinity
@@ -50,7 +54,7 @@ function readReplay(value: unknown, site: SurveyedFacility): FacilityReplay {
       if (!z || !area || seen.has(z.zoneId) || ![z.depthM, z.volumeM3, z.wetAreaM2].every(nonnegative)
           || z.wetAreaM2 > area + .001 || !Array.isArray(z.wetRing)
           || (z.wetAreaM2 > 0 ? z.wetRing.length < 3 : z.wetRing.length !== 0)
-          || !z.wetRing.every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite))) {
+          || !z.wetRing.every(coordinatePair)) {
         throw new Error('设施水面几何无效')
       }
       seen.add(z.zoneId)

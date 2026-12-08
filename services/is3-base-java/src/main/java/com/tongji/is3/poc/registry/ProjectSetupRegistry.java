@@ -24,6 +24,7 @@ import org.springframework.util.ConcurrentLruCache;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -185,8 +186,75 @@ public class ProjectSetupRegistry {
             }
         }));
         SetupWorkflowValidation.check(proposed, issues, json, validator);
-        if (issues.isEmpty()) validateSpatialAssets(identity, proposed, issues);
+        if (issues.isEmpty()) {
+            validateSpatialAssets(identity, proposed, issues);
+            validateFacilityReplayBindings(identity, proposed.path("profile").path("surveyedFacility"), issues);
+        }
         return issues;
+    }
+
+    private void validateFacilityReplayBindings(SessionIdentity identity, JsonNode facility, List<SetupIssue> issues) {
+        var bindings = facility.path("replayBindings");
+        if (bindings.isMissingNode()) return;
+        String prefix = "profile.surveyedFacility.replayBindings";
+        if (!bindings.isArray() || bindings.size() > 64) {
+            issues.add(new SetupIssue(prefix, "模拟分区关联需要数组，最多支持 64 条"));
+            return;
+        }
+        if (bindings.isEmpty()) return;
+        var ref = facility.path("replay");
+        var replay = spatialDocument(identity, ref, "profile.surveyedFacility.replay", issues);
+        if (replay == null) {
+            if (ref.isMissingNode()) issues.add(new SetupIssue(prefix, "请先登记设施模拟资产及版本"));
+            return;
+        }
+        var model = facility.path("model");
+        var anchor = facility.path("anchor");
+        if (!"scenario-simulation".equals(replay.path("kind").asText())
+            || !"m".equals(replay.path("unit").asText())
+            || !"facility-local-ENU".equals(replay.path("coordinateSystem").asText())
+            || !anchor.path("verticalDatum").asText().equals(replay.path("verticalDatum").asText())
+            || !replay.path("referenceHeightM").isNumber()
+            || anchor.path("heightM").asDouble() != replay.path("referenceHeightM").asDouble()
+            || !facility.path("id").asText().equals(replay.path("objectId").asText())
+            || !model.path("assetId").asText().equals(replay.path("modelRef").path("assetId").asText())
+            || !model.path("version").asText().equals(replay.path("modelRef").path("version").asText())) {
+            issues.add(new SetupIssue(prefix, "模拟资产的设施、模型版本、工程单位或坐标基准不符"));
+            return;
+        }
+        var zones = new HashSet<String>();
+        for (var zone : replay.path("zones")) {
+            if (zone.path("ring").isArray() && zone.path("ring").size() >= 3) zones.add(zone.path("id").asText());
+        }
+        var usedZones = new HashSet<String>();
+        var usedPoints = new HashSet<String>();
+        for (int i = 0; i < bindings.size(); i++) {
+            var entry = bindings.get(i);
+            String field = prefix + "[" + i + "]";
+            String zone = entry.path("zoneId").asText();
+            String point = entry.path("pointId").asText();
+            String device = entry.path("deviceId").asText();
+            String wire = entry.path("channelCode").asText();
+            if (!entry.path("zoneId").isTextual() || zone.isBlank() || !zones.contains(zone) || !usedZones.add(zone)) {
+                issues.add(new SetupIssue(field + ".zoneId", "请选择模拟资产中未关联的分区"));
+            }
+            if (List.of("pointId", "deviceId", "channelCode").stream().anyMatch(key -> !entry.path(key).isTextual())
+                || point.isBlank() || device.isBlank() || wire.isBlank() || !usedPoints.add(point)) {
+                issues.add(new SetupIssue(field, "请填写设施下唯一测点及已启用的设备通道"));
+                continue;
+            }
+            boolean active = Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (
+                  SELECT 1 FROM channel_binding b
+                  JOIN object_relation r ON (r.project_id,r.child_id)=(b.project_id,b.point_id)
+                  JOIN config_version t ON (t.project_id,t.config_id,t.version)=(b.project_id,b.template_id,b.template_ver)
+                  WHERE b.project_id=? AND b.point_id=? AND b.device_id=? AND b.channel=?
+                    AND b.channel_id IS NOT NULL AND b.valid_to IS NULL AND r.valid_to IS NULL AND r.parent_id=?
+                    AND t.config_json::jsonb->>'targetUnit'='m'
+                )
+                """, Boolean.class, identity.projectId(), point, device, wire, facility.path("id").asText()));
+            if (!active) issues.add(new SetupIssue(field, "所选测点须属于该设施，并与已启用的米制通道一致"));
+        }
     }
 
     private void validateSpatialAssets(SessionIdentity identity, JsonNode doc, List<SetupIssue> issues) {

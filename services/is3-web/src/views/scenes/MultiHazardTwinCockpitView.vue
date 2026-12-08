@@ -15,7 +15,7 @@ import Flood3dViewport from './Flood3dViewport.vue'
 import OfficialFbxViewport from './OfficialFbxViewport.vue'
 import { evaluateColorRules } from './modelNormalization'
 import { projectSceneProfile, registrationLayers } from './sceneProfiles'
-import { useFacilityReplay } from './useFacilityReplay'
+import { useFacilityReplay, type FacilityMarker } from './useFacilityReplay'
 import SceneLayerProvenance from './SceneLayerProvenance.vue'
 import { findSceneVersion, hasReadyResult, levelAt, metre, readElevation, readFloodScene, type Elevation } from './floodScene'
 import { buildFloodReplay, type ShatinFloodReplayFrame } from './shatinFloodReplay'
@@ -32,7 +32,8 @@ const compositeViewport = ref<InstanceType<typeof OfficialFbxViewport>>()
 const floodViewport = ref<InstanceType<typeof Flood3dViewport>>()
 const parts = ref<ModelPart[]>([])
 const selectedPoint = ref('')
-const { points, directory: ledgerDirectory, registeredIds, controls: directoryControls, bindings, loading: pointLoading, reload: reloadPoints, problems: pointProblems } = usePointCatalog()
+const { points, directory: ledgerDirectory, registeredIds, controls: directoryControls, bindings, workspace,
+  loading: pointLoading, reload: reloadPoints, problems: pointProblems } = usePointCatalog()
 const layersActive = ref(false)
 const pointPanelCollapsed = ref(window.matchMedia('(max-width: 560px)').matches)
 const detailCollapsed = ref(window.matchMedia('(max-width: 720px)').matches)
@@ -201,9 +202,20 @@ const { dataset: microData, status: microStatus, index: microIndex, playing: mic
   volume: microVolume, load: loadMicro, select: selectMicro, toggle: toggleMicro } =
   useFacilityReplay(api, () => project.currentProjectId, () => facility.value, microActive, cameraMoving)
 const activePlaying = computed(() => microActive.value ? microPlaying.value : playing.value)
-const microZones = computed(() => (microData.value?.zones ?? []).map(z => ({
-  ...z, value: microFrame.value?.zones.find(row => row.zoneId === z.id)?.depthM,
-})))
+const microZones = computed(() => (microData.value?.zones ?? []).map(zone => {
+  const configured = facility.value?.replayBindings?.find(link => link.zoneId === zone.id)
+  const bound = configured && workspace.value?.channelBindings?.some(row => row.pointId === configured.pointId
+    && row.deviceId === configured.deviceId && row.channelCode === configured.channelCode)
+  return { ...zone, configured: !!configured, link: bound ? configured : undefined,
+    value: microFrame.value?.zones.find(row => row.zoneId === zone.id)?.depthM }
+}))
+const facilityMarkers = computed<FacilityMarker[]>(() => microZones.value.flatMap(zone => {
+  if (!zone.link || zone.value === undefined || !zone.ring?.length) return []
+  // A simulation label represents the zone, so its position is derived from the zone footprint.
+  const center = zone.ring.reduce(([e, n], [x, y]) => [e + x, n + y], [0, 0])
+  return [{ pointId: zone.link.pointId, label: zone.id + ' · ' + metre(zone.value),
+    position: [center[0] / zone.ring.length, center[1] / zone.ring.length, zone.value + 0.06] }]
+}))
 const readyFrame = shallowRef<ShatinFloodReplayFrame>()
 const failedFrame = shallowRef<ShatinFloodReplayFrame>()
 const viewAngle = ref(-12)
@@ -539,7 +551,8 @@ watch([activeView, () => project.setupLoading, sceneProfile], ([view, loading, p
           <div v-if="modelOpened" v-show="!showEngineeringMap" class="water-stage">
             <div v-if="viewportScene" class="water-map">
               <Flood3dViewport ref="floodViewport" :markers="markers" :selected-point-id="selectedPoint" :entrance-name="entranceText" :key="JSON.stringify([viewportScene.sceneId,viewportScene.version])" :scene="viewportScene" :elevation="elevation" :frame="frame" :point-id="flood?.pointId" :result-id="flood?.resultId" :highlight="selected === entranceId"
-                :playing="playing" :facility-frame="microActive ? microFrame : undefined" :facility="facility" @facility-view="facilityView = $event" @select-point="selectPoint" @select-entrance="selectEntrance" @frame-ready="showFrame" @frame-error="stopOnFailedFrame"
+                :playing="playing" :facility-frame="microActive ? microFrame : undefined" :facility="facility"
+                :facility-markers="facilityMarkers" @facility-view="facilityView = $event" @select-point="selectPoint" @select-entrance="selectEntrance" @frame-ready="showFrame" @frame-error="stopOnFailedFrame"
                 @camera-motion="cameraMoving = $event" @earth-overview="playing = false">
                 <template #points>
                   <PointDirectory :key="project.currentProjectId" :entries="directory" :controls="directoryControls" :selected="selectedPoint || selected"
@@ -599,8 +612,21 @@ watch([activeView, () => project.setupLoading, sceneProfile], ([view, loading, p
       </FloatingGlassWing>
       <FloatingGlassWing v-if="microActive && microFrame" class="details" side="right" data-testid="p17-facility-depths"
         :title="t('分区模拟水深', 'Simulated zone depths')">
-        <dl><template v-for="z in microZones" :key="z.id"><dt>{{ t(z.zh, z.en) }}</dt>
-          <dd :data-zone="z.id">{{ metre(z.value) }}</dd></template></dl>
+        <dl>
+          <template v-for="zone in microZones" :key="zone.id">
+            <dt>{{ t(zone.zh, zone.en) }}</dt><dd :data-zone="zone.id">{{ metre(zone.value) }}</dd>
+            <dd v-if="zone.link" class="facility-data-link" :data-linked-zone="zone.id">
+              <code>{{ zone.link.pointId }}</code><br>
+              <code>{{ zone.link.deviceId }} / {{ zone.link.channelCode }}</code>
+            </dd>
+            <dd v-else-if="zone.configured" class="facility-data-link">
+              {{ t('当前通道关联不可用', 'Channel link unavailable') }}
+            </dd>
+          </template>
+        </dl>
+        <p v-if="facility?.replay && microZones.some(zone => zone.link)" class="suite-muted">
+          {{ t('模拟来源', 'Simulation source') }} · <code>{{ facility.replay.assetId }} @ {{ facility.replay.version }}</code>
+        </p>
         <p class="suite-muted">{{ t('测绘边界 · 假设来水及排水', 'Surveyed boundary · Assumed inflow and drainage') }}</p>
       </FloatingGlassWing>
       <FloatingGlassWing v-if="!microActive" v-model:collapsed="detailCollapsed" class="details" data-testid="p17-details" side="right" :title="t('对象详情', 'Object details')">
@@ -712,6 +738,7 @@ watch([activeView, () => project.setupLoading, sceneProfile], ([view, loading, p
 .water-legend i { display: inline-block; width: 10px; height: 8px; border: 1px solid var(--line); }
 .details dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); align-items: baseline; gap: 6px 8px; font-size: var(--type-body); }
 .details dt { color: var(--muted); }.details dd { margin: 0; font-variant-numeric: tabular-nums; }
+.details .facility-data-link { grid-column: 1 / -1; color: var(--muted); margin-bottom: 4px; }
 @media (max-width: 720px) {
   .cockpit-page { height: auto; min-height: 100%; }
   .cockpit-stage { flex: auto; }

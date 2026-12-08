@@ -35,6 +35,19 @@ class ProjectSetupRegistryTest {
             .containsExactly("layers/model/B/added","points/S/changed","points/T/removed","rules/iot/High/changed");
     }
 
+    @Test void reportsFacilityReplayPointChangesInPreflight() throws Exception {
+        var before = json.readTree("""
+            {"profile":{"surveyedFacility":{"id":"TUNNEL"}}}
+            """);
+        var after = json.readTree("""
+            {"profile":{"surveyedFacility":{"id":"TUNNEL","replayBindings":[
+              {"zoneId":"north","pointId":"P-NORTH","deviceId":"SIM-METER","channelCode":"depth"}
+            ]}}}
+            """);
+        assertThat(SetupDifferences.compare(before, after)).extracting(d -> d.group()+"/"+d.id()+"/"+d.action())
+            .containsExactly("points/facility/TUNNEL/north/added");
+    }
+
     @Test void channelAndMetricErrorsIdentifyTheFieldBeforePublication() {
         var doc = json.valueToTree(base).deepCopy();
         var root = (com.fasterxml.jackson.databind.node.ObjectNode) doc;

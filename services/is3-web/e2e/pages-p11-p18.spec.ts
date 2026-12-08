@@ -1108,6 +1108,40 @@ test('P17 未接收防洪成果时仍可定位测绘设施并重试模型读取'
   await expect(page.getByTestId('p17-entrance')).toBeHidden()
 })
 
+test('P17 设施模拟只为匹配的有效通道显示分区关联和模型标记', async ({ page, context }) => {
+  await routeStory(context, { readOnly: true })
+  const setup = fixtureSetup(projectIds.water) as ProjectSetup
+  setup.profile.surveyedFacility!.replayBindings = [
+    { zoneId: 'NW', pointId: 'P-SIM-NW', deviceId: 'SIM-FACILITY', channelCode: 'north' },
+    { zoneId: 'MID', pointId: 'P-SIM-MID', deviceId: 'SIM-FACILITY', channelCode: 'middle' },
+    { zoneId: 'SE', pointId: 'P-SIM-SE', deviceId: 'SIM-FACILITY', channelCode: 'south' },
+  ]
+  await page.route(setupPath, route => route.fulfill({ json: setup }))
+  await page.route('**/poc/v1/iot/twin-bindings', route => route.fulfill({
+    json: { bindings: [], products: [], channelBindings: [
+      { pointId: 'P-SIM-NW', deviceId: 'SIM-FACILITY', channelCode: 'north' },
+      { pointId: 'P-OTHER', deviceId: 'SIM-FACILITY', channelCode: 'middle' },
+    ] },
+  }))
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/scenes/cockpit')
+  const view = page.getByTestId('p17-water-viewport')
+  await expect(view).toHaveAttribute('data-state', 'ready', { timeout: 30_000 })
+  await view.getByRole('button', { name: 'NS23 行人隧道', exact: true }).click()
+  await expect(view).toHaveAttribute('data-facility-state', 'ready', { timeout: 30_000 })
+  const replay = page.getByTestId('p17-facility-replay')
+  const depths = page.getByTestId('p17-facility-depths')
+  await expect(depths.locator('[data-linked-zone="NW"]')).toContainText('SIM-FACILITY / north')
+  await expect(depths.locator('[data-linked-zone]')).toHaveCount(1)
+  await expect(depths.getByText('当前通道关联不可用', { exact: true })).toHaveCount(2)
+  await expect(depths).not.toContainText(/P-SIM-MID|P-SIM-SE/)
+  await replay.getByRole('button', { name: '08:45', exact: true }).click()
+  await expect(depths.locator('[data-zone="NW"]')).toHaveText('0.346 m')
+  await expect(view.locator('canvas')).toHaveAttribute('data-facility-point-ids', 'P-SIM-NW')
+  await view.getByRole('button', { name: '回到沙田', exact: true }).click()
+  await expect(view.locator('canvas')).not.toHaveAttribute('data-facility-point-ids', 'P-SIM-NW')
+})
+
 test('P17 隧道与区域分别回放并记住时次，隧道缺件可恢复', async ({ page, context }) => {
   test.setTimeout(150_000)
   await page.clock.install()

@@ -47,6 +47,10 @@ final class SetupDifferences {
         for (var source : geo.path("sources")) entries.layers().put("GIS/source/" + source.path("assetId").asText(), source);
         var iot = doc.path("iot");
         iot.path("points").fields().forEachRemaining(entry -> entries.points().put(entry.getKey(), entry.getValue()));
+        var facility = profile.path("surveyedFacility");
+        for (var link : facility.path("replayBindings")) {
+            entries.points().put("facility/" + facility.path("id").asText() + "/" + link.path("zoneId").asText(), link);
+        }
         rules(entries.rules(), "scene", profile.path("colorRules"));
         rules(entries.rules(), "iot", iot.path("rules"));
         for (var channel : iot.path("channels")) rules(entries.rules(), "channel/" + channel.path("channel").asText(), channel.path("rules"));
