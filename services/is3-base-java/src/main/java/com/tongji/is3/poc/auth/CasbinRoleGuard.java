@@ -78,8 +78,7 @@ public final class CasbinRoleGuard {
         if (route == null) {
             throw forbidden();
         }
-        // An assistant session must stay read-only even when assigned another role.
-        if (identity.roles().contains("config_assistant")
+        if (identity.principalType() == SessionIdentity.PrincipalType.AGENT
             && !READ_METHODS.contains(route.method()) && !"dryRunBlueprint".equals(operationId)) {
             throw forbidden();
         }

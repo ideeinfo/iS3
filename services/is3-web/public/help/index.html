@@ -10,7 +10,7 @@
 <div class="guide-content"><h1>三案例配置手册</h1><p class="guide-intro">从创建工程开始，登记资料、接入测点并核验三维场景。</p></div>
 <nav class="guide-cases" aria-label="案例"><a class="guide-case-link" href="01-香港沙田防洪.html"><strong>香港沙田防洪</strong><span>区域淹没、入口水尺和室内进水</span></a><a class="guide-case-link" href="02-城市桥梁监测.html"><strong>城市桥梁监测</strong><span>桥梁合模、裂缝和节点位移</span></a><a class="guide-case-link" href="03-四平路建筑能耗.html"><strong>四平路建筑能耗</strong><span>四栋建筑、电表和单位面积能耗</span></a></nav>
 <main class="guide-content"><div class="guide-preview-grid"><article class="step"><a href="01-香港沙田防洪.html"><img src="images/rebuild-water-19-cockpit-playback.png" alt="香港沙田防洪驾驶舱实测"></a><h2>香港沙田防洪</h2><p>区域淹没、入口水尺和室内进水</p><p><a href="01-香港沙田防洪.html">打开完整步骤</a></p></article><article class="step"><a href="02-城市桥梁监测.html"><img src="images/rebuild-bridge-18-cockpit-c01.png" alt="城市桥梁监测驾驶舱实测"></a><h2>城市桥梁监测</h2><p>桥梁合模、裂缝和节点位移</p><p><a href="02-城市桥梁监测.html">打开完整步骤</a></p></article><article class="step"><a href="03-四平路建筑能耗.html"><img src="images/rebuild-energy-18-cockpit-spl_093.png" alt="四平路建筑能耗驾驶舱实测"></a><h2>四平路建筑能耗</h2><p>四栋建筑、电表和单位面积能耗</p><p><a href="03-四平路建筑能耗.html">打开完整步骤</a></p></article></div><section class="step"><h2>开始前</h2>
-<p>使用已开通的系统集成师账号登录 <a href="/login">iS3 工作台</a>。查看已有工程时，打开对应案例的「打开原始工程并核对配置」。复建案例时，从「创建工程」开始，每个案例建一个工程。人工上报报文请使用内网或已有沙箱。</p>
+<p>使用已开通的工程与数据管理员账号登录 <a href="/login">iS3 工作台</a>。查看已有工程时，打开对应案例的「打开原始工程并核对配置」。复建案例时，从「创建工程」开始，每个案例建一个工程。人工上报报文请使用内网或已有沙箱。</p>
 <p>按步骤在顶部岗位栏选择已授予的岗位。建工程、管理台账、登记产品、试采激活、报文上报和时序回读分别见<a href="功能与列表操作.html#workspace-roles">岗位职责与交接</a>。</p>
 <p>解压案例数据包后，按 <code>README.txt</code> 的顺序使用文件。<code>07-checks.json</code> 列出核对值，<code>08-source-inventory.json</code> 列出原始文件摘要。</p></section><section id="download-water" class="step guide-download-card">
 <div><h2>香港沙田防洪配置数据包</h2><p>地政总署地形、航空影像与建筑模型</p></div>
@@ -44,9 +44,9 @@ data-sha256="c1c8610154f6812f6e766574c36be6d7784635d46a3e356c986ffa0b04395d20" d
 <p>「已登记」的节点已有上游记录，「待写入」的节点将在批准后创建，「缺少前置」需要按错误提示补齐并重新预检。「等待成果」表示运行产生的数据尚待接收。批准回执保存本次预检的资源图，可以用同一组编号在模型作业、任务目录和图层来源中查证。</p>
 <h3>按当前案例操作</h3><ol class="dag-steps">
 <li>在已按对应案例手册完成 13 步的独立测试工程操作，准备两名具有该项目权限的不同账号。公网可以阅读本章；预检和批准均在内网同域名或本机沙箱操作。</li>
-<li>用获授「AI 配置助手」岗位的账号登录，打开「系统管理 → 智能体蓝图」。展开下面对应案例，点「复制」，粘贴到「草案内容 JSON」。每份示例使用新蓝图、模型任务、采集任务、孪生组和场景编号，复用该案例已登记的字典、产品及模型文件。</li>
+<li>用已授权的人工账号登录，打开「系统管理 → 智能体蓝图」。展开下面对应案例，点「复制」，粘贴到「草案内容 JSON」。每份示例使用新蓝图、模型任务、采集任务、孪生组和场景编号，复用该案例已登记的字典、产品及模型文件。</li>
 <li>点「预览变更」。逐项核对蓝图编号、版本、三条分支、匹配模型对象数、孪生组和场景编号。空分支会标「本次无变更」。此时平台保存预检记录，业务配置在人工批准后写入。</li>
-<li>让另一名具有全项目范围的数据管理员或物联接入人员登录同一工程。使用完全相同的 JSON 再点「预览变更」。逐项勾选「待人工确认事项」，再勾选「我已核对本版草案与待确认事项」，点「批准并提交」。</li>
+<li>让另一名具有全项目范围的工程与数据管理员或物联接入人员登录同一工程。使用完全相同的 JSON 再点「预览变更」。逐项勾选「待人工确认事项」，再勾选「我已核对本版草案与待确认事项」，点「批准并提交」。</li>
 <li>右栏「已提交分支」给出各分支状态和场景编号。三个示例可核对 <code>data:published / model:published / iot:online / twin:published</code>。相同的已发布字典会复用。<code>iot:online</code> 代表任务配置状态，报文是否收到可在「物联接入 → 设备试采」核对。提交在同一事务内依次处理字典、模型、采集、孪生组，并保存场景草案。场景发布及显示核验按案例的「场景装配」步骤单独进行。</li>
 </ol><p>三个蓝图示例使用独立采集主题 <code>/dag</code> 和单色色标。原案例驾驶舱中的地图、分级设色和物理读数可按各自第 13 步核对。</p>
 <h3>在推演运行树中查看父子关系</h3>
@@ -514,7 +514,7 @@ data-sha256="c1c8610154f6812f6e766574c36be6d7784635d46a3e356c986ffa0b04395d20" d
   &quot;needsHumanConfirm&quot;: [
     &quot;核对本工程 MODEL-CAMPUS v1、主对象 SPL_093 与测点 METER-SPL_093&quot;
   ]
-}</code></pre><button type="button" class="copy">复制</button></div><figure><a href="images/dag-energy-preview.png" target="_blank" rel="noopener"><img loading="lazy" width="1500" height="960" src="images/dag-energy-preview.png" alt="四平路建筑能耗的预检结果和依赖图"></a><figcaption>四平路建筑能耗的预检结果和依赖图。点击可查看原图。</figcaption></figure></details><figure><a href="images/dag-water-committed.png" target="_blank" rel="noopener"><img loading="lazy" width="1500" height="960" src="images/dag-water-committed.png" alt="独立数据管理员批准后的分支收据和场景编号"></a><figcaption>独立数据管理员批准后的分支收据和场景编号。点击可查看原图。</figcaption></figure>
+}</code></pre><button type="button" class="copy">复制</button></div><figure><a href="images/dag-energy-preview.png" target="_blank" rel="noopener"><img loading="lazy" width="1500" height="960" src="images/dag-energy-preview.png" alt="四平路建筑能耗的预检结果和依赖图"></a><figcaption>四平路建筑能耗的预检结果和依赖图。点击可查看原图。</figcaption></figure></details><figure><a href="images/dag-water-committed.png" target="_blank" rel="noopener"><img loading="lazy" width="1500" height="960" src="images/dag-water-committed.png" alt="独立工程与数据管理员批准后的分支收据和场景编号"></a><figcaption>独立工程与数据管理员批准后的分支收据和场景编号。点击可查看原图。</figcaption></figure>
 <details class="dag-example"><summary>阻止提交、403、版本冲突如何处理</summary>
 <dl><dt>页面标「有阻止提交项」</dt><dd>即使预检请求返回 200，也要看状态是否为 <code>blocked</code>。例如源资产缺失，先在「数据管理 → 数据与资产」核对本工程下的编号和版本，再由草拟人重新预检。</dd>
 <dt>草案内容有修改</dt><dd>页面显示「待重新预览」。已经向服务端登记的草案如要修改 JSON，应给蓝图新的 <code>version</code>；重做已成功提交的示例则把整份 JSON 中同一 <code>DAG-…-01</code> 前缀统一换为新前缀，使新建资源也有独立编号。保留源资产、产品和字典编号。</dd>
@@ -524,27 +524,27 @@ data-sha256="c1c8610154f6812f6e766574c36be6d7784635d46a3e356c986ffa0b04395d20" d
 <p>本例使用自建泵房模型、场地图、标高网格和模拟采样，适合检查一个新业务能否使用同一套程序。
 从离线手册的 packages 目录取 <code>is3-pump-configuration.zip</code>，解压最外层。保留里面的 <code>02-assets.zip</code>。</p>
 <ol>
-<li><strong>创建工程。</strong>系统集成师进入「项目空间 → 坐标基准」，点「+ 新建工程项目」，填写一个独立编号，例如 <code>PRJ-PUMP-TRAIN</code>。
+<li><strong>创建工程。</strong>工程与数据管理员进入「项目空间 → 坐标基准」，点「+ 新建工程项目」，填写一个独立编号，例如 <code>PRJ-PUMP-TRAIN</code>。
 参照 <code>01-project.json</code> 填写经度 119.88、纬度 30.25、本地坐标系 RIDGE-ENU、高程基准 RIDGE-Z、网格尺寸 2 m。
 业务标签可自行填写。点「创建项目」，再点「立即切换至该项目」，记下总区编号。创建者需要邀请同事时，在「工程成员」中按账号授权。</li>
 <li><strong>登记模型和底图。</strong>进入「数据管理 → 数据与资产」，点「批量登记资料」，选择 <code>02-assets.zip</code> 后点「确认登记」。
 看到「资料已暂存」后点「预检配置」，核对图层、测点和规则的差异。点「发布配置」，等到「配置已生效」再继续。
 回到「项目空间 → 坐标基准」，在「工程配置修订」核对当前版本和修订作者。若预检提示错误，按字段路径核对资产编号、版本和单位。若他人已发布修订，重新读取并预检。</li>
-<li><strong>建字典和台账。</strong>切换到数据管理员，进入「数据管理 → 元数据字典」，点「导入字典 JSON」。逐一导入、校验并发布 <code>03-dictionary-main.json</code>、
+<li><strong>建字典和台账。</strong>切换到工程与数据管理员，进入「数据管理 → 元数据字典」，点「导入字典 JSON」。逐一导入、校验并发布 <code>03-dictionary-main.json</code>、
 <code>04-dictionary-telemetry.json</code> 和 <code>04b-dictionary-level.json</code>。
 把 <code>05-registry.csv</code> 中的 <code>AREA-NEW-PROJECT</code> 换成当前工程的总区编号，再到「数据管理 → 工程台账」，通过「批量导入台账」预览并提交。
 应有两个设施 MOTOR-AX、WET-WELL，旗下分别有 VS-P17、LS-4。</li>
-<li><strong>发布模型。</strong>数据管理员进入「项目空间 → 模型配准」，选择 <code>MECH-SHELL</code> 的当前版本、核对本地坐标系，发布并等候成功。
-在「项目空间 → 孪生组装」以数据管理员创建 <code>GUIDE-PUMP-TWINS</code>，配置文件的 <code>twin</code> 内列有模型、字典和装配范围。</li>
-<li><strong>接入两种传感器。</strong>用物联接入岗打开「物联接入 → 产品与网关」，切到「换算模板」，按 <code>06-template.json</code> 和 <code>06b-template-level.json</code> 分别发布振动和液位模板。
+<li><strong>发布模型。</strong>工程与数据管理员进入「项目空间 → 模型配准」，选择 <code>MECH-SHELL</code> 的当前版本、核对本地坐标系，发布并等候成功。
+在「项目空间 → 孪生组装」以工程与数据管理员创建 <code>GUIDE-PUMP-TWINS</code>，配置文件的 <code>twin</code> 内列有模型、字典和装配范围。</li>
+<li><strong>接入两种传感器。</strong>用物联接入工程师打开「物联接入 → 产品与网关」，切到「换算模板」，按 <code>06-template.json</code> 和 <code>06b-template-level.json</code> 分别发布振动和液位模板。
 切到「物联产品」，用 <code>06-product.json</code> 登记振动产品，用 <code>06b-product-level.json</code> 登记液位产品。依据 <code>templateRef</code> 选择已发布的模板版本。
 再进入「物联接入 → 设备试采」，点页头右侧「+ 新增试采与报文导入」。
 给 AXLE-17 选择振动通道 <code>vel</code>、测点 VS-P17，给 FLOAT-4 选择液位通道 <code>head</code>、测点 LS-4。
 在弹窗中点「选择 NDJSON / CSV 报文文件」，分别导入 <code>telemetry/AXLE-17.ndjson</code>、<code>telemetry/FLOAT-4.ndjson</code>。
 出现「工程匹配」时，点「使用工程配置」带入测点与产品版本。也可分别选择测点及产品，在「继承换算模板」核对对应规则。
-完成「1. 执行试采预览」后点「2. 激活通道绑定」。在内网或本机沙箱切到专业适配岗上报。
+完成「1. 执行试采预览」后点「2. 激活通道绑定」。在内网或独立沙箱，用当前岗位回放报文。
 <code>telemetry/</code> 是泵站案例 ZIP 解压后的设备报文文件夹，和 <code>02-assets.zip</code> 同级。每个 <code>.ndjson</code> 文件按行保存采样记录。
-切到只读查阅岗，在「物联接入 → 时序与频谱」逐一选择测点读取数据，确认单位分别为 mm/s 和 m。<a href="功能与列表操作.html#workspace-roles">查看岗位职责与交接</a>。</li>
+切到只读巡检员，在「物联接入 → 时序与频谱」逐一选择测点读取数据，确认单位分别为 mm/s 和 m。<a href="功能与列表操作.html#workspace-roles">查看岗位职责与交接</a>。</li>
 <li><strong>在模型或 GIS 上布点。</strong>进入「物联接入 → 测点绑定」，用左侧测点列表的分类和搜索找到测点，在右侧「模型与构件」选定构件。
 选择模型或 GIS，点「在模型上布点」或「在 GIS 上布点」，再单击可见表面。在右侧核对构件、坐标和高程基准，
 预览换算后提交关联。刷新页面重选同一测点，核对保存的位置。重复为第二个点布设。</li>
@@ -559,19 +559,19 @@ data-sha256="c1c8610154f6812f6e766574c36be6d7784635d46a3e356c986ffa0b04395d20" d
 <tbody><tr><td>2028-03-10 23:52</td><td>1.40 mm/s</td><td>0.42 m</td></tr>
 <tr><td>03-10 23:59</td><td>4.80 mm/s</td><td>1.08 m</td></tr><tr><td>03-11 00:13</td><td>2.10 mm/s</td><td>0.64 m</td></tr></tbody></table><figure><a href="images/rebuild-pump-18-cockpit-motor-ax.png" target="_blank" rel="noopener"><img loading="lazy" width="1512" height="982" src="images/rebuild-pump-18-cockpit-motor-ax.png" alt="振动速度的工程构件、单位和时刻"></a><figcaption>振动速度的工程构件、单位和时刻。点击可放大。</figcaption></figure><figure><a href="images/rebuild-pump-18-cockpit-wet-well.png" target="_blank" rel="noopener"><img loading="lazy" width="1512" height="982" src="images/rebuild-pump-18-cockpit-wet-well.png" alt="切换至液位后的集水井、单位和时刻"></a><figcaption>切换至液位后的集水井、单位和时刻。点击可放大。</figcaption></figure>
 <h3>交接液位成果并核对蓝图</h3>
-<p>切换至现场作业岗，在「应急协同 → 车载同步」核对集水井对象和许可服务，点击「签发离线清单」和「提交选传清单」。
+<p>切换至业务运行员，在「应急协同 → 车载同步」核对集水井对象和许可服务，点击「签发离线清单」和「提交选传清单」。
 依次点击「选取已登记文件」，确认界面显示与清单摘要一致后点「上传待补文件」。批次已接收后点「查询本机成果」，应回读 0.42、1.08、0.64 m 三帧。
 若中途断开，回到原批次点「核对批次」，继续上传剩余文件。</p><figure><a href="images/rebuild-pump-23-offline-transfer.png" target="_blank" rel="noopener"><img loading="lazy" width="1512" height="982" src="images/rebuild-pump-23-offline-transfer.png" alt="泵站成果文件验收及跨午夜液位回读"></a><figcaption>泵站成果文件验收及跨午夜液位回读。点击可放大。</figcaption></figure>
-<p>切换至数据管理员，在「系统管理 → 智能体蓝图」点「载入本工程草案」，核对草案 BP-RIDGE 及场景 RIDGE-REVIEW，
+<p>切换至工程与数据管理员，在「系统管理 → 智能体蓝图」点「载入本工程草案」，核对草案 BP-RIDGE 及场景 RIDGE-REVIEW，
 点「预览变更」。在依赖图中查看本工程引用的字典、模型与场景。正式提交需要另一位获授权人员复核。</p><figure><a href="images/rebuild-pump-24-blueprint-graph.png" target="_blank" rel="noopener"><img loading="lazy" width="1512" height="982" src="images/rebuild-pump-24-blueprint-graph.png" alt="泵站的蓝图和待复核依赖"></a><figcaption>泵站的蓝图和待复核依赖。点击可放大。</figcaption></figure>
 <h3>对集水井液位作出研判并验证终端回执</h3>
-<p>值守草拟岗在「应急协同 → 区域研判」点击「读取研判数据」。对照上表核对 LS-4 的三个时刻。阈值为 0.90 m，23:59 的 1.08 m 超限，
+<p>业务运行员在「应急协同 → 区域研判」点击「读取研判数据」。对照上表核对 LS-4 的三个时刻。阈值为 0.90 m，23:59 的 1.08 m 超限，
 次日 00:13 的 0.64 m 已回落。页内的成果编号应为 TREND-HEAD，单位为 m。</p><figure><a href="images/rebuild-pump-25-duty-triage.png" target="_blank" rel="noopener"><img loading="lazy" width="1512" height="982" src="images/rebuild-pump-25-duty-triage.png" alt="三帧集水井液位、对应的测点和阈值"></a><figcaption>三帧集水井液位、对应的测点和阈值。点击可放大。</figcaption></figure>
 <p>进入「应急协同 → 预案与疏散」，点「匹配候选预案」，核对泵站条款 RIDGE-CHECK v1 和适用对象 WET-WELL。
 填写人工研判意见，勾选「已核对所选条款与适用范围」，点击「生成模拟草稿」。记下 RIDGE-NOTICE 及版本号。</p><figure><a href="images/rebuild-pump-26-duty-draft.png" target="_blank" rel="noopener"><img loading="lazy" width="1512" height="982" src="images/rebuild-pump-26-duty-draft.png" alt="匹配泵站条款并生成指向 RIDGE-SCREEN 的草稿"></a><figcaption>匹配泵站条款并生成指向 RIDGE-SCREEN 的草稿。点击可放大。</figcaption></figure>
 <ol><li>独立签发人使用自己的账号，进入「应急协同 → 预警签发」，输入 RIDGE-NOTICE 并读取。复核草拟人、内容、目标 RIDGE-SCREEN 及有效期后点「批准此版本」。</li>
-<li>计算作业岗读取同一已批准版本，点「模拟分发」。专业适配岗读取同一版本，点「登记送达」，再勾选「附送终端证明」并点「提交实显回执」。</li>
-<li>值守草拟岗重新读取 RIDGE-NOTICE。在终端时间线中核对分发受理、网络送达和实显三项记录，最后一项应显示 SCREEN-PROOF v1。此练习使用内网或独立演练沙箱中的模拟终端。</li></ol><figure><a href="images/rebuild-pump-27-duty-receipt.png" target="_blank" rel="noopener"><img loading="lazy" width="1512" height="982" src="images/rebuild-pump-27-duty-receipt.png" alt="模拟分发、送达与经证明文件核验的实显记录"></a><figcaption>模拟分发、送达与经证明文件核验的实显记录。点击可放大。</figcaption></figure>
+<li>调度器使用服务凭据分发已批准版本，终端适配端提交送达与实显凭证。</li>
+<li>业务运行员重新读取 RIDGE-NOTICE。在终端时间线中核对分发受理、网络送达和实显三项记录，最后一项应显示 SCREEN-PROOF v1。此练习使用内网或独立演练沙箱中的模拟终端。</li></ol><figure><a href="images/rebuild-pump-27-duty-receipt.png" target="_blank" rel="noopener"><img loading="lazy" width="1512" height="982" src="images/rebuild-pump-27-duty-receipt.png" alt="模拟分发、送达与经证明文件核验的实显记录"></a><figcaption>模拟分发、送达与经证明文件核验的实显记录。点击可放大。</figcaption></figure>
 <h3>导出、复建与恢复修订</h3><p>进入「项目空间 → 坐标基准」，在「工程配置修订」点击「导出当前配置」，保存 <code>project-setup.json</code>。
 导出文件记录能力、指标、通道、时刻以及版本化的资产引用。模型、影像和测点报文随原案例资料包提供。用不同编号和业务标签再建一个空白工程，
 按上面的步骤登记同一批资料。回到「工程配置修订」，选择导出的 JSON，填写新修订号，先预检、后发布。重新打开「物联接入 → 时序与频谱」和「孪生场景 → 综合态势」，

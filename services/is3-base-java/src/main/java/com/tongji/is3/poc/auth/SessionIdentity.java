@@ -13,9 +13,9 @@ public record SessionIdentity(
     boolean allObjects,
     Set<String> projectIds
 ) {
+    static final Set<String> HUMAN_ROLES = Set.of("project_admin", "iot_engineer", "operator", "authorizer", "viewer");
     static final Set<String> PLATFORM_ROLES = Set.of(
-        "data", "iot", "research", "duty", "authorizer", "field", "viewer", "worker",
-        "adapter", "integrator", "config_assistant");
+        "project_admin", "iot_engineer", "operator", "authorizer", "viewer", "adapter", "worker", "config_assistant");
     static final String REQUEST_ATTRIBUTE = SessionIdentity.class.getName();
 
     public SessionIdentity {
@@ -25,6 +25,10 @@ public record SessionIdentity(
         roles = Set.copyOf(roles);
         if (roles.isEmpty() || !PLATFORM_ROLES.containsAll(roles)) {
             throw new IllegalArgumentException("A session must contain known platform roles");
+        }
+        if ((!HUMAN_ROLES.containsAll(roles) && roles.size() != 1)
+            || (roles.contains("operator") && roles.contains("authorizer"))) {
+            throw new IllegalArgumentException("System principals and independent signers require separate identities");
         }
         objectIds = Set.copyOf(objectIds);
         if (objectIds.stream().anyMatch(String::isBlank)) {
@@ -44,6 +48,14 @@ public record SessionIdentity(
     public SessionIdentity(String projectId, String principal, Set<String> roles) {
         this(projectId, principal, roles, Set.of(), false);
     }
+
+    public PrincipalType principalType() {
+        if (roles.contains("config_assistant")) return PrincipalType.AGENT;
+        if (roles.contains("adapter") || roles.contains("worker")) return PrincipalType.SERVICE;
+        return PrincipalType.HUMAN;
+    }
+
+    public enum PrincipalType { HUMAN, SERVICE, AGENT }
 
     public static SessionIdentity require(HttpServletRequest request) {
         if (request.getAttribute(REQUEST_ATTRIBUTE) instanceof SessionIdentity identity) {

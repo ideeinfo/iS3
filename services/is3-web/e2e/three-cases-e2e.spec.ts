@@ -50,6 +50,9 @@ test('Case 3 · Sha Tin gauges, regional and secondary simulation, evacuation ev
   const fixed = await api(baseURL!)
   const drafter = await api(baseURL!, 'IS3_TEST_DRAFTER_FILE')
   const approver = await api(baseURL!, 'IS3_TEST_APPROVER_FILE')
+  const worker = await api(baseURL!, 'IS3_TEST_WORKER_FILE')
+  const terminal = await api(baseURL!, 'IS3_TEST_ADAPTER_FILE')
+  const selfSigner = await api(baseURL!, 'IS3_TEST_SELF_SIGNER_FILE')
   try {
     const run = await accepted<Model<'RunState'>>(await fixed.get('/poc/v1/runs/R-W01'), 200)
     expect(run).toMatchObject({ compute: 'succeeded', ingest: 'ready', resultIds: ['RES-W01'] })
@@ -68,7 +71,7 @@ test('Case 3 · Sha Tin gauges, regional and secondary simulation, evacuation ev
     expect(observed.some(item => Date.parse(item.sampledAt) === Date.parse(northFrames[1]))).toBe(false)
     expect(await gauge('PT-02')).toEqual([expect.objectContaining({ rawValue: 80, value: 0.08, unit: 'm', templateVersion: '1' })])
 
-    await asBrowser(page, baseURL!, { role: 'duty' })
+    await asBrowser(page, baseURL!, { role: 'operator' })
     await page.goto('/duty/triage')
     await page.getByTestId('p19-inspect').click()
     await expect(page.getByTestId('p19-frame-0815')).toContainText('3.340 m')
@@ -106,15 +109,15 @@ test('Case 3 · Sha Tin gauges, regional and secondary simulation, evacuation ev
     await expect(page.getByTestId('p20-draft-state')).toContainText('PUB-01')
 
     const pub = '/publications/PUB-01'
-    const self = await accepted<Model<'Error'>>(await post(drafter, `${pub}/approve`, sampleRequest('approvePublication'), 'e2e-pub-self'), 403)
+    const self = await accepted<Model<'Error'>>(await post(selfSigner, `${pub}/approve`, sampleRequest('approvePublication'), 'e2e-pub-self'), 403)
     expect(self).toMatchObject({ code: 'FORBIDDEN_SCOPE', message: expect.stringContaining('草拟人') })
     const approved = await accepted<Model<'PubState'>>(await post(approver, `${pub}/approve`, sampleRequest('approvePublication'), 'e2e-pub-approve'), 200)
     expect(approved.approval).toBe('approved')
     const expired = await accepted<Model<'Error'>>(await post(
-      approver, `${pub}/dispatch`, sampleRequest('dispatchSimulated'), 'e2e-pub-expired', '2026-11-16T09:05:00+08:00',
+      worker, `${pub}/dispatch`, sampleRequest('dispatchSimulated'), 'e2e-pub-expired', '2026-11-16T09:05:00+08:00',
     ), 422)
     expect(expired.code).toBe('EXPIRED')
-    const dispatched = await accepted<Model<'PubState'>>(await post(approver, `${pub}/dispatch`, sampleRequest('dispatchSimulated'), 'e2e-pub-dispatched'), 200)
+    const dispatched = await accepted<Model<'PubState'>>(await post(worker, `${pub}/dispatch`, sampleRequest('dispatchSimulated'), 'e2e-pub-dispatched'), 200)
     expect(dispatched.delivery).toBe('awaitingEvidence')
 
     await page.goto('/scenes/quad-sync?publication=PUB-01&interior=RES-S02')
@@ -125,9 +128,9 @@ test('Case 3 · Sha Tin gauges, regional and secondary simulation, evacuation ev
     await expect(wallReceipt).toContainText('等待终端证明')
     await expect(wallReceipt).not.toContainText(/已送达|已实显/)
 
-    const delivered = await accepted<Model<'PubState'>>(await post(approver, `${pub}/receipts`, sampleRequest('recordReceipt'), 'e2e-pub-delivered'), 200)
+    const delivered = await accepted<Model<'PubState'>>(await post(terminal, `${pub}/receipts`, sampleRequest('recordReceipt'), 'e2e-pub-delivered'), 200)
     expect(delivered.delivery).toBe('awaitingEvidence')
-    const displayed = await accepted<Model<'PubState'>>(await post(approver, `${pub}/receipts`, sampleRequest('receiptWithEvidence'), 'e2e-pub-displayed'), 200)
+    const displayed = await accepted<Model<'PubState'>>(await post(terminal, `${pub}/receipts`, sampleRequest('receiptWithEvidence'), 'e2e-pub-displayed'), 200)
     expect(displayed.delivery).toBe('evidenced')
     await loadWallEvidence.click()
     await expect(wallReceipt).toContainText('沙箱终端已实显')
@@ -151,7 +154,7 @@ test('Case 3 · Sha Tin gauges, regional and secondary simulation, evacuation ev
     await expect(page.getByTestId('p21-receipt-delivered')).toContainText('ACK-01')
     await expect(page.getByTestId('p21-receipt-displayed')).toContainText('PROOF v1')
   } finally {
-    await Promise.all([fixed.dispose(), drafter.dispose(), approver.dispose()])
+    await Promise.all([fixed.dispose(), drafter.dispose(), approver.dispose(), worker.dispose(), terminal.dispose(), selfSigner.dispose()])
   }
 })
 
@@ -244,7 +247,7 @@ test('三案例从原模型选测点、试采、真实关联且刷新回读', as
   test.setTimeout(300_000)
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
-  await asBrowser(page, baseURL!, { role: 'iot', project: 'water' })
+  await asBrowser(page, baseURL!, { role: 'iot_engineer', project: 'water' })
   await page.goto('/iot/twin-unify')
   const model = page.getByTestId('p09-geometry')
   const canvas = model.locator('canvas')

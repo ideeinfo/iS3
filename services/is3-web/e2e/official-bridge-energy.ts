@@ -92,7 +92,7 @@ async function ingest(client: APIRequestContext, productId: string, template: Mo
   expect(activation).toEqual({ templateId: template.templateId, version: template.version, count: bindings.length })
   for (const group of frames) {
     for (const message of group) {
-      const reply = await accepted<{ pointId: string; outcome: string }>(await client.post('/poc/v1/observations', { data: message }), 200)
+      const reply = await accepted<{ pointId: string; outcome: string }>(await client.post('/poc/v1/iot/telemetry-replays', { data: message }), 200)
       const binding = bindings.find(item => item.deviceId === message.deviceId && item.channel === message.channel)
       expect(reply.pointId).toBe(binding?.pointId)
       expect(['stored', 'duplicate']).toContain(reply.outcome)
@@ -155,7 +155,7 @@ async function verifyVehicle(page: Page, fixed: APIRequestContext, fixedUrl: str
   let vehicle: APIRequestContext | undefined
   try {
     trialVehicle('vehicle-start')
-    await asBrowser(vehiclePage, vehicleUrl, { role: 'field', project: 'bridge' })
+    await asBrowser(vehiclePage, vehicleUrl, { role: 'operator', project: 'bridge' })
     vehicle = await api(vehicleUrl, credential)
     await ensureEvent(vehicle, event)
     await computeAndCollect(vehicle, bridge, 'RES-B01', 'B01-v1')
@@ -189,7 +189,7 @@ async function verifyVehicle(page: Page, fixed: APIRequestContext, fixedUrl: str
         try { return (await fixed.get('/poc/v1/objects', { timeout: 3000 })).ok() } catch { return false }
       }, { timeout: 40_000 }).toBe(true)
     }
-    await asBrowser(page, fixedUrl, { role: 'field', project: 'bridge' })
+    await asBrowser(page, fixedUrl, { role: 'operator', project: 'bridge' })
     await page.goto(new URL('/sites/vehicle-sync', fixedUrl).href)
     await expect(page.getByTestId('site-status')).toContainText('固定端')
     await page.getByTestId('p22-prepare').click()

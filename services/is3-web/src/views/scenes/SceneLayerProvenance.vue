@@ -41,7 +41,7 @@ watch([opened, () => api.sessionContext()], async ([active]) => {
   pending?.abort()
   files.value = []
   catalogError.value = false
-  if (!active || auth.session?.role !== 'integrator') return
+  if (!active || auth.session?.role !== 'project_admin') return
   const request = new AbortController()
   pending = request
   try {

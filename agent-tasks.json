@@ -146,6 +146,7 @@
         "activateBindings",
         "upsertIotTask",
         "ingestObservation",
+        "replayTelemetry",
         "queryObservations",
         "listIotTasks",
         "getIotTwinWorkspace",
@@ -555,6 +556,7 @@
       "POST /poc/v1/blueprints/dry-run",
       "POST /poc/v1/blueprints/{blueprintId}/commit",
       "POST /poc/v1/observations",
+      "POST /poc/v1/iot/telemetry-replays",
       "POST /poc/v1/offline/packages",
       "POST /poc/v1/offline/imports",
       "PUT /poc/v1/offline/imports/{batchId}/files/{assetId}/versions/{version}"

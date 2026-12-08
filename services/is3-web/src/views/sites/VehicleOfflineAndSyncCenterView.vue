@@ -8,7 +8,7 @@ import { keyFor, usePageActions, type Model } from '../duty/workbenchActions'
 const { api, auth, t, project } = useWorkbench()
 const { busy, fault, run, describe } = usePageActions()
 const workflow = computed(() => project.setup?.workflows?.offline)
-const canSync = computed(() => auth.session?.role === 'field')
+const canSync = computed(() => auth.session?.role === 'operator')
 const ledger = shallowRef<Model<'Package'> | null>(null)
 const batch = shallowRef<Model<'SyncState'> | null>(null)
 const included = ref(true)
@@ -146,7 +146,7 @@ function stateLabel(status: Model<'SyncState'>['state']) {
 <template>
   <section class="view">
     <RoleActionGuard
-      :required-roles="['field']"
+      :required-roles="['operator']"
       action-label-zh="生成离线包与回传同步批次"
       action-label-en="preparing offline packages and syncing batches"
     />

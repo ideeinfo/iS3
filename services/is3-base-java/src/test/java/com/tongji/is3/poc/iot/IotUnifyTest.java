@@ -50,7 +50,7 @@ class IotUnifyTest {
     private static final OffsetDateTime TO = OffsetDateTime.parse("2026-11-16T08:30:00+08:00");
     private final JsonMapper json = JsonMapper.builder().findAndAddModules()
         .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS).build();
-    private final SessionIdentity iot = new SessionIdentity(PROJECT, "operator", Set.of("iot"), Set.of("PT-01", "PT-02"), false);
+    private final SessionIdentity iot = new SessionIdentity(PROJECT, "operator", Set.of("iot_engineer"), Set.of("PT-01", "PT-02"), false);
     private final SessionIdentity adapter = new SessionIdentity(PROJECT, "gateway", Set.of("adapter"), Set.of("PT-01", "PT-02"), false);
     private final SessionIdentity viewer = new SessionIdentity(PROJECT, "reviewer", Set.of("viewer"), Set.of("PT-01", "PT-02"), false);
     private JdbcTemplate admin;
@@ -211,7 +211,7 @@ class IotUnifyTest {
         draft.put("bimElementId", "updated-element");
         ((ObjectNode) draft.get("markerCoord")).put("u", 4.75);
         var change = json.treeToValue(draft, UnifyIotTwinBindingRequest.class);
-        var other = new SessionIdentity(PROJECT, "second-operator", Set.of("iot"), Set.of(), true);
+        var other = new SessionIdentity(PROJECT, "second-operator", Set.of("iot_engineer"), Set.of(), true);
         assertThat(transaction(() -> service.unify(other, change)).revision()).isEqualTo(2);
         draft.put("bimElementId", "stale-element");
         var stale = json.treeToValue(draft, UnifyIotTwinBindingRequest.class);
@@ -242,7 +242,7 @@ class IotUnifyTest {
         jdbc.update("""
             INSERT INTO iot_task VALUES (?, 'IOT-BIND-01', 'PROD-WATER-GAUGE', '1', 'replay', '{}', 'online')
             """, PROJECT);
-        var reader = new SessionIdentity(PROJECT, "reviewer", Set.of("integrator"), Set.of(), true);
+        var reader = new SessionIdentity(PROJECT, "reviewer", Set.of("project_admin"), Set.of(), true);
         assertThat(service.listTasks(reader)).singleElement().satisfies(task -> {
             assertThat(task.taskCode()).isEqualTo(configured.taskCode());
             assertThat(task.state().getValue()).isEqualTo("stopped");
@@ -250,7 +250,7 @@ class IotUnifyTest {
             assertThat(task.endpoint()).isEqualTo(configured.endpoint());
             assertThat(task.targetDictCode()).isEqualTo(configured.targetDictCode());
         });
-        assertThat(service.listTasks(new SessionIdentity("P02", "reviewer", Set.of("integrator"), Set.of(), true))).isEmpty();
+        assertThat(service.listTasks(new SessionIdentity("P02", "reviewer", Set.of("project_admin"), Set.of(), true))).isEmpty();
         assertThatThrownBy(() -> service.listTasks(iot)).isInstanceOfSatisfying(PlatformException.class,
             error -> assertThat(error.status().value()).isEqualTo(403));
     }
@@ -258,7 +258,7 @@ class IotUnifyTest {
     @Test
     void readsRegisteredProductMetadataWithoutRevealingTheListenerTopicToViewers() throws Exception {
         var template = json.treeToValue(json.readTree(SAMPLES.resolve("case.json").toFile()).path("bindingTemplate"), Template.class);
-        var operator = new SessionIdentity(PROJECT, "operator", Set.of("iot"), Set.of(), true);
+        var operator = new SessionIdentity(PROJECT, "operator", Set.of("iot_engineer"), Set.of(), true);
         var product = transaction(() -> service.createProduct(operator,
             new CreateIotProductRequest("MONITOR-02", "v7", "河谷流量计", "mon_flux", "monitor/flux/raw", new ConversionTemplateRef(template.templateId(), template.version()))));
         assertThat(product.topic()).isEqualTo("monitor/flux/raw");
@@ -276,8 +276,8 @@ class IotUnifyTest {
     void publishesImmutableTemplatesThenReferencesThemFromProductsAndSampling() throws Exception {
         var rule = sample("publishIotTemplate", Template.class);
         var request = sample("createIotProduct", CreateIotProductRequest.class);
-        var engineer = new SessionIdentity(PROJECT, "engineer", Set.of("iot"), Set.of(), true);
-        var other = new SessionIdentity("P02", "operator", Set.of("iot"), Set.of(), true);
+        var engineer = new SessionIdentity(PROJECT, "engineer", Set.of("iot_engineer"), Set.of(), true);
+        var other = new SessionIdentity("P02", "operator", Set.of("iot_engineer"), Set.of(), true);
         assertThatThrownBy(() -> transaction(() -> service.registerTemplate(iot, rule)))
             .isInstanceOfSatisfying(PlatformException.class, e -> assertThat(e.status().value()).isEqualTo(403));
         assertThatThrownBy(() -> transaction(() -> service.createProduct(engineer, request)))

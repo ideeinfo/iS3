@@ -62,8 +62,8 @@ watch(projectPlans, list => {
 const state = computed(() => runs.value[selected.value])
 const details = ref<Manifest>()
 const plan = computed<Plan | undefined>(() => projectPlans.value.find(item => String(item.body.runId) === selected.value) ?? projectPlans.value[0])
-const canStart = computed(() => ['research', 'duty', 'field'].includes(auth.session?.role ?? ''))
-const canCollect = computed(() => ['research', 'worker', 'field'].includes(auth.session?.role ?? ''))
+const canStart = computed(() => ['operator'].includes(auth.session?.role ?? ''))
+const canCollect = computed(() => ['operator'].includes(auth.session?.role ?? ''))
 
 // 通用新建推演任务抽屉
 const createOpen = ref(false)
@@ -326,7 +326,7 @@ async function downloadFile(file: FileMeta, fileName: string) {
       </ElButton>
     </Teleport>
     <RoleActionGuard
-      :required-roles="['research', 'duty', 'field']"
+      :required-roles="['operator']"
       action-label-zh="新建推演事件、提交计算任务与接收成果"
       action-label-en="creating simulation runs and collecting results"
     />

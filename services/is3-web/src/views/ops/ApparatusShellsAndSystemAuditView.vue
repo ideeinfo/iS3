@@ -24,15 +24,15 @@ const probe = ref<Probe>('assets')
 const role = computed(() => auth.session?.role)
 const batchId = computed(() => project.setup?.workflows?.offline?.transfer.batchId)
 const allowedRoles = {
-  assets: ['integrator'],
-  offline: ['field'],
-  manifest: ['data', 'iot', 'research', 'duty', 'integrator', 'config_assistant'],
+  assets: ['project_admin'],
+  offline: ['operator'],
+  manifest: ['project_admin', 'iot_engineer', 'operator'],
 }
 const canCheck = computed(() => allowedRoles[probe.value].includes(role.value ?? ''))
 const probeHint = computed(() => {
   if (!canCheck.value) {
-    if (probe.value === 'assets') return t('工程资产核查需要系统集成师岗位。', 'Checking project assets requires the System Integrator role.')
-    if (probe.value === 'offline') return t('离线批次核查需要现场运维岗位。', 'Checking an offline batch requires the Field role.')
+    if (probe.value === 'assets') return t('工程资产核查需要工程与数据管理员岗位。', 'Checking project assets requires the Project and Data Administrator role.')
+    if (probe.value === 'offline') return t('离线批次核查需要业务运行员岗位。', 'Checking an offline batch requires the Operations Operator role.')
     return t('当前岗位无法读取 MCP 能力清单。', 'Your role cannot read the MCP capability manifest.')
   }
   if (probe.value !== 'offline') return ''
@@ -72,7 +72,7 @@ const { query, page, pageSize, items, total, sortBy, reset } = useClientList(req
 
 watch(demoClock, value => { clockInput.value = value })
 watch(bearer, () => {
-  probe.value = role.value === 'integrator' ? 'assets' : role.value === 'field' ? 'offline' : 'manifest'
+  probe.value = role.value === 'project_admin' ? 'assets' : role.value === 'operator' ? 'offline' : 'manifest'
   clockError.value = false
   reset()
 }, { immediate: true })

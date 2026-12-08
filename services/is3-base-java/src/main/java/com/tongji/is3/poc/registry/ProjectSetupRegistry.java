@@ -128,8 +128,8 @@ public class ProjectSetupRegistry {
     public SetupState state(SessionIdentity identity) {
         String project=identity.projectId();
         Head head=head(project);
-        boolean raw=identity.allObjects() && identity.roles().stream().anyMatch(Set.of("viewer","worker","field")::contains);
-        boolean manage=identity.allObjects() && identity.roles().stream().anyMatch(Set.of("integrator","data")::contains);
+        boolean raw=identity.allObjects() && identity.roles().stream().anyMatch(Set.of("viewer","worker","operator")::contains);
+        boolean manage=identity.allObjects() && identity.roles().contains("project_admin");
         var history=manage ? jdbc.query("""
             SELECT h.version,a.sha256,h.author,h.published_at FROM project_setup_publication h
             JOIN asset_version a ON a.project_id=h.project_id AND a.asset_id=h.asset_id AND a.version=h.version
@@ -139,7 +139,7 @@ public class ProjectSetupRegistry {
         JsonNode doc = document(project, head.version());
         var draft = doc.path("workflows").path("blueprint");
         boolean canReadDraft = identity.allObjects() && identity.roles().stream()
-            .anyMatch(Set.of("integrator","data","iot","config_assistant")::contains);
+            .anyMatch(Set.of("project_admin","iot_engineer","config_assistant")::contains);
         TwinBlueprint blueprint = null;
         if (canReadDraft && doc.path("capabilities").path("blueprint").asBoolean(true) && draft.isObject()) {
             try { blueprint = json.treeToValue(draft, TwinBlueprint.class); }
@@ -155,11 +155,11 @@ public class ProjectSetupRegistry {
         DutyWorkflow duty = null;
         var definition = doc.path("workflows").path("duty");
         if (identity.allObjects() && definition.isObject() && doc.path("capabilities").path("duty").asBoolean(true)
-            && identity.roles().stream().anyMatch(Set.of("integrator","data","research","duty","field","viewer","authorizer","worker","adapter")::contains)) {
+            && identity.roles().stream().anyMatch(Set.of("project_admin","operator","viewer","authorizer","worker")::contains)) {
             try { duty = json.treeToValue(definition, DutyWorkflow.class); }
             catch (com.fasterxml.jackson.core.JsonProcessingException unreadable) { throw invalidDocument(); }
         }
-        var templates = identity.roles().contains("data") ? jdbc.query("""
+        var templates = identity.roles().contains("project_admin") ? jdbc.query("""
             SELECT config_id,version FROM config_version
             WHERE project_id=? AND kind='registry_template' AND state='published' ORDER BY config_id,version
             """, (row, i) -> new RegistryTemplateRef(row.getString(1), row.getString(2)), project) : List.<RegistryTemplateRef>of();

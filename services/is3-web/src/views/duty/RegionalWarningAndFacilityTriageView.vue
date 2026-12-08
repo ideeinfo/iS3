@@ -18,7 +18,7 @@ const section = computed(() => triage.value?.section)
 const secondary = computed(() => section.value?.childRequest)
 const parentId = computed(() => typeof route.query.runId === 'string' && route.query.runId ? route.query.runId : triage.value?.runId)
 const eventId = computed(() => typeof route.query.eventId === 'string' && route.query.eventId ? route.query.eventId : duty.value?.query?.eventId ?? secondary.value?.eventId)
-const canOperate = computed(() => ['research', 'duty'].includes(auth.session?.role ?? ''))
+const canOperate = computed(() => ['operator'].includes(auth.session?.role ?? ''))
 const selected = ref(0)
 const evidenceSource = shallowRef<Model<'Manifest'> | null>(null)
 const frames = computed(() => evidenceSource.value && triage.value ? sourceFrames(evidenceSource.value, triage.value.timeZone) : [])
@@ -152,7 +152,7 @@ function status(state: Model<'RunState'>['compute']) {
 <template>
   <section class="view map-page map-page-triage">
     <RoleActionGuard
-      :required-roles="['duty', 'research']"
+      :required-roles="['operator']"
       action-label-zh="执行区域预警研判与发起室内进水精细推演"
       action-label-en="regional triage and secondary inflow runs"
     />

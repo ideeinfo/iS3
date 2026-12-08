@@ -33,7 +33,7 @@ public final class SetupFixtures {
                 if (java.nio.file.Files.isRegularFile(workflow)) doc.set("workflows", json.readTree(workflow.toFile()).path("workflows"));
             }
         }
-        assets.uploadAsset(new SessionIdentity(project,"fixture", Set.of("data"),Set.of(),true),"PROJECT-SETUP","1",
+        assets.uploadAsset(new SessionIdentity(project,"fixture", Set.of("project_admin"),Set.of(),true),"PROJECT-SETUP","1",
             new ByteArrayResource(json.writeValueAsBytes(doc)),"application/json","project");
         ProjectSetupRegistry.adoptSeed(jdbc,project);
     }

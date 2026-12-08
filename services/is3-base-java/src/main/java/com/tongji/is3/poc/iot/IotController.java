@@ -76,6 +76,11 @@ public class IotController implements IotApi, ObservationsApi {
     }
 
     @Override
+    public ResponseEntity<IngestObservation200Response> replayTelemetry(Raw input) {
+        return ResponseEntity.ok(service.ingest(SessionIdentity.require(request), input, null));
+    }
+
+    @Override
     public ResponseEntity<List<Observation>> queryObservations(String pointId, OffsetDateTime from, OffsetDateTime to) {
         return ResponseEntity.ok(service.query(SessionIdentity.require(request), pointId, from, to));
     }

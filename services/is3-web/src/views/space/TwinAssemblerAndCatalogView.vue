@@ -63,7 +63,7 @@ const dictionaries = ref<Dictionary[]>([])
 const dictionariesLoading = ref(false)
 const dictionaryError = ref(false)
 const twinEnabled = computed(() => project.setupDocument?.capabilities?.twin !== false)
-const canPublish = computed(() => auth.session?.role === 'data' && twinEnabled.value)
+const canPublish = computed(() => auth.session?.role === 'project_admin' && twinEnabled.value)
 const canReadObjects = computed(() => auth.session?.role === 'viewer' || auth.session?.allowedRoles.includes('viewer'))
 const dictionaryCodes = computed(() => [...new Set(dictionaries.value.map(item => item.dictCode))])
 const dictionaryVersions = computed(() => dictionaries.value.filter(item => item.dictCode === dictionary.value).map(item => item.version)
@@ -255,7 +255,7 @@ async function submitTwinGroup() {
     <ElAlert v-if="!twinEnabled" :title="t('当前工程未启用孪生组装。', 'Twin assembly is disabled by this project configuration.')"
       type="info" :closable="false" />
     <RoleActionGuard v-else
-      :required-roles="['data']"
+      :required-roles="['project_admin']"
       action-label-zh="组装与发布 L2 数字孪生组"
       action-label-en="assembling and publishing L2 twin groups"
     />

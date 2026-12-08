@@ -13,7 +13,7 @@ test('多标签同步工程项目与退出，旧项目的写操作不重放', as
       spatial: { originLon: 121.50, originLat: 31.28, localCrs: 'BRIDGE-ENU', verticalDatum: 'LOCAL', cellSizeM: null, defaultView: {} } },
   ]
   const seed = { accountId: 'A01', username: 'local.fixture', displayName: '宋物联', orgUnit: '本地样例',
-    role: 'iot', allowedRoles: ['iot', 'viewer'], projectId: ids[0], projectIds: ids, siteMode: 'fixed' }
+    role: 'iot_engineer', allowedRoles: ['iot_engineer', 'viewer'], projectId: ids[0], projectIds: ids, siteMode: 'fixed' }
   let active: typeof seed | null = seed
   const { desiredState: _desiredState, ...listener } = sampleRequest<Model<'IotTaskRequest'>>('upsertIotTask')
   const { bindingTemplate } = JSON.parse(readFileSync(new URL('../../../samples/case.json', import.meta.url), 'utf8'))
@@ -87,7 +87,7 @@ test('多标签同步工程项目与退出，旧项目的写操作不重放', as
   await expect(second.getByTestId('current-project')).toContainText(projectLabels[1])
   await second.goto('/iot/products')
   await expect(second.getByTestId('p07-catalog')).toContainText('裂缝计')
-  expect(failedWrites).toEqual(['A01:PRJ-SHATIN:iot'])
+  expect(failedWrites).toEqual(['A01:PRJ-SHATIN:iot_engineer'])
 
   await first.getByTestId('user-menu').click()
   await first.getByTestId('logout').click()

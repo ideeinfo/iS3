@@ -15,7 +15,7 @@ const selectedReplay = ref<'original' | 'derived'>('original')
 const stage = ref<State>()
 const comparison = computed(() => project.setup?.comparison)
 const activeNode = computed(() => comparison.value?.node)
-const mayRecompute = computed(() => ['research', 'field'].includes(auth.session?.role ?? ''))
+const mayRecompute = computed(() => ['operator'].includes(auth.session?.role ?? ''))
 
 async function readBridge() {
   const target = originalRun.value
@@ -98,7 +98,7 @@ function sourceReadout(value: Sample) {
 <template>
   <section class="suite-page" data-testid="page-P13">
     <RoleActionGuard
-      :required-roles="['research', 'duty', 'field']"
+      :required-roles="['operator']"
       action-label-zh="发起结构有限元派生复算"
       action-label-en="starting derived FEM recomputations"
     />

@@ -26,7 +26,7 @@ const files: Record<string, { name: string; data: Buffer }> = {
   EMPTY:{ name:'empty.txt',data:Buffer.alloc(0) },
 }
 async function catalog(page: Page, additions: typeof files = {}) {
-  await fixtureSession(page,['integrator','viewer'])
+  await fixtureSession(page,['project_admin', 'viewer'])
   const assets = { ...files, ...additions }
   const requests: { id:string; range:string|undefined }[] = []
   await page.route('**/poc/v1/**',async route=>{

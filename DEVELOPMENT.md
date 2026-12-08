@@ -107,7 +107,7 @@ mvn -B -f services/is3-base-java/pom.xml test '-Dtest=*GuardTest,*IdempotencyTes
 
 ```bash
 IS3_MODE=sandbox python3 scripts/issue-sandbox-session.py \
-  --project PRJ-SHATIN --principal demo-data --role data --object ENT-01 --object PT-01 \
+  --project PRJ-SHATIN --principal demo-data --role project_admin --object ENT-01 --object PT-01 \
   --output /tmp/is3-demo-data.session
 ```
 

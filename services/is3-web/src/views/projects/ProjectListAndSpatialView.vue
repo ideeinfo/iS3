@@ -49,8 +49,8 @@ const verified = ref(false)
 const mode = ref<'cards' | 'table'>('table')
 const modeOptions = computed(() => [{ label: t('表格视图', 'Table view'), value: 'table' }, { label: t('卡片视图', 'Card view'), value: 'cards' }])
 const canRead = computed(() => auth.session?.allowedRoles.includes('viewer') || auth.session?.role === 'viewer')
-const canReadAssets = computed(() => auth.session?.role === 'integrator')
-const canCreateProject = computed(() => auth.session?.role === 'integrator' || auth.session?.role === 'data')
+const canReadAssets = computed(() => auth.session?.role === 'project_admin')
+const canCreateProject = computed(() => auth.session?.role === 'project_admin')
 
 const membersOpen = ref(false)
 const createOpen = ref(false)
@@ -203,7 +203,7 @@ async function switchToCreated() {
       <ElSegmented v-model="mode" :options="modeOptions" size="small" :aria-label="t('对象视图', 'Object view')" />
     </Teleport>
     <RoleActionGuard
-      :required-roles="['integrator', 'data']"
+      :required-roles="['project_admin']"
       action-label-zh="新建工程项目与配置空间基准"
       action-label-en="creating projects and spatial references"
     />
@@ -260,7 +260,7 @@ async function switchToCreated() {
             </ElTag>
           </div></template>
           <p v-if="!canReadAssets" class="case-caption">
-            {{ t('受控资产目录可由系统集成师读取。', 'Systems integrators can read the controlled asset directory.') }}
+            {{ t('受控资产目录可由工程与数据管理员读取。', 'Project and data administrators can read the controlled asset directory.') }}
           </p>
           <p v-else-if="assetState === 'loading'" class="case-caption" role="status">
             {{ t('正在读取受控资产目录…', 'Loading the controlled asset directory…') }}

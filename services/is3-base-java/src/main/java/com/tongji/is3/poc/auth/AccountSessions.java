@@ -86,7 +86,7 @@ public class AccountSessions implements ApplicationRunner {
             return;
         }
         var accounts = jdbc.query("""
-            SELECT account_id, password_hash FROM user_account WHERE is_test_account AND status='active'
+            SELECT account_id, password_hash FROM user_account WHERE principal_type='human' AND is_test_account AND status='active'
             """, (rs, row) -> new AccountPassword(rs.getString(1), rs.getString(2)));
         for (var account : accounts) {
             if (account.hash() == null || !PasswordHash.matches(testPassword, account.hash())) {
@@ -135,10 +135,14 @@ public class AccountSessions implements ApplicationRunner {
 
     public LoginHints hints() {
         List<TestAccountHint> accounts = !showTestAccounts ? List.of() : jdbc.query("""
-            SELECT username, display_name, default_role FROM user_account
-            WHERE is_test_account AND password_hash IS NOT NULL AND status='active'
-            ORDER BY CASE default_role WHEN 'integrator' THEN 0 WHEN 'data' THEN 1 WHEN 'duty' THEN 2
-                WHEN 'authorizer' THEN 3 WHEN 'viewer' THEN 4 ELSE 5 END, username
+            SELECT username, display_name, default_role FROM (
+                SELECT DISTINCT ON (default_role) username, display_name, default_role
+                FROM user_account
+                WHERE principal_type='human' AND is_test_account AND password_hash IS NOT NULL AND status='active'
+                ORDER BY default_role, jsonb_array_length(allowed_roles_json::jsonb) DESC, username
+            ) representatives
+            ORDER BY CASE default_role WHEN 'project_admin' THEN 0 WHEN 'iot_engineer' THEN 1
+                WHEN 'operator' THEN 2 WHEN 'authorizer' THEN 3 ELSE 4 END
             """, (rs, row) -> new TestAccountHint(rs.getString(1), rs.getString(2), rs.getString(3)));
         return new LoginHints(accounts, mockSso.enabled());
     }
@@ -230,7 +234,7 @@ public class AccountSessions implements ApplicationRunner {
 
     private Optional<Account> findAccount(String username) {
         return jdbc.query("SELECT " + ACCOUNT_COLUMNS + """
-            FROM user_account a WHERE a.username=? AND a.status='active'
+            FROM user_account a WHERE a.username=? AND a.status='active' AND a.principal_type='human'
             """, accountMapper(), username).stream().findFirst();
     }
 
@@ -248,7 +252,7 @@ public class AccountSessions implements ApplicationRunner {
                         AND original.account_id<>aliased.account_id
                     )
                 )
-            ) AND a.status='active'
+            ) AND a.status='active' AND a.principal_type='human'
             """, accountMapper(), identifier, identifier.toLowerCase(Locale.ROOT)).stream().findFirst();
     }
 
@@ -259,7 +263,7 @@ public class AccountSessions implements ApplicationRunner {
         String sql = "SELECT " + ACCOUNT_COLUMNS + """
             , s.project_id, s.role_name, s.expires_at
             FROM auth_session s JOIN user_account a ON a.account_id=s.account_id
-            WHERE s.token_hash=? AND s.expires_at > ? AND a.status='active'
+            WHERE s.token_hash=? AND s.expires_at > ? AND a.status='active' AND a.principal_type='human'
             """;
         return jdbc.query(sql + (lock ? " FOR UPDATE OF s" : ""), (rs, row) ->
             new ActiveSession(accountMapper().mapRow(rs, row), rs.getString("project_id"), rs.getString("role_name"),
@@ -281,11 +285,11 @@ public class AccountSessions implements ApplicationRunner {
         try {
             List<String> roles = json.readValue(roleJson, ROLE_LIST);
             if (roles == null || roles.isEmpty() || roles.stream().anyMatch(r -> r == null
-                || !SessionIdentity.PLATFORM_ROLES.contains(r))) {
+                || !SessionIdentity.HUMAN_ROLES.contains(r))
+                || (roles.contains("operator") && roles.contains("authorizer"))) {
                 throw forbidden();
             }
-            // 配置助手的限制继续适用于被误配了其他岗位的账号。
-            return roles.contains("config_assistant") ? List.of("config_assistant") : roles.stream().distinct().toList();
+            return roles.stream().distinct().toList();
         } catch (JsonProcessingException exception) {
             throw forbidden();
         }

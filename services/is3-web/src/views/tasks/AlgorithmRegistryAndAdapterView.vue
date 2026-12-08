@@ -90,7 +90,7 @@ onMounted(() => { void perform(load) })
 <template>
   <section class="suite-page" data-testid="page-P11">
     <RoleActionGuard
-      :required-roles="['research', 'duty', 'field']"
+      :required-roles="['operator']"
       action-label-zh="在线试调算法服务并接收成果"
       action-label-en="running algorithm test invocations"
     />

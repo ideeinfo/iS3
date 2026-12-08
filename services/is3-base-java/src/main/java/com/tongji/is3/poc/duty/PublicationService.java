@@ -197,7 +197,7 @@ public class PublicationService {
     public PublicationDetails details(SessionIdentity session, String id, String version, Instant now) {
         Objects.requireNonNull(version, "version");
         boolean authorizer = session.roles().contains("authorizer");
-        if (!authorizer && !session.roles().contains("duty")) {
+        if (!authorizer && !session.roles().contains("operator")) {
             throw new PlatformException(403, "FORBIDDEN_SCOPE", "当前岗位不能查看签发详情");
         }
         String project = session.projectId();

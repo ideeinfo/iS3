@@ -5,7 +5,7 @@ import type { components } from '../../generated/platform.openapi'
 import { useWorkbench } from '../../workbench/context'
 type Page = components['schemas']['ProjectAuditPage']
 const { api, auth, bearer, project, t } = useWorkbench()
-const allowed = computed(() => ['data','integrator'].includes(auth.session?.role ?? ''))
+const allowed = computed(() => ['project_admin'].includes(auth.session?.role ?? ''))
 const actor = ref(''), action = ref(''), from = ref(''), to = ref('')
 const page = ref(1), size = 20, retry = ref(0)
 const result = ref<Page>({ items:[],total:0 })
@@ -37,7 +37,7 @@ watch([bearer, allowed, () => project.currentProjectId, actor, action, from, to,
 <template>
   <ElCard shadow="never" data-testid="project-audit">
     <template #header><div class="panel-title"><h2>{{ t('工程审计','Project audit') }}</h2></div></template>
-    <p v-if="!allowed">{{ t('工程审计需要系统集成师或数据管理员岗位。','Project audit requires the System Integrator or Data Administrator role.') }}</p>
+    <p v-if="!allowed">{{ t('工程审计需要工程与数据管理员或数据管理员岗位。','Project audit requires the System Integrator or Data Administrator role.') }}</p>
     <template v-else>
       <div class="audit-filters">
         <ElInput v-model="actor" clearable :aria-label="t('操作者','Actor')" :placeholder="t('操作者','Actor')" data-testid="audit-actor" />

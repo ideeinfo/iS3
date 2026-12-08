@@ -24,8 +24,8 @@ const displayedRoute = ref('')
 const raster = shallowRef<RasterFrame | null>(null)
 const selectedPlan = computed(() => matches.value?.items.find(item => `${item.planId}:${item.version}` === selected.value))
 const role = computed(() => auth.session?.role)
-const canDraft = computed(() => role.value === 'duty')
-const canSearch = computed(() => canDraft.value || role.value === 'field')
+const canDraft = computed(() => role.value === 'operator')
+const canSearch = computed(() => canDraft.value || role.value === 'operator')
 const canReview = computed(() => canDraft.value && Boolean(selectedPlan.value) && !busy.value)
 const canSubmit = computed(() => canReview.value && confirmed.value && draftTemplate.value?.mode === 'sandbox' && !draft.value
   && Boolean(opinion.value.trim() && publicationId.value.trim()))
@@ -108,7 +108,7 @@ function createDraft() {
 <template>
   <section class="view map-page map-page-plans">
     <RoleActionGuard
-      :required-roles="['duty']"
+      :required-roles="['operator']"
       action-label-zh="生成模拟预警发布草稿"
       action-label-en="drafting sandbox warning publications"
     />

@@ -43,7 +43,7 @@ class PublicationAuthTest {
     private static final Instant DISPATCH = Instant.parse("2026-11-16T00:37:00Z");
     private final JsonMapper json = JsonMapper.builder().findAndAddModules()
         .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS).build();
-    private final SessionIdentity duty = actor("duty", "duty");
+    private final SessionIdentity duty = actor("duty", "operator");
     private final SessionIdentity approver = actor("approver", "authorizer");
     private final SessionIdentity worker = actor("simulator", "worker");
     private final SessionIdentity adapter = actor("terminal", "adapter");
@@ -164,7 +164,7 @@ class PublicationAuthTest {
             """);
         var unrelated = new Publication("PUB-OTHER", source.eventId(), "FAC-OTHER", source.version(),
             source.content(), source.target(), source.channel(), source.expiresAt(), source.mode());
-        var otherFacilityDuty = new SessionIdentity("TJ-DEMO", "other-duty", Set.of("duty"), Set.of("FAC-OTHER"), false);
+        var otherFacilityDuty = new SessionIdentity("TJ-DEMO", "other-duty", Set.of("operator"), Set.of("FAC-OTHER"), false);
         assertThatThrownBy(() -> action(() -> service.draft(otherFacilityDuty, unrelated, REVIEW)))
             .isInstanceOfSatisfying(PlatformException.class, error -> assertThat(error.code()).isEqualTo("INVALID_PUBLICATION"));
         assertThat(action(() -> service.draft(duty, source, REVIEW)).approval().getValue()).isEqualTo("draft");
@@ -173,7 +173,7 @@ class PublicationAuthTest {
 
     @Test
     void rejectsProjectScopeAndAnUnapprovedEndpoint() {
-        var outside = new SessionIdentity("P02", "other", Set.of("duty"), Set.of(), false);
+        var outside = new SessionIdentity("P02", "other", Set.of("operator"), Set.of(), false);
         assertThatThrownBy(() -> action(() -> service.draft(outside, source, REVIEW)))
             .isInstanceOfSatisfying(PlatformException.class, error -> assertThat(error.status().value()).isEqualTo(403));
         var external = new Publication(source.publicationId(), source.eventId(), source.objectId(), source.version(),
@@ -231,9 +231,9 @@ class PublicationAuthTest {
     @Test
     void restrictsDetailToOriginalDrafterAndAuthorizedObjectInCurrentProject() {
         action(() -> service.draft(duty, source, REVIEW));
-        var otherProject = new SessionIdentity("P02", "duty", Set.of("duty"), Set.of("ENT-01"), false);
+        var otherProject = new SessionIdentity("P02", "duty", Set.of("operator"), Set.of("ENT-01"), false);
         var otherObject = new SessionIdentity("TJ-DEMO", "approver", Set.of("authorizer"), Set.of("OTHER"), false);
-        for (SessionIdentity forbidden : new SessionIdentity[]{actor("other-duty", "duty"), otherObject, worker, adapter,
+        for (SessionIdentity forbidden : new SessionIdentity[]{actor("other-duty", "operator"), otherObject, worker, adapter,
             actor("duty", "viewer")}) {
             assertThatThrownBy(() -> service.details(forbidden, "PUB-01", "1", REVIEW))
                 .isInstanceOfSatisfying(PlatformException.class, error -> assertThat(error.status().value()).isEqualTo(403));

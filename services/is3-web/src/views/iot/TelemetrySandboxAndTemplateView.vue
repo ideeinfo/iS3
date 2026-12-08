@@ -101,9 +101,7 @@ const genericError = ref('')
 const frameUploadRef = ref<HTMLInputElement>()
 let frameImport = 0
 
-const canIot = computed(() => auth.session?.role === 'iot')
-const canAdapter = computed(() => auth.session?.role === 'adapter')
-const canSwitchToAdapter = computed(() => !canAdapter.value && !!auth.session?.allowedRoles.includes('adapter'))
+const canIot = computed(() => auth.session?.role === 'iot_engineer')
 const missingPoints = computed(() => {
   const registered = new Set(points.value.map(item => String(item.objectId)))
   return [...new Set(trialBindings.value.map(item => item.pointId))].filter(id => !registered.has(id))
@@ -117,7 +115,7 @@ const genericTemplate = computed(() => genericProduct.value?.template)
 const genericInputKey = computed(() => JSON.stringify([genericForm.value, selectedFrames.value, genericTemplate.value]))
 const noSamplingFrames = computed(() => t('选择 NDJSON / CSV 报文文件。', 'Select an NDJSON or CSV frame file.'))
 const noMatchingFrames = computed(() => t('选择与报文一致的设备编号和通道。', 'Choose a device and channel that match the file.'))
-const requiresIot = computed(() => t('请使用物联接入岗。', 'Use the IoT role.'))
+const requiresIot = computed(() => t('请使用物联接入工程师。', 'Use the IoT role.'))
 const genericPreviewBlock = computed(() => {
   if (!canIot.value) return requiresIot.value
   if (!genericFrames.value.length) return noSamplingFrames.value
@@ -144,7 +142,7 @@ const genericActivateBlock = computed(() => {
   return genericPreview.value ? '' : t('先完成试采预览。', 'Preview sampling first.')
 })
 const genericIngestBlock = computed(() => {
-  if (!canAdapter.value) return t('专业适配岗在内网或本机沙箱上报。', 'Use the adapter role on the LAN or a local sandbox.')
+  if (!canIot.value) return requiresIot.value
   if (!genericFrames.value.length) return noSamplingFrames.value
   if (!selectedFrames.value.length) return noMatchingFrames.value
   return genericReceipts.value.length === selectedFrames.value.length ? t('本次报文已上报。', 'Frames submitted.') : ''
@@ -198,15 +196,6 @@ function finishActivity(request: AbortController) {
   if (activeRequest === request) {
     activeRequest = undefined
     activity.value = null
-  }
-}
-
-async function switchToAdapter() {
-  if (!canSwitchToAdapter.value) return
-  try {
-    await auth.switchContext({ role: 'adapter' })
-  } catch (error) {
-    remember(error)
   }
 }
 
@@ -311,7 +300,7 @@ const stored = computed(() => expectations.value && trialTemplate.value
 const issueText = computed(() => {
   switch (issue.value?.key) {
     case 'authorization': return t('当前会话没有此操作的权限。请核对项目范围和接入、采集或查看权限。',
-      'This session cannot perform the operation. Check project scope and onboarding, adapter, or viewer permissions.')
+      'This session cannot perform the operation. Check project scope and IoT Engineer role or read permissions.')
     case 'missingSession': return t('会话已失效或未设置。请重新登录后重试。',
       'This session is missing or expired. Sign in and retry.')
     case 'service': return t('物联或平台服务暂不可用。请稍后重试。', 'The IoT or platform service is unavailable. Try again shortly.')
@@ -378,13 +367,13 @@ async function activateBindings() {
 async function runTrial() {
   const entries = expectations.value
   const state = trialState.value
-  if (activity.value || !canAdapter.value || !trialReady.value || !activationVerified.value || !entries || !state || state.verified) return
+  if (activity.value || !canIot.value || !trialReady.value || !activationVerified.value || !entries || !state || state.verified) return
   const request = startActivity('replay')
   try {
     for (let index = state.receipts.length; index < entries.length; index++) {
       const entry = entries[index]
       try {
-        const result = await api.json<Ingest>('/observations', {
+        const result = await api.json<Ingest>('/iot/telemetry-replays', {
           method: 'POST', body: entry.frame, signal: request.signal,
         })
         if (request.signal.aborted) return
@@ -421,7 +410,7 @@ async function onUploadTelemetryFile(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ''
-  if (!file || !canIot.value && !canAdapter.value) return
+  if (!file || !canIot.value) return
   const session = bearer.value
   const importId = ++frameImport
   genericError.value = ''
@@ -522,7 +511,7 @@ async function runGenericIngest() {
   try {
     for (const frame of frames.slice(genericReceipts.value.length)) {
       try {
-        const result = await api.json<Ingest>('/observations', { method: 'POST', body: frame })
+        const result = await api.json<Ingest>('/iot/telemetry-replays', { method: 'POST', body: frame })
         if (session !== bearer.value || inputKey !== genericInputKey.value) return
         genericReceipts.value.push({ frame, outcome: result.outcome, pointId: result.pointId })
       } catch (error) {
@@ -565,7 +554,7 @@ function reading(value: number | null | undefined, unit: string, converted = fal
 <template>
   <article class="case-page telemetry-workbench" data-testid="p08-page">
     <Teleport defer to="#is3-page-actions">
-      <ElButton type="primary" size="small" data-testid="p08-open-sandbox" :disabled="!canIot && !canAdapter" @click="sandboxOpen = true">
+      <ElButton type="primary" size="small" data-testid="p08-open-sandbox" :disabled="!canIot" @click="sandboxOpen = true">
         {{ t('+ 新增试采与报文导入', '+ New sampling & import') }}
       </ElButton>
       <RouterLink v-if="trialVerified" to="/scenes/studio" data-testid="p08-next">
@@ -574,7 +563,7 @@ function reading(value: number | null | undefined, unit: string, converted = fal
     </Teleport>
 
     <RoleActionGuard
-      :required-roles="['iot', 'adapter']"
+      :required-roles="['iot_engineer']"
       action-label-zh="设备样板试采、模板激活与报文回放上报"
       action-label-en="telemetry preview, binding activation, and frame ingestion"
     />
@@ -716,11 +705,8 @@ function reading(value: number | null | undefined, unit: string, converted = fal
               :disabled="activity !== null || !canIot || !trialReady || !previewVerified || activationVerified"
               data-testid="p08-activate" @click="activateBindings">{{ t('2. 确认启用', '2. Confirm activation') }}</ElButton>
             <ElButton :type="activationVerified && !trialVerified ? 'primary' : 'default'" size="small" :loading="activity === 'replay'"
-              :disabled="activity !== null || !canAdapter || !trialReady || !activationVerified || trialVerified"
-              data-testid="p08-run-samples" @click="runTrial">{{ t('3. 运行样例', '3. Run samples') }}</ElButton>
-            <ElButton v-if="activationVerified && canSwitchToAdapter" size="small" @click="switchToAdapter">
-              {{ t('切换为协议适配岗', 'Switch to protocol adapter') }}
-            </ElButton>
+              :disabled="activity !== null || !canIot || !trialReady || !activationVerified || trialVerified"
+              data-testid="p08-run-samples" @click="runTrial">{{ t('3. 运行样例（内网）', '3. Run samples (LAN)') }}</ElButton>
           </div>
           <ElAlert v-if="issue" :title="issueText + (issue.code ? ' · ' + issue.code : '')" type="error" :closable="false" style="margin-top: 10px;" />
         </ElCard>
@@ -849,7 +835,7 @@ function reading(value: number | null | undefined, unit: string, converted = fal
             <div>
               <ElButton size="small" :loading="genericActivity === 'replay'" :disabled="genericBusy || !!genericIngestBlock"
                 aria-describedby="sampling-ingest-hint" data-testid="p08-gen-ingest" @click="runGenericIngest">
-                {{ t('3. 批量上报', '3. Submit frames') }}
+                {{ t('3. 批量回放（内网）', '3. Replay frames (LAN)') }}
               </ElButton>
               <p id="sampling-ingest-hint" class="sampling-caption" role="status">
                 {{ genericIngestBlock || t('核对通道已激活后上报。', 'Confirm the channel is active, then submit.') }}

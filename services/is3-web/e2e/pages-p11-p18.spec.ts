@@ -69,7 +69,7 @@ const plan = json<{ validUntil: string; text: string }>('files/plan.json')
 async function routeStory(context: BrowserContext, options: {
   collected?: boolean; sceneState?: 'draft' | 'published'; readOnly?: boolean; officialModels?: boolean; publicationDelivery?: () => PublicationDelivery | null
 } = {}) {
-  const session = await fixtureSession(context, options.readOnly ? ['viewer'] : ['research', 'data', 'duty', 'viewer'])
+  const session = await fixtureSession(context, options.readOnly ? ['viewer'] : ['operator', 'project_admin', 'viewer'])
   const objects = {
     [projectIds.water]: [{ objectId: 'ENT-01', parentId: 'FAC-001', kind: 'entrance', name: '北入口-01' }],
     [projectIds.bridge]: [{ objectId: 'BRG-01', parentId: 'AREA-BRIDGE', kind: 'facility', name: '监测桥梁' }],
@@ -522,7 +522,7 @@ test('P14 reads platform timings and transfers both references to triage', async
 test('P15 highlights a matching plan and displays server-side expiration', async ({ page, context }) => {
   const calls = await routeStory(context)
   await page.goto('/knowledge/graph')
-  await switchBrowserRole(page, 'duty')
+  await switchBrowserRole(page, 'operator')
   await page.getByTestId('graph-search').click()
   await expect(page.getByTestId('graph-match')).toContainText('PLAN-TRAIN-01')
   const record = fixtureSetup(projectIds.water).workflows.duty.referencePlans[0]
@@ -537,7 +537,7 @@ test('P15 highlights a matching plan and displays server-side expiration', async
 })
 
 test('P15 uses the active project plan query, preserves its date and offset, and respects read-only roles', async ({ page, context }) => {
-  const session = await fixtureSession(context, ['duty', 'viewer'], 'fixed', 'bridge', null)
+  const session = await fixtureSession(context, ['operator', 'viewer'], 'fixed', 'bridge', null)
   const original = setupStateFixture(projectIds.water).dutyWorkflow
   const asOf = '2028-03-10T23:52:00+05:30'
   const query = { objectId: 'SUM-17', hazard: 'sump-level', asOf, eventId: 'PUMP-E17', resultId: 'PUMP-R17' }
@@ -783,7 +783,7 @@ test('P16 distinguishes six source grid samples and only publishes verified read
     await expect(probes.nth(index)).toContainText(value)
   }
   await expect(probes.nth(0)).toContainText('42, 18')
-  await switchBrowserRole(page, 'data')
+  await switchBrowserRole(page, 'project_admin')
   const publish = page.getByTestId('p16-publish')
   await expect(publish).toBeDisabled()
   await verifyWaterDisplay(page, 'verified')
@@ -835,7 +835,7 @@ test('P16 核对三个跨日源帧，并在成果缺帧时锁定发布', async (
       runState: { display: 'ready' } } })
   })
   await page.reload()
-  await switchBrowserRole(page, 'data')
+  await switchBrowserRole(page, 'project_admin')
   await expect(page.getByTestId('p16-verify')).toBeEnabled({ timeout: 25_000 })
   await verifyWaterDisplay(page, 'verified')
   await expect(page.getByTestId('p16-publish')).toBeEnabled({ timeout: 25_000 })

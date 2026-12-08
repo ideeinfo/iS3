@@ -33,8 +33,8 @@ const directoryRestricted = ref(false)
 const directoryUnavailable = ref(false)
 const directoryPending = ref(false)
 const objectsState = ref<'loading' | 'available' | 'unavailable'>('loading')
-const canBrowse = computed(() => auth.session?.allowedRoles.includes('viewer') || auth.session?.role === 'viewer' || auth.session?.role === 'worker' || auth.session?.role === 'field')
-const canUpload = computed(() => auth.session?.role === 'integrator' || auth.session?.role === 'data')
+const canBrowse = computed(() => auth.session?.allowedRoles.includes('viewer') || auth.session?.role === 'viewer' || auth.session?.role === 'operator')
+const canUpload = computed(() => auth.session?.role === 'project_admin')
 const assetRows = computed<AssetRow[]>(() => {
   if (files.value.length) return files.value
   if (canBrowse.value && directoryRestricted.value) {
@@ -142,12 +142,12 @@ function openUpload() {
 }
 
 async function reloadDirectory(signal?: AbortSignal) {
-  directoryPending.value = auth.session?.role === 'integrator'
+  directoryPending.value = auth.session?.role === 'project_admin'
   objectsState.value = 'loading'
   const canReadObjects = auth.session?.allowedRoles.includes('viewer') || auth.session?.role === 'viewer'
   const [objectList, directory] = await Promise.allSettled([
     canReadObjects ? api.json<ListedObject[]>('/objects', { signal }) : Promise.resolve(null),
-    auth.session?.role === 'integrator'
+    auth.session?.role === 'project_admin'
       ? assetCatalog(api, signal ?? new AbortController().signal) : Promise.resolve(null),
   ])
   if (signal?.aborted) return
@@ -255,7 +255,7 @@ function addFile(meta: FileMeta) {
       <ElButton size="small" :type="mode === 'objects' ? 'primary' : 'default'" data-testid="p06-objects" :aria-pressed="mode === 'objects'" @click="setMode('objects')">{{ t('对象主从数据集', 'Object datasets') }}</ElButton>
     </Teleport>
     <RoleActionGuard
-      :required-roles="['integrator', 'data']"
+      :required-roles="['project_admin']"
       action-label-zh="上传并登记受控文件资产"
       action-label-en="uploading controlled assets"
     />

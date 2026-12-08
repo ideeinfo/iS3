@@ -100,10 +100,10 @@ const lifetime = new AbortController()
 
 const scenePath = computed(() => ({ sceneId: standingScene.value.sceneId, version: standingScene.value.version }))
 const role = computed(() => auth.session?.role ?? '')
-const canEdit = computed(() => role.value === 'data')
-const canVerify = computed(() => ['data', 'research', 'field'].includes(role.value))
-const canStart = computed(() => ['research', 'duty', 'field'].includes(role.value))
-const canCollect = computed(() => ['research', 'worker', 'field'].includes(role.value)
+const canEdit = computed(() => role.value === 'project_admin')
+const canVerify = computed(() => ['project_admin', 'operator'].includes(role.value))
+const canStart = computed(() => ['operator'].includes(role.value))
+const canCollect = computed(() => ['operator'].includes(role.value)
   && run.value?.compute === 'succeeded' && run.value.ingest !== 'ready')
 const canPublish = computed(() => canEdit.value && showRaster.value && verification.value?.outcome === 'verified'
   && !missingFrames.value.length && verification.value.runState.display === 'ready' && publication.value !== 'published')
@@ -423,7 +423,7 @@ watch(layers, applyLayerVisibility)
   <section class="studio" data-testid="page-P16">
     <RoleActionGuard
       v-if="isFloodGate"
-      :required-roles="['data']"
+      :required-roles="['project_admin']"
       action-label-zh="保存场景草稿与发布场景"
       action-label-en="saving drafts and publishing 3D scenes"
     />

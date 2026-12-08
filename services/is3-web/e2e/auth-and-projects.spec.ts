@@ -39,7 +39,7 @@ test('登录守卫、帐号快捷填入、项目和岗位切换、头像偏好�
   await expect(page.getByText(zhCN.ssoDescription, { exact: true })).toBeVisible()
   await page.getByRole('tab', { name: zhCN.passwordTab }).click()
   await page.getByRole('button', { name: /张卫东/ }).click()
-  await expect(page.getByTestId('login-username')).toHaveValue(accounts.integrator)
+  await expect(page.getByTestId('login-username')).toHaveValue(accounts.project_admin)
   const password = page.getByTestId('login-password')
   await expect(password).toHaveValue('')
   await password.fill(requiredEnv('IS3_AUTH_SEED_PASSWORD'))
@@ -72,7 +72,7 @@ test('登录守卫、帐号快捷填入、项目和岗位切换、头像偏好�
   }
 
   await switchBrowserRole(page, 'viewer')
-  await expect(page.getByTestId('workspace-role-viewer')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('active-role')).toHaveAttribute('aria-pressed', 'true')
   await setTheme(page, 'light')
   await expect(page.locator('html')).not.toHaveClass(/\bdark\b/)
   await setTheme(page, 'dark')
@@ -96,7 +96,7 @@ test('登录守卫、帐号快捷填入、项目和岗位切换、头像偏好�
 })
 
 test('工作台按职责显示获授权岗位，窄屏换行，切岗失败时保留原岗位', async ({ page }) => {
-  const grants = ['integrator', 'data', 'iot', 'adapter', 'research', 'duty', 'field', 'viewer']
+  const grants = ['project_admin', 'iot_engineer', 'adapter', 'operator', 'viewer']
   const session = await fixtureSession(page, grants)
   await page.route('**/poc/v1/**', async route => {
     const path = new URL(route.request().url()).pathname
@@ -118,10 +118,10 @@ test('工作台按职责显示获授权岗位，窄屏换行，切岗失败时�
   await expect(options).toHaveCount(4)
   await expect(page.getByTestId('workspace-role-authorizer')).toHaveCount(0)
   await expect(page.getByTestId('theme-options')).toBeHidden()
-  await expect(bar.getByTestId('active-role')).toHaveText(zhCN.integrator)
+  await expect(bar.getByTestId('active-role')).toHaveText(zhCN.project_admin)
   await setLocale(page, 'en-US')
   await setTheme(page, 'dark')
-  await expect(bar.getByTestId('active-role')).toHaveText('Systems Integrator')
+  await expect(bar.getByTestId('active-role')).toHaveText('Project and Data Administrator')
 
   for (const width of [1440, 760, 390, 320]) {
     await page.setViewportSize({ width, height: 720 })
@@ -135,9 +135,7 @@ test('工作台按职责显示获授权岗位，窄屏换行，切岗失败时�
     if (width === 390) expect(new Set(sizes.slice(2).map(box => box.top)).size).toBeGreaterThan(1)
   }
 
-  const projectRoles = page.locator('#is3-role-group-project')
-  await projectRoles.click()
-  const data = page.getByTestId('workspace-role-data')
+  const data = page.getByTestId('workspace-role-iot_engineer')
   const group = page.getByTestId('authorized-role')
   await data.focus()
   await data.press('Enter')
@@ -146,15 +144,15 @@ test('工作台按职责显示获授权岗位，窄屏换行，切岗失败时�
   await data.press('Enter')
   releaseRejection()
   await expect(page.getByText('Could not switch. Check your permissions for the project and role.')).toBeVisible()
-  expect(attempts).toEqual([{ mode: 'context', projectId: projectIds.water, role: 'data' }])
-  await expect(bar.getByTestId('active-role')).toHaveText('Systems Integrator')
+  expect(attempts).toEqual([{ mode: 'context', projectId: projectIds.water, role: 'iot_engineer' }])
+  await expect(bar.getByTestId('active-role')).toHaveText('Project and Data Administrator')
 
-  await switchBrowserRole(page, 'data')
+  await switchBrowserRole(page, 'iot_engineer')
   expect(attempts).toHaveLength(2)
-  await expect(projectRoles).toBeFocused()
+  await expect(bar.getByTestId('active-role')).toBeFocused()
   await page.reload()
-  await expect(bar.getByTestId('active-role')).toHaveAttribute('data-role', 'data')
-  expect(session).toMatchObject({ accountId: 'UI-CONTRACT', projectId: projectIds.water, role: 'data' })
+  await expect(bar.getByTestId('active-role')).toHaveAttribute('data-role', 'iot_engineer')
+  expect(session).toMatchObject({ accountId: 'UI-CONTRACT', projectId: projectIds.water, role: 'iot_engineer' })
 })
 
 test('只有一个授权岗位时，顶栏直接显示当前岗位', async ({ page }) => {

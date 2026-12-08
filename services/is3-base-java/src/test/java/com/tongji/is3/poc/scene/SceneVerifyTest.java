@@ -61,7 +61,7 @@ class SceneVerifyTest {
     private final Path samples = Path.of("../../samples").toAbsolutePath().normalize();
     private final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
     private final Clock clock = Clock.systemUTC();
-    private final SessionIdentity editor = new SessionIdentity(PROJECT, "scene-editor", Set.of("data", "viewer"), Set.of(), true);
+    private final SessionIdentity editor = new SessionIdentity(PROJECT, "scene-editor", Set.of("project_admin", "viewer"), Set.of(), true);
     private final SessionIdentity reader = new SessionIdentity(PROJECT, "reviewer", Set.of("viewer"), Set.of(), true);
     private JdbcTemplate admin;
     private JdbcTemplate jdbc;
@@ -220,7 +220,7 @@ class SceneVerifyTest {
         flood.putObject("sampleCell").put("row", 284).put("col", 380);
         var policy = flood.putObject("replay").put("thresholdM", .30).put("initialIndex", 0).put("timeZone", "Asia/Shanghai");
         policy.putArray("leadMinutes");
-        var publisher = new SessionIdentity(PROJECT, "integrator", Set.of("integrator"), Set.of(), true);
+        var publisher = new SessionIdentity(PROJECT, "integrator", Set.of("project_admin"), Set.of(), true);
         publishConfiguration(publisher, 1L, "night.1", declared);
         Scene scene = json.treeToValue(plannedScene, Scene.class);
         tx.execute(ignored -> store.save(editor, sceneId, scene));

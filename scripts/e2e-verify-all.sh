@@ -222,14 +222,20 @@ export IS3_TEST_ENERGY_SESSION_FILE="$runtime/energy.session"
 export IS3_TEST_VEHICLE_FILE="$runtime/vehicle.session"
 export IS3_TEST_PUBLICATION_ID=PUB-STEP12-PAGE
 export IS3_TEST_P22_CONTRACT_FIXTURE=1
+export IS3_TEST_WORKER_FILE="$runtime/worker.session"
+export IS3_TEST_ADAPTER_FILE="$runtime/adapter.session"
+export IS3_TEST_SELF_SIGNER_FILE="$runtime/self-signer.session"
 renew_sessions() {
-  issue "$IS3_TEST_SESSION_FILE" PRJ-SHATIN step12-coordinator viewer data iot research duty worker field adapter integrator authorizer
-  issue "$IS3_TEST_DRAFTER_FILE" PRJ-SHATIN POC-DUTY duty authorizer viewer
-  issue "$IS3_TEST_APPROVER_FILE" PRJ-SHATIN POC-AUTHORIZER authorizer worker adapter viewer
+  issue "$IS3_TEST_SESSION_FILE" PRJ-SHATIN step12-coordinator viewer project_admin iot_engineer operator
+  issue "$IS3_TEST_DRAFTER_FILE" PRJ-SHATIN POC-DUTY operator viewer
+  issue "$IS3_TEST_APPROVER_FILE" PRJ-SHATIN POC-AUTHORIZER authorizer viewer
+  issue "$IS3_TEST_SELF_SIGNER_FILE" PRJ-SHATIN POC-DUTY authorizer
+  issue "$IS3_TEST_WORKER_FILE" PRJ-SHATIN test-dispatch worker
+  issue "$IS3_TEST_ADAPTER_FILE" PRJ-SHATIN test-terminal adapter
   issue "$IS3_TEST_ASSISTANT_FILE" PRJ-SHATIN POC-ASSISTANT config_assistant
-  issue "$IS3_TEST_BRIDGE_SESSION_FILE" PRJ-BRIDGE POC-FIELD viewer data iot research duty worker field adapter integrator
-  issue "$IS3_TEST_ENERGY_SESSION_FILE" PRJ-SIPING step12-energy viewer data iot research worker adapter integrator
-  issue "$IS3_TEST_VEHICLE_FILE" PRJ-BRIDGE POC-FIELD viewer research worker field adapter
+  issue "$IS3_TEST_BRIDGE_SESSION_FILE" PRJ-BRIDGE POC-FIELD viewer project_admin iot_engineer operator
+  issue "$IS3_TEST_ENERGY_SESSION_FILE" PRJ-SIPING step12-energy viewer project_admin iot_engineer operator
+  issue "$IS3_TEST_VEHICLE_FILE" PRJ-BRIDGE POC-FIELD viewer operator
 }
 
 export IS3_E2E_STREAM_FILE="$runtime/official-stream.ndjson"

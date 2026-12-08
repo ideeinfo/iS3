@@ -4,7 +4,7 @@ import { accepted, asBrowser, sampleRequest, setLocale, setTheme, switchBrowserR
 
 test('North entrance joins the registry, real telemetry, simulation and two-frame publication', async ({ page, baseURL }, info) => {
   test.setTimeout(300_000)
-  await asBrowser(page, baseURL!, { account: 'integrator', role: 'data', clock: null })
+  await asBrowser(page, baseURL!, { account: 'project_admin', role: 'project_admin', clock: null })
   const requests: string[] = []
   const errors: string[] = []
   page.on('request', request => requests.push(new URL(request.url()).pathname))
@@ -50,7 +50,7 @@ test('North entrance joins the registry, real telemetry, simulation and two-fram
   await page.getByTestId('registry-next').click()
   await expect(page).toHaveURL(/\/iot\/onboarding$/)
 
-  await switchBrowserRole(page, 'iot')
+  await switchBrowserRole(page, 'iot_engineer')
   await page.getByTestId('p08-preview').click()
   await expect(page.getByTestId('p08-preview-value')).toContainText('0.120 m')
   const [activation] = await Promise.all([
@@ -60,8 +60,6 @@ test('North entrance joins the registry, real telemetry, simulation and two-fram
   ])
   expect(await accepted<{ count: number }>(activation, 201)).toMatchObject({ count: 2 })
   await expect(page.getByText('模板已启用', { exact: true })).toBeVisible({ timeout: 25_000 })
-  await expect(page.getByTestId('p08-run-samples')).toBeDisabled()
-  await switchBrowserRole(page, 'adapter')
   await expect(page.getByTestId('p08-run-samples')).toBeEnabled({ timeout: 25_000 })
   await page.getByTestId('p08-run-samples').click()
   const rows = page.getByTestId('p08-frame')
@@ -72,7 +70,7 @@ test('North entrance joins the registry, real telemetry, simulation and two-fram
   await page.getByTestId('p08-next').click()
   await expect(page).toHaveURL(/\/scenes\/studio$/)
 
-  await switchBrowserRole(page, 'research')
+  await switchBrowserRole(page, 'operator')
   await page.getByTestId('p16-start').click()
   await expect(page.getByTestId('p16-compute-state')).toHaveText('计算已完成', { timeout: 20_000 })
   const [collection] = await Promise.all([
@@ -83,7 +81,7 @@ test('North entrance joins the registry, real telemetry, simulation and two-fram
   expect(collected.ingest).toBe('ready')
   const save = page.getByTestId('p16-save')
   await expect(save).toBeDisabled()
-  await switchBrowserRole(page, 'data')
+  await switchBrowserRole(page, 'project_admin')
   const scene = sampleRequest<Model<'Scene'>>('saveScene')
   const versions = await accepted<{ sceneId: string; version: string }[]>(await page.request.get('/poc/v1/scenes', {
     params: { sceneId: scene.sceneId },

@@ -80,7 +80,7 @@ const lastSubmission = ref<Submission>()
 const committed = ref<CommitResult>()
 const intentKeys = new Map<string, string>()
 
-const canEdit = computed(() => auth.session?.role === 'data')
+const canEdit = computed(() => auth.session?.role === 'project_admin')
 const trialPoints = computed(() => [...new Set(project.setup?.iot?.trial?.bindings.map(item => item.pointId) ?? [])])
 const missingTrialPoints = computed(() => {
   const registeredPoints = new Set(catalog.value.filter(isMonitorPoint).map(item => String(item.objectId)))
@@ -689,7 +689,7 @@ watch(bearer, () => {
     </Teleport>
 
     <RoleActionGuard
-      :required-roles="['data']"
+      :required-roles="['project_admin']"
       action-label-zh="新增、编辑工程对象与批量导入台账"
       action-label-en="creating, editing, and batch importing engineering objects"
     />

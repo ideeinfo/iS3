@@ -193,7 +193,7 @@ public class TwinIotUnifyService {
             SELECT max(sampled_at::timestamptz) FROM observation WHERE project_id=? AND device_id=? AND channel=?
             """, OffsetDateTime.class, project, device, channel);
         var conversion = convert(binding.template(), payload, sampledAt, latest);
-        // Only the adapter role reaches this operation. Browser replay leaves the gateway timestamp unset.
+        // Only the gateway ingestion controller accepts a supplied receipt timestamp.
         OffsetDateTime received = utc(receivedAt == null ? clock.instant() : receivedAt.toInstant());
         Observation result = observation(binding.pointId(), binding.template(), sampledAt, received, conversion);
         jdbc.update("""
@@ -331,6 +331,9 @@ public class TwinIotUnifyService {
 
     @Transactional
     public UpsertIotTask200Response upsertTask(SessionIdentity identity, IotTaskRequest request) {
+        if (!identity.roles().contains("iot_engineer")) {
+            throw new PlatformException(403, "FORBIDDEN_SCOPE", "网关监听任务需要物联接入工程师岗位");
+        }
         Product product = product(identity.projectId(), request.productId(), request.productVersion());
         if (!product.dictionary().equals(request.targetDictCode())) {
             throw invalid("采集任务的目标字典与产品版本不一致");
@@ -361,7 +364,7 @@ public class TwinIotUnifyService {
     @Transactional(readOnly = true)
     public IotTwinWorkspace readWorkspace(SessionIdentity identity) {
         String project = identity.projectId();
-        boolean canReadTopic = identity.roles().contains("iot") || identity.roles().contains("integrator");
+        boolean canReadTopic = identity.roles().contains("iot_engineer") || identity.roles().contains("project_admin");
         List<IotTwinProduct> products = jdbc.query("""
             SELECT product.product_id, product.version, product.dict_code, rule.config_json AS template,
                    product.spec_json::jsonb->>'name' AS name, product.spec_json::jsonb->>'topic' AS topic

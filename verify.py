@@ -385,7 +385,7 @@ def test_sql(c):
     db.execute('INSERT INTO command_log VALUES (?,?,?,?,?,?,?)',(pid,'user','createRun','W01-v1','hash-A','R-W01','done'))
     deny('INSERT INTO command_log VALUES (?,?,?,?,?,?,?)',(pid,'user','createRun','W01-v1','hash-B','R-W02','done'),'重复请求')
     for r in c['run']['inputs']:db.execute('INSERT INTO run_input VALUES (?,?,?,?)',(pid,'R-W01',r['assetId'],r['version']))
-    db.execute('INSERT INTO principal_role VALUES (?,?,?,?)',(pid,'drafter','duty',c['demoClock']))
+    db.execute('INSERT INTO principal_role VALUES (?,?,?,?)',(pid,'drafter','operator',c['demoClock']))
     deny('INSERT INTO principal_role VALUES (?,?,?,?)',(pid,'bad','unknown_role',c['demoClock']),'非法角色标识')
     db.execute('INSERT INTO project_spatial VALUES (?,?,?,?,?)',(pid,114.1917,22.3819,'DEMO-ENU','{}'))
     db.execute('INSERT INTO meta_dict VALUES (?,?,?,?,?,?,?)',(pid,'mon_water_depth','1','timeseries','入口水深','{}','published'))
@@ -429,9 +429,23 @@ def test_sql(c):
 
 def test_multiparty_and_iot_twin():
     plat=read(P/'platform.openapi.json')
+    human = {'project_admin', 'iot_engineer', 'operator', 'authorizer', 'viewer'}
+    for name in ('AuthLoginRequest', 'AuthSession', 'AuthTestAccount'):
+        actual = plat['components']['schemas'][name]['properties']['role']['enum']
+        require(set(actual) == human, '浏览器岗位必须只包含五个人工岗位：'+name)
+    for path, method, allowed in (
+        ('/observations', 'post', {'adapter'}),
+        ('/iot/telemetry-replays', 'post', {'iot_engineer'}),
+        ('/iot/tasks', 'post', {'iot_engineer'}),
+        ('/publications', 'post', {'operator'}),
+        ('/publications/{publicationId}/approve', 'post', {'authorizer'}),
+        ('/publications/{publicationId}/dispatch', 'post', {'worker'}),
+        ('/publications/{publicationId}/receipts', 'post', {'adapter'}),
+    ):
+        require(set(plat['paths'][path][method]['x-roles']) == allowed, '操作岗位边界与契约不符：'+path)
     for path, method, name in [('/project-members','get','listProjectMembers'),('/project-members','post','grantProjectMember'),('/project-members/{accountId}','delete','revokeProjectMember')]:
         operation = plat['paths'][path][method]
-        require(operation['operationId']==name and set(operation['x-roles'])=={'integrator','data'}, '工程成员管理岗位与接口不符 '+name)
+        require(operation['operationId']==name and set(operation['x-roles'])=={'project_admin'}, '工程成员管理岗位与接口不符 '+name)
     for path, method, op in [('/project-setup','get','getProjectSetup'),('/project-setup/preview','post','previewProjectSetup'),('/project-setup/publications','post','publishProjectSetup')]:
         require(plat['paths'][path][method]['operationId']==op,'缺少工程配置修订操作 '+op)
     expected_auth = {('/auth/login','post'):'authLogin',('/auth/logout','post'):'authLogout',
@@ -439,24 +453,24 @@ def test_multiparty_and_iot_twin():
     require(all(plat['paths'][route][method]['operationId'] == op for (route,method),op in expected_auth.items()),
             '授权会话和工程列表缺少平台接口')
     for route, name, roles in (
-        ('/dictionaries', 'listDictionaryVersions', {'viewer', 'data'}),
+        ('/dictionaries', 'listDictionaryVersions', {'viewer', 'project_admin'}),
         ('/runs', 'listRuns', {'viewer'}),
         ('/models/jobs', 'listModelJobs', {'viewer'}),
         ('/twins/groups', 'listTwinGroups', {'viewer'}),
         ('/scenes', 'listSceneVersions', {'viewer'}),
         ('/results', 'listReadyResults', {'viewer'}),
-        ('/iot/tasks', 'listIotTasks', {'iot', 'integrator'}),
-        ('/iot/templates', 'listIotTemplates', {'viewer', 'iot', 'data'}),
-        ('/iot/twin-bindings', 'getIotTwinWorkspace', {'viewer', 'iot', 'data'}),
+        ('/iot/tasks', 'listIotTasks', {'iot_engineer', 'project_admin'}),
+        ('/iot/templates', 'listIotTemplates', {'viewer', 'iot_engineer', 'project_admin'}),
+        ('/iot/twin-bindings', 'getIotTwinWorkspace', {'viewer', 'iot_engineer', 'project_admin'}),
     ):
         operation=plat['paths'][route]['get']
         require(operation['operationId']==name and set(operation['x-roles'])==roles,
                 '已登记目录接口的岗位范围：'+route)
     publish_template=plat['paths']['/iot/templates']['post']
-    require(publish_template['operationId']=='publishIotTemplate' and set(publish_template['x-roles'])=={'iot','data'},
+    require(publish_template['operationId']=='publishIotTemplate' and set(publish_template['x-roles'])=={'iot_engineer','project_admin'},
             '独立发布换算模板须限定于物联接入岗和数据管理员')
     details = plat['paths']['/publications/{publicationId}/versions/{version}/details']['get']
-    require(details['operationId'] == 'getPublicationDetails' and set(details['x-roles']) == {'duty', 'authorizer'},
+    require(details['operationId'] == 'getPublicationDetails' and set(details['x-roles']) == {'operator', 'authorizer'},
             '指定版本签发详情必须限制于草拟岗和独立签发岗')
     details_params = read(S/'requests/getPublicationDetails.json')
     require(set(details_params) == {p['name'] for p in details['parameters']}, '详情样例缺少精确版本或签发单编号')

@@ -171,7 +171,7 @@ test('首页按全部工程对象先排序，再分页和检索', async ({ page 
 
 
 test('窄屏应急页的页眉动作可换行并完整显示', async ({ page }) => {
-  await fixtureSession(page, ['duty'])
+  await fixtureSession(page, ['operator'])
   const manifest = JSON.parse(readFileSync(resolve(process.cwd(), '../../samples/example-manifest.json'), 'utf8'))
   await page.route('**/runs/R-W01', route => route.fulfill({ json: { ingest:'ready', resultIds:[manifest.resultId] } }))
   await page.route('**/results/RES-W01/manifest', route => route.fulfill({ json:manifest }))

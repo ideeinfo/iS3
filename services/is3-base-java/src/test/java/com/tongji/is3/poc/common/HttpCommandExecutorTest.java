@@ -71,7 +71,7 @@ class HttpCommandExecutorTest {
 
     private MockHttpServletRequest command(String json) throws Exception {
         var request = new MockHttpServletRequest("POST", TARGET);
-        request.setAttribute(SessionIdentity.class.getName(), new SessionIdentity("poc", "researcher", Set.of("research")));
+        request.setAttribute(SessionIdentity.class.getName(), new SessionIdentity("poc", "researcher", Set.of("operator")));
         request.addHeader("Idempotency-Key", "collect-1");
         byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
         var input = new MockHttpInputMessage(bytes);

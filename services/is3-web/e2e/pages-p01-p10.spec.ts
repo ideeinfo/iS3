@@ -90,7 +90,7 @@ function observation(pointId: string, minute: string, amount: number | null, uni
 }
 
 test('P01 switches all three cases and validates the coordinates locally', async ({ page }) => {
-  const session = await fixtureSession(page, ['integrator', 'viewer'])
+  const session = await fixtureSession(page, ['project_admin', 'viewer'])
   const queries: string[] = []
   await platform(page, (route, url) => {
     queries.push(url.pathname)
@@ -129,7 +129,7 @@ test('P01 switches all three cases and validates the coordinates locally', async
 })
 
 test('P01 distinguishes application permissions, retries and an empty asset catalog', async ({ page }) => {
-  await fixtureSession(page, ['integrator', 'viewer'], 'fixed', 'energy')
+  await fixtureSession(page, ['project_admin', 'viewer'], 'fixed', 'energy')
   let state: 'forbidden' | 'unavailable' | 'empty' = 'forbidden'
   let objectReads = 0
   await platform(page, (route, url) => {
@@ -171,7 +171,7 @@ test('P01 distinguishes application permissions, retries and an empty asset cata
 })
 
 test('P02 verifies SUITGP input, publishes a built-in job and renders checked glTF bytes', async ({ page }) => {
-  await fixtureSession(page, ['data', 'viewer', 'integrator'])
+  await fixtureSession(page, ['project_admin', 'viewer'])
   let jobs = 0
   await platform(page, route => {
     if (!route.request().url().endsWith('/models/jobs') || route.request().method() !== 'POST') return
@@ -204,7 +204,7 @@ test('P02 verifies SUITGP input, publishes a built-in job and renders checked gl
 })
 
 test('P02 直接预览已核验模型，区分内容拒绝与公网目录限制', async ({ page }) => {
-  await fixtureSession(page, ['integrator', 'viewer'])
+  await fixtureSession(page, ['project_admin', 'viewer'])
   let directoryReads = 0
   let allowContent = true
   await platform(page, (route, url) => {
@@ -241,7 +241,7 @@ test('P02 直接预览已核验模型，区分内容拒绝与公网目录限制'
 
 test('P03 publishes a template group and resolves instance cards by string object ID', async ({ page }) => {
   let groupPublished = false
-  await fixtureSession(page, ['data', 'viewer'])
+  await fixtureSession(page, ['project_admin', 'viewer'])
   await platform(page, (route, url) => {
     if (url.pathname === '/poc/v1/dictionaries') {
       return route.fulfill({ json: [entranceDictionary, { ...entranceDictionary, version: '2' }] })
@@ -329,7 +329,7 @@ test('P02 uses renamed control points and registered model versions', async ({ p
 })
 
 test('P03 assembles a group from catalog data in a project without a twin preset', async ({ page }) => {
-  const session = await fixtureSession(page, ['data', 'viewer'], 'fixed', 'bridge')
+  const session = await fixtureSession(page, ['project_admin', 'viewer'], 'fixed', 'bridge')
   const groupId = 'LIFT-INSPECTION'
   let published = false
   let submitted: unknown
@@ -390,7 +390,7 @@ test('P03 assembles a group from catalog data in a project without a twin preset
 })
 
 test('P04 validates field roles and versions, then catalogs the accepted release', async ({ page }) => {
-  const session = await fixtureSession(page, ['data'])
+  const session = await fixtureSession(page, ['project_admin'])
   const writes: string[] = []
   await platform(page, route => {
     if (!route.request().url().endsWith('/dictionaries')) return
@@ -479,7 +479,7 @@ test('P04 validates field roles and versions, then catalogs the accepted release
 })
 
 test('P05 and P08 exercise workbook parsing, registry conflicts, template preview, and all six telemetry outcomes', async ({ page }) => {
-  await fixtureSession(page, ['data', 'viewer', 'iot', 'adapter'])
+  await fixtureSession(page, ['project_admin', 'viewer', 'iot_engineer'])
   const registryTemplate = JSON.parse(sample('requests/saveRegistryTemplate.json').toString())
   let registryReady = false
   const keys: string[] = []
@@ -573,12 +573,11 @@ test('P05 and P08 exercise workbook parsing, registry conflicts, template previe
   await expect(page.getByTestId('registry-missing-points')).toHaveCount(0)
   await page.getByTestId('registry-next').click()
   await expect(page.getByTestId('p08-preview')).toBeDisabled()
-  await switchBrowserRole(page, 'iot')
+  await switchBrowserRole(page, 'iot_engineer')
   await page.getByTestId('p08-preview').click()
   await expect(page.getByTestId('p08-preview-value')).toContainText('0.120 m')
   await page.getByTestId('p08-activate').click()
   await expect(page.getByTestId('p08-run-samples')).toBeDisabled()
-  await switchBrowserRole(page, 'adapter')
   await page.getByTestId('p08-run-samples').click()
   const frames = page.getByTestId('p08-frame')
   await expect(page.getByTestId('p08-value-5')).toHaveText('0.080 m')
@@ -667,7 +666,7 @@ test('P06 links objects by the configured data field and keeps each project’s 
 })
 
 test('P08 reads both channels, non-default offset and times across midnight from a renamed project', async ({ page }) => {
-  const session = await fixtureSession(page, ['iot', 'adapter', 'viewer'], 'fixed', 'bridge')
+  const session = await fixtureSession(page, ['iot_engineer', 'viewer'], 'fixed', 'bridge')
   const template = { templateId: 'T-ACCEL-42', version: 'cal.4', field: 'raw_accel',
     sourceUnit: 'g', targetUnit: 'm/s²', factor: 8, offset: .125, timeField: 'sampledAt' }
   const bindings = [{ deviceId: 'MOTOR-D4', channel: 'z', pointId: 'ACC-H7' },
@@ -695,20 +694,20 @@ test('P08 reads both channels, non-default offset and times across midnight from
         bindings: [], channelBindings: [] } })
     }
     if (url.pathname.endsWith('/iot/previews')) {
-      expect(session.role).toBe('iot')
+      expect(session.role).toBe('iot_engineer')
       expect(request.postDataJSON()).toEqual({ product: { productId: 'ACCEL-METER', version: '1' }, bindings, messages: [messages[0]] })
       return route.fulfill({ json: { previewId: 'ACCEL-P', samples: [measured('ACC-H7', periods.start, .25)] } })
     }
     if (url.pathname.endsWith('/iot/bindings')) return route.fulfill({status:201,json:{templateId:'T-ACCEL-42',version:'cal.4',count:2}})
-    if (!url.pathname.endsWith('/observations')) return
-    if (request.method() === 'POST') {
-      expect(session.role).toBe('adapter')
+    if (url.pathname.endsWith('/iot/telemetry-replays') && request.method() === 'POST') {
+      expect(session.role).toBe('iot_engineer')
       const index = count++
       expect(request.postDataJSON()).toEqual(messages[index])
       if (index === 3) return route.fulfill({status:409,json:{code:'VERSION_CONFLICT'}})
       const matches = ['stored', 'stored', 'duplicate', 'conflict', 'late', 'missing']
       return route.fulfill({ json: { pointId: [1,5].includes(index) ? 'ACC-J8' : 'ACC-H7', outcome: matches[index] } })
     }
+    if (!url.pathname.endsWith('/observations')) return
     const point = url.searchParams.get('pointId')
     queries.push(point!)
     expect(url.searchParams.get('from')).toBe(periods.late)
@@ -732,7 +731,6 @@ test('P08 reads both channels, non-default offset and times across midnight from
   await expect(page.getByTestId('p08-preview-value')).toHaveText('2.125 m/s²')
   await page.getByTestId('p08-activate').click()
   await expect(page.getByTestId('p08-run-samples')).toBeDisabled()
-  await switchBrowserRole(page, 'adapter')
   await page.getByTestId('p08-run-samples').click()
   await expect(page.getByTestId('p08-next')).toHaveAttribute('href', '/scenes/studio')
   const outcomes = await page.getByTestId('p08-frame').evaluateAll(rows => rows.map(row=>row.getAttribute('data-outcome')))
@@ -741,7 +739,7 @@ test('P08 reads both channels, non-default offset and times across midnight from
 })
 
 test('P08 explains disabled actions and applies the registered project template to each matching file', async ({ page }) => {
-  const session = await fixtureSession(page, ['iot', 'adapter'], 'fixed', 'water')
+  const session = await fixtureSession(page, ['iot_engineer'], 'fixed', 'water')
   const setup = fixtureSetup(session.projectId)
   const template = {
     templateId: 'TEST-SAMPLING-TEMPLATE', version: '1', field: 'depth_mm',
@@ -791,7 +789,7 @@ test('P08 explains disabled actions and applies the registered project template 
   await expect(preview).toBeDisabled()
   await expect(preview).toHaveAccessibleDescription('请补齐绑定台账测点、物联产品版本。')
   await expect(activate).toHaveAccessibleDescription('先完成试采预览。')
-  await expect(ingest).toHaveAccessibleDescription('专业适配岗在内网或本机沙箱上报。')
+  await expect(ingest).toHaveAccessibleDescription('核对通道已激活后上报。')
   await apply.click()
   await expect(dialog.getByTestId('p08-gen-point')).toContainText('PT-01')
   await expect(dialog.getByTestId('p08-inherited-template')).toContainText(template.templateId)
@@ -803,7 +801,7 @@ test('P08 explains disabled actions and applies the registered project template 
   await activate.click()
   await expect(activate).toHaveAccessibleDescription('绑定已激活。')
   await expect(activate).toBeDisabled()
-  await expect(ingest).toBeDisabled()
+  await expect(ingest).toBeEnabled()
 
   await upload('TEST-PROBE-B', 100)
   await expect(preview).toBeDisabled()
@@ -824,10 +822,10 @@ test('P08 explains disabled actions and applies the registered project template 
 })
 
 test('P08 rejects incomplete imports and preserves the selected device and channel during ingest', async ({ page }) => {
-  await fixtureSession(page, ['adapter', 'viewer'], 'fixed', 'bridge')
+  await fixtureSession(page, ['iot_engineer', 'viewer'], 'fixed', 'bridge')
   const transmitted: unknown[] = []
   await platform(page, (route, url) => {
-    if (url.pathname.endsWith('/observations') && route.request().method() === 'POST') {
+    if (url.pathname.endsWith('/iot/telemetry-replays') && route.request().method() === 'POST') {
       transmitted.push(route.request().postDataJSON())
       return route.fulfill({ json: { pointId: 'SENSOR-A', outcome: 'stored' } })
     }
@@ -852,7 +850,7 @@ test('P08 rejects incomplete imports and preserves the selected device and chann
 })
 
 test('P06 searches, sorts and paginates the authorized catalog', async ({ page }) => {
-  await fixtureSession(page, ['integrator', 'viewer'])
+  await fixtureSession(page, ['project_admin', 'viewer'])
   let reads = 0
   await platform(page, (_route, url) => {
     if (url.pathname.endsWith('/open/assets')) reads++
@@ -889,7 +887,7 @@ test('P06 searches, sorts and paginates the authorized catalog', async ({ page }
 })
 
 test('P07 使用服务端回执并保留原任务启停与重试参数', async ({ page }) => {
-  await fixtureSession(page, ['iot'])
+  await fixtureSession(page, ['iot_engineer'])
   const calls: { key: string; body: Record<string, unknown> }[] = []
   let stored: Record<string, unknown>[] = []
   await platform(page, route => {
@@ -944,7 +942,7 @@ test('P07 使用服务端回执并保留原任务启停与重试参数', async (
 })
 
 test('P07 仅本工程登记产品支持监听并可检索、排序和换页容量', async ({ page }) => {
-  const session = await fixtureSession(page, ['iot', 'viewer'])
+  const session = await fixtureSession(page, ['iot_engineer', 'viewer'])
   await page.route(setupPath, route => {
     if (session.projectId !== projectIds.water) return route.fallback()
     const profile = fixtureSetup(session.projectId)
@@ -1004,7 +1002,7 @@ test('P07 仅本工程登记产品支持监听并可检索、排序和换页容�
 })
 
 test('P05 selects the actual registered template version and requests an explicit choice for multiple versions', async ({ page }) => {
-  await fixtureSession(page, ['data'])
+  await fixtureSession(page, ['project_admin'])
   const setup = fixtureSetup(projectIds.water)
   const state = setupStateFixture(projectIds.water)
   const templateId = 'REG-PUMP-QA'
@@ -1031,7 +1029,7 @@ test('P05 selects the actual registered template version and requests an explici
 })
 
 test('P05 多个根对象时由用户选择上级', async ({ page }) => {
-  await fixtureSession(page, ['data', 'viewer'])
+  await fixtureSession(page, ['project_admin', 'viewer'])
   await platform(page, (route, url) => {
     if (url.pathname.endsWith('/objects')) return route.fulfill({ json: [
       { objectId: 'CLUSTER-A', parentId: null, kind: 'area', name: '甲工程片区' },
@@ -1051,7 +1049,7 @@ test('P05 多个根对象时由用户选择上级', async ({ page }) => {
   await expect(parent).toContainText('CLUSTER-B · 乙工程片区')
 })
 
-for (const role of ['iot', 'config_assistant']) {
+for (const role of ['iot_engineer', 'project_admin']) {
   test(`P09 拾取构件并核对 ${role} 岗位的关联权限`, async ({ page }) => {
     await fixtureSession(page, [role, 'viewer'])
     let submissions = 0
@@ -1097,7 +1095,7 @@ for (const role of ['iot', 'config_assistant']) {
     await page.getByTestId('p09-geometry-point-ENT-01').click()
     await expect(directory.getByTestId('point-row-PT-01')).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByTestId('p09-component')).toHaveText('BIM-ENT-NORTH-01')
-    if (role !== 'iot') {
+    if (role !== 'iot_engineer') {
       await expect(page.getByTestId('p09-preview')).toBeDisabled()
       await expect(page.getByTestId('p09-submit')).toBeDisabled()
       expect(submissions).toBe(0)
@@ -1131,7 +1129,7 @@ for (const role of ['iot', 'config_assistant']) {
 }
 
 test('P10 区分缺测，按设备映射读数，并分别核对最新值与窗口超限', async ({ page }) => {
-  await fixtureSession(page, ['research', 'viewer'])
+  await fixtureSession(page, ['operator', 'viewer'])
   const requested: string[] = []
   await platform(page, (route, url) => {
     if (url.pathname.endsWith('/objects') && route.request().headers()['x-is3-session-context']?.includes('PRJ-BRIDGE')) {
@@ -1233,7 +1231,7 @@ test('P10 以工程时区和有效位数呈现跨午夜记录', async ({ page })
 })
 
 test('P10 无设备映射或查看权限时不发送时序请求', async ({ page }) => {
-  const session = await fixtureSession(page, ['research', 'viewer'])
+  const session = await fixtureSession(page, ['operator', 'viewer'])
   let lookupCount = 0
   let observationCount = 0
   await platform(page, (route, url) => {
@@ -1251,7 +1249,7 @@ test('P10 无设备映射或查看权限时不发送时序请求', async ({ page
   await expect(page.getByText('当前项目没有可读取的设备通道映射。')).toBeVisible()
   await expect(page.getByTestId('p10-refresh')).toBeDisabled()
   expect(lookupCount).toBe(1)
-  session.allowedRoles = ['research']
+  session.allowedRoles = ['operator']
   await page.reload()
   await expect(page.getByText('当前账号没有查看监测时序的权限。')).toBeVisible()
   await expect(page.getByTestId('p10-refresh')).toHaveCount(0)
@@ -1271,7 +1269,7 @@ test('P10 FFT preserves observed zero and excludes gaps from the computation', (
 })
 
 test('字典从平台回读，新版本移除字段后旧版本仍完整', async ({ page, baseURL }, info) => {
-  await asBrowser(page, baseURL!, { account: 'integrator', role: 'data' })
+  await asBrowser(page, baseURL!, { account: 'project_admin', role: 'project_admin' })
   await page.goto('/data/dictionaries')
   const code = `review_${randomUUID().slice(0, 8)}`
   const lookup = page.getByTestId('p04-search')
@@ -1316,7 +1314,7 @@ test('字典从平台回读，新版本移除字段后旧版本仍完整', async
 })
 
 test('台账手工新增、移除确认、重新映射保留修订并提交对象变更', async ({ page, baseURL }, info) => {
-  await asBrowser(page, baseURL!, { account: 'integrator', role: 'data' })
+  await asBrowser(page, baseURL!, { account: 'project_admin', role: 'project_admin' })
   await page.goto('/data/registry')
   await page.getByTestId('registry-open-import').click()
   const entry = `PT-REVIEW-${randomUUID().slice(0, 8)}`
@@ -1378,7 +1376,7 @@ test('台账手工新增、移除确认、重新映射保留修订并提交对�
 })
 
 test('监听任务跨刷新新增、编辑、停止以及岗位限制', async ({ page, baseURL }, info) => {
-  await asBrowser(page, baseURL!, { account: 'integrator', role: 'iot' })
+  await asBrowser(page, baseURL!, { account: 'project_admin', role: 'iot_engineer' })
   await page.goto('/iot/products')
   const code = `IOT-REVIEW-${randomUUID().slice(0, 8)}`
   const list = page.getByTestId('p07-tasks')
@@ -1410,7 +1408,7 @@ test('监听任务跨刷新新增、编辑、停止以及岗位限制', async ({
   await expect(row).toContainText('已停止')
   await expect(list.getByRole('row').filter({ hasText: 'is3/poc/review_edited' })).toHaveCount(1)
   await page.screenshot({ path: info.outputPath('监听任务回读.png') })
-  await asBrowser(page, baseURL!, { role: 'integrator' })
+  await asBrowser(page, baseURL!, { role: 'project_admin' })
   await page.reload()
   await expect(row.getByRole('button', { name: '查看', exact: true })).toBeVisible()
   await expect(page.getByTestId('p07-new-task')).toBeDisabled()

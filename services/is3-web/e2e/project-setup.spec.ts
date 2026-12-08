@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { fixtureSession, fixtureSetup, setupPath } from './official-runtime'
 
 test('配置文件须显式填写业务标签与设施锚点，修正后才可预检', async ({ page }) => {
-  await fixtureSession(page, ['integrator'], 'fixed', 'water')
+  await fixtureSession(page, ['project_admin'], 'fixed', 'water')
   await page.route('**/poc/v1/open/assets', route => route.fulfill({ json: [] }))
   await page.route('**/poc/v1/project-setup/preview', route => route.fulfill({ json: { valid: true, issues: [], capabilities: ['scene'] } }))
   await page.goto('/projects/list')
@@ -32,7 +32,7 @@ test('配置文件须显式填写业务标签与设施锚点，修正后才可�
 })
 
 test('原始桥梁工程按文件内容加载，缺失和损坏配置不会回落到示范算例', async ({ page }) => {
-  await fixtureSession(page, ['integrator'], 'fixed', 'bridge')
+  await fixtureSession(page, ['project_admin'], 'fixed', 'bridge')
   const setup = fixtureSetup('PRJ-BRIDGE')
   const replacement = {
     ...setup.runs[0],

@@ -29,8 +29,8 @@ const hazard = ref('')
 const selectedObjectId = ref('*')
 const point = ref('hazard')
 const role = computed(() => auth.session?.role)
-const canSearch = computed(() => role.value === 'duty' || role.value === 'field')
-const canCreatePlan = computed(() => ['duty', 'data', 'research'].includes(role.value ?? ''))
+const canSearch = computed(() => role.value === 'operator')
+const canCreatePlan = canSearch
 const now = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z')
 const defaultTime = ref(now())
 const referenceTime = computed(() => demoClock.value || defaultTime.value)
@@ -247,7 +247,7 @@ const localTime = (value: string) => value.slice(0, 16).replace('T', ' ') + ' ' 
     </Teleport>
 
     <RoleActionGuard
-      :required-roles="['duty', 'data', 'research']"
+      :required-roles="['operator']"
       action-label-zh="新建或导入应急预案条款"
       action-label-en="creating or importing emergency plan clauses"
     />
@@ -275,7 +275,7 @@ const localTime = (value: string) => value.slice(0, 16).replace('T', ' ') + ' ' 
         </div>
         <ElButton type="primary" native-type="button" class="is3-control primary" data-testid="graph-search"
           :loading="busy" :disabled="!canRun" @click="perform(search)">{{ t('检索预案', 'Search plans') }}</ElButton>
-        <p v-if="!canSearch" class="suite-muted" data-testid="p15-search-restricted">{{ t('检索需要值守研判或现场运维岗位。', 'Search requires the Duty or Field role.') }}</p>
+        <p v-if="!canSearch" class="suite-muted" data-testid="p15-search-restricted">{{ t('检索需要业务运行员岗位。', 'Search requires the Operations Operator role.') }}</p>
       </aside>
       <section class="is3-panel suite-stack plan-evidence"><h2>{{ t('预案关联', 'Plan relationships') }}</h2>
         <ol class="graph" :data-match="current?.status ?? 'idle'"><li v-for="item in items" :key="item.id">

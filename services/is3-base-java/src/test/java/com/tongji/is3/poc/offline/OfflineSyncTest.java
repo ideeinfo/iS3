@@ -44,7 +44,7 @@ class OfflineSyncTest {
     private static final Instant EXPIRED = Instant.parse("2026-11-16T02:01:00Z");
     private final JsonMapper json = JsonMapper.builder().findAndAddModules()
         .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS).build();
-    private final SessionIdentity field = new SessionIdentity("TJ-DEMO", "vehicle-operator", Set.of("field"), Set.of(), true);
+    private final SessionIdentity field = new SessionIdentity("TJ-DEMO", "vehicle-operator", Set.of("operator"), Set.of(), true);
     private final SessionIdentity vehicle = new SessionIdentity("TJ-DEMO", "vehicle-reader", Set.of("viewer"), Set.of("SPAN-01"), false);
     private JdbcTemplate admin;
     private JdbcTemplate jdbc;
@@ -157,10 +157,10 @@ class OfflineSyncTest {
         assertThatThrownBy(() -> action(() -> batches.begin(field, manifest, EXPIRED)))
             .isInstanceOfSatisfying(PlatformException.class, error -> assertThat(error.code()).isEqualTo("EXPIRED"));
         action(() -> batches.begin(field, manifest, NOW));
-        var foreign = new SessionIdentity("P02", "vehicle", Set.of("field"), Set.of(), true);
+        var foreign = new SessionIdentity("P02", "vehicle", Set.of("operator"), Set.of(), true);
         assertThatThrownBy(() -> batches.status(foreign, "SYNC-01"))
             .isInstanceOfSatisfying(PlatformException.class, error -> assertThat(error.status().value()).isEqualTo(404));
-        var limited = new SessionIdentity("TJ-DEMO", "vehicle", Set.of("field"), Set.of("ENT-01"), false);
+        var limited = new SessionIdentity("TJ-DEMO", "vehicle", Set.of("operator"), Set.of("ENT-01"), false);
         assertThatThrownBy(() -> batches.status(limited, "SYNC-01"))
             .isInstanceOfSatisfying(PlatformException.class, error -> assertThat(error.code()).isEqualTo("FORBIDDEN_SCOPE"));
         ObjectNode mutated = json.valueToTree(manifest);

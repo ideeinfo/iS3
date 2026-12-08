@@ -129,7 +129,7 @@ async function checkMapNavigation(page: Page) {
 
 
 test('P19 verifies both physical sections before starting a child run', async ({ page, baseURL }) => {
-  await asBrowser(page, baseURL!, { role: 'duty' })
+  await asBrowser(page, baseURL!, { role: 'operator' })
   const clean = observe(page)
   await page.goto('/duty/triage?runId=R-W01&eventId=E-W01')
   await checkMapNavigation(page)
@@ -158,7 +158,7 @@ test('P19 verifies both physical sections before starting a child run', async ({
 })
 
 test('P20 draws the selected route and drafts from real plan evidence', async ({ page, baseURL }) => {
-  await asBrowser(page, baseURL!, { role: 'duty' })
+  await asBrowser(page, baseURL!, { role: 'operator' })
   const clean = observe(page)
   await page.goto('/duty/plans')
   await checkMapNavigation(page)
@@ -198,7 +198,7 @@ test('P20 draws the selected route and drafts from real plan evidence', async ({
 })
 
 test('P21 enforces two actors, genuine proof, and revoked dispatch rejection', async ({ page, baseURL }, info) => {
-  await asBrowser(page, baseURL!, { role: 'duty' })
+  await asBrowser(page, baseURL!, { role: 'operator' })
   const clean = observe(page)
   const path = `/poc/v1/publications/${publisher}`
   await page.goto(`/duty/issuance?publication=${encodeURIComponent(publisher)}`)
@@ -208,7 +208,7 @@ test('P21 enforces two actors, genuine proof, and revoked dispatch rejection', a
     headers: { Origin: new URL(baseURL!).origin, 'Idempotency-Key': `role-negative-${randomUUID()}` } })
   expect(forbidden.status()).toBe(403)
   expect(await forbidden.json()).toMatchObject({ code: 'FORBIDDEN_SCOPE' })
-  const drafter = await api(baseURL!, 'IS3_TEST_DRAFTER_FILE')
+  const drafter = await api(baseURL!, 'IS3_TEST_SELF_SIGNER_FILE')
   try {
     const selfApproval = await drafter.post(`${path}/approve`, { data: sampleRequest('approvePublication'),
       headers: { 'Idempotency-Key': `p21-self-${publisher}` } })
@@ -220,30 +220,37 @@ test('P21 enforces two actors, genuine proof, and revoked dispatch rejection', a
   await act(page, 'p21-load', 'GET', path, 200)
   await act(page, 'p21-approve', 'POST', `${path}/approve`, 200)
   await expect(page.getByTestId('p21-approval')).toHaveAttribute('data-state', 'approved')
-  await useRole(page, baseURL!, 'worker')
-  await act(page, 'p21-load', 'GET', path, 200)
-  await act(page, 'p21-dispatch', 'POST', `${path}/dispatch`, 200)
-  await useRole(page, baseURL!, 'adapter')
-  await act(page, 'p21-load', 'GET', path, 200)
-  await act(page, 'p21-delivered', 'POST', `${path}/receipts`, 200)
-  await expect(page.getByTestId('p21-delivery')).toContainText('已送达，待核实')
-  await page.getByTestId('p21-proof').click()
-  await expect(page.getByTestId('p21-proof').getByRole('checkbox')).not.toBeChecked()
-  await act(page, 'p21-displayed', 'POST', `${path}/receipts`, 422)
-  await expect(page.getByTestId('p21-delivery')).toHaveAttribute('data-state', 'awaitingEvidence')
-  await page.getByTestId('p21-proof').click()
-  await expect(page.getByTestId('p21-proof').getByRole('checkbox')).toBeChecked()
-  const verified = await act(page, 'p21-displayed', 'POST', `${path}/receipts`, publisher === 'PUB-01' ? 200 : 422)
-  expect(verified.request().postDataJSON()).toMatchObject({ stage: 'displayed', evidenceRef: { assetId: 'PROOF', version: '1' } })
-  await expect(page.getByTestId('p21-delivery')).toHaveAttribute('data-state', publisher === 'PUB-01' ? 'evidenced' : 'awaitingEvidence')
-  await useRole(page, baseURL!, 'worker')
-  await act(page, 'p21-load', 'GET', path, 200)
+  const worker = await api(baseURL!, 'IS3_TEST_WORKER_FILE')
+  const terminal = await api(baseURL!, 'IS3_TEST_ADAPTER_FILE')
+  const dispatch = (clock?: string) => worker.post(`${path}/dispatch`, {
+    data: sampleRequest('dispatchSimulated'),
+    headers: { 'Idempotency-Key': randomUUID(), ...(clock ? { 'X-Demo-Clock': clock } : {}) },
+  })
+  try {
+    expect((await dispatch()).status()).toBe(200)
+    expect((await terminal.post(`${path}/receipts`, {
+      data: sampleRequest('recordReceipt'), headers: { 'Idempotency-Key': randomUUID() },
+    })).status()).toBe(200)
+    await act(page, 'p21-load', 'GET', path, 200)
+    await expect(page.getByTestId('p21-delivery')).toContainText('已送达，待核实')
+    const proof = sampleRequest<Model<'Receipt'>>('receiptWithEvidence')
+    const { evidenceRef, ...withoutProof } = proof
+    expect((await terminal.post(`${path}/receipts`, {
+      data: withoutProof, headers: { 'Idempotency-Key': randomUUID() },
+    })).status()).toBe(422)
+    expect(evidenceRef).toMatchObject({ assetId: 'PROOF', version: '1' })
+    expect((await terminal.post(`${path}/receipts`, {
+      data: proof, headers: { 'Idempotency-Key': randomUUID() },
+    })).status()).toBe(publisher === 'PUB-01' ? 200 : 422)
+    await act(page, 'p21-load', 'GET', path, 200)
+    await expect(page.getByTestId('p21-delivery')).toHaveAttribute('data-state', publisher === 'PUB-01' ? 'evidenced' : 'awaitingEvidence')
   await page.getByTestId('p21-sim-clock').click()
   await setClock(page, '2026-11-16T09:01:00+08:00')
   await page.goBack()
   await act(page, 'p21-load', 'GET', path, 200)
   await expect(page.getByTestId('p21-approval')).toHaveAttribute('data-state', 'expired')
-  const expired = await act(page, 'p21-dispatch', 'POST', `${path}/dispatch`, 422)
+  const expired = await dispatch('2026-11-16T09:01:00+08:00')
+  expect(expired.status()).toBe(422)
   expect(await expired.json()).toMatchObject({ code: 'EXPIRED' })
   await page.getByTestId('p21-sim-clock').click()
   await setClock(page, '2026-11-16T08:35:00+08:00')
@@ -268,9 +275,9 @@ test('P21 enforces two actors, genuine proof, and revoked dispatch rejection', a
   await act(page, 'p21-revoke-confirm', 'POST', `${path}/revoke`, 200)
   expect(revocations).toBe(1)
   await expect(page.getByTestId('p21-approval')).toHaveAttribute('data-state', 'revoked')
-  await useRole(page, baseURL!, 'worker')
-  await act(page, 'p21-load', 'GET', path, 200)
-  await act(page, 'p21-dispatch', 'POST', `${path}/dispatch`, 409)
+  expect((await dispatch()).status()).toBe(409)
+  await expect(page.getByTestId('p21-dispatch')).toHaveCount(0)
+  } finally { await Promise.all([worker.dispose(), terminal.dispose()]) }
   clean()
 })
 
@@ -282,6 +289,8 @@ test('P21 按指定版本读取历史正文和持久回执，并清除不可读�
   const delivered = { ...sampleRequest<Model<'Receipt'>>('recordReceipt'), receiptId: 'ACK-P21-V1' }
   const drafter = await api(baseURL!, 'IS3_TEST_DRAFTER_FILE')
   const authorizer = await api(baseURL!, 'IS3_TEST_APPROVER_FILE')
+  const worker = await api(baseURL!, 'IS3_TEST_WORKER_FILE')
+  const terminal = await api(baseURL!, 'IS3_TEST_ADAPTER_FILE')
   try {
     for (const version of ['1', '2'] as const) {
       const body = { ...sampleRequest<Model<'Publication'>>('draftPublication'), publicationId, version, content: content[version] }
@@ -291,18 +300,18 @@ test('P21 按指定版本读取历史正文和持久回执，并清除不可读�
       await accepted(await authorizer.post(`${path}/approve`, {
         data: { version }, headers: { 'Idempotency-Key': `${publicationId}-approve-${version}` },
       }), 200)
-      await accepted(await authorizer.post(`${path}/dispatch`, {
+      await accepted(await worker.post(`${path}/dispatch`, {
         data: { version }, headers: { 'Idempotency-Key': `${publicationId}-dispatch-${version}` },
       }), 200)
       if (version === '1') {
-        await accepted(await authorizer.post(`${path}/receipts`, {
+        await accepted(await terminal.post(`${path}/receipts`, {
           data: delivered, headers: { 'Idempotency-Key': `${publicationId}-delivered-${version}` },
         }), 200)
       }
     }
     const owner = await accepted<Model<'PublicationDetails'>>(await drafter.get(detailsPath('1')), 200)
     expect(owner.publication).toMatchObject({ version: '1', content: content['1'] })
-  } finally { await Promise.all([drafter.dispose(), authorizer.dispose()]) }
+  } finally { await Promise.all([drafter.dispose(), authorizer.dispose(), worker.dispose(), terminal.dispose()]) }
 
   const clean = observe(page)
   const reads: string[] = []
@@ -374,8 +383,8 @@ test('P21 按指定版本读取历史正文和持久回执，并清除不可读�
 test('P22 queries an isolated vehicle and accepts only verified selected bytes', async ({ page, browser, baseURL }) => {
   const fixtureMode = process.env.IS3_TEST_P22_CONTRACT_FIXTURE === '1'
   test.info().annotations.push({ type: 'vehicle evidence', description: fixtureMode ? 'Stateful browser contract fixture' : 'Independent live stack' })
-  if (fixtureMode) await fixtureSession(page, ['field', 'viewer'], 'fixed', 'bridge')
-  else await asBrowser(page, baseURL!, { role: 'field', project: 'bridge' })
+  if (fixtureMode) await fixtureSession(page, ['operator', 'viewer'], 'fixed', 'bridge')
+  else await asBrowser(page, baseURL!, { role: 'operator', project: 'bridge' })
   const clean = observe(page)
   const verifyFixed = fixtureMode ? await installP22Contract(page, 'fixed') : undefined
   await page.goto('/sites/vehicle-sync')
@@ -386,8 +395,8 @@ test('P22 queries an isolated vehicle and accepts only verified selected bytes',
   if (!vehicleUrl) throw new Error('Start the isolated vehicle stack and provide IS3_TEST_VEHICLE_URL')
   const vehicle = await browser.newPage()
   try {
-    if (fixtureMode) await fixtureSession(vehicle, ['field', 'viewer'], 'vehicle', 'bridge')
-    else await asBrowser(vehicle, vehicleUrl, { role: 'field', project: 'bridge' })
+    if (fixtureMode) await fixtureSession(vehicle, ['operator', 'viewer'], 'vehicle', 'bridge')
+    else await asBrowser(vehicle, vehicleUrl, { role: 'operator', project: 'bridge' })
     const verifyVehicle = fixtureMode ? await installP22Contract(vehicle, 'vehicle') : undefined
     const cleanVehicle = observe(vehicle)
     await vehicle.goto(new URL('/sites/vehicle-sync', vehicleUrl).href)
@@ -419,7 +428,7 @@ test('P22 queries an isolated vehicle and accepts only verified selected bytes',
 })
 
 test('P23 permits assistant preview, rejects assistant commit and accepts independent human review', async ({ page, browser, baseURL }) => {
-  await asBrowser(page, baseURL!, { role: 'config_assistant' })
+  await asBrowser(page, baseURL!, { role: 'project_admin' })
   const clean = observe(page)
   await page.goto('/agent/studio')
   await act(page, 'p23-manifest', 'GET', '/poc/v1/mcp/manifest', 200)
@@ -483,9 +492,9 @@ test('P23 permits assistant preview, rejects assistant commit and accepts indepe
 
   const reviewer = await browser.newPage()
   try {
-    await asBrowser(reviewer, baseURL!, { role: 'data' })
+    await asBrowser(reviewer, baseURL!, { role: 'iot_engineer' })
     await reviewer.goto(new URL('/agent/studio', baseURL).href)
-    await expect(reviewer.getByTestId('user-menu')).toContainText('林数管')
+    await expect(reviewer.getByTestId('user-menu')).toContainText('钱物联')
     await reviewer.getByTestId('p23-blueprint').fill(JSON.stringify(preview.request().postDataJSON(), null, 2))
     const existing = await act(reviewer, 'p23-preview', 'POST', '/poc/v1/blueprints/dry-run', 200)
     expect(await existing.json()).toMatchObject({ blueprintId, version, state: 'dryRunPassed' })
@@ -501,7 +510,7 @@ test('P23 permits assistant preview, rejects assistant commit and accepts indepe
 })
 
 test('P24 keeps the apparatus menu and actual response clock distinct from the exercise clock', async ({ page, baseURL }) => {
-  const session = await asBrowser(page, baseURL!, { role: 'integrator' })
+  const session = await asBrowser(page, baseURL!, { role: 'project_admin' })
   const clean = observe(page)
   await page.goto('/ops/audit-and-shells')
   const counts = { '2-1': 3, '2-2': 4, '2-4': 4, '2-5': 4, '2-6': 3 }
@@ -535,7 +544,7 @@ test('P24 keeps the apparatus menu and actual response clock distinct from the e
 
 
 test('P24 按真实 UTC 时间排序并可搜索整份当前会话记录', async ({ page, context }) => {
-  await fixtureSession(context, ['integrator'])
+  await fixtureSession(context, ['project_admin'])
   const epoch = Date.parse('2026-11-25T12:00:00Z')
   await page.route('**/poc/v1/project-audit-events*', route => route.fulfill({
     json: { items: [], total: 0 },
@@ -568,7 +577,7 @@ test('P24 按真实 UTC 时间排序并可搜索整份当前会话记录', async
 })
 
 test('P24 probes the configured batch and explains missing setup and role restrictions', async ({ page, context }) => {
-  const session = await fixtureSession(context, ['field', 'integrator', 'viewer'], 'fixed', 'bridge')
+  const session = await fixtureSession(context, ['operator', 'project_admin', 'viewer'], 'fixed', 'bridge')
   const id = 'RIDGE-FIELD-17'
   const setup = fixtureSetup(projectIds.bridge)
   const offline = setup.workflows.offline
@@ -588,7 +597,7 @@ test('P24 probes the configured batch and explains missing setup and role restri
   await expect(page.getByTestId('p24-probe-unavailable')).toHaveText('当前工程尚未配置离线批次。')
   await expect(page.getByTestId('p24-probe')).toBeDisabled()
   await expect(page.getByTestId('p24-result')).toHaveCount(0)
-  await switchBrowserRole(page, 'integrator')
+  await switchBrowserRole(page, 'project_admin')
   await page.getByTestId('p24-probe-type').click()
   await page.getByRole('option', { name: '离线批次' }).click()
   await expect(page.getByTestId('p24-probe-unavailable')).toContainText('需要现场运维岗位')

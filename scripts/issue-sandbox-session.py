@@ -43,6 +43,12 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
 
+    roles = set(args.role)
+    if len(roles) > 1 and roles.intersection({"adapter", "worker", "config_assistant"}):
+        parser.error("service and agent credentials each require a single role")
+    if {"operator", "authorizer"} <= roles:
+        parser.error("operators and independent signers need separate credentials")
+
     if os.environ.get("IS3_MODE") != "sandbox":
         parser.error("local provisioning requires IS3_MODE=sandbox")
     if not 1 <= args.ttl_seconds <= 900:
@@ -65,7 +71,7 @@ def main():
         "iat": issued,
         "exp": issued + args.ttl_seconds,
         "projectId": args.project,
-        "roles": sorted(set(args.role)),
+        "roles": sorted(roles),
         "objectIds": sorted(set(args.object or [])),
         "allObjects": args.all_objects,
     }

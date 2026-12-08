@@ -64,7 +64,7 @@ const editorOpen = ref(false)
 const importOpen = ref(false)
 const blankDictionary = (): Dictionary => ({ dictCode: '', version: '1', label: '', kind: 'general', fields: [] })
 const draft = ref<DraftDictionary>({ ...blankDictionary(), fields: [] })
-const canPublish = computed(() => auth.session?.role === 'data')
+const canPublish = computed(() => auth.session?.role === 'project_admin')
 const checked = ref(false)
 const receipt = ref<Published>()
 const error = ref('')
@@ -154,7 +154,7 @@ watch(bearer, (session, _, onCleanup) => {
   catalogError.value = false
   catalogLoading.value = false
   if (!session) return
-  if (auth.session?.role !== 'data' && !auth.session?.allowedRoles.includes('viewer')) return
+  if (auth.session?.role !== 'project_admin' && !auth.session?.allowedRoles.includes('viewer')) return
   const controller = new AbortController()
   onCleanup(() => controller.abort())
   void refreshCatalog(controller.signal)
@@ -278,7 +278,7 @@ async function publish() {
 <template>
   <article class="case-page dictionary-page" data-testid="p04-page">
     <RoleActionGuard
-      :required-roles="['data']"
+      :required-roles="['project_admin']"
       action-label-zh="新建、导入或发布元数据字典"
       action-label-en="creating or publishing metadata dictionaries"
     />
@@ -490,10 +490,10 @@ async function publish() {
               </ElSelect>
             </template>
           </ElTableColumn>
-          <ElTableColumn :label="t('字段用途', 'Field role')" min-width="165">
+          <ElTableColumn :label="t('字段用途', 'Operations Operator role')" min-width="165">
             <template #default="{ row, $index }">
               <ElSelect v-model="row.tag" :disabled="busy || !canPublish" :data-testid="`p04-tag-${$index}`"
-                :aria-label="`${t('字段用途', 'Field role')} ${$index + 1}`">
+                :aria-label="`${t('字段用途', 'Operations Operator role')} ${$index + 1}`">
                 <ElOption v-for="tag in (['attr', ...labels] as const)" :key="tag" :value="tag" :label="`${labelFor(tag)} · ${tag}`" />
               </ElSelect>
             </template>

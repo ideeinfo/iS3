@@ -12,7 +12,7 @@
   "roleBarDesign": {
     "pageRange": "HOME、P01–P24",
     "componentId": "476186979004989440",
-    "revisionId": "479476469068869632",
+    "revisionId": "480879444140113920",
     "previewUrl": "https://designs.magicpath.ai/v1/peacefully-garden-9638?fixture=portability"
   },
   "iotChannelDirectoryDesign": {
@@ -102,13 +102,10 @@
           "replaceDeviceChannels"
         ],
         "allowedRoles": [
-          "iot",
-          "integrator",
-          "data",
+          "iot_engineer",
+          "project_admin",
           "viewer",
-          "research",
-          "duty",
-          "adapter"
+          "operator"
         ],
         "dataSourceMode": "拟上线的 V19 工程目录和受控迁移记录，设计预览使用隔离样例。",
         "contractBoundaryNote": "iot 经工程及对象授权写入；其他获授岗位只读可见设备、通道和测点，结果按对象与岗位裁剪传输信息。",
@@ -180,11 +177,8 @@
       ],
       "allowedRoles": [
         "viewer",
-        "data",
-        "research",
-        "visual",
-        "duty",
-        "integrator"
+        "project_admin",
+        "operator"
       ],
       "dataSourceMode": "工程会话与当前生效的 PROJECT-SETUP 修订",
       "contractBoundaryNote": "列表来自本账号的工程授权，发布在本工程事务内验证资源与版本。",
@@ -209,9 +203,7 @@
         "listModelJobs"
       ],
       "allowedRoles": [
-        "data",
-        "visual",
-        "integrator"
+        "project_admin"
       ],
       "dataSourceMode": "已有契约 + PoC受控样本",
       "contractBoundaryNote": "模型作业和受控文件读取沿用既有契约。模型版本、核查点坐标与容差来自当前工程的有效配置。",
@@ -238,9 +230,7 @@
         "listModelJobs"
       ],
       "allowedRoles": [
-        "data",
-        "visual",
-        "integrator"
+        "project_admin"
       ],
       "dataSourceMode": "已有契约",
       "contractBoundaryNote": "孪生组创建与实例查询 100% 走已有契约 createTwinGroup 与 listTwinInstances，对象选取走 listObjects。",
@@ -263,8 +253,7 @@
         "listDictionaryVersions"
       ],
       "allowedRoles": [
-        "data",
-        "integrator"
+        "project_admin"
       ],
       "dataSourceMode": "已有契约",
       "contractBoundaryNote": "项目字典以 GET /dictionaries 读取已发布版本。新建字典或从已发布版本复制后，通过 POST /dictionaries 发布。旧版本及原字段保持可追溯。",
@@ -291,8 +280,7 @@
         "readFile"
       ],
       "allowedRoles": [
-        "data",
-        "integrator"
+        "project_admin"
       ],
       "dataSourceMode": "当前工程对象目录、已登记的台账样例和模板",
       "contractBoundaryNote": "模板保存/读取、导入预检与正式入库 100% 走 saveRegistryTemplate / getRegistryTemplate / previewImport / commitImport；前端或服务端解析器将官方 5 行表头 .xlsx 第 6 行 B 列起记录转换为标准 sourceRows 提交 previewImport。",
@@ -318,11 +306,8 @@
       ],
       "allowedRoles": [
         "viewer",
-        "data",
-        "research",
-        "visual",
-        "duty",
-        "integrator"
+        "project_admin",
+        "operator"
       ],
       "dataSourceMode": "授权对象目录与生效配置中的版本化资料",
       "contractBoundaryNote": "对象与资产目录走 listObjects / openAssets，预览和下载均通过当前工程的 readFile。识别格式读取文件首段，ZIP 按字节范围读取中央目录。",
@@ -349,8 +334,8 @@
         "getIotTwinWorkspace"
       ],
       "allowedRoles": [
-        "iot",
-        "integrator"
+        "iot_engineer",
+        "project_admin"
       ],
       "dataSourceMode": "已有契约 + PoC受控样本",
       "contractBoundaryNote": "产品登记引用已发布的模板编号和版本。模板发布需工程级权限，监听任务按岗位调用 POST /iot/tasks。",
@@ -371,17 +356,15 @@
       "boundOperations": [
         "previewTelemetry",
         "activateBindings",
-        "ingestObservation",
+        "replayTelemetry",
         "queryObservations"
       ],
       "allowedRoles": [
-        "iot",
-        "adapter",
-        "viewer",
-        "integrator"
+        "iot_engineer",
+        "viewer"
       ],
       "dataSourceMode": "当前工程的受控试采配置与平台实际入库数据",
-      "contractBoundaryNote": "试采预检、绑定激活、逐帧上报与结果核查 100% 走已有契约 previewTelemetry / activateBindings / ingestObservation / queryObservations。",
+      "contractBoundaryNote": "试采预检、绑定激活、逐帧上报与结果核查 100% 走已有契约 previewTelemetry / activateBindings / replayTelemetry / queryObservations。",
       "verifiableAction": "物联接入岗预览样例并启用绑定，协议适配岗依次上报原报文，再按实际时段读取各测点。",
       "expectedState": "按原始设备、通道和时间区分正常、重复、冲突、迟到和缺测，并核对模板版本、换算、单位和质量。沙田受控样例中 DEV-02 的第 6 条报文入库为 0.080 m。",
       "hardwareBoundary": "PoC全闭环可验",
@@ -406,8 +389,8 @@
       ],
       "allowedRoles": [
         "viewer",
-        "data",
-        "iot"
+        "project_admin",
+        "iot_engineer"
       ],
       "dataSourceMode": "已有契约",
       "contractBoundaryNote": "读取本项目的产品与绑定并点选原模型。试采预览走物联接口。四元关联仍走 POST /iot/twin-bindings:unify，由 Java 校验岗位和工程范围并组织 Python snake_case 下发载荷。",
@@ -431,10 +414,9 @@
       ],
       "allowedRoles": [
         "viewer",
-        "iot",
-        "research",
-        "duty",
-        "integrator"
+        "iot_engineer",
+        "operator",
+        "project_admin"
       ],
       "dataSourceMode": "已有契约 + PoC受控样本（限时模拟流驱动）",
       "contractBoundaryNote": "时序曲线查询走已有契约 GET /observations (queryObservations)；频谱特征计算在前端基于实查时序窗口执行确定性 FFT 变换，模拟流由 stream_simulator.py 限时定量写入。",
@@ -460,8 +442,8 @@
         "getManifest"
       ],
       "allowedRoles": [
-        "research",
-        "integrator"
+        "operator",
+        "project_admin"
       ],
       "dataSourceMode": "已有契约 + PoC受控样本（前端动态新增注册写接口属待批准补契约）",
       "contractBoundaryNote": "【严禁将 /mock/pro/v1/* 直接暴露给浏览器！】前端页面仅调用 /poc/v1/services (listServices) 与 /poc/v1/runs (createRun/getRun/getManifest)，由 Java 后端在服务端内部通过 PRO_ALGO_URL 调用 proCatalog / proInvokeTabularMock / proSubmit。浏览器端直接新增动态算子注册写接口标为「待批准补契约」，PoC 期在页面展示 snake_case 映射规范只读预览并通过 createRun 在线试调五大预置算子。",
@@ -488,9 +470,8 @@
         "listRuns"
       ],
       "allowedRoles": [
-        "research",
-        "duty",
-        "integrator"
+        "operator",
+        "project_admin"
       ],
       "dataSourceMode": "已有契约",
       "contractBoundaryNote": "事件创建、主/子运行编排、成果入库与清单校验 100% 走已有契约 createEvent / createRun / getRun / collectResult / getManifest。",
@@ -515,9 +496,8 @@
         "getRun"
       ],
       "allowedRoles": [
-        "research",
-        "visual",
-        "integrator"
+        "operator",
+        "project_admin"
       ],
       "dataSourceMode": "已有契约",
       "contractBoundaryNote": "节点采样、历史快照回放与派生复算 100% 走已有契约 sampleResult / replayRun / createRun / getRun。",
@@ -541,9 +521,8 @@
         "sampleResult"
       ],
       "allowedRoles": [
-        "research",
-        "duty",
-        "integrator"
+        "operator",
+        "project_admin"
       ],
       "dataSourceMode": "已有契约 + PoC受控样本（严禁浏览器直调 /mock/pro/v1/；真板卡直通单列硬件验收）",
       "contractBoundaryNote": "【严禁将 proStatus/proResults (/mock/pro/v1/*) 直接开放给浏览器！】页面运行状态、清单与采样读数统一经平台后端 /poc/v1/runs/* (getRun / getManifest / sampleResult) 获取；算力槽位指标展示受控遥测样本，并醒目挂牌区分 PoC 软件链路验证与物理加速板卡硬件验收。",
@@ -568,10 +547,9 @@
       ],
       "allowedRoles": [
         "viewer",
-        "research",
-        "duty",
+        "operator",
         "authorizer",
-        "integrator"
+        "project_admin"
       ],
       "dataSourceMode": "已有契约 + PoC受控样本",
       "contractBoundaryNote": "浏览器端仅调用平台契约 POST /plans/search (searchPlans)，由 Java 后端在服务端内部联合 Apache AGE 图库或适配侧车 proPlans 检索并按业务钟核验有效期，不向浏览器暴露 /mock/pro/v1/plans。",
@@ -600,9 +578,8 @@
         "listRuns"
       ],
       "allowedRoles": [
-        "visual",
-        "research",
-        "integrator"
+        "operator",
+        "project_admin"
       ],
       "dataSourceMode": "已有契约（首条北入口闭环第3步收口页）",
       "contractBoundaryNote": "短期令牌签发、草稿保存、栅格采样、服务端核值与正式发布 100% 走 issueSuitgpToken / saveScene / sampleResult / verifyDisplay / publishScene；客户端提交 verifyDisplay 严禁自报 outcome。",
@@ -633,11 +610,9 @@
       ],
       "allowedRoles": [
         "viewer",
-        "visual",
-        "research",
-        "duty",
+        "operator",
         "authorizer",
-        "integrator"
+        "project_admin"
       ],
       "dataSourceMode": "已有契约 + PoC受控样本",
       "contractBoundaryNote": "区域回放读取两张原始水深栅格，08:35 起按逐格变化率外推。隧道回放按当前项目、设施和模型版本读取专属情景模拟资产，分区和积水边界以设施局部米制坐标表达。",
@@ -663,10 +638,8 @@
       ],
       "allowedRoles": [
         "viewer",
-        "visual",
-        "duty",
-        "field",
-        "integrator"
+        "operator",
+        "project_admin"
       ],
       "dataSourceMode": "已有契约 + 浏览器多窗口联动机制（实体四路 4K 大屏单列硬件验收）",
       "contractBoundaryNote": "四象限业务数据走 loadScene / sampleResult / queryObservations / getPublication；跨屏同步通过浏览器原生 BroadcastChannel('is3-quad-sync') 传递 {simulationTime, selectedObjectId, projectId}。",
@@ -691,9 +664,8 @@
         "queryObservations"
       ],
       "allowedRoles": [
-        "duty",
-        "research",
-        "integrator"
+        "operator",
+        "project_admin"
       ],
       "dataSourceMode": "已有契约 + PoC受控样本",
       "contractBoundaryNote": "点位水位核查与次生进水子运行发起走已有契约 sampleResult / queryObservations / createRun / getRun，建筑轮廓底图加载测试集受控 buildings-footprint.geojson。",
@@ -716,9 +688,8 @@
         "draftPublication"
       ],
       "allowedRoles": [
-        "duty",
-        "field",
-        "integrator"
+        "operator",
+        "project_admin"
       ],
       "dataSourceMode": "已有契约 + PoC受控样本",
       "contractBoundaryNote": "已有契约 searchPlans 允许值守岗和现场岗，draftPublication 仅允许值守岗。疏散路线图层使用测试集受控样本 evacuation-route.geojson。换路线或条款后需重新确认，确认的路线编号写入草稿正文。",
@@ -745,10 +716,9 @@
         "getPublicationDetails"
       ],
       "allowedRoles": [
-        "duty",
+        "operator",
         "authorizer",
-        "terminal",
-        "integrator"
+        "viewer"
       ],
       "dataSourceMode": "已有契约",
       "contractBoundaryNote": "项目与对象范围内，原草拟人与独立签发岗以 getPublicationDetails 查指定版本的详情和持久化回执，其余岗位继续使用已有授权的状态摘要。历史版只读。13B 公网白名单拒绝详情查询、分发和回执上报路径。",
@@ -773,9 +743,8 @@
         "getOfflineStatus"
       ],
       "allowedRoles": [
-        "field",
-        "data",
-        "integrator"
+        "operator",
+        "project_admin"
       ],
       "dataSourceMode": "已有契约",
       "contractBoundaryNote": "离线包签发、重联选传声明、缺失文件流式上传与同步状态查询 100% 走 prepareOffline / syncSelected / putOfflineFile / getOfflineStatus。服务器试部署期车载栈按需拉起、验毕即停。",
@@ -799,11 +768,8 @@
         "commitBlueprint"
       ],
       "allowedRoles": [
-        "config_assistant",
-        "data",
-        "iot",
-        "visual",
-        "integrator"
+        "project_admin",
+        "iot_engineer"
       ],
       "dataSourceMode": "已有契约",
       "contractBoundaryNote": "MCP 能力发现、蓝图沙盒干跑与人工批准落库 100% 走 getMcpCapabilityManifest (GET /poc/v1/mcp/manifest) / dryRunBlueprint (POST /poc/v1/blueprints/dry-run) / commitBlueprint (POST /poc/v1/blueprints/{blueprintId}/commit)。注意：13B 公网白名单默认拒绝 GET /poc/v1/mcp/manifest、/mcp/* 及 /poc/v1/blueprints/*。",
@@ -828,14 +794,10 @@
         "listProjectAuditEvents"
       ],
       "allowedRoles": [
-        "integrator",
-        "data",
-        "iot",
-        "research",
-        "visual",
-        "duty",
-        "authorizer",
-        "field"
+        "project_admin",
+        "iot_engineer",
+        "operator",
+        "authorizer"
       ],
       "dataSourceMode": "已有契约 + 前端请求追踪回显态（服务端全量 audit_event / work_queue 检索 API 属待批准补契约）",
       "contractBoundaryNote": "工程审计按成员、岗位与对象权限查询。运行控制台使用当前会话追踪。",
@@ -859,7 +821,7 @@
       "pageId": "AUTH",
       "routePath": "/login",
       "componentId": "476301386015969280",
-      "revisionId": "478079131880394752",
+      "revisionId": "480879439387955200",
       "previewUrl": "https://designs.magicpath.ai/v1/lively-star-1139"
     },
     {
@@ -872,7 +834,7 @@
       "pageId": "HOME",
       "routePath": "/",
       "componentId": "476186979004989440",
-      "revisionId": "479476469068869632",
+      "revisionId": "480879444140113920",
       "previewUrl": "https://designs.magicpath.ai/v1/peacefully-garden-9638?fixture=portability"
     },
     {
@@ -932,7 +894,7 @@
       "pageId": "P08",
       "routePath": "/iot/onboarding",
       "componentId": "476187048173248512",
-      "revisionId": "479476466082521088",
+      "revisionId": "480880153644380160",
       "previewUrl": "https://designs.magicpath.ai/v1/clear-shore-9340?state=loaded"
     },
     {
@@ -1023,7 +985,7 @@
       "pageId": "P21",
       "routePath": "/duty/issuance",
       "componentId": "476187079924133888",
-      "revisionId": "478147249659068416",
+      "revisionId": "480881401953136640",
       "previewUrl": "https://designs.magicpath.ai/v1/clear-cliff-1714"
     },
     {

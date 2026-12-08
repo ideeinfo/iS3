@@ -82,7 +82,7 @@ class AccountAuthTest {
     @Test
     void authenticatesTheBrowserStoresAHashAndRevokesOnLogout() throws Exception {
         mvc.perform(get(ME)).andExpect(status().isUnauthorized()).andExpect(header().string("Cache-Control", "no-store"))
-            .andExpect(jsonPath("$.details.testAccounts.length()").value(11))
+            .andExpect(jsonPath("$.details.testAccounts.length()").value(5))
             .andExpect(jsonPath("$.details.testAccounts[0].password").doesNotExist())
             .andExpect(jsonPath("$.details.ssoEnabled").value(true));
         mvc.perform(get(OBJECTS)).andExpect(status().isUnauthorized());
@@ -98,7 +98,7 @@ class AccountAuthTest {
             cookie.getValue())).isZero();
 
         mvc.perform(get(ME).cookie(cookie)).andExpect(status().isOk())
-            .andExpect(jsonPath("$.role").value("integrator"));
+            .andExpect(jsonPath("$.role").value("project_admin"));
         mvc.perform(get(OBJECTS).cookie(cookie)).andExpect(status().isOk());
         mvc.perform(post(LOGOUT).cookie(cookie).header("Sec-Fetch-Site", "cross-site"))
             .andExpect(status().isForbidden());
@@ -112,7 +112,7 @@ class AccountAuthTest {
 
     @Test
     void shortUsernamesReuseTheExistingAccountsAndRoles() throws Exception {
-        for (var profile : Map.of(" data ", "data", "IOT", "iot", "research", "research").entrySet()) {
+        for (var profile : Map.of(" data ", "project_admin", "IOT", "iot_engineer", "research", "operator").entrySet()) {
             Cookie cookie = issue(login(password(profile.getKey()))
                 .andExpect(jsonPath("$.role").value(profile.getValue())));
             mvc.perform(post(LOGOUT).cookie(cookie)).andExpect(status().isNoContent());
@@ -120,10 +120,10 @@ class AccountAuthTest {
         Cookie admin = issue(login(password("admin"))
             .andExpect(jsonPath("$.accountId").value("POC-INTEGRATOR"))
             .andExpect(jsonPath("$.username").value(INTEGRATOR))
-            .andExpect(jsonPath("$.role").value("integrator")));
+            .andExpect(jsonPath("$.role").value("project_admin")));
         login(Map.of("mode", "context", "role", "authorizer"), admin).andExpect(status().isForbidden());
-        Cookie adminDuty = issue(login(Map.of("mode", "context", "role", "duty"), admin)
-            .andExpect(jsonPath("$.role").value("duty")));
+        Cookie adminDuty = issue(login(Map.of("mode", "context", "role", "operator"), admin)
+            .andExpect(jsonPath("$.role").value("operator")));
         mvc.perform(post(LOGOUT).cookie(adminDuty)).andExpect(status().isNoContent());
     }
 
@@ -156,9 +156,9 @@ class AccountAuthTest {
         login(Map.of("mode", "context", "projectId", "PRJ-SIPING"), original).andExpect(status().isUnauthorized());
         mvc.perform(get(ME).cookie(original)).andExpect(status().isUnauthorized());
         mvc.perform(get(OBJECTS).cookie(rotated).param("projectId", "PRJ-BRIDGE")).andExpect(status().isOk());
-        mvc.perform(get(OBJECTS).cookie(rotated).header(AccountSessions.CONTEXT_HEADER, "POC-INTEGRATOR:PRJ-SHATIN:integrator"))
+        mvc.perform(get(OBJECTS).cookie(rotated).header(AccountSessions.CONTEXT_HEADER, "POC-INTEGRATOR:PRJ-SHATIN:project_admin"))
             .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("STALE_CONTEXT"));
-        mvc.perform(get(OBJECTS).cookie(rotated).header(AccountSessions.CONTEXT_HEADER, "POC-INTEGRATOR:PRJ-BRIDGE:data"))
+        mvc.perform(get(OBJECTS).cookie(rotated).header(AccountSessions.CONTEXT_HEADER, "POC-INTEGRATOR:PRJ-BRIDGE:project_admin"))
             .andExpect(status().isConflict());
         mvc.perform(get(OBJECTS).cookie(rotated).header(AccountSessions.CONTEXT_HEADER, "POC-INTEGRATOR:PRJ-BRIDGE:viewer"))
             .andExpect(status().isOk());
@@ -184,14 +184,18 @@ class AccountAuthTest {
     }
 
     @Test
-    void assistantKeepsPreviewPermissionAndCannotSwitchIntoAWriter() throws Exception {
-        db.jdbc.update("UPDATE user_account SET allowed_roles_json=? WHERE account_id=?",
-            JSON.writeValueAsString(java.util.List.of("config_assistant", "data")), "POC-ASSISTANT");
-        Cookie assistant = issue(login(password(ASSISTANT)).andExpect(jsonPath("$.allowedRoles.length()").value(1)));
-        login(Map.of("mode", "context", "role", "data"), assistant).andExpect(status().isForbidden());
-        mvc.perform(post("/poc/v1/blueprints/dry-run").cookie(assistant)).andExpect(status().isOk());
-        mvc.perform(post("/poc/v1/iot/twin-bindings:unify").cookie(assistant)).andExpect(status().isForbidden());
-        mvc.perform(post("/poc/v1/blueprints/B01/commit").cookie(assistant)).andExpect(status().isForbidden());
+    void serviceAndAgentAccountsHaveNoBrowserCredentials() throws Exception {
+        for (String username : java.util.List.of(ASSISTANT, "wu.worker@is3.test", "zheng.adapter@is3.test")) {
+            login(password(username)).andExpect(status().isUnauthorized());
+        }
+        Cookie admin = issue(login(password(INTEGRATOR)));
+        mvc.perform(get(ME).cookie(admin))
+            .andExpect(jsonPath("$.allowedRoles.length()").value(4));
+        for (String role : java.util.List.of("adapter", "worker", "config_assistant", "authorizer")) {
+            login(Map.of("mode", "context", "role", role), admin).andExpect(status().isForbidden());
+        }
+        assertThat(db.jdbc.queryForList("SELECT principal_type FROM user_account WHERE password_hash IS NULL ORDER BY 1",
+            String.class)).contains("agent", "service");
     }
 
     @Test
@@ -233,8 +237,8 @@ class AccountAuthTest {
                 null, "PRJ-SHATIN", null), null);
             var data = local.login(new AccountSessions.LoginRequest("password", "data", localPassword,
                 null, "PRJ-SHATIN", null), null);
-            assertThat(admin.account().role()).isEqualTo("integrator");
-            assertThat(data.account().role()).isEqualTo("data");
+            assertThat(admin.account().role()).isEqualTo("project_admin");
+            assertThat(data.account().role()).isEqualTo("project_admin");
             local.logout(admin.token());
             local.logout(data.token());
         }
@@ -317,6 +321,11 @@ class AccountAuthTest {
                 new ClassPathResource("db/migration/V10__user_creation_and_admin_duty.sql"),
                 new ClassPathResource("db/migration/V13__project_setup_publication.sql"))
                 .execute(db.manager.getDataSource());
+            db.transaction(() -> {
+                new ResourceDatabasePopulator(new ClassPathResource("db/migration/V19__consolidate_platform_roles.sql"))
+                    .execute(db.manager.getDataSource());
+                return true;
+            });
             return db;
         } catch (RuntimeException exception) {
             db.close();

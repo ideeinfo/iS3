@@ -12,7 +12,7 @@ const frames = [
 ]
 
 test('HOME follows configured source assets, timestamps, raster thresholds and legend colors', async ({ page }) => {
-  const session = await fixtureSession(page, ['viewer', 'integrator'], 'fixed', 'bridge')
+  const session = await fixtureSession(page, ['viewer', 'project_admin'], 'fixed', 'bridge')
   const bridge = fixtureSetup('PRJ-BRIDGE')
   const water = fixtureSetup('PRJ-SHATIN')
   await page.route(setupPath, route => {
@@ -92,7 +92,7 @@ test('HOME follows configured source assets, timestamps, raster thresholds and l
 })
 
 test('HOME does not request configured series for a role without viewer access', async ({ page }) => {
-  await fixtureSession(page, ['config_assistant'], 'fixed', 'bridge')
+  await fixtureSession(page, ['project_admin'], 'fixed', 'bridge')
   let assetRequests = 0
   await page.route('**/poc/v1/**', route => {
     const path = new URL(route.request().url()).pathname

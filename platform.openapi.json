@@ -16,17 +16,11 @@
         "operationId": "authLogin",
         "summary": "登录或切换授权工程及岗位",
         "x-roles": [
-          "data",
-          "iot",
-          "research",
-          "duty",
+          "project_admin",
+          "iot_engineer",
+          "operator",
           "authorizer",
-          "field",
-          "viewer",
-          "worker",
-          "adapter",
-          "integrator",
-          "config_assistant"
+          "viewer"
         ],
         "parameters": [],
         "responses": {
@@ -89,17 +83,11 @@
         "operationId": "authLogout",
         "summary": "退出登录并撤销会话",
         "x-roles": [
-          "data",
-          "iot",
-          "research",
-          "duty",
+          "project_admin",
+          "iot_engineer",
+          "operator",
           "authorizer",
-          "field",
-          "viewer",
-          "worker",
-          "adapter",
-          "integrator",
-          "config_assistant"
+          "viewer"
         ],
         "parameters": [],
         "responses": {
@@ -126,17 +114,11 @@
         "operationId": "getAuthSession",
         "summary": "查询当前登录会话及节点状态",
         "x-roles": [
-          "data",
-          "iot",
-          "research",
-          "duty",
+          "project_admin",
+          "iot_engineer",
+          "operator",
           "authorizer",
-          "field",
-          "viewer",
-          "worker",
-          "adapter",
-          "integrator",
-          "config_assistant"
+          "viewer"
         ],
         "parameters": [],
         "responses": {
@@ -173,16 +155,12 @@
         "operationId": "listProjects",
         "summary": "查询已授权的工程项目及空间基准",
         "x-roles": [
-          "data",
-          "iot",
-          "research",
-          "duty",
+          "project_admin",
+          "iot_engineer",
+          "operator",
           "authorizer",
-          "field",
           "viewer",
           "worker",
-          "adapter",
-          "integrator",
           "config_assistant"
         ],
         "parameters": [],
@@ -231,8 +209,7 @@
         "operationId": "createProject",
         "summary": "新建工程项目与空间基准并初始化根设施",
         "x-roles": [
-          "integrator",
-          "data"
+          "project_admin"
         ],
         "parameters": [],
         "requestBody": {
@@ -423,7 +400,7 @@
         "operationId": "saveRegistryTemplate",
         "summary": "保存可复用字段对应版本",
         "x-roles": [
-          "data"
+          "project_admin"
         ],
         "parameters": [
           {
@@ -540,7 +517,7 @@
         "operationId": "getRegistryTemplate",
         "summary": "读取指定版本字段映射",
         "x-roles": [
-          "data"
+          "project_admin"
         ],
         "parameters": [
           {
@@ -629,7 +606,7 @@
         "operationId": "previewImport",
         "summary": "预览台账与依赖",
         "x-roles": [
-          "data"
+          "project_admin"
         ],
         "parameters": [],
         "responses": {
@@ -823,7 +800,7 @@
         "operationId": "commitImport",
         "summary": "确认所选对象与版本",
         "x-roles": [
-          "data"
+          "project_admin"
         ],
         "parameters": [
           {
@@ -974,7 +951,7 @@
         "operationId": "previewTelemetry",
         "summary": "使用产品版本的已发布模板试算报文",
         "x-roles": [
-          "iot"
+          "iot_engineer"
         ],
         "parameters": [],
         "responses": {
@@ -1129,7 +1106,7 @@
         "operationId": "activateBindings",
         "summary": "发布试采模板和绑定",
         "x-roles": [
-          "iot"
+          "iot_engineer"
         ],
         "parameters": [
           {
@@ -1267,27 +1244,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "pointId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "outcome": {
-                      "type": "string",
-                      "enum": [
-                        "stored",
-                        "duplicate",
-                        "missing",
-                        "late"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "pointId",
-                    "outcome"
-                  ]
+                  "$ref": "#/components/schemas/IngestObservation200Response"
                 },
                 "example": {
                   "pointId": "PT-01",
@@ -1340,9 +1297,6 @@
         "security": [
           {
             "sessionBearer": []
-          },
-          {
-            "sessionCookie": []
           }
         ],
         "requestBody": {
@@ -1463,9 +1417,7 @@
         "operationId": "listServices",
         "summary": "查询可用服务及限制",
         "x-roles": [
-          "research",
-          "duty",
-          "field"
+          "operator"
         ],
         "parameters": [],
         "responses": {
@@ -1554,9 +1506,7 @@
         "operationId": "createRun",
         "summary": "创建业务运行或派生运行",
         "x-roles": [
-          "research",
-          "duty",
-          "field"
+          "operator"
         ],
         "parameters": [
           {
@@ -1856,8 +1806,7 @@
         "summary": "按原任务取件并校验",
         "x-roles": [
           "worker",
-          "research",
-          "field"
+          "operator"
         ],
         "parameters": [
           {
@@ -2257,9 +2206,8 @@
         "summary": "核对当前配置、场景版本和成果的指定源帧",
         "description": "同一核值点的全部指定源帧均与成果原值及单位相符后，场景核值才就绪。配置选择了源帧时，以登记时刻为准，其余场景使用成果清单中的源帧。",
         "x-roles": [
-          "data",
-          "research",
-          "field"
+          "project_admin",
+          "operator"
         ],
         "parameters": [
           {
@@ -2486,7 +2434,7 @@
         "operationId": "saveScene",
         "summary": "保存场景配置草稿",
         "x-roles": [
-          "data"
+          "project_admin"
         ],
         "parameters": [
           {
@@ -2668,7 +2616,7 @@
         "operationId": "publishScene",
         "summary": "核对全部指定源帧后发布场景版本",
         "x-roles": [
-          "data"
+          "project_admin"
         ],
         "parameters": [
           {
@@ -2967,8 +2915,7 @@
         "operationId": "searchPlans",
         "summary": "按当次工况查询预案依据",
         "x-roles": [
-          "duty",
-          "field"
+          "operator"
         ],
         "parameters": [],
         "responses": {
@@ -3058,7 +3005,7 @@
         "operationId": "draftPublication",
         "summary": "保存模拟消息草稿",
         "x-roles": [
-          "duty"
+          "operator"
         ],
         "parameters": [
           {
@@ -3382,9 +3329,6 @@
         "security": [
           {
             "sessionBearer": []
-          },
-          {
-            "sessionCookie": []
           }
         ],
         "requestBody": {
@@ -3502,9 +3446,6 @@
         "security": [
           {
             "sessionBearer": []
-          },
-          {
-            "sessionCookie": []
           }
         ],
         "requestBody": {
@@ -3529,7 +3470,7 @@
         "operationId": "getPublication",
         "summary": "查授权与终端反馈",
         "x-roles": [
-          "duty",
+          "operator",
           "authorizer",
           "worker",
           "viewer"
@@ -3610,7 +3551,7 @@
         "summary": "查指定版本的签发正文、复核记录和终端回执",
         "description": "内网只读。项目与对象范围内，仅原草拟人和授权岗可查看。按指定版本读取留存正文与真实回执。",
         "x-roles": [
-          "duty",
+          "operator",
           "authorizer"
         ],
         "parameters": [
@@ -3700,7 +3641,7 @@
         "operationId": "prepareOffline",
         "summary": "生成模拟离线清单",
         "x-roles": [
-          "field"
+          "operator"
         ],
         "parameters": [
           {
@@ -3887,8 +3828,7 @@
         "operationId": "createEvent",
         "summary": "登记模拟事件或观测异常",
         "x-roles": [
-          "duty",
-          "research"
+          "operator"
         ],
         "parameters": [
           {
@@ -4167,7 +4107,7 @@
         "operationId": "syncSelected",
         "summary": "中心登记选传成果及来源",
         "x-roles": [
-          "field"
+          "operator"
         ],
         "parameters": [
           {
@@ -4335,7 +4275,7 @@
         "operationId": "putOfflineFile",
         "summary": "传入清单中待补的模拟文件",
         "x-roles": [
-          "field"
+          "operator"
         ],
         "parameters": [
           {
@@ -4460,7 +4400,7 @@
         "operationId": "getOfflineStatus",
         "summary": "核对选传批次及未到文件",
         "x-roles": [
-          "field"
+          "operator"
         ],
         "parameters": [
           {
@@ -4538,7 +4478,7 @@
         "x-roles": [
           "viewer",
           "worker",
-          "field"
+          "operator"
         ],
         "parameters": [
           {
@@ -4638,7 +4578,7 @@
         "operationId": "openAssets",
         "summary": "按当前登录项目列出可读取资产或检索指定共享资产",
         "x-roles": [
-          "integrator"
+          "project_admin"
         ],
         "parameters": [
           {
@@ -4722,7 +4662,7 @@
         "summary": "撤回或暂停已编制/已签发的预警指令",
         "x-roles": [
           "authorizer",
-          "duty"
+          "operator"
         ],
         "parameters": [
           {
@@ -4848,7 +4788,7 @@
         "operationId": "publishDictionary",
         "summary": "定义并发布项目一般或时序元数据字典",
         "x-roles": [
-          "data"
+          "project_admin"
         ],
         "parameters": [
           {
@@ -4990,7 +4930,7 @@
         "summary": "读取当前工程已发布的元数据字典版本",
         "x-roles": [
           "viewer",
-          "data"
+          "project_admin"
         ],
         "parameters": [],
         "responses": {
@@ -5072,7 +5012,7 @@
         "operationId": "createModelJob",
         "summary": "提交模型转换发布与局部空间配准任务（支持内置或SUITGP）",
         "x-roles": [
-          "data"
+          "project_admin"
         ],
         "parameters": [
           {
@@ -5279,7 +5219,7 @@
         "operationId": "upsertIotTask",
         "summary": "配置并上线 MQTT 监听或 HTTP 物联接入任务流",
         "x-roles": [
-          "iot"
+          "iot_engineer"
         ],
         "parameters": [
           {
@@ -5402,8 +5342,8 @@
         "operationId": "listIotTasks",
         "summary": "读取当前工程的 MQTT 监听配置和实际登记状态",
         "x-roles": [
-          "iot",
-          "integrator"
+          "iot_engineer",
+          "project_admin"
         ],
         "parameters": [],
         "responses": {
@@ -5471,7 +5411,7 @@
         "operationId": "createTwinGroup",
         "summary": "基于L2孪生模板组装几何模型、主表与感知/仿真子表",
         "x-roles": [
-          "data"
+          "project_admin"
         ],
         "parameters": [
           {
@@ -5749,10 +5689,8 @@
         "summary": "服务端以托管密钥签发 SUITGP BimEngineSDK 短期访问令牌",
         "x-roles": [
           "viewer",
-          "data",
-          "research",
-          "duty",
-          "field"
+          "project_admin",
+          "operator"
         ],
         "parameters": [],
         "requestBody": {
@@ -5870,8 +5808,8 @@
         "summary": "并行核验蓝图引用，返回阻断项与当前会话的复核权限",
         "x-roles": [
           "config_assistant",
-          "data",
-          "iot"
+          "project_admin",
+          "iot_engineer"
         ],
         "parameters": [],
         "requestBody": {
@@ -6218,8 +6156,8 @@
         "operationId": "commitBlueprint",
         "summary": "独立复核后按依赖顺序在单个事务内提交配置和场景草稿",
         "x-roles": [
-          "data",
-          "iot"
+          "project_admin",
+          "iot_engineer"
         ],
         "parameters": [
           {
@@ -6385,8 +6323,7 @@
         "operationId": "unifyIotTwinBinding",
         "summary": "C++/Python IoT 设备通道与 SUITGP 数字孪生构件一体化四元挂接",
         "x-roles": [
-          "data",
-          "iot"
+          "iot_engineer"
         ],
         "parameters": [],
         "requestBody": {
@@ -6433,11 +6370,9 @@
         "operationId": "getMcpCapabilityManifest",
         "summary": "向城建 Agent Platform（或 PoC 替身宿主）暴露 MCP 能力接入与适配清单",
         "x-roles": [
-          "data",
-          "iot",
-          "research",
-          "duty",
-          "integrator",
+          "project_admin",
+          "iot_engineer",
+          "operator",
           "config_assistant"
         ],
         "parameters": [],
@@ -6508,8 +6443,8 @@
         "summary": "读取本项目产品、已激活通道和空间绑定",
         "x-roles": [
           "viewer",
-          "iot",
-          "data"
+          "iot_engineer",
+          "project_admin"
         ],
         "parameters": [],
         "responses": {
@@ -6564,8 +6499,7 @@
         "operationId": "uploadAsset",
         "summary": "上传并登记受控文件资产版本（自动计算字节数与 SHA-256）",
         "x-roles": [
-          "integrator",
-          "data"
+          "project_admin"
         ],
         "parameters": [
           {
@@ -6705,8 +6639,8 @@
         "operationId": "createIotProduct",
         "summary": "登记物联产品版本，引用已发布的换算模板",
         "x-roles": [
-          "iot",
-          "data"
+          "iot_engineer",
+          "project_admin"
         ],
         "parameters": [],
         "requestBody": {
@@ -6813,12 +6747,9 @@
         "summary": "查询当前项目已登记的应急预案条款清单",
         "x-roles": [
           "viewer",
-          "duty",
-          "data",
-          "research",
-          "authorizer",
-          "integrator",
-          "field"
+          "operator",
+          "project_admin",
+          "authorizer"
         ],
         "parameters": [],
         "responses": {
@@ -6883,9 +6814,7 @@
         "operationId": "createPlan",
         "summary": "新建或更新项目应急预案条款（支持任意工程项目）",
         "x-roles": [
-          "duty",
-          "data",
-          "research"
+          "operator"
         ],
         "parameters": [],
         "requestBody": {
@@ -7109,16 +7038,12 @@
         "operationId": "getProjectSetup",
         "summary": "读取当前工程的能力与生效修订",
         "x-roles": [
-          "data",
-          "iot",
-          "research",
-          "duty",
+          "project_admin",
+          "iot_engineer",
+          "operator",
           "authorizer",
-          "field",
           "viewer",
           "worker",
-          "adapter",
-          "integrator",
           "config_assistant"
         ],
         "parameters": [],
@@ -7169,8 +7094,7 @@
         "operationId": "previewProjectSetup",
         "summary": "预检当前工程的配置与资产引用",
         "x-roles": [
-          "integrator",
-          "data"
+          "project_admin"
         ],
         "parameters": [],
         "responses": {
@@ -7260,8 +7184,7 @@
         "operationId": "publishProjectSetup",
         "summary": "发布配置或恢复历史修订",
         "x-roles": [
-          "integrator",
-          "data"
+          "project_admin"
         ],
         "parameters": [],
         "responses": {
@@ -7351,8 +7274,7 @@
         "operationId": "listProjectMembers",
         "summary": "读取当前工程成员与最近变更",
         "x-roles": [
-          "integrator",
-          "data"
+          "project_admin"
         ],
         "parameters": [],
         "responses": {
@@ -7430,8 +7352,7 @@
         "operationId": "grantProjectMember",
         "summary": "授予指定账号当前工程访问权限",
         "x-roles": [
-          "integrator",
-          "data"
+          "project_admin"
         ],
         "parameters": [],
         "responses": {
@@ -7521,8 +7442,7 @@
         "operationId": "revokeProjectMember",
         "summary": "撤销指定账号的当前工程权限",
         "x-roles": [
-          "integrator",
-          "data"
+          "project_admin"
         ],
         "parameters": [
           {
@@ -7613,8 +7533,8 @@
         "summary": "查询当前工程绑定的修订记录",
         "x-roles": [
           "viewer",
-          "iot",
-          "data"
+          "iot_engineer",
+          "project_admin"
         ],
         "parameters": [
           {
@@ -7710,8 +7630,7 @@
         "operationId": "listProjectAuditEvents",
         "summary": "查询当前工程的配置发布、切回和测点改绑",
         "x-roles": [
-          "integrator",
-          "data"
+          "project_admin"
         ],
         "parameters": [
           {
@@ -7955,8 +7874,8 @@
         "summary": "列出本工程已发布的换算模板版本",
         "x-roles": [
           "viewer",
-          "iot",
-          "data"
+          "iot_engineer",
+          "project_admin"
         ],
         "parameters": [],
         "security": [
@@ -8007,8 +7926,8 @@
         "operationId": "publishIotTemplate",
         "summary": "发布工程换算模板版本",
         "x-roles": [
-          "iot",
-          "data"
+          "iot_engineer",
+          "project_admin"
         ],
         "parameters": [],
         "security": [
@@ -8091,6 +8010,100 @@
             }
           }
         }
+      }
+    },
+    "/iot/telemetry-replays": {
+      "post": {
+        "operationId": "replayTelemetry",
+        "summary": "按已生效的工程测点绑定回放现场报文（内网）",
+        "x-roles": [
+          "iot_engineer"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "接收单条报文并去重成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestObservation200Response"
+                },
+                "example": {
+                  "pointId": "PT-01",
+                  "outcome": "stored"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据无效或已过期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "版本、状态或重复请求冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份或项目范围无权访问",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "输入、指令或证明条件不满足",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "sessionBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Raw"
+              },
+              "example": {
+                "deviceId": "DEV-01",
+                "channel": "h",
+                "seq": 17,
+                "sampledAt": "2026-11-16T08:15:00+08:00",
+                "payload": {
+                  "depth_mm": 120
+                }
+              }
+            }
+          }
+        },
+        "description": "从设备试采上传现场报文。按采样时刻查找已生效绑定，以服务端时间记录接收时间。"
       }
     }
   },
@@ -10392,17 +10405,11 @@
           "role": {
             "type": "string",
             "enum": [
-              "data",
-              "iot",
-              "research",
-              "duty",
+              "project_admin",
+              "iot_engineer",
+              "operator",
               "authorizer",
-              "field",
-              "viewer",
-              "worker",
-              "adapter",
-              "integrator",
-              "config_assistant"
+              "viewer"
             ]
           }
         },
@@ -10433,17 +10440,11 @@
           "role": {
             "type": "string",
             "enum": [
-              "data",
-              "iot",
-              "research",
-              "duty",
+              "project_admin",
+              "iot_engineer",
+              "operator",
               "authorizer",
-              "field",
-              "viewer",
-              "worker",
-              "adapter",
-              "integrator",
-              "config_assistant"
+              "viewer"
             ]
           },
           "allowedRoles": {
@@ -10451,17 +10452,11 @@
             "items": {
               "type": "string",
               "enum": [
-                "data",
-                "iot",
-                "research",
-                "duty",
+                "project_admin",
+                "iot_engineer",
+                "operator",
                 "authorizer",
-                "field",
-                "viewer",
-                "worker",
-                "adapter",
-                "integrator",
-                "config_assistant"
+                "viewer"
               ]
             }
           },
@@ -10511,17 +10506,11 @@
           "role": {
             "type": "string",
             "enum": [
-              "data",
-              "iot",
-              "research",
-              "duty",
+              "project_admin",
+              "iot_engineer",
+              "operator",
               "authorizer",
-              "field",
-              "viewer",
-              "worker",
-              "adapter",
-              "integrator",
-              "config_assistant"
+              "viewer"
             ]
           }
         },
@@ -12244,6 +12233,29 @@
           "pointId",
           "templateId",
           "templateVersion"
+        ]
+      },
+      "IngestObservation200Response": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "pointId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "stored",
+              "duplicate",
+              "missing",
+              "late"
+            ]
+          }
+        },
+        "required": [
+          "pointId",
+          "outcome"
         ]
       }
     }

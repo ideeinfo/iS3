@@ -7,14 +7,14 @@ import { accounts, asBrowser, requiredEnv, switchBrowserRole } from './official-
 test.skip(process.env.IS3_DISPOSABLE_ACCEPTANCE !== '1', 'Uses a disposable seeded database')
 const id = () => randomUUID().slice(0, 8)
 const prefix = '/poc/v1/'
-async function context(page: Page, projectId: string, role = 'integrator') {
+async function context(page: Page, projectId: string, role = 'project_admin') {
   expect((await page.request.post(prefix + 'auth/login', { data: {mode:'context', projectId, role} })).status()).toBe(200)
 }
 test('新工程显式基准、独立成员、撤销即时生效与审计', async ({ page, browser, baseURL }) => {
   const owner = await asBrowser(page, baseURL!)
   const other = await browser.newPage({ baseURL })
   try {
-    await asBrowser(other, baseURL!, { role:'iot' })
+    await asBrowser(other, baseURL!, { role:'iot_engineer' })
     const projects = () => other.request.get(prefix + 'projects').then(r => r.json()).then(r => r.items.map((v:{projectId:string}) => v.projectId))
     const created = 'QA-M-' + id().toUpperCase()
     await page.goto('/projects/list')
@@ -30,8 +30,8 @@ test('新工程显式基准、独立成员、撤销即时生效与审计', async
     expect(await projects()).not.toContain(created)
     const manager = await browser.newPage({baseURL})
     try {
-      await asBrowser(manager, baseURL!, {role:'data'})
-      const switched = await manager.request.post(prefix+'auth/login', {data:{mode:'context',projectId:created,role:'data'}})
+      await asBrowser(manager, baseURL!, {role:'project_admin', username:'lin.data@is3.test'})
+      const switched = await manager.request.post(prefix+'auth/login', {data:{mode:'context',projectId:created,role:'project_admin'}})
       expect(switched.status()).toBe(403)
     } finally { await manager.close() }
     const next = created + '-B'
@@ -43,18 +43,18 @@ test('新工程显式基准、独立成员、撤销即时生效与审计', async
     await page.getByTestId('p01-members').click()
     const panel=page.getByTestId('p01-members-panel')
     await expect(panel.getByText(owner.username,{exact:true})).toBeVisible()
-    await panel.getByTestId('p01-member-account').fill(accounts.iot)
+    await panel.getByTestId('p01-member-account').fill(accounts.iot_engineer)
     await panel.getByRole('button',{name:'授予访问'}).click()
-    await expect(panel.getByText(accounts.iot,{exact:true})).toBeVisible()
+    await expect(panel.getByText(accounts.iot_engineer,{exact:true})).toBeVisible()
     expect(await projects()).toContain(created)
     expect(await projects()).not.toContain(next)
-    await context(other, created, 'iot')
+    await context(other, created, 'iot_engineer')
     expect((await other.request.get(prefix+'project-members')).status()).toBe(403)
     expect((await other.request.post(prefix+'project-members',{data:{username:owner.username}})).status()).toBe(403)
     expect((await other.request.delete(prefix+'project-members/'+owner.accountId)).status()).toBe(403)
-    await panel.getByRole('row').filter({hasText:accounts.iot}).getByRole('button',{name:'撤销'}).click()
+    await panel.getByRole('row').filter({hasText:accounts.iot_engineer}).getByRole('button',{name:'撤销'}).click()
     await page.locator('.el-popconfirm__action .el-button--primary').click()
-    await expect(panel.getByText(accounts.iot,{exact:true})).toHaveCount(0)
+    await expect(panel.getByText(accounts.iot_engineer,{exact:true})).toHaveCount(0)
     expect((await other.request.get(prefix+'projects')).status()).toBe(401)
     const audit = await (await page.request.get(prefix+'project-members')).json()
     expect(audit.members.map((m:{accountId:string})=>m.accountId)).toEqual([owner.accountId])
@@ -111,7 +111,7 @@ test('资料草稿跨刷新保留，发布按差异确认，0.004 阈值与实�
     await expect(tid('list').getByRole('row').filter({hasText:version})).toContainText('已生效')
     expect((await head()).currentVersion).toBe(version)
     await tid('panel').getByRole('button',{name:'关闭',exact:true}).click()
-    await switchBrowserRole(page,'iot')
+    await switchBrowserRole(page,'iot_engineer')
     await page.goto('/iot/twin-unify')
     await page.getByTestId('point-row-PT-01').click()
     await expect(page.locator('.binding-rules')).toContainText('0.004')
@@ -135,7 +135,7 @@ test('资料草稿跨刷新保留，发布按差异确认，0.004 阈值与实�
 test('实时窗口跨午夜读取新到样本并显示延迟，历史查询固定',async({page,baseURL})=>{
   const db=requiredEnv('IS3_DISPOSABLE_PG')
   expect(db).toMatch(/^is3-(?:first-batch|remaining)-[0-9a-f]+-db$/)
-  await asBrowser(page,baseURL!,{role:'research'})
+  await asBrowser(page,baseURL!,{role:'operator'})
   const times:string[][]=[]
   page.on('request',req=>{const url=new URL(req.url());if(url.pathname===prefix+'observations')times.push([url.searchParams.get('from')!,url.searchParams.get('to')!])})
   await page.clock.install({time:new Date('2031-06-01T15:59:50Z')})

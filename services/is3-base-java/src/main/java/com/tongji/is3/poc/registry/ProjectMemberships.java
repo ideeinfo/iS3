@@ -71,7 +71,7 @@ public class ProjectMemberships {
     }
 
     private void requireMembership(SessionIdentity identity) {
-        if (identity.roles().stream().noneMatch(r -> r.equals("integrator") || r.equals("data"))
+        if (!identity.roles().contains("project_admin")
             || !Boolean.TRUE.equals(jdbc.queryForObject("""
                 SELECT EXISTS (SELECT 1 FROM user_account_project g JOIN user_account a USING(account_id)
                 WHERE g.project_id=? AND g.account_id=? AND a.status='active')

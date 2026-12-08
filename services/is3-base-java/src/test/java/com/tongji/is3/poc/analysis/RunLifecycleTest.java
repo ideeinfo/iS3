@@ -66,7 +66,7 @@ class RunLifecycleTest {
 
     @TempDir Path sampleFiles;
     private final Path samples = Path.of("../../samples").toAbsolutePath().normalize();
-    private final SessionIdentity researcher = new SessionIdentity(PROJECT, "case-runner", Set.of("research", "viewer", "duty"),
+    private final SessionIdentity researcher = new SessionIdentity(PROJECT, "case-runner", Set.of("operator", "viewer"),
         Set.of(), true);
     private final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
     private final AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-11-25T06:00:00Z"));
@@ -353,7 +353,7 @@ class RunLifecycleTest {
             assertThat(jdbc.queryForObject("SELECT count(*) FROM plan_evidence", Integer.class)).isEqualTo(1);
             assertThat(service.search(shatin, query, "2026-11-16T10:00:00+08:00").status())
                 .isEqualTo(PlanMatches.StatusEnum.EXPIRED);
-            var unrelated = new SessionIdentity(shatin.projectId(),"different-scope", Set.of("duty"),Set.of("disjoint"),false);
+            var unrelated = new SessionIdentity(shatin.projectId(),"different-scope", Set.of("operator"),Set.of("disjoint"),false);
             assertThat(service.listPlans(unrelated)).isEmpty();
             assertThat(service.listPlans(shatin)).extracting(plan -> plan.planId()).contains("PLAN-TRAIN-01");
             var unmatched = new PlanQuery(query.eventId(), query.objectId(), "其他灾害", query.asOf(), null);

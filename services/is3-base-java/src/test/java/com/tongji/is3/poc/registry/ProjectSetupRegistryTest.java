@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.*;
 
 class ProjectSetupRegistryTest {
     private final ObjectMapper json=new ObjectMapper().findAndRegisterModules();
-    private final SessionIdentity actor=new SessionIdentity("PUMP-DEMO","engineer",Set.of("integrator","viewer"),Set.of(),true);
+    private final SessionIdentity actor=new SessionIdentity("PUMP-DEMO","engineer",Set.of("project_admin", "viewer"),Set.of(),true);
     private final Map<String,Object> base=Map.of("schemaVersion",2,"profile",Map.of("caseId","lift",
         "studioMode","composite-model-studio","registration",Map.of(),"homePreview",Map.of(),"modelLayers",List.of(),"colorRules",List.of()),
         "runs",List.of(),"capabilities",Map.of("scene",true));

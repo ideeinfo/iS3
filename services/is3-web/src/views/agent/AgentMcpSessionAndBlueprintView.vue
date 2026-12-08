@@ -21,7 +21,7 @@ const confirmations = ref<string[]>([])
 const review = ref(false)
 const malformed = ref(false)
 const actor = computed(() => auth.session)
-const canPreview = computed(() => ['config_assistant', 'data', 'iot'].includes(actor.value?.role ?? ''))
+const canPreview = computed(() => ['project_admin', 'iot_engineer'].includes(actor.value?.role ?? ''))
 const activePreview = computed(() => needsPreview.value ? null : reviewedPreview.value)
 const blockerPrefix = '不能提交：'
 const blockers = computed(() => (activePreview.value?.result.pendingConfirmations ?? [])
@@ -176,7 +176,7 @@ function blockerLabel(item: string) {
       <DataTemplateBar category="blueprint" />
     </Teleport>
     <RoleActionGuard
-      :required-roles="['data', 'iot']"
+      :required-roles="['project_admin', 'iot_engineer']"
       action-label-zh="复核并正式提交 AI 配置蓝图（AI 助手仅允许 Dry-Run 预览）"
       action-label-en="approving and committing AI blueprints (AI assistant is dry-run only)"
     />

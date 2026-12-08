@@ -23,21 +23,9 @@ const icons = { project: Layers3, data: Database, iot: Antenna, analysis: ChartN
 const activePath = computed(() => routes.some(item => item.path === route.path) ? route.path : '')
 const activeGroup = computed(() => String(route.meta.domain ?? 'project'))
 const navigation = ref<MenuInstance>()
-const role = computed(() => String(auth.session?.role ?? ''))
-const grants = computed(() => auth.session?.allowedRoles ?? [])
-const responsibilities: { id: string; zh: string; en: string; roles: Role[] }[] = [
-  { id: 'project', zh: '工程管理', en: 'Project management', roles: ['integrator', 'data', 'config_assistant'] },
-  { id: 'iot', zh: '物联接入', en: 'IoT operations', roles: ['iot', 'adapter'] },
-  { id: 'operations', zh: '研判与处置', en: 'Analysis and response', roles: ['research', 'duty', 'field', 'worker'] },
-  { id: 'approval', zh: '独立签发', en: 'Independent approval', roles: ['authorizer'] },
-  { id: 'read', zh: '只读查阅', en: 'Read-only access', roles: ['viewer'] },
-]
-const availableResponsibilities = computed(() => responsibilities
-  .map(group => ({ ...group, roles: grants.value.filter(role => group.roles.includes(role)) }))
-  .filter(group => group.roles.length))
-const expandedResponsibility = ref('')
-const expandedGroup = computed(() => availableResponsibilities.value.find(group => group.id === expandedResponsibility.value))
-watch(() => auth.session?.projectId, () => { expandedResponsibility.value = '' })
+const role = computed(() => auth.session?.role)
+const roleOrder: readonly Role[] = ['project_admin', 'iot_engineer', 'operator', 'authorizer', 'viewer']
+const grants = computed(() => roleOrder.filter(item => auth.session?.allowedRoles.includes(item)))
 const siteLabel = computed(() => `${copy.value[project.site]} · ${project.site === 'vehicle'
   ? t('离线自治', 'Offline autonomy') : t('在线服务', 'Online service')}`)
 const projectOptions = computed(() => {
@@ -64,28 +52,18 @@ function toggleNavigation() {
   if (!route.meta.spatial) preferredCollapsed.value = collapsed.value
 }
 
-function roleLabel(value: string) {
-  return copy.value[value as keyof typeof copy.value] ?? value
-}
-
 async function switchProject(projectId: string) {
   if (projectId === project.currentProjectId) return
   try { await auth.switchContext({ projectId }) }
   catch { ElMessage.error(copy.value.contextFailed) }
 }
 
-function chooseResponsibility(group: typeof availableResponsibilities.value[number]) {
-  if (group.roles.length === 1) void switchRole(group.roles[0], group.id)
-  else expandedResponsibility.value = group.id === expandedResponsibility.value ? '' : group.id
-}
-
-async function switchRole(value: Role, groupId: string) {
-  if (auth.busy || !grants.value.includes(value)) return
+async function switchRole(value: Role) {
+  if (auth.busy || value === role.value || !grants.value.includes(value)) return
   try {
-    if (value !== role.value) await auth.switchContext({ role: value })
-    expandedResponsibility.value = ''
+    await auth.switchContext({ role: value })
     await nextTick()
-    document.getElementById('is3-role-group-' + groupId)?.focus()
+    document.getElementById(`is3-role-${value}`)?.focus()
   } catch { ElMessage.error(copy.value.contextFailed) }
 }
 
@@ -150,29 +128,19 @@ async function signOut() {
       </ElTooltip>
     </ElHeader>
 
-    <section v-if="grants.length" class="shell-rolebar" data-testid="workspace-rolebar" :aria-label="copy.role">
+    <section v-if="role && grants.length" class="shell-rolebar" data-testid="workspace-rolebar" :aria-label="copy.role">
       <div class="rolebar-primary">
         <span class="rolebar-label">{{ t('当前岗位', 'Current role') }}</span>
-        <span class="role-option role-current" data-testid="active-role" :data-role="role" aria-live="polite">{{ roleLabel(role) }}</span>
-        <div v-if="grants.length > 1" class="rolebar-options" role="group" :aria-label="t('岗位职责', 'Role responsibilities')"
+        <div v-if="grants.length > 1" class="rolebar-options" role="group" :aria-label="copy.switchRole"
           :aria-busy="auth.busy" data-testid="authorized-role">
-          <button v-for="group in availableResponsibilities" :id="`is3-role-group-${group.id}`" :key="group.id"
-            type="button" class="role-option"
-            :aria-pressed="group.roles.length === 1 ? group.roles[0] === role : undefined"
-            :aria-expanded="group.roles.length > 1 ? expandedResponsibility === group.id : undefined"
-            :aria-controls="group.roles.length > 1 && expandedResponsibility === group.id ? 'workspace-role-choices' : undefined"
-            :data-testid="group.roles.length === 1 ? `workspace-role-${group.roles[0]}` : `workspace-role-group-${group.id}`"
-            :disabled="auth.busy" @click="chooseResponsibility(group)">
-            {{ t(group.zh, group.en) }}
+          <button v-for="item in grants" :id="`is3-role-${item}`" :key="item" type="button" class="role-option"
+            :aria-pressed="item === role" :disabled="auth.busy"
+            :data-testid="item === role ? 'active-role' : `workspace-role-${item}`"
+            :data-role="item" @click="switchRole(item)">
+            {{ copy[item] }}
           </button>
         </div>
-      </div>
-      <div v-if="grants.length > 1 && expandedGroup" id="workspace-role-choices" class="rolebar-options rolebar-choices" role="group"
-        :aria-label="copy.switchRole" :aria-busy="auth.busy">
-        <button v-for="item in expandedGroup.roles" :key="item" type="button" class="role-option"
-          :aria-pressed="item === role" :disabled="auth.busy" :data-testid="`workspace-role-${item}`" @click="switchRole(item, expandedGroup.id)">
-          {{ roleLabel(item) }}
-        </button>
+        <span v-else class="role-option role-current" data-testid="active-role" :data-role="role">{{ copy[role] }}</span>
       </div>
     </section>
 
@@ -224,7 +192,6 @@ async function signOut() {
   background: var(--panel-raised); border-bottom: 1px solid var(--line);
 }
 .rolebar-primary { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 4px 10px; min-width: 0; }
-.rolebar-choices { padding-block: 3px; }
 .rolebar-label { flex: none; padding-block: 4px; font-size: var(--type-meta); color: var(--muted); }
 .rolebar-options { display: flex; flex-wrap: wrap; gap: 4px 6px; min-width: 0; }
 .role-option {
@@ -236,7 +203,6 @@ button.role-option:hover { border-color: var(--accent); color: var(--accent); }
 .role-option[aria-pressed='true'], .role-current {
   color: var(--accent); background: var(--accent-soft); border-color: var(--accent); cursor: default;
 }
-button.role-option[aria-expanded='true'] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .role-option:disabled {
   color: var(--disabled-text); background: var(--disabled-bg); border-color: var(--line); cursor: wait;
 }

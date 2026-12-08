@@ -41,7 +41,7 @@ test('通用模型归一化器自动识别 glTF/FBX 并解析标准 GlobalSettin
 
 test('P02 沙田与桥梁模型光照正常非纯黑、P16 通用多图层装配非空、HOME 桥梁/四平路快览内容完整', async ({ page }) => {
   test.setTimeout(90_000)
-  await fixtureSession(page, ['viewer', 'data', 'visual', 'integrator'])
+  await fixtureSession(page, ['viewer', 'project_admin'])
   const bridgeBytes = readFileSync(bridgeFbxPath)
   const crackBytes = readFileSync(crackFbxPath)
   const buildingsBytes = readFileSync(buildingsFbxPath)

@@ -58,7 +58,7 @@ public class ProjectAuditQueries implements ProjectAuditEventsApi {
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     public ResponseEntity<ProjectAuditPage> listProjectAuditEvents(String actor,String action,OffsetDateTime from,OffsetDateTime to,Integer offset,Integer limit) {
         var identity=SessionIdentity.require(request);
-        if (identity.roles().stream().noneMatch(r->r.equals("data")||r.equals("integrator"))
+        if (!identity.roles().contains("project_admin")
             || !Boolean.TRUE.equals(jdbc.queryForObject("""
             SELECT EXISTS(SELECT 1 FROM user_account_project m JOIN user_account a USING(account_id)
               WHERE m.project_id=:project AND a.status='active' AND a.account_id=:actor)

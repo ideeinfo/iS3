@@ -6,12 +6,12 @@ import { asBrowser, type Role } from './official-runtime'
 const { pages } = JSON.parse(readFileSync(new URL('../../../ui-routes-spec.json', import.meta.url),'utf8')) as {
   pages:{ pageId:string;routePath:string }[]
 }
-const roles:Record<string,Role> = {P04:'data',P05:'data',P07:'iot',P08:'iot',P09:'iot',P10:'iot',P11:'research',P12:'research',P13:'research',P14:'research',P15:'viewer',P16:'viewer',P17:'viewer',P18:'viewer',P19:'duty',P20:'duty',P21:'duty',P22:'field',P23:'config_assistant'}
+const roles:Record<string,Role> = {P04:'project_admin',P05:'project_admin',P07:'iot_engineer',P08:'iot_engineer',P09:'iot_engineer',P10:'iot_engineer',P11:'operator',P12:'operator',P13:'operator',P14:'operator',P15:'viewer',P16:'viewer',P17:'viewer',P18:'viewer',P19:'operator',P20:'operator',P21:'operator',P22:'operator',P23:'project_admin'}
 for (const {pageId,routePath} of pages) {
   test(pageId+' uses the available list viewport',async({page,baseURL})=>{
     const directory=process.env.IS3_VIEWPORT_EVIDENCE
     const measures=[]
-    await asBrowser(page,baseURL!,{role:roles[pageId]??'integrator',project:pageId==='P22'?'bridge':'water'})
+    await asBrowser(page,baseURL!,{role:roles[pageId]??'project_admin',project:pageId==='P22'?'bridge':'water'})
     await page.goto(routePath)
     await expect(page.locator('main .shell-page > :first-child')).toBeVisible()
     await page.waitForLoadState('networkidle')

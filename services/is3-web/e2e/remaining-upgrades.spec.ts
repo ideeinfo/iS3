@@ -8,8 +8,8 @@ test('两个浏览器编辑同一绑定，冲突后重新读取；另一会话�
   const second = await browser.newPage({baseURL})
   const audit = await browser.newPage({baseURL})
   try {
-    await asBrowser(page,baseURL!,{role:'iot',project:'bridge'})
-    await asBrowser(second,baseURL!,{role:'data',project:'bridge'})
+    await asBrowser(page,baseURL!,{role:'iot_engineer',project:'bridge'})
+    await asBrowser(second,baseURL!,{role:'project_admin',project:'bridge'})
     for (const editor of [page,second]) {
       await editor.goto('/iot/twin-unify')
       await editor.getByTestId('point-row-C01').click()
@@ -36,7 +36,7 @@ test('两个浏览器编辑同一绑定，冲突后重新读取；另一会话�
     const history=await (await page.request.get(path)).json()
     expect(history.items[0]).toMatchObject({revision:current.revision,before:{pointId:'C01'},after:{pointId:'C01'}})
     expect(history.items[0].actor).not.toBe(history.items[1].actor)
-    await asBrowser(audit,baseURL!,{role:'integrator',project:'bridge'})
+    await asBrowser(audit,baseURL!,{role:'project_admin',project:'bridge'})
     await audit.goto('/ops/audit-and-shells')
     await audit.getByTestId('audit-actor').fill(history.items[0].actor)
     await expect(audit.getByTestId('project-audit')).toContainText(first.bindingId)
@@ -44,7 +44,7 @@ test('两个浏览器编辑同一绑定，冲突后重新读取；另一会话�
     expect(logged.items[0]).toMatchObject({target:first.bindingId,revision:String(current.revision),previousRevision:String(first.revision)})
     const denied=await page.request.get(api+'project-audit-events')
     expect(denied.status()).toBe(403)
-    await asBrowser(audit,baseURL!,{role:'integrator',project:'energy'})
+    await asBrowser(audit,baseURL!,{role:'project_admin',project:'energy'})
     const other=await (await audit.request.get(api+'project-audit-events',{params:{action:'unifyIotTwinBinding'}})).json()
     expect(other.items).not.toContainEqual(expect.objectContaining({target:first.bindingId}))
   } finally {await second.close();await audit.close()}
@@ -52,7 +52,7 @@ test('两个浏览器编辑同一绑定，冲突后重新读取；另一会话�
 
 test('独立会话区分发布与切回并校验时间过滤', async({page,browser,baseURL})=>{
   const reader=await browser.newPage({baseURL})
-  await asBrowser(page,baseURL!,{role:'data',project:'energy'})
+  await asBrowser(page,baseURL!,{role:'project_admin',project:'energy'})
   const state=async()=> (await page.request.get(api+'project-setup')).json()
   const start=await state(), version='qa.'+randomUUID().slice(0,8)
   const config=await (await page.request.get(api+'assets/PROJECT-SETUP/versions/'+start.currentVersion+'/content')).json()
@@ -69,7 +69,7 @@ test('独立会话区分发布与切回并校验时间过滤', async({page,brows
     }
   }
   try{
-    await asBrowser(reader,baseURL!,{role:'integrator',project:'energy'})
+    await asBrowser(reader,baseURL!,{role:'project_admin',project:'energy'})
     const events=async(params:Record<string,string>)=>(await reader.request.get(api+'project-audit-events',{params})).json()
     expect((await events({action:'publishProjectSetup'})).items).toContainEqual(expect.objectContaining({revision:version,previousRevision:start.currentVersion}))
     expect((await events({action:'rollbackProjectSetup'})).items).toContainEqual(expect.objectContaining({revision:start.currentVersion,previousRevision:version}))

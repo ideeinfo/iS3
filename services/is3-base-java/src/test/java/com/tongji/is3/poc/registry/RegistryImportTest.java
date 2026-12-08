@@ -63,7 +63,7 @@ class RegistryImportTest {
     private static final String ROOT = "AREA-01";
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-11-25T04:00:00Z"), ZoneOffset.UTC);
     private static final SessionIdentity DATA = new SessionIdentity(PROJECT, "data-reviewer",
-        Set.of("data", "viewer"), Set.of(), true);
+        Set.of("project_admin", "viewer"), Set.of(), true);
     private static final ObjectMapper JSON = new ObjectMapper().findAndRegisterModules();
 
     @Test
@@ -182,7 +182,7 @@ class RegistryImportTest {
         try (var database = new StepTwoDatabase()) {
             RegistryService registry = setup(database);
             commit(database, registry, List.of(facility(), entrance(), point()), null);
-            var scoped = new SessionIdentity(PROJECT, "scoped-viewer", Set.of("viewer", "data"), Set.of("PT-01"), false);
+            var scoped = new SessionIdentity(PROJECT, "scoped-viewer", Set.of("viewer", "project_admin"), Set.of("PT-01"), false);
             assertThat(registry.listObjects(scoped, null)).singleElement().satisfies(row -> {
                 assertThat(row.objectId()).isEqualTo("PT-01");
                 assertThat(row.parentId()).isNull();
@@ -369,7 +369,7 @@ class RegistryImportTest {
                 new ClassPathResource("db/migration/V10__user_creation_and_admin_duty.sql"),
                 new ClassPathResource("db/migration/V16__require_project_case_label.sql")).execute(db.manager.getDataSource());
             var request = new MockHttpServletRequest();
-            request.setAttribute(SessionIdentity.class.getName(), new SessionIdentity(PROJECT, "POC-DATA", Set.of("data")));
+            request.setAttribute(SessionIdentity.class.getName(), new SessionIdentity(PROJECT, "POC-DATA", Set.of("project_admin")));
             var controller = new ProjectController(request, db.jdbc, JSON,
                 new ProjectMemberships(db.jdbc, new AuditEventStore(db.jdbc, CLOCK), JSON));
             var body = JSON.readTree("""
@@ -398,7 +398,7 @@ class RegistryImportTest {
                 validBody.set(field, original);
             }
             var created = controller.createProject(JSON.treeToValue(body, CreateProjectRequest.class));
-            var manager = new SessionIdentity("LABEL-QA", "POC-DATA", Set.of("data"));
+            var manager = new SessionIdentity("LABEL-QA", "POC-DATA", Set.of("project_admin"));
             var service = new ProjectMemberships(db.jdbc, new AuditEventStore(db.jdbc, CLOCK), JSON);
             assertThat(service.list(manager).members()).extracting(m -> m.accountId()).containsExactly("POC-DATA");
             db.transaction(() -> service.grant(manager, "qian.iot@is3.test"));
@@ -409,7 +409,7 @@ class RegistryImportTest {
             assertThat(service.list(manager).history()).extracting(e -> e.action())
                 .containsExactlyInAnyOrder("grantProjectMember", "grantProjectMember", "revokeProjectMember");
             assertThatThrownBy(() -> service.revoke(manager, "POC-DATA")).isInstanceOf(PlatformException.class);
-            assertThatThrownBy(() -> service.list(new SessionIdentity("LABEL-QA", "POC-IOT", Set.of("data"))))
+            assertThatThrownBy(() -> service.list(new SessionIdentity("LABEL-QA", "POC-IOT", Set.of("project_admin"))))
                 .isInstanceOf(PlatformException.class);
             assertThat(created.getStatusCode().value()).isEqualTo(201);
             assertThat(created.getBody().caseId()).isEqualTo("地热泵站");

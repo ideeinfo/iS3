@@ -18,10 +18,16 @@ CREATE TABLE user_account (
  org_unit TEXT NOT NULL,
  password_hash TEXT,
  sso_subject TEXT UNIQUE,
- default_role TEXT NOT NULL CHECK(default_role IN ('data','iot','research','duty','authorizer','field','viewer','worker','adapter','integrator','config_assistant')),
+ principal_type TEXT NOT NULL DEFAULT 'human' CHECK (principal_type IN ('human','service','agent')),
+ default_role TEXT NOT NULL CHECK(default_role IN ('project_admin','iot_engineer','operator','authorizer','viewer','adapter','worker','config_assistant')),
  allowed_roles_json TEXT NOT NULL,
  status TEXT NOT NULL CHECK(status IN ('active','disabled')),
- is_test_account BOOLEAN NOT NULL DEFAULT FALSE
+ is_test_account BOOLEAN NOT NULL DEFAULT FALSE,
+ CHECK (
+    (principal_type='human' AND default_role IN ('project_admin','iot_engineer','operator','authorizer','viewer'))
+    OR (principal_type='service' AND default_role IN ('adapter','worker') AND password_hash IS NULL AND sso_subject IS NULL)
+    OR (principal_type='agent' AND default_role='config_assistant' AND password_hash IS NULL AND sso_subject IS NULL)
+ )
 );
 
 CREATE TABLE user_account_project (
@@ -34,7 +40,7 @@ CREATE TABLE auth_session (
  token_hash TEXT PRIMARY KEY,
  account_id TEXT NOT NULL,
  project_id TEXT NOT NULL,
- role_name TEXT NOT NULL CHECK(role_name IN ('data','iot','research','duty','authorizer','field','viewer','worker','adapter','integrator','config_assistant')),
+ role_name TEXT NOT NULL CHECK(role_name IN ('project_admin','iot_engineer','operator','authorizer','viewer')),
  expires_at TEXT NOT NULL,
  FOREIGN KEY(account_id, project_id) REFERENCES user_account_project ON DELETE CASCADE
 );
@@ -50,7 +56,7 @@ CREATE TABLE auth_mock_sso_use (
 CREATE TABLE principal_role (
  project_id TEXT NOT NULL REFERENCES project, principal TEXT NOT NULL, role_name TEXT NOT NULL, granted_at TEXT NOT NULL,
  PRIMARY KEY(project_id,principal,role_name),
- CHECK(role_name IN ('data','iot','research','duty','authorizer','field','viewer','worker','adapter','integrator','config_assistant')));
+ CHECK(role_name IN ('project_admin','iot_engineer','operator','authorizer','viewer','adapter','worker','config_assistant')));
 CREATE TABLE twin_blueprint (
  project_id TEXT NOT NULL REFERENCES project, blueprint_id TEXT NOT NULL, version TEXT NOT NULL,
  created_by TEXT NOT NULL, created_role TEXT NOT NULL, blueprint_json TEXT NOT NULL, dry_run_json TEXT,

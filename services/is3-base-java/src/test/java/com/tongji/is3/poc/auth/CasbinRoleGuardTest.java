@@ -73,16 +73,16 @@ class CasbinRoleGuardTest {
             .andExpect(status().isUnauthorized())
             .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer"))
             .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
-        String untrusted = authorization(new SessionTokens(ephemeralKey(), REAL_TIME), identity("integrator"));
+        String untrusted = authorization(new SessionTokens(ephemeralKey(), REAL_TIME), identity("project_admin"));
         mvc.perform(get(ASSET_URL).param("assetId", "W15").header(HttpHeaders.AUTHORIZATION, untrusted))
             .andExpect(status().isUnauthorized());
 
         String expired = authorization(new SessionTokens(TEST_KEY, Clock.offset(REAL_TIME, Duration.ofHours(-2))),
-            identity("integrator"));
+            identity("project_admin"));
         mvc.perform(get(ASSET_URL).param("assetId", "W15").header(HttpHeaders.AUTHORIZATION, expired)
                 .header("X-Demo-Clock", "2026-11-25T04:01:00Z"))
             .andExpect(status().isUnauthorized());
-        String valid = authorization(tokens, identity("integrator"));
+        String valid = authorization(tokens, identity("project_admin"));
         mvc.perform(get(ASSET_URL).param("assetId", "W15").header(HttpHeaders.AUTHORIZATION, valid, untrusted))
             .andExpect(status().isUnauthorized());
     }
@@ -91,12 +91,12 @@ class CasbinRoleGuardTest {
     void enforcesIntegratorRoleAndProjectObjectScope() throws Exception {
         mvc.perform(get(ASSET_URL).param("assetId", "W15")
                 .header(HttpHeaders.AUTHORIZATION, authorization(tokens, identity("viewer")))
-                .header("X-Role", "integrator"))
+                .header("X-Role", "project_admin"))
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.code").value("FORBIDDEN_SCOPE"))
             .andExpect(jsonPath("$.retryable").value(false));
 
-        String integrator = authorization(tokens, identity("integrator"));
+        String integrator = authorization(tokens, identity("project_admin"));
         mvc.perform(get(ASSET_URL).param("assetId", "W15").header(HttpHeaders.AUTHORIZATION, integrator)
                 .header("X-Project-Id", "another-project").header("X-Demo-Clock", "2100-01-01T00:00:00Z"))
             .andExpect(status().isOk())
@@ -105,40 +105,43 @@ class CasbinRoleGuardTest {
 
         mvc.perform(get(ASSET_URL).param("assetId", "W16").header(HttpHeaders.AUTHORIZATION, integrator))
             .andExpect(status().isForbidden());
-        var outsideProject = new SessionIdentity("P02", "operator", Set.of("integrator"), Set.of(), true);
+        var outsideProject = new SessionIdentity("P02", "operator", Set.of("project_admin"), Set.of(), true);
         mvc.perform(get(ASSET_URL).param("assetId", "W15")
                 .header(HttpHeaders.AUTHORIZATION, authorization(tokens, outsideProject)))
             .andExpect(status().isForbidden());
     }
 
     @Test
-    void assistantCanPreviewButCannotWriteEvenWhenItAlsoHasTheDataRole() throws Exception {
-        String mixedAssistant = authorization(tokens, identity("config_assistant", "data"));
-        mvc.perform(post("/poc/v1/blueprints/dry-run").header(HttpHeaders.AUTHORIZATION, mixedAssistant))
+    void agentCanPreviewAndCannotCombineHumanGrants() throws Exception {
+        assertThatThrownBy(() -> identity("config_assistant", "project_admin")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> identity("adapter", "viewer")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> identity("operator", "authorizer")).isInstanceOf(IllegalArgumentException.class);
+        String assistant = authorization(tokens, identity("config_assistant"));
+        mvc.perform(post("/poc/v1/blueprints/dry-run").header(HttpHeaders.AUTHORIZATION, assistant))
             .andExpect(status().isOk());
-        mvc.perform(post("/poc/v1/iot/twin-bindings:unify").header(HttpHeaders.AUTHORIZATION, mixedAssistant))
+        mvc.perform(post("/poc/v1/iot/twin-bindings:unify").header(HttpHeaders.AUTHORIZATION, assistant))
             .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN_SCOPE"));
-        mvc.perform(post("/poc/v1/blueprints/B01/commit").header(HttpHeaders.AUTHORIZATION, mixedAssistant))
+        mvc.perform(post("/poc/v1/blueprints/B01/commit").header(HttpHeaders.AUTHORIZATION, assistant))
             .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN_SCOPE"));
         mvc.perform(post("/poc/v1/iot/twin-bindings:unify")
-                .header(HttpHeaders.AUTHORIZATION, authorization(tokens, identity("data"))))
+                .header(HttpHeaders.AUTHORIZATION, authorization(tokens, identity("iot_engineer"))))
             .andExpect(status().isOk());
     }
 
     @Test
     void rejectsMappedMethodsThatAreOutsideThePlatformContract() throws Exception {
-        mvc.perform(get("/poc/v1/unspecified").header(HttpHeaders.AUTHORIZATION, authorization(tokens, identity("data"))))
+        mvc.perform(get("/poc/v1/unspecified").header(HttpHeaders.AUTHORIZATION, authorization(tokens, identity("project_admin"))))
             .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN_SCOPE"));
     }
 
     @Test
     void publicationDetailRequiresDrafterOrAuthorizerRoleAndDisallowsCaching() throws Exception {
         mvc.perform(get(PUBLICATION_DETAIL_URL)).andExpect(status().isUnauthorized());
-        for (String role : List.of("viewer", "worker", "adapter", "integrator")) {
+        for (String role : List.of("viewer", "worker", "adapter", "project_admin")) {
             mvc.perform(get(PUBLICATION_DETAIL_URL).header(HttpHeaders.AUTHORIZATION, authorization(tokens, identity(role))))
                 .andExpect(status().isForbidden());
         }
-        for (String role : List.of("duty", "authorizer")) {
+        for (String role : List.of("operator", "authorizer")) {
             mvc.perform(get(PUBLICATION_DETAIL_URL).header(HttpHeaders.AUTHORIZATION, authorization(tokens, identity(role))))
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"));
@@ -160,17 +163,24 @@ class CasbinRoleGuardTest {
     }
 
     @Test
-    void recognizesAllElevenPlatformRolesAndFailsClosedWithoutAKey() {
+    void recognizesFiveHumanRolesAndThreeSystemRoles() {
         var examples = Map.ofEntries(
-            Map.entry("data", "commitImport"), Map.entry("iot", "previewTelemetry"),
-            Map.entry("research", "createRun"), Map.entry("duty", "draftPublication"),
-            Map.entry("authorizer", "approvePublication"), Map.entry("field", "prepareOffline"),
+            Map.entry("project_admin", "commitImport"), Map.entry("iot_engineer", "previewTelemetry"),
+            Map.entry("operator", "draftPublication"),
+            Map.entry("authorizer", "approvePublication"),
             Map.entry("viewer", "getRun"), Map.entry("worker", "dispatchSimulated"),
-            Map.entry("adapter", "ingestObservation"), Map.entry("integrator", "openAssets"),
+            Map.entry("adapter", "ingestObservation"),
             Map.entry("config_assistant", "dryRunBlueprint"));
         examples.forEach((role, operation) -> roleGuard.requireAllowed(identity(role), operation));
+        for (String forbidden : List.of("upsertIotTask", "activateBindings", "unifyIotTwinBinding", "replayTelemetry")) {
+            assertThatThrownBy(() -> roleGuard.requireAllowed(identity("project_admin"), forbidden))
+                .isInstanceOfSatisfying(PlatformException.class, error -> assertThat(error.status().value()).isEqualTo(403));
+        }
+        roleGuard.requireAllowed(identity("iot_engineer"), "replayTelemetry");
+        assertThatThrownBy(() -> roleGuard.requireAllowed(identity("iot_engineer"), "ingestObservation"))
+            .isInstanceOfSatisfying(PlatformException.class, error -> assertThat(error.status().value()).isEqualTo(403));
         var disabled = new SessionTokens("", REAL_TIME);
-        assertThatThrownBy(() -> disabled.authenticate(authorization(tokens, identity("integrator"))))
+        assertThatThrownBy(() -> disabled.authenticate(authorization(tokens, identity("project_admin"))))
             .isInstanceOfSatisfying(PlatformException.class, error -> assertThat(error.status().value()).isEqualTo(401));
     }
 

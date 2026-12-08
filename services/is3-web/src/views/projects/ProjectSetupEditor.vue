@@ -45,7 +45,7 @@ function reset() {
 watch(() => [state.value?.generation, project.setupDocument], reset, { immediate: true })
 watch([version, enabled, resource], () => { report.value = undefined; error.value = '' }, { deep: true })
 watch(expanded, async value => {
-  if (!value || !props.manage || files.value.length || !auth.session?.allowedRoles.includes('integrator')) return
+  if (!value || !props.manage || files.value.length || !auth.session?.allowedRoles.includes('project_admin')) return
   try { files.value = await api.json('/open/assets', { signal: signal.signal }) }
   catch (e) { if (!signal.signal.aborted) error.value = failure(e) }
 })

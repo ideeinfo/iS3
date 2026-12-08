@@ -23,10 +23,11 @@ type Locale = 'zh-CN' | 'en-US'
 type Theme = 'dark' | 'light'
 
 export const accounts: Record<Role, string> = {
-  integrator: 'wd.zhang@tongji.edu.cn', data: 'lin.data@is3.test', iot: 'qian.iot@is3.test',
-  research: 'zhou.research@is3.test', duty: 'chen.duty@is3.test', authorizer: 'wang.authorizer@is3.test',
-  field: 'sun.field@is3.test', viewer: 'lu.viewer@is3.test', worker: 'wu.worker@is3.test',
-  adapter: 'zheng.adapter@is3.test', config_assistant: 'he.assistant@is3.test',
+  project_admin: 'wd.zhang@tongji.edu.cn',
+  iot_engineer: 'qian.iot@is3.test',
+  operator: 'chen.duty@is3.test',
+  authorizer: 'wang.authorizer@is3.test',
+  viewer: 'lu.viewer@is3.test',
 }
 
 const projectFixtures = [
@@ -42,6 +43,7 @@ export const projects: Model<'ProjectSummary'>[] = projectFixtures.map(([caseId,
 interface BrowserSessionOptions {
   role?: Role
   account?: Role
+  username?: string
   project?: ProjectCase
   clock?: string | null
   theme?: Theme
@@ -67,13 +69,13 @@ export function api(origin: string, credentialVariable = 'IS3_TEST_SESSION_FILE'
 }
 
 export async function asBrowser(page: Page, entryUrl: string, options: BrowserSessionOptions = {}) {
-  const { role = 'integrator', account = role, project = 'water' } = options
+  const { role = 'project_admin', account = role, username = accounts[account], project = 'water' } = options
   const origin = new URL(entryUrl).origin
   const session = await accepted<Model<'AuthSession'>>(await page.request.post(`${origin}/poc/v1/auth/login`, {
-    data: { mode: 'password', username: accounts[account], password: requiredEnv('IS3_AUTH_SEED_PASSWORD'),
+    data: { mode: 'password', username, password: requiredEnv('IS3_AUTH_SEED_PASSWORD'),
       projectId: projectIds[project], role },
   }), 200)
-  expect(session).toMatchObject({ username: accounts[account], projectId: projectIds[project], role })
+  expect(session).toMatchObject({ username, projectId: projectIds[project], role })
   await setPreferences(page, options, origin)
   return session
 }
@@ -165,18 +167,11 @@ export async function setLocale(page: Page, locale: Locale) {
   await closeAvatar(page)
 }
 
-const responsibility: Record<Role, string> = {
-  integrator: 'project', data: 'project', config_assistant: 'project',
-  iot: 'iot', adapter: 'iot', research: 'operations', duty: 'operations',
-  worker: 'operations', field: 'operations', authorizer: 'approval', viewer: 'read',
-}
-
 export async function switchBrowserRole(page: Page, role: Role) {
   const current = page.getByTestId('active-role')
   await expect(current).toBeVisible()
   if (await current.getAttribute('data-role') === role) return
   const option = page.getByTestId(`workspace-role-${role}`)
-  if (!await option.isVisible()) await page.locator('#is3-role-group-' + responsibility[role]).click()
   await expect(option).toBeEnabled()
   const [changed] = await Promise.all([
     page.waitForResponse(response => new URL(response.url()).pathname === '/poc/v1/auth/login'),

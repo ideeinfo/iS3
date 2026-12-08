@@ -26,7 +26,7 @@ import java.util.Set;
 
 @Service
 public class BlueprintCompiler {
-    private static final Set<String> REVIEWERS = Set.of("data", "iot");
+    private static final Set<String> REVIEWERS = Set.of("project_admin", "iot_engineer");
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
     private final BlueprintEvidence evidence;
@@ -99,14 +99,15 @@ public class BlueprintCompiler {
         plan.blockers().forEach(blocker -> confirmations.add("不能提交：" + blocker));
         return new DryRunBlueprint200Response(draft.blueprintId(), draft.version(),
             passed ? DryRunBlueprint200Response.StateEnum.DRY_RUN_PASSED : DryRunBlueprint200Response.StateEnum.BLOCKED,
-            plan.matchedObjects(), confirmations, reviewAction(identity, creator, passed), plan.resourceGraph());
+            plan.matchedObjects(), confirmations, reviewAction(identity, creator, passed, !draft.iotTasks().isEmpty()), plan.resourceGraph());
     }
 
-    private static DryRunBlueprint200ResponseReviewAction reviewAction(SessionIdentity identity, String creator, boolean passed) {
+    private static DryRunBlueprint200ResponseReviewAction reviewAction(SessionIdentity identity, String creator, boolean passed, boolean changesListeners) {
         ReasonEnum reason = ReasonEnum.ELIGIBLE;
         if (!identity.allObjects()) reason = ReasonEnum.PROJECT_SCOPE_REQUIRED;
         else if (creator.equals(identity.principal())) reason = ReasonEnum.INDEPENDENT_REVIEWER_REQUIRED;
-        else if (identity.roles().contains("config_assistant") || identity.roles().stream().noneMatch(REVIEWERS::contains)) {
+        else if (identity.roles().stream().noneMatch(REVIEWERS::contains)
+            || (changesListeners && !identity.roles().contains("iot_engineer"))) {
             reason = ReasonEnum.REVIEWER_ROLE_REQUIRED;
         } else if (!passed) reason = ReasonEnum.BLOCKED;
         return new DryRunBlueprint200ResponseReviewAction(reason == ReasonEnum.ELIGIBLE, reason);
@@ -194,7 +195,7 @@ public class BlueprintCompiler {
         if (identity.roles().contains("config_assistant")) {
             return "config_assistant";
         }
-        return identity.roles().contains("data") ? "data" : "iot";
+        return identity.roles().contains("project_admin") ? "project_admin" : "iot_engineer";
     }
 
     private void lockProject(String project) {

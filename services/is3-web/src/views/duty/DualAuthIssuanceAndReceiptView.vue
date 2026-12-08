@@ -6,7 +6,7 @@ import { useWorkbench } from '../../workbench/context'
 import { useDutyWorkflow } from './dutyEvidence'
 import { keyFor, usePageActions, type Model } from './workbenchActions'
 
-type Action = 'approve' | 'dispatch' | 'delivered' | 'displayed' | 'revoke'
+type Action = 'approve' | 'revoke'
 const { api, auth, project, bearer, demoClock, t } = useWorkbench()
 const route = useRoute()
 const { busy, fault, run, describe } = usePageActions()
@@ -20,12 +20,10 @@ watch([() => route.query.publication, template, () => project.currentProjectId],
 const version = ref('')
 const state = ref<Model<'PubState'> | null>(null)
 const details = ref<Model<'PublicationDetails'> | null>(null)
-const recordedDelivery = ref(false)
 const reason = ref('')
 const confirmRevoke = ref(false)
-const includeProof = ref(true)
 const identity = computed(() => auth.session)
-const mayReadDetails = computed(() => identity.value?.role === 'duty' || identity.value?.role === 'authorizer')
+const mayReadDetails = computed(() => identity.value?.role === 'operator' || identity.value?.role === 'authorizer')
 const selectedVersion = computed(() => version.value.trim())
 const mayRevoke = computed(() => mayReadDetails.value && !selectedVersion.value && state.value
   && state.value.approval !== 'revoked' && Boolean(reason.value.trim()))
@@ -37,7 +35,6 @@ let lookupRevision = 0
 function clearResult() {
   state.value = null
   details.value = null
-  recordedDelivery.value = false
 }
 
 watch([bearer, id, version, demoClock], () => {
@@ -97,22 +94,13 @@ function submit(action: Action) {
       let result: Model<'PubState'>
       if (action === 'approve') {
         result = await api.json('/publications/{publicationId}/approve', { ...options, body })
-      } else if (action === 'dispatch') {
-        result = await api.json('/publications/{publicationId}/dispatch', { ...options, body })
-      } else if (action === 'revoke') {
+      } else {
         if (!mayRevoke.value) return
         result = await api.json('/publications/{publicationId}/revoke', { ...options, body: { ...body, reason: reason.value.trim() } })
-      } else {
-        const recipe = action === 'delivered' ? duty.value?.delivered : duty.value?.displayed
-        if (!recipe) return
-        const { evidenceRef, ...data } = recipe
-        const receipt = includeProof.value && evidenceRef ? recipe : data
-        result = await api.json('/publications/{publicationId}/receipts', { ...options, body: receipt })
       }
       if (lookupRevision !== revision) return
       details.value = null
       state.value = result
-      recordedDelivery.value ||= action === 'delivered'
       if (mayReadDetails.value) {
         const updated = await readDetails(result.publicationId, result.version)
         if (lookupRevision === revision) showDetails(updated)
@@ -148,7 +136,7 @@ const approvalLabel = computed(() => {
 const deliveryLabel = computed(() => {
   switch (state.value?.delivery) {
     case 'evidenced': return t('沙箱终端已实显', 'Sandbox display verified')
-    case 'awaitingEvidence': return recordedDelivery.value || details.value?.receipts.some(receipt => receipt.stage === 'delivered')
+    case 'awaitingEvidence': return details.value?.receipts.some(receipt => receipt.stage === 'delivered')
       ? t('已送达，待核实', 'Delivered, awaiting evidence') : t('等待终端证明', 'Awaiting terminal evidence')
     case 'failed': return t('终端处理失败', 'Terminal processing failed')
     default: return t('未分发', 'Not dispatched')
@@ -167,17 +155,16 @@ const receiptSteps = computed(() => {
   return stages.map(step => ({ ...step, records: receipts.filter(receipt => receipt.stage === step.stage) }))
     .filter(step => step.empty || step.records.length)
 })
-const canReceipt = computed(() => identity.value?.role === 'adapter' && !selectedVersion.value && state.value?.approval === 'approved' && state.value.delivery !== 'pending')
 </script>
 
 <template>
   <section class="view">
     <RoleActionGuard
       :required-roles="['authorizer']"
-      action-label-zh="独立审批签发或撤回预警单"
-      action-label-en="approving or revoking warning publications"
-      dual-auth-notice-zh="根据双岗独立授权合规红线，审批签发（authorizer）必须由独立签发岗账号登录执行，禁止与草拟岗（duty）或 admin 同账号自审。"
-      dual-auth-notice-en="Dual-control compliance requires a separate Authorizer account to approve or revoke publications."
+      action-label-zh="批准预警单"
+      action-label-en="Approving publications"
+      dual-auth-notice-zh="请由独立签发审批人批准预警，草拟与批准由不同账号完成。"
+      dual-auth-notice-en="An independent signer must approve the publication using an account separate from the drafter."
     />
     <template v-if="template || typeof route.query.publication === 'string'">
     <Teleport to="#is3-page-actions">
@@ -249,7 +236,7 @@ const canReceipt = computed(() => identity.value?.role === 'adapter' && !selecte
         <p v-else-if="state && !mayReadDetails" class="hint">
           {{ t('当前岗位可查看状态摘要。', 'Your role can view the status summary.') }}
         </p>
-        <div class="actions"><ElButton type="primary" :disabled="!!busy || identity?.role !== 'authorizer' || !!selectedVersion || state?.approval !== 'draft'" data-testid="p21-approve" @click="submit('approve')">{{ t('批准此版本', 'Approve this version') }}</ElButton></div>
+        <div class="actions"><ElButton type="primary" :disabled="!!busy || identity?.role !== 'authorizer' || details?.draftBy === identity.accountId || !!selectedVersion || state?.approval !== 'draft'" data-testid="p21-approve" @click="submit('approve')">{{ t('批准此版本', 'Approve this version') }}</ElButton></div>
         <label class="field revoke">{{ t('撤回原因', 'Revocation reason') }}<ElInput v-model="reason" type="textarea" :autosize="{ minRows: 2, maxRows: 4 }"
           data-testid="p21-reason" :disabled="!!selectedVersion || !mayReadDetails || !!busy" /></label>
         <div class="actions"><ElButton type="danger" plain :disabled="!!busy || !mayRevoke" data-testid="p21-revoke" @click="confirmRevoke = true">{{ t('撤回预警指令', 'Revoke publication') }}</ElButton></div>
@@ -257,8 +244,6 @@ const canReceipt = computed(() => identity.value?.role === 'adapter' && !selecte
 
       <section class="panel"><div class="panel-title"><h2>{{ t('终端回执', 'Terminal receipts') }}</h2></div>
         <p class="badge" role="status" data-testid="p21-delivery" :data-state="state?.delivery">{{ deliveryLabel }}</p>
-        <div class="actions"><ElButton :disabled="!!busy || identity?.role !== 'worker' || !!selectedVersion || !state || state.approval === 'draft'" data-testid="p21-dispatch" @click="submit('dispatch')">
-          {{ state?.approval === 'revoked' || state?.approval === 'expired' ? t('检查分发拦截', 'Check dispatch rejection') : t('模拟分发', 'Dispatch to simulator') }}</ElButton></div>
         <ElTimeline v-if="details" class="terminal">
           <ElTimelineItem v-for="step in receiptSteps" :key="step.stage"
             :type="step.records.length ? step.stage === 'failed' ? 'danger' : 'success' : 'info'" :hollow="!step.records.length"
@@ -280,13 +265,6 @@ const canReceipt = computed(() => identity.value?.role === 'adapter' && !selecte
           :to="{ path: '/scenes/quad-sync', query: { publication: state.publicationId } }">
           {{ t('在联动视区核对实显', 'Review display in synchronized views') }}
         </RouterLink>
-        <div class="list terminal"><div class="list-entry"><strong>{{ t('送达记录', 'Delivery receipt') }}</strong><span class="muted">{{ t('只有送达，仍需终端实显证明。', 'Delivery still requires proof of display.') }}</span>
-          <ElButton :disabled="!!busy || !canReceipt || !duty?.delivered" data-testid="p21-delivered" @click="submit('delivered')">{{ t('登记送达', 'Record delivery') }}</ElButton></div>
-          <div class="list-entry"><strong>{{ t('实显证明', 'Display evidence') }}</strong><ElCheckbox v-model="includeProof" data-testid="p21-proof" :disabled="!!selectedVersion">
-            {{ t('附送终端证明','Attach terminal evidence') }}
-            <small v-if="duty?.displayed?.evidenceRef">{{ duty.displayed.evidenceRef.assetId }} · v{{ duty.displayed.evidenceRef.version }}</small>
-          </ElCheckbox>
-            <ElButton type="primary" :disabled="!!busy || !canReceipt || !duty?.displayed" data-testid="p21-displayed" @click="submit('displayed')">{{ t('提交实显回执', 'Submit display receipt') }}</ElButton></div></div>
       </section>
     </div>
     </template>

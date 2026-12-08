@@ -60,7 +60,7 @@ class AssetRangeTest {
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-11-25T04:00:00Z"), ZoneOffset.UTC);
     private static final ObjectMapper JSON = new ObjectMapper().findAndRegisterModules();
     private static final SessionIdentity USER = new SessionIdentity(PROJECT, "dataset-viewer",
-        Set.of("viewer", "integrator", "data"), Set.of(), true);
+        Set.of("viewer", "project_admin"), Set.of(), true);
 
     @TempDir
     Path samples;

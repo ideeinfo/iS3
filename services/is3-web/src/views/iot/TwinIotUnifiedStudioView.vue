@@ -34,8 +34,8 @@ const profile = computed(() => {
 })
 const precision = computed(() => configured.value?.signal?.decimals ?? sceneProfile.value.resultBinding?.decimals ?? 0)
 const isWater = computed(() => !!project.setup?.flood)
-const canPreview = computed(() => auth.session?.role === 'iot')
-const canWrite = computed(() => ['data', 'iot'].includes(auth.session?.role ?? ''))
+const canPreview = computed(() => auth.session?.role === 'iot_engineer')
+const canWrite = computed(() => auth.session?.role === 'iot_engineer')
 const leftCollapsed = ref(window.matchMedia('(max-width: 560px)').matches)
 const rightCollapsed = ref(window.matchMedia('(max-width: 720px)').matches)
 const workspace = ref<Workspace>()
@@ -301,7 +301,7 @@ async function submit(kind: 'preview' | 'unify') {
 <template>
   <article class="case-page binding-page" data-testid="p09-page">
     <RoleActionGuard
-      :required-roles="['iot', 'data']"
+      :required-roles="['iot_engineer']"
       action-label-zh="物联测点与三维构件四元一体化挂接"
       action-label-en="unified IoT-to-3D twin binding"
     />

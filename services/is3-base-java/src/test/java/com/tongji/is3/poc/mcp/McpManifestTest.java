@@ -65,7 +65,7 @@ class McpManifestTest {
     void theSameAssistantMayReadRestManifestButCannotCommitThroughRest() throws Exception {
         Clock clock = Clock.fixed(Instant.parse("2026-11-25T04:00:00Z"), ZoneOffset.UTC);
         var tokens = new SessionTokens(Base64.getEncoder().encodeToString(new byte[32]), clock);
-        var identity = new SessionIdentity("TJ-DEMO", "config-test", Set.of("data", "config_assistant"), Set.of(), true);
+        var identity = new SessionIdentity("TJ-DEMO", "config-test", Set.of("config_assistant"), Set.of(), true);
         String token = "Bearer " + tokens.issue(identity, Duration.ofMinutes(5));
         var registry = new ExposedInterceptors();
         new PlatformAuthMvcConfiguration(tokens, new CasbinRoleGuard(JSON, "/poc/v1")).addInterceptors(registry);

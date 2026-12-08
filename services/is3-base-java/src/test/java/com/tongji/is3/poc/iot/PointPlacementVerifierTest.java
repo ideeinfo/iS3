@@ -24,7 +24,7 @@ class PointPlacementVerifierTest {
     private final ObjectMapper json = new ObjectMapper();
     private final ProjectSetupRegistry registry = mock(ProjectSetupRegistry.class);
     private final DataServiceAdapter assets = mock(DataServiceAdapter.class);
-    private final SessionIdentity operator = new SessionIdentity("DELTA", "mapper", Set.of("iot"), Set.of(), true);
+    private final SessionIdentity operator = new SessionIdentity("DELTA", "mapper", Set.of("iot_engineer"), Set.of(), true);
     private PointPlacementVerifier verifier;
     private ObjectNode request;
     private ObjectNode coord;

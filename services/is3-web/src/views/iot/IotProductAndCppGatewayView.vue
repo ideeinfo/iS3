@@ -103,9 +103,9 @@ const loadingTasks = ref(false)
 const replayed = ref(false)
 const stopOpen = ref(false)
 const command = ref<Command>()
-const canWrite = computed(() => auth.session?.role === 'iot')
-const canCreateProduct = computed(() => auth.session?.role === 'iot' || auth.session?.role === 'data')
-const canRead = computed(() => canWrite.value || auth.session?.role === 'integrator')
+const canWrite = computed(() => auth.session?.role === 'iot_engineer')
+const canCreateProduct = computed(() => auth.session?.role === 'iot_engineer' || auth.session?.role === 'project_admin')
+const canRead = computed(() => canWrite.value || auth.session?.role === 'project_admin')
 const activeTask = computed(() => productTasks.value.find(item => item.taskCode === selectedCode.value))
 const requestedOnline = computed(() => activeTask.value?.state === 'online')
 const connected = computed(() => activeTask.value && displayState(activeTask.value) === 'online')
@@ -241,7 +241,7 @@ function selectProduct(entry?: ProductEntry) {
 }
 
 async function readProducts(signal?: AbortSignal) {
-  const canQueryWorkspace = canRead.value || auth.session?.role === 'data'
+  const canQueryWorkspace = canRead.value || auth.session?.role === 'project_admin'
     || auth.session?.role === 'viewer' || auth.session?.allowedRoles.includes('viewer')
   if (!canQueryWorkspace) return
   try {
@@ -443,7 +443,7 @@ function confirmStop() {
         data-testid="p07-template-tab" @click="view = 'templates'">{{ t('换算模板', 'Conversion templates') }}</ElButton>
     </div>
     <section v-if="view === 'templates'" class="is3-panel case-panel" data-testid="p07-template-catalog">
-      <RoleActionGuard :required-roles="['iot', 'data']"
+      <RoleActionGuard :required-roles="['iot_engineer', 'project_admin']"
         action-label-zh="发布换算模板" action-label-en="publishing conversion templates" />
       <ElForm v-if="templateFormOpen" class="template-edit" label-position="top" @submit.prevent="publishTemplate">
         <div class="template-fields">
@@ -487,7 +487,7 @@ function confirmStop() {
     </section>
     <template v-else>
     <RoleActionGuard
-      :required-roles="['iot']"
+      :required-roles="['iot_engineer']"
       action-label-zh="启停协议监听任务"
       action-label-en="starting or stopping protocol listeners"
     />

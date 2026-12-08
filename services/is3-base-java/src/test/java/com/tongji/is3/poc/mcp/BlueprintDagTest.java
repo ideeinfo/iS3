@@ -40,7 +40,7 @@ class BlueprintDagTest {
     private static final ObjectMapper JSON = new ObjectMapper().findAndRegisterModules();
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-11-25T04:00:00Z"), ZoneOffset.UTC);
     private static final SessionIdentity AGENT = actor("pilot", "config_assistant");
-    private static final SessionIdentity HUMAN = actor("reviewer", "data");
+    private static final SessionIdentity HUMAN = actor("reviewer", "iot_engineer");
 
     @TempDir
     Path assets;
@@ -79,7 +79,7 @@ class BlueprintDagTest {
             assertThatThrownBy(() -> db.transaction(() -> compiler.commit(AGENT, draft.blueprintId(), confirmation)))
                 .isInstanceOfSatisfying(PlatformException.class, error -> assertThat(error.code()).isEqualTo("FORBIDDEN_SCOPE"));
             assertThatThrownBy(() -> db.transaction(
-                () -> compiler.commit(actor("pilot", "data"), draft.blueprintId(), confirmation)))
+                () -> compiler.commit(actor("pilot", "project_admin"), draft.blueprintId(), confirmation)))
                 .isInstanceOfSatisfying(PlatformException.class, error -> assertThat(error.code()).isEqualTo("FORBIDDEN_SCOPE"));
             assertThatThrownBy(() -> db.transaction(() -> compiler.commit(HUMAN, draft.blueprintId(),
                 new CommitBlueprintRequest("1", List.of("客户端声称已批准"))))).isInstanceOf(PlatformException.class);

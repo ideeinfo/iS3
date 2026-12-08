@@ -37,7 +37,7 @@ const modelAttempt = ref(0)
 const startsCollapsed = window.matchMedia('(max-width: 1040px)').matches
 const leftCollapsed = ref(startsCollapsed)
 const rightCollapsed = ref(startsCollapsed)
-const canSubmit = computed(() => auth.session?.role === 'data')
+const canSubmit = computed(() => auth.session?.role === 'project_admin')
 const sourceAsset = computed(() => sceneProfile.value.registration.primaryAssetId)
 const sourceVersion = computed(() => sceneProfile.value.registration.primaryVersion ?? '')
 const inputAsset = ref(sourceAsset.value)
@@ -261,7 +261,7 @@ async function operate(create: boolean, retry?: ModelInput) {
       </ElButton>
     </Teleport>
     <RoleActionGuard
-      :required-roles="['data']"
+      :required-roles="['project_admin']"
       action-label-zh="提交模型转换与发布作业"
       action-label-en="submitting model conversion jobs"
     />

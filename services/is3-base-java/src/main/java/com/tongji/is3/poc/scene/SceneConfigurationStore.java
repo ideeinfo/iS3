@@ -53,7 +53,7 @@ public class SceneConfigurationStore {
               AND (state='published' OR (state='draft' AND ?))
               AND (?::text IS NULL OR config_id=?) ORDER BY config_id,version
             """, (row, ignored) -> new Stored(row.getString(1), decode(row.getString(2))),
-            identity.projectId(), identity.roles().contains("data"), sceneId, sceneId);
+            identity.projectId(), identity.roles().contains("project_admin"), sceneId, sceneId);
         return rows.stream().filter(row -> identity.allObjects()
                 || referencedObjects(row.scene()).stream().allMatch(identity.objectIds()::contains))
             .map(row -> new SceneVersionEntry(row.scene().sceneId(), row.scene().version(), row.state())).toList();
@@ -64,7 +64,7 @@ public class SceneConfigurationStore {
     }
 
     Scene requireVisible(SessionIdentity session, Stored stored) {
-        if ("draft".equals(stored.state()) && !session.roles().contains("data")) {
+        if ("draft".equals(stored.state()) && !session.roles().contains("project_admin")) {
             throw new PlatformException(403, "FORBIDDEN_SCOPE", "场景草稿尚未向查看角色发布");
         }
         return stored.scene();

@@ -2,9 +2,9 @@ import { fixtureSetup, setupStateFixture, setupPath } from './official-runtime'
 import { expect, test } from '@playwright/test'
 import { buildRegistryXlsxBytes } from '../src/utils/dataTemplates'
 
-test.describe('V1.0.6 全平台新建入口、标准数据模板、admin 一键切岗与去硬编码回归', () => {
-  test('admin 全流程：新建自定义项目、P05 一键切岗与 5 行表头 XLSX 回读、P06 上传资产、桥梁项目 P07/P08/P15 去硬编码新建及 P21 双岗隔离', async ({ page }) => {
-    let currentRole = 'integrator'
+test.describe('V1.0.6 全平台新建入口、标准数据模板、admin 顶部切岗与去硬编码回归', () => {
+  test('admin 全流程：新建自定义项目、P05 顶部切岗与 5 行表头 XLSX 回读、P06 上传资产、桥梁项目 P07/P08/P15 去硬编码新建及 P21 双岗隔离', async ({ page }) => {
+    let currentRole = 'project_admin'
     let currentProjectId = 'PRJ-SHATIN'
     const projects: Array<Record<string, unknown>> = [
       {
@@ -27,7 +27,7 @@ test.describe('V1.0.6 全平台新建入口、标准数据模板、admin 一键�
       displayName: '张卫东',
       orgUnit: '系统集成组',
       role: currentRole,
-      allowedRoles: ['integrator', 'data', 'iot', 'adapter', 'research', 'duty', 'field', 'viewer'],
+      allowedRoles: ['project_admin', 'iot_engineer', 'operator', 'viewer'],
       projectId: currentProjectId,
       projectIds: projects.map(p => String(p.projectId)),
       siteMode: 'fixed',
@@ -172,11 +172,12 @@ test.describe('V1.0.6 全平台新建入口、标准数据模板、admin 一键�
     await expect(page.getByTestId('p01-created-alert')).toBeVisible()
     expect(projects.find(project => project.projectId === 'PRJ-TUNNEL-01')?.caseId).toBe('管廊监测')
 
-    // 2. P05: 打开直接呈现已入库工程台账管理表；切为 data 后打开批量导入弹窗并回传 5 行表头 XLSX
+    // 2. P05: 从只读切回工程与数据管理，再验证批量导入。
     await page.goto('/data/registry')
     await expect(page.getByTestId('registry-catalog-table')).toContainText('PT-01')
+    await page.getByTestId('workspace-role-viewer').click()
     await expect(page.getByTestId('role-action-guard')).toBeVisible()
-    await page.getByTestId('role-guard-switch-data').click()
+    await page.getByTestId('workspace-role-project_admin').click()
     await expect(page.getByTestId('role-action-guard')).toHaveCount(0)
     await page.getByTestId('registry-open-import').click()
     await expect(page.getByTestId('template-bar-registry')).toBeVisible()
@@ -222,7 +223,7 @@ test.describe('V1.0.6 全平台新建入口、标准数据模板、admin 一键�
     currentProjectId = 'PRJ-BRIDGE'
     await page.goto('/iot/products')
     await expect(page.getByTestId('role-action-guard')).toBeVisible()
-    await page.getByTestId('role-guard-switch-iot').click()
+    await page.getByTestId('workspace-role-iot_engineer').click()
     await expect(page.getByTestId('role-action-guard')).toHaveCount(0)
     await page.getByTestId('p07-template-tab').click()
     await page.getByTestId('p07-new-template').click()
@@ -254,8 +255,8 @@ test.describe('V1.0.6 全平台新建入口、标准数据模板、admin 一键�
 
     // P15 在桥梁项目下支持批量导入弹窗与新建预案抽屉
     await page.goto('/knowledge/graph')
-    await expect(page.getByTestId('role-guard-switch-duty')).toBeVisible()
-    await page.getByTestId('role-guard-switch-duty').click()
+    await expect(page.getByTestId('workspace-role-operator')).toBeVisible()
+    await page.getByTestId('workspace-role-operator').click()
     await page.getByTestId('p15-import').click()
     await expect(page.getByTestId('template-bar-plan')).toBeVisible()
     await page.getByRole('button', { name: '取消' }).click()
@@ -274,12 +275,13 @@ test.describe('V1.0.6 全平台新建入口、标准数据模板、admin 一键�
     await page.goto('/tasks/runs')
     await expect(page.getByTestId('p12-new-run')).toBeVisible()
 
-    // P21 双岗红线：admin 绝不允许出现「一键切换为独立签发岗 (authorizer)」按钮
+    // P21 独立审批由获授权的账号从工作台进入
     currentProjectId = 'PRJ-SHATIN'
     await page.goto('/duty/issuance')
     await expect(page.getByTestId('role-action-guard')).toBeVisible()
-    await expect(page.getByTestId('role-guard-switch-authorizer')).toHaveCount(0)
-    await expect(page.getByTestId('role-action-guard')).toContainText('禁止与草拟岗')
+    await expect(page.getByTestId('role-action-guard').getByRole('button')).toHaveCount(0)
+    await expect(page.getByTestId('workspace-role-authorizer')).toHaveCount(0)
+    await expect(page.getByTestId('role-action-guard')).toContainText('草拟与批准由不同账号完成')
 
     // 5. 全局 Cesium 视口左下角 Logo 隐藏核验（全局 CSS 规则）
     const cesiumHidden = await page.evaluate(() => {
