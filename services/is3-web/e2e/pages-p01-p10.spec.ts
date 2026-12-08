@@ -524,13 +524,13 @@ test('P05 and P08 exercise workbook parsing, registry conflicts, template previe
       expect(req.postDataJSON()).toEqual({ previewId: 'IOT-P1' })
       return route.fulfill({ status: 201, json: { templateId: 'DEPTH-MM', version: '1', count: 2 } })
     }
-    if (url.pathname.endsWith('/observations')) {
-      if (req.method() === 'POST') {
-        packets.push(req.postDataJSON())
-        if (packets.length === 3) return route.fulfill({ status: 409, json: { code: 'OBSERVATION_CONFLICT' } })
-        const outcome = ['stored', 'duplicate', 'conflict', 'late', 'missing', 'stored'][packets.length - 1]
-        return route.fulfill({ json: { pointId: packets.length === 6 ? 'PT-02' : 'PT-01', outcome } })
-      }
+    if (url.pathname.endsWith('/iot/telemetry-replays') && req.method() === 'POST') {
+      packets.push(req.postDataJSON())
+      if (packets.length === 3) return route.fulfill({ status: 409, json: { code: 'OBSERVATION_CONFLICT' } })
+      const outcome = ['stored', 'duplicate', 'conflict', 'late', 'missing', 'stored'][packets.length - 1]
+      return route.fulfill({ json: { pointId: packets.length === 6 ? 'PT-02' : 'PT-01', outcome } })
+    }
+    if (url.pathname.endsWith('/observations') && req.method() === 'GET') {
       return route.fulfill({ json: url.searchParams.get('pointId') === 'PT-02' ? [observation('PT-02', '15', .08)]
         : [observation('PT-01', '10', .09, 'm', true), observation('PT-01', '15', .12), observation('PT-01', '20', null)] })
     }
@@ -576,9 +576,11 @@ test('P05 and P08 exercise workbook parsing, registry conflicts, template previe
   await switchBrowserRole(page, 'iot_engineer')
   await page.getByTestId('p08-preview').click()
   await expect(page.getByTestId('p08-preview-value')).toContainText('0.120 m')
+  const replay = page.getByTestId('p08-run-samples')
+  await expect(replay).toBeDisabled()
   await page.getByTestId('p08-activate').click()
-  await expect(page.getByTestId('p08-run-samples')).toBeDisabled()
-  await page.getByTestId('p08-run-samples').click()
+  await expect(replay).toBeEnabled()
+  await replay.click()
   const frames = page.getByTestId('p08-frame')
   await expect(page.getByTestId('p08-value-5')).toHaveText('0.080 m')
   const outcomes = await frames.evaluateAll(rows => rows.map(row => row.getAttribute('data-outcome')))
@@ -729,9 +731,11 @@ test('P08 reads both channels, non-default offset and times across midnight from
   await expect(page.getByTestId('p08-page')).toContainText('2028-03-11 00:03:00+08:00')
   await page.getByTestId('p08-preview').click()
   await expect(page.getByTestId('p08-preview-value')).toHaveText('2.125 m/s²')
+  const replay = page.getByTestId('p08-run-samples')
+  await expect(replay).toBeDisabled()
   await page.getByTestId('p08-activate').click()
-  await expect(page.getByTestId('p08-run-samples')).toBeDisabled()
-  await page.getByTestId('p08-run-samples').click()
+  await expect(replay).toBeEnabled()
+  await replay.click()
   await expect(page.getByTestId('p08-next')).toHaveAttribute('href', '/scenes/studio')
   const outcomes = await page.getByTestId('p08-frame').evaluateAll(rows => rows.map(row=>row.getAttribute('data-outcome')))
   expect(outcomes).toEqual(['stored','stored','duplicate','conflict','late','missing'])
