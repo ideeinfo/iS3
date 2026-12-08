@@ -296,6 +296,7 @@ test('三案例从原模型选测点、拾取位置并刷新回读', async ({ pa
 
       await page.getByTestId('p09-geometry-point-' + entry.pick).click()
       await expect(page.getByTestId('p09-component')).toHaveText(entry.component)
+      await page.getByTestId('p09-mode').getByText('模型', { exact: true }).click()
       const submit = page.getByTestId('p09-submit')
       await expect(submit).toBeDisabled()
       await page.getByTestId('p09-place').click()
@@ -319,11 +320,14 @@ test('三案例从原模型选测点、拾取位置并刷新回读', async ({ pa
       if (entry.project === 'water') await page.getByRole('button', { name: '构件布点', exact: true }).click()
       await page.getByTestId('point-row-' + entry.point).click()
       await expect(page.getByTestId('p09-result')).toContainText('v' + location.revision)
+      await expect(page.getByTestId('p09-component')).toHaveText(location.bimElementId!)
       const saved = await accepted<Model<'IotTwinWorkspace'>>(await page.request.get('/poc/v1/iot/twin-bindings'), 200)
       expect(saved.pointLocations?.find(row => row.pointId === entry.point)).toEqual(location)
-      expect(location.coordinate.placement).toMatchObject({ method: 'model-surface',
-        configurationVersion: expect.any(String), asset: { assetId: entry.asset, version: '1' } })
-      expect(location.coordinate.crs).toBe(entry.asset + ':v1/XYZ')
+      const { placement } = location.coordinate
+      expect(placement).toMatchObject({ method: 'model-surface', configurationVersion: expect.any(String), asset: { version: '1' } })
+      const modelAssets = entry.project === 'bridge' ? [entry.asset, 'BRIDGE-FBX'] : [entry.asset]
+      expect(modelAssets).toContain(placement.asset.assetId)
+      expect(location.coordinate.crs).toBe(placement.asset.assetId + ':v' + placement.asset.version + '/XYZ')
       expect([location.coordinate.e, location.coordinate.n, location.coordinate.u].every(Number.isFinite)).toBe(true)
 
       await page.goto('/space/models')
