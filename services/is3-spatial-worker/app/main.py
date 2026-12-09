@@ -1,5 +1,4 @@
 """Calculate registered polygon/GeoTIFF statistics on the private platform network."""
-import io
 import json
 import math
 import os
@@ -117,6 +116,8 @@ def summarize(raster, unit, window, water):
         transform = raster.window_transform(window)
         values = raster.read(1, window=window, masked=True).astype("float64")
         values = (values * raster.scales[0] + raster.offsets[0]).filled(np.nan).ravel()
+        shapely.prepare(unit)
+        cell_area = -transform.a * transform.e
         for start in range(0, values.size, BLOCK_CELLS):
             ids = np.arange(start, min(start + BLOCK_CELLS, values.size))
             ids = ids[np.isfinite(values[ids])]
@@ -125,7 +126,12 @@ def summarize(raster, unit, window, water):
             x = transform.c + (ids % width) * transform.a
             y = transform.f + (ids // width) * transform.e
             cells = shapely.box(x, y + transform.e, x + transform.a, y)
-            areas = shapely.area(shapely.intersection(cells, unit))
+            full = shapely.covers(unit, cells)
+            areas = np.zeros(ids.size)
+            areas[full] = cell_area
+            partial = np.flatnonzero(~full)
+            touched = partial[shapely.intersects(unit, cells[partial])]
+            areas[touched] = shapely.area(shapely.intersection(cells[touched], unit))
             inside = areas > 0
             areas, samples = areas[inside], values[ids[inside]]
             if not areas.size:
