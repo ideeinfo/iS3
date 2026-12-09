@@ -411,7 +411,7 @@ class RunLifecycleTest {
 
     private RunOrchestrator newOrchestrator(ProfessionalAdapter adapter) {
         return new RunOrchestrator(jdbc, json, new WorkQueueLeaseWorker(jdbc, transactionManager, clock, 3),
-            new AuditEventStore(jdbc, clock), results, adapter, setups, "fixed");
+            new AuditEventStore(jdbc, clock), results, adapter, setups, "fixed", null);
     }
 
     private String scopedKey(String key) throws Exception {

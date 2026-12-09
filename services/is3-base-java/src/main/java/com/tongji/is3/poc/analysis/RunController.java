@@ -1,5 +1,6 @@
 package com.tongji.is3.poc.analysis;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.tongji.is3.poc.auth.SessionIdentity;
 import com.tongji.is3.poc.common.HttpCommandExecutor;
 import com.tongji.is3.poc.generated.api.RunsApi;
@@ -58,6 +59,12 @@ public class RunController {
     @GetMapping(RunsApi.PATH_GET_RUN)
     public ResponseEntity<RunState> getRun(@PathVariable("runId") @Size(min = 1) String runId) {
         return ResponseEntity.ok(runs.getRun(SessionIdentity.require(request), runId));
+    }
+
+    @GetMapping("/spatial-results")
+    public ResponseEntity<JsonNode> getObjectSpatialResult(@RequestParam @Size(min = 1, max = 128) String objectId,
+            @RequestParam(required = false) @Size(min = 1, max = 128) String runId) {
+        return ResponseEntity.ok(runs.spatialResult(SessionIdentity.require(request), objectId, runId));
     }
 
     @PostMapping(path = RunsApi.PATH_COLLECT_RESULT, consumes = MediaType.APPLICATION_JSON_VALUE)

@@ -2,6 +2,7 @@ package com.tongji.is3.poc.registry;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.tongji.is3.poc.analysis.SpatialAnalysis;
 import com.fasterxml.jackson.databind.node.MissingNode;
 import com.tongji.is3.poc.adapter.DataServiceAdapter;
 import com.tongji.is3.poc.auth.SessionIdentity;
@@ -38,11 +39,14 @@ public class ProjectSetupRegistry {
     private final AuditEventStore audit;
     private final Clock clock;
     private final jakarta.validation.Validator validator;
+    private final SpatialAnalysis spatial;
     private final ConcurrentLruCache<DataServiceAdapter.Asset,JsonNode> cache;
 
-    public ProjectSetupRegistry(JdbcTemplate jdbc, DataServiceAdapter assets, ObjectMapper json, AuditEventStore audit, Clock clock, jakarta.validation.Validator validator) {
+    public ProjectSetupRegistry(JdbcTemplate jdbc, DataServiceAdapter assets, ObjectMapper json, AuditEventStore audit, Clock clock,
+                                jakarta.validation.Validator validator, SpatialAnalysis spatial) {
         this.jdbc=jdbc; this.assets=assets; this.json=json; this.audit=audit; this.clock=clock; this.validator=validator;
         cache=new ConcurrentLruCache<>(64, this::read);
+        this.spatial=spatial;
     }
 
     static void adoptSeed(JdbcTemplate jdbc, String project) {
@@ -177,7 +181,7 @@ public class ProjectSetupRegistry {
             throw new PlatformException(409,"VERSION_CONFLICT","该版本已登记其他内容，请使用新的版本号",List.of("version"));
         return proposed;
     }
-    private List<SetupIssue> validate(SessionIdentity identity, JsonNode proposed) {
+    private List<SetupIssue> validate(SessionIdentity identity, JsonNode proposed, JsonNode effective) {
         var issues=new java.util.ArrayList<>(SetupValidation.check(proposed, (id,version) -> {
             try { assets.requireAsset(identity,id,version); return true; }
             catch (PlatformException failure) {
@@ -191,6 +195,7 @@ public class ProjectSetupRegistry {
             validateSpatialAssets(identity, proposed, issues);
             validateFacilityReplayBindings(identity, proposed.path("profile").path("surveyedFacility"), issues);
         }
+        if (issues.isEmpty() && proposed.has("spatialRegions")) issues.addAll(spatial.validate(identity, proposed, effective));
         return issues;
     }
 
@@ -363,8 +368,9 @@ public class ProjectSetupRegistry {
         if (before.generation() != change.expectedGeneration()) {
             throw new PlatformException(409, "VERSION_CONFLICT", "工程修订已变化，请刷新后重新预检", List.of("expectedGeneration"));
         }
-        var issues = validate(identity, proposed);
-        var differences = issues.isEmpty() ? SetupDifferences.compare(document(identity.projectId(), before.version()), proposed)
+        var effective = document(identity.projectId(), before.version());
+        var issues = validate(identity, proposed, effective);
+        var differences = issues.isEmpty() ? SetupDifferences.compare(effective, proposed)
             : List.<com.tongji.is3.poc.generated.model.SetupDifference>of();
         return new SetupCheck(issues.isEmpty(), issues, differences);
     }
@@ -376,7 +382,7 @@ public class ProjectSetupRegistry {
         JsonNode proposed=candidate(identity,change);
         boolean alreadyCurrent = change.version().equals(before.version());
         if (!alreadyCurrent && before.generation()!=change.expectedGeneration()) throw new PlatformException(409,"VERSION_CONFLICT","其他人已发布新修订，请刷新后预检",List.of("expectedGeneration"));
-        var issues=validate(identity,proposed);
+        var issues=validate(identity,proposed,document(project,before.version()));
         if (!issues.isEmpty()) throw new PlatformException(422,"INVALID_SETUP",issues.getFirst().message(),
             issues.stream().map(SetupIssue::field).toList());
         if (alreadyCurrent) return state(identity);

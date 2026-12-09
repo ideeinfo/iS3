@@ -195,12 +195,14 @@
       "titleZh": "模型转换流水线与点云两期配准核查页",
       "titleEn": "Model Pipeline & Registration Check",
       "refPrototype": "05_14套既有专业工作台参考原型/registration.html（图6.1-1）",
-      "layoutZones": "左侧可搜索工程模型目录，显示已配置图层、设施模型及已发布作业产物的名称、资产编号、版本和用途。选择模型后在中间预览。配准核查使用当前修订的核查点、容差和空间残差，转换作业位于右侧。",
+      "layoutZones": "左侧可搜索工程模型目录，显示已配置图层、设施模型及已发布作业产物的名称、资产编号、版本和用途。选择模型后在中间预览。配准核查使用当前修订的核查点、容差和空间残差，转换作业位于右侧。 选中模型版本后可为工程区域配置计算边界、建筑要素、地形和可选水深，并将建筑要素关联至区域下的工程对象。",
       "boundOperations": [
         "createModelJob",
         "readFile",
         "openAssets",
-        "listModelJobs"
+        "listModelJobs",
+        "previewProjectSetup",
+        "publishProjectSetup"
       ],
       "allowedRoles": [
         "project_admin"
@@ -210,7 +212,7 @@
       "verifiableAction": "读取配置指定版本的模型，打开配准核查，切换独立点并验证容差。用已授权的数据岗位提交内置转换，并核对 SUITGP 缺编号提示。",
       "expectedState": "核查页同时显示前后位置和同点残差。配置缺少核查点时提供工程配置入口。模型和作业受工程及岗位权限约束。",
       "hardwareBoundary": "PoC验证内置 glTF 与受控转换作业；城建 SUITGP 生产云端 FBX/RVT 大模型异步切片管线属外部实联联调项",
-      "acceptanceCheck": "用重命名工程的模型版本、多个核查点和不同容差核对显示，并验证原示范工程和无核查点场景。"
+      "acceptanceCheck": "用重命名工程的模型版本、多个核查点和不同容差核对显示，并验证原示范工程和无核查点场景。 在沙田演练项目将区域模型和两个建筑要素关联并刷新核对；无法预检时保留编辑内容，版本冲突时可重新读取。"
     },
     {
       "pageId": "P03",
@@ -270,7 +272,7 @@
       "titleZh": "工程对象台账管理与批量导入预检页",
       "titleEn": "Engineering Object Registry & Batch Import",
       "refPrototype": "05_14套既有专业工作台参考原型/registry.html（图3.1-1）",
-      "layoutZones": "左侧对象树，右侧台账列表。工程试采测点来自生效修订，缺项显示编号。导入弹窗可为缺少上级的行选择台账对象，保留每行已登记的上级。",
+      "layoutZones": "左侧对象树，右侧台账列表。工程试采测点来自生效修订，缺项显示编号。导入弹窗可为缺少上级的行选择台账对象，保留每行已登记的上级。 区域和建筑对象可从对应台账行打开其空间成果。",
       "boundOperations": [
         "saveRegistryTemplate",
         "getRegistryTemplate",
@@ -287,7 +289,7 @@
       "verifiableAction": "读取当前工程试采测点。导入缺父级的官方表，在弹窗选实际存在的上级对象，预检并提交已批准行。",
       "expectedState": "不同工程可使用不同测点和上级编号。用户选择的上级仅用于缺项行，冲突行仍需人工处理。",
       "hardwareBoundary": "PoC全闭环可验",
-      "acceptanceCheck": "读取工程样例、上级选择、预检冲突、幂等提交和试采链接均按当前工程核查。"
+      "acceptanceCheck": "读取工程样例、上级选择、预检冲突、幂等提交和试采链接均按当前工程核查。 从建筑台账行进入任务与成果，核对默认选中该工程对象，并只显示它的计算结果。"
     },
     {
       "pageId": "P06",
@@ -467,14 +469,15 @@
       "titleZh": "试验事件、推演运行编排与成果接收监控页",
       "titleEn": "Simulation Run Orchestrator & Ingestion",
       "refPrototype": "05_14套既有专业工作台参考原型/tasks.html（图3.5-1）",
-      "layoutZones": "左栏试验事件与可展开的父子运行树（R-W01 → R-S01/R-S02） + 中栏正交三态看板（compute / ingest / displayState） + 右栏次生进水缺件补齐向导（BOUND/ROOM）与 Manifest 文件 SHA-256 核验补取面板。成果清单支持搜索、排序和分页，清单导出保留原始文件记录。",
+      "layoutZones": "左栏试验事件与可展开的父子运行树（R-W01 → R-S01/R-S02） + 中栏正交三态看板（compute / ingest / displayState） + 右栏次生进水缺件补齐向导（BOUND/ROOM）与 Manifest 文件 SHA-256 核验补取面板。成果清单支持搜索、排序和分页，清单导出保留原始文件记录。 「区域空间计算」可按已发布区域提交任务，完成后通过对象选择显示范围、地面高程、可选水深以及计算所用资料版本。",
       "boundOperations": [
         "createEvent",
         "createRun",
         "getRun",
         "collectResult",
         "getManifest",
-        "listRuns"
+        "listRuns",
+        "getObjectSpatialResult"
       ],
       "allowedRoles": [
         "operator",
@@ -485,7 +488,7 @@
       "verifiableAction": "以 research 角色提交主运行 R-W01（Idempotency-Key: W01-v1）并执行 collectResult；随后提交缺 BOUND/ROOM 的子运行 secondary-missing 验证停在 needsInput，再补齐 BOUND+ROOM 提交 secondary-complete",
       "expectedState": "R-W01 经历 queued→accepted→running→succeeded 且 ingest=ready；缺件子运行准确停在 compute='needsInput' 且不产出伪曲线；补件子运行成功生成含 INSIDE (inside-curve.json) 的独立室内进水曲线",
       "hardwareBoundary": "PoC全闭环可验",
-      "acceptanceCheck": "完整验证正交三态流转、缺 BOUND/ROOM 停在 needsInput 补件态、补件后产出独立室内进水曲线及篡改后单独重取"
+      "acceptanceCheck": "完整验证正交三态流转、缺 BOUND/ROOM 停在 needsInput 补件态、补件后产出独立室内进水曲线及篡改后单独重取 同一次运行核对区域和两个建筑各有独立指标；切换对象、刷新及只读岗位均可准确读取授权数据。"
     },
     {
       "pageId": "P13",
@@ -892,7 +895,13 @@
       "routePath": "/space/models",
       "componentId": "476272711480528896",
       "revisionId": "481267087386492928",
-      "previewUrl": "https://designs.magicpath.ai/v1/gracefully-city-8034"
+      "previewUrl": "https://designs.magicpath.ai/v1/gracefully-city-8034",
+      "spatialAnalysisDesign": {
+        "componentId": "481362522008596480",
+        "revisionId": "481362522008596481",
+        "previewUrl": "https://designs.magicpath.ai/v1/sparkling-morning-1053",
+        "section": "区域模型和建筑要素关联"
+      }
     },
     {
       "pageId": "P03",
@@ -913,7 +922,13 @@
       "routePath": "/data/registry",
       "componentId": "476186984314974208",
       "revisionId": "478475032427900928",
-      "previewUrl": "https://designs.magicpath.ai/v1/brightly-gulf-6809?fixture=portability"
+      "previewUrl": "https://designs.magicpath.ai/v1/brightly-gulf-6809?fixture=portability",
+      "spatialAnalysisDesign": {
+        "componentId": "481362522008596480",
+        "revisionId": "481362522008596481",
+        "previewUrl": "https://designs.magicpath.ai/v1/sparkling-morning-1053",
+        "section": "从台账对象查看空间成果"
+      }
     },
     {
       "pageId": "P06",
@@ -966,7 +981,13 @@
       "routePath": "/tasks/runs",
       "componentId": "476276802445262848",
       "revisionId": "477963362987282432",
-      "previewUrl": "https://designs.magicpath.ai/v1/zestily-park-1948"
+      "previewUrl": "https://designs.magicpath.ai/v1/zestily-park-1948",
+      "spatialAnalysisDesign": {
+        "componentId": "481362522008596480",
+        "revisionId": "481362522008596481",
+        "previewUrl": "https://designs.magicpath.ai/v1/sparkling-morning-1053",
+        "section": "提交区域计算并按对象核查成果"
+      }
     },
     {
       "pageId": "P13",

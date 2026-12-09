@@ -53,11 +53,12 @@ public class RunOrchestrator {
     private final AnalysisResultStore results;
     private final ProfessionalAdapter professional;
     private final ProjectSetupRegistry setups;
+    private final SpatialAnalysis spatial;
     private final String site;
 
     public RunOrchestrator(JdbcTemplate jdbc, ObjectMapper json, WorkQueueLeaseWorker queue, AuditEventStore audit,
                            AnalysisResultStore results, ProfessionalAdapter professional, ProjectSetupRegistry setups,
-                           @Value("${is3.site:fixed}") String site) {
+                           @Value("${is3.site:fixed}") String site, SpatialAnalysis spatial) {
         this.jdbc = jdbc;
         this.json = json;
         this.queue = queue;
@@ -66,6 +67,7 @@ public class RunOrchestrator {
         this.professional = professional;
         this.site = site;
         this.setups = setups;
+        this.spatial = spatial;
     }
 
     public List<Service> listServices(String project) {
@@ -139,14 +141,18 @@ public class RunOrchestrator {
         String project = identity.projectId();
         identity.requireObject(project, run.objectId());
         requireFacility(project, run.objectId());
-        requireEvent(identity, run.eventId());
+        String eventObject = requireEvent(identity, run.eventId());
         requireRelation(identity, run);
 
         var revision = setups.effectiveRevision(project);
         Service service = AnalysisCatalog.require(AnalysisCatalog.resolve(revision.document()), run.serviceId(), run.serviceVersion());
         List<FileMeta> available = results.registeredInputs(project, run.inputs());
-        var context = AnalysisCatalog.REPLAY.equals(run.serviceId()) ? null : admission(project, run, revision);
-        List<String> required = service.requiredInputs();
+        var spatialInputs = SpatialAnalysis.SERVICE.equals(run.serviceId())
+            ? spatial.prepare(identity, revision.document(), revision.version(), run) : null;
+        if (spatialInputs != null && (!eventObject.equals(run.objectId()) || run.parentRunId() != null))
+            throw new PlatformException(422, "INVALID_SPATIAL_INPUT", "区域计算必须以同一区域为事件和独立运行对象");
+        var context = spatialInputs != null || AnalysisCatalog.REPLAY.equals(run.serviceId()) ? null : admission(project, run, revision);
+        List<String> required = spatialInputs == null ? service.requiredInputs() : List.of();
         if (context != null && !context.inputRoles().isEmpty()) {
             required = required.stream().map(role -> context.inputRoles().stream()
                 .filter(asset -> role.equals(asset.role())).map(ProfessionalAdapter.AssetRole::assetId)
@@ -155,7 +161,7 @@ public class RunOrchestrator {
         List<String> missing = results.missingInputs(required, run.inputs(), available);
         String professionalKey = IdempotencyAspect.canonicalBodySha256(encode(List.of(project, identity.principal(), requestKey))
             .getBytes(StandardCharsets.UTF_8));
-        var snapshot = new Snapshot(professionalKey, run, available, missing, context, revision.version());
+        var snapshot = new Snapshot(professionalKey, run, available, missing, context, revision.version(), spatialInputs);
         Manifest replay = missing.isEmpty() && AnalysisCatalog.REPLAY.equals(run.serviceId())
             ? results.registeredReplay(identity, run, available) : null;
         String compute = !missing.isEmpty() ? "needsInput" : replay == null ? "submitting" : "succeeded";
@@ -190,6 +196,10 @@ public class RunOrchestrator {
 
     public RunState getRun(SessionIdentity identity, String runId) {
         return state(authorizedRun(identity, runId));
+    }
+
+    com.fasterxml.jackson.databind.JsonNode spatialResult(SessionIdentity identity, String objectId, String runId) {
+        return spatial.result(identity, objectId, runId);
     }
 
     public String requireEvent(SessionIdentity identity, String eventId) {
@@ -288,6 +298,10 @@ public class RunOrchestrator {
             queue.complete(lease);
             return;
         }
+        if (snapshot.spatialInputs() != null) {
+            calculateRegion(lease, run);
+            return;
+        }
         try {
             var status = professional.find(run.project(), snapshot.requestKey()).orElseGet(() ->
                 professional.submit(run.project(), snapshot.requestKey(), snapshot.run(), snapshot.inputFiles(), snapshot.executionContext()));
@@ -301,6 +315,28 @@ public class RunOrchestrator {
                 queue.retry(lease, Duration.ofSeconds(lease.attempt() == 1 ? 1 : 15));
             } else {
                 queue.complete(lease, () -> advanceCompute(run, run.taskId(), "failed", null));
+            }
+        }
+    }
+
+    private void calculateRegion(WorkQueueLeaseWorker.Lease lease, RunRow run) {
+        var snapshot = run.snapshot();
+        try {
+            var outcome = spatial.calculate(snapshot.spatialInputs(), false);
+            queue.complete(lease, () -> {
+                spatial.persist(run.project(), snapshot.run(), snapshot.spatialInputs(), outcome, snapshot.inputFiles());
+                int changed = jdbc.update("""
+                    UPDATE business_run SET compute='succeeded',ingest='ready',revision=revision+1
+                    WHERE project_id=? AND run_id=? AND revision=?
+                    """, run.project(), run.runId(), run.revision());
+                if (changed != 1) throw conflict("区域计算的运行状态已更新");
+                stage(run.project(), run.runId(), "analysis-worker", "spatialReady");
+            });
+        } catch (PlatformException failure) {
+            if (failure.status().value() == 503 && !queue.isLastAttempt(lease)) {
+                queue.retry(lease, Duration.ofSeconds(3));
+            } else {
+                queue.complete(lease, () -> advanceCompute(run, null, "failed", null));
             }
         }
     }
@@ -478,7 +514,8 @@ public class RunOrchestrator {
     }
 
     record Snapshot(String requestKey, RunRequest run, List<FileMeta> inputFiles, List<String> missing,
-                    ProfessionalAdapter.ExecutionContext executionContext, String configurationVersion) {}
+                    ProfessionalAdapter.ExecutionContext executionContext, String configurationVersion,
+                    SpatialAnalysis.Inputs spatialInputs) {}
 
     record PollClaim(RunRow run, OffsetDateTime until) {}
 

@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import ManifestFilesTable from '../../components/ManifestFilesTable.vue'
 import RoleActionGuard from '../../components/RoleActionGuard.vue'
+import SpatialRunPanel from './SpatialRunPanel.vue'
 import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElDrawer, ElForm, ElFormItem, ElMessage } from 'element-plus'
 import { PlatformError } from '../../api/platformClient'
 import type { components } from '../../generated/platform.openapi'
-import { replayService, type RunPlan as Plan } from '../../stores/projectSetup'
+import { replayService, spatialService, type RunPlan as Plan } from '../../stores/projectSetup'
 import { useAnalysisWorkflow, type Manifest, type State } from './analysisWorkflow'
 
 type FileMeta = components['schemas']['FileMeta']
@@ -13,6 +15,16 @@ type Service = components['schemas']['Service']
 type ListedObject = components['schemas']['ListedObject']
 
 const { t, project, auth, api, signal, busy, error, perform, explain, start, finish, getRun, collect, manifest } = useAnalysisWorkflow()
+const route = useRoute()
+const router = useRouter()
+const spatialView = computed(() => route.query.view === 'spatial')
+const viewOptions = computed(() => [
+  { value: 'simulation', label: t('推演运行', 'Simulation runs') },
+  { value: 'spatial', label: t('区域空间计算', 'Regional spatial analysis') },
+])
+function changeView(value: string | number | boolean) {
+  void router.replace({ query: value === 'spatial' ? { view: 'spatial' } : {} })
+}
 const runs = ref<Record<string, State>>({})
 type RunNode = { id: string; plan: Plan; children: RunNode[] }
 
@@ -90,7 +102,7 @@ async function openCreateDrawer() {
       api.json<Service[]>('/services', { signal }),
       api.json<ListedObject[]>('/objects', { signal }),
     ])
-    availableServices.value = svcs
+    availableServices.value = svcs.filter(item => item.serviceId !== spatialService.serviceId)
     availableObjects.value = objs
     if (!createForm.value.serviceId) {
       const preferred = presetPlans.value[0]?.body ?? replayService
@@ -320,6 +332,12 @@ async function downloadFile(file: FileMeta, fileName: string) {
 
 <template>
   <section class="suite-page" data-testid="page-P12">
+    <div>
+      <ElSegmented :model-value="spatialView ? 'spatial' : 'simulation'" :options="viewOptions"
+        :aria-label="t('任务视图', 'Task view')" data-testid="run-view" @change="changeView" />
+    </div>
+    <SpatialRunPanel v-if="spatialView" />
+    <template v-else>
     <Teleport defer to="#is3-page-actions">
       <ElButton type="primary" size="small" :disabled="busy || !canStart" data-testid="p12-new-run" @click="openCreateDrawer">
         {{ t('+ 新建推演任务', '+ New simulation run') }}
@@ -380,7 +398,7 @@ async function downloadFile(file: FileMeta, fileName: string) {
         </div>
         <div class="suite-actions">
           <ElButton type="primary" class="is3-control primary" native-type="button" data-testid="runs-start-water"
-            :disabled="busy || !canStart || !plan" @click="plan && perform(() => run(plan!))">
+            :disabled="busy || !canStart || !plan || plan.body.serviceId === spatialService.serviceId" @click="plan && perform(() => run(plan!))">
             {{ project.setup?.flood?.runId === selected ? t('提交水工主运行', 'Start hydraulics run') : t('提交当前运行', 'Start selected run') }}
           </ElButton>
           <ElButton class="is3-control" native-type="button" data-testid="runs-collect"
@@ -461,6 +479,7 @@ async function downloadFile(file: FileMeta, fileName: string) {
         </div>
       </ElForm>
     </ElDrawer>
+    </template>
   </section>
 </template>
 

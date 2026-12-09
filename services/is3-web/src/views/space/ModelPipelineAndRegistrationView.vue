@@ -9,8 +9,9 @@ import { displayGeometry } from './displayGeometry'
 import OfficialFbxViewport from '../scenes/OfficialFbxViewport.vue'
 import { projectModelCatalog, projectSceneProfile, type RegistrationCoordinates } from '../scenes/sceneProfiles'
 import FacilityModelLink from './FacilityModelLink.vue'
+import RegionModelLink from './RegionModelLink.vue'
 import { assetCatalog, type FileMeta } from '../projects/projectCatalog'
-import { modelDirectory, type DirectoryModel, type SelectedModel } from './modelDirectory'
+import { modelDirectory, versionKey, type DirectoryModel, type SelectedModel } from './modelDirectory'
 
 type ModelOutcome = operations['createModelJob']['responses'][202]['content']['application/json']
 type ModelJob = components['schemas']['ModelJobSummary']
@@ -37,6 +38,7 @@ const confirmedKey = ref<{ body: string; key: string }>()
 const immersiveTab = ref<'model' | 'composite' | 'projection' | 'check'>('model')
 const modelAttempt = ref(0)
 const linkModel = ref<SelectedModel>()
+const regionModel = ref<SelectedModel>()
 const registeredFiles = ref<FileMeta[]>([])
 const filesLoading = ref(false)
 const filesFailed = ref(false)
@@ -213,6 +215,7 @@ const checkPhases = computed(() => checkPoint.value ? [
 ] : [])
 watch(bearer, () => {
   linkModel.value = undefined
+  regionModel.value = undefined
   selectedModel.value = ''
   modelSearch.value = ''
   registeredFiles.value = []
@@ -326,6 +329,7 @@ async function operate(create: boolean, retry?: ModelInput) {
       </ElButton>
     </Teleport>
     <FacilityModelLink v-if="linkModel" :model="linkModel" @close="linkModel = undefined" />
+    <RegionModelLink v-if="regionModel" :model="regionModel" :files="registeredFiles" @close="regionModel = undefined" />
     <RoleActionGuard
       :required-roles="['project_admin']"
       action-label-zh="提交模型转换与发布作业"
@@ -349,10 +353,16 @@ async function operate(create: boolean, retry?: ModelInput) {
                 <code>{{ model.assetId }} · v{{ model.version }}</code>
                 <small>{{ modelUse(model) }}</small>
                 <small v-if="model.facilities.length">{{ t('使用此版本的设施', 'Facilities using this version') }} · {{ model.facilities.join('、') }}</small>
+                <small v-for="area in project.setupDocument?.spatialRegions?.filter(row => versionKey(row.model) === versionKey(model))"
+                  :key="area.objectId">{{ t('已关联区域', 'Linked region') }} · {{ area.objectId }}</small>
               </button>
               <ElButton v-if="immersiveTab === 'model' && inspectedModel?.id === model.id" size="small" plain
                 :disabled="canSubmit && (!model.registered || filesLoading || filesFailed)" data-testid="p02-facility-link"
                 @click="linkModel = model">{{ t('关联到设施', 'Link to facility') }}</ElButton>
+              <ElButton v-if="immersiveTab === 'model' && inspectedModel?.id === model.id &&
+                  (canSubmit || project.setupDocument?.spatialRegions?.some(row => versionKey(row.model) === versionKey(model)))"
+                size="small" plain :disabled="canSubmit && (!model.registered || filesLoading || filesFailed)"
+                data-testid="p02-region-link" @click="regionModel = model">{{ t('关联到工程对象', 'Link to engineering objects') }}</ElButton>
               <small v-if="canSubmit && immersiveTab === 'model' && inspectedModel?.id === model.id && !model.registered && !filesLoading && !filesFailed"
                 class="catalog-note">{{ t('此版本缺少可用于布点的登记文件。', 'This version has no registered placement file.') }}</small>
             </li>

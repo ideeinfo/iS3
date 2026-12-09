@@ -1719,6 +1719,86 @@
         ]
       }
     },
+    "/spatial-results": {
+      "get": {
+        "operationId": "getObjectSpatialResult",
+        "summary": "按工程对象读取指定运行或最近的区域空间计算成果",
+        "x-roles": [
+          "viewer"
+        ],
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "objectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "runId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "该对象的成果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpatialObjectResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "凭据无效或已过期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份或项目范围无权访问",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "获准资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/runs/{runId}": {
       "get": {
         "operationId": "getRun",
@@ -10177,6 +10257,119 @@
           "kind",
           "requiredInputs",
           "offline"
+        ]
+      },
+      "SpatialGroundMetrics": {
+        "type": "object",
+        "properties": {
+          "coverage": {
+            "type": "number",
+            "format": "double"
+          },
+          "meanGroundM": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          }
+        },
+        "required": [
+          "coverage",
+          "meanGroundM"
+        ]
+      },
+      "SpatialDepthMetrics": {
+        "type": "object",
+        "properties": {
+          "coverage": {
+            "type": "number",
+            "format": "double"
+          },
+          "inundatedAreaM2": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "maxDepthM": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "sampledAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "coverage",
+          "inundatedAreaM2",
+          "maxDepthM",
+          "sampledAt"
+        ]
+      },
+      "SpatialObjectResult": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string"
+          },
+          "configurationVersion": {
+            "type": "string"
+          },
+          "regionId": {
+            "type": "string"
+          },
+          "objectId": {
+            "type": "string"
+          },
+          "computedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "crs": {
+            "type": "string"
+          },
+          "verticalDatum": {
+            "type": "string"
+          },
+          "model": {
+            "$ref": "#/components/schemas/AssetRef"
+          },
+          "featureIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FileMeta"
+            }
+          },
+          "areaM2": {
+            "type": "number",
+            "format": "double"
+          },
+          "ground": {
+            "$ref": "#/components/schemas/SpatialGroundMetrics"
+          },
+          "depth": {
+            "$ref": "#/components/schemas/SpatialDepthMetrics"
+          }
+        },
+        "required": [
+          "runId",
+          "configurationVersion",
+          "regionId",
+          "objectId",
+          "computedAt",
+          "crs",
+          "verticalDatum",
+          "model",
+          "featureIds",
+          "inputs",
+          "areaM2",
+          "ground"
         ]
       },
       "RunRequest": {

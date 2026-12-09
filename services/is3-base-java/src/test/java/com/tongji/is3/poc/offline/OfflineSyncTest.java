@@ -76,7 +76,7 @@ class OfflineSyncTest {
         store = new OfflineFileStore(jdbc, assets, "", "", "us-east-1");
         results = new AnalysisResultStore(jdbc, json, assets);
         var audit = new AuditEventStore(jdbc, Clock.fixed(Instant.parse("2026-11-25T06:00:01Z"), ZoneOffset.UTC));
-        var catalog = new RunOrchestrator(jdbc, json, null, audit, results, null, com.tongji.is3.poc.registry.SetupFixtures.registry(jdbc,assets,json,Clock.systemUTC()), "fixed");
+        var catalog = new RunOrchestrator(jdbc, json, null, audit, results, null, com.tongji.is3.poc.registry.SetupFixtures.registry(jdbc,assets,json,Clock.systemUTC()), "fixed", null);
         packages = new OfflinePackageService(jdbc, json, assets, catalog);
         batches = new SyncBatchService(jdbc, json, packages, store, results, audit, "sandbox");
         jdbc.update("INSERT INTO project VALUES ('TJ-DEMO','模拟项目'), ('P02','其他项目')");

@@ -16,7 +16,7 @@ public final class SetupFixtures {
     private SetupFixtures() {}
 
     public static ProjectSetupRegistry registry(JdbcTemplate jdbc, DataServiceAdapter assets, ObjectMapper json, Clock clock) {
-        return new ProjectSetupRegistry(jdbc,assets,json,new AuditEventStore(jdbc,clock),clock,VALIDATOR);
+        return new ProjectSetupRegistry(jdbc,assets,json,new AuditEventStore(jdbc,clock),clock,VALIDATOR, new com.tongji.is3.poc.analysis.SpatialAnalysis(jdbc, json, assets, "", ""));
     }
 
     public static void install(JdbcTemplate jdbc, DataServiceAdapter assets, ObjectMapper json, String project, String... cases) throws IOException {

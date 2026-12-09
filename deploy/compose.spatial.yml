@@ -1,0 +1,13 @@
+services:
+  is3-base-api:
+    environment:
+      IS3_SPATIAL_WORKER_URL: http://is3-spatial-worker:8085/internal/v1/region-statistics
+      IS3_SPATIAL_WORKER_TOKEN: ${IS3_SPATIAL_WORKER_TOKEN:?set the private spatial worker token}
+  is3-spatial-worker:
+    image: ${IS3_SPATIAL_WORKER_IMAGE:-is3-poc-platform-is3-spatial-worker:latest}
+    build: ./services/is3-spatial-worker
+    cpus: 0.50
+    mem_limit: 384m
+    pids_limit: 64
+    environment:
+      IS3_SPATIAL_WORKER_TOKEN: ${IS3_SPATIAL_WORKER_TOKEN:?set the private spatial worker token}

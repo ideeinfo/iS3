@@ -818,7 +818,7 @@ watch(bearer, () => {
           <ElTableColumn prop="parentId" sortable="custom" :label="t('上级编号', 'Parent ID')" min-width="120">
             <template #default="{ row }"><code>{{ row.parentId ?? '—' }}</code></template>
           </ElTableColumn>
-          <ElTableColumn :label="t('操作', 'Actions')" width="110" fixed="right">
+          <ElTableColumn :label="t('操作', 'Actions')" width="205" fixed="right">
             <template #default="{ row }">
               <ElButton
                 link
@@ -829,6 +829,11 @@ watch(bearer, () => {
               >
                 {{ t('编辑资料', 'Edit') }}
               </ElButton>
+              <RouterLink v-if="['area','facility','entrance','component'].includes(row.kind)"
+                class="registry-result-link" :data-testid="'registry-spatial-result-' + row.objectId"
+                :to="{ name: 'P12', query: { view: 'spatial', objectId: row.objectId } }">
+                {{ t('查看空间成果', 'View spatial results') }}
+              </RouterLink>
             </template>
           </ElTableColumn>
         </ViewportTable>
@@ -1197,6 +1202,7 @@ watch(bearer, () => {
 </template>
 
 <style scoped>
+.registry-result-link { display: inline-block; margin-inline-start: 7px; overflow-wrap: anywhere; }
 .card-title { margin: 0; font-size: 14px; font-weight: 600; }
 .registry-layout {
   display: grid;

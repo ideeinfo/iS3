@@ -68,5 +68,19 @@
     "offline": true,
     "nameZh": "文件成果复演",
     "nameEn": "File result replay"
+  },
+  {
+    "serviceId": "SPATIAL-REGION-STATS",
+    "serviceVersion": "1",
+    "mode": "plugin",
+    "kind": "regional",
+    "requiredInputs": [
+      "region-boundary",
+      "building-footprints",
+      "terrain-raster"
+    ],
+    "offline": true,
+    "nameZh": "区域空间计算",
+    "nameEn": "Regional spatial analysis"
   }
 ]

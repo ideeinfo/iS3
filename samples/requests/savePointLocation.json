@@ -1,0 +1,18 @@
+{
+  "expectedRevision": 0,
+  "bimElementId": "ENT-01",
+  "coordinate": {
+    "e": 0,
+    "n": 0,
+    "u": 0,
+    "crs": "DEMO-ENU",
+    "placement": {
+      "method": "model-surface",
+      "asset": {"assetId": "DISPLAY", "version": "1"},
+      "layerId": "DISPLAY",
+      "verticalDatum": "DEMO-Z",
+      "unit": "m",
+      "configurationVersion": "1"
+    }
+  }
+}

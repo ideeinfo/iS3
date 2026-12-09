@@ -3,9 +3,22 @@ import type { SceneProfile } from '../views/scenes/sceneProfiles'
 
 export const setupAssetId = 'PROJECT-SETUP'
 export const replayService = { serviceId: 'FILE-REPLAY', serviceVersion: '1' } as const
+export const spatialService = { serviceId: 'SPATIAL-REGION-STATS', serviceVersion: '1' } as const
 
 type AssetRef = components['schemas']['AssetRef']
 type Binding = components['schemas']['UnifyIotTwinBindingRequest']
+
+export type SpatialRegionBinding = {
+  objectId: string
+  model: AssetRef
+  boundary: AssetRef
+  footprints: AssetRef
+  featureIdField: string
+  terrain: AssetRef
+  verticalDatum: string
+  depth?: { asset: AssetRef; sampledAt: string }
+  objects: { objectId: string; featureIds: string[] }[]
+}
 
 export type RunPlan = {
   label?: { zh?: string; en?: string }
@@ -113,6 +126,7 @@ export type ProjectSetup = {
   schemaVersion: 1 | 2
   capabilities?: Record<string, boolean>
   geography?: ProjectGeography
+  spatialRegions?: SpatialRegionBinding[]
   services?: { serviceId: string; serviceVersion: string; nameZh?: string; nameEn?: string }[]
   profile: SceneProfile
   runs: RunPlan[]
@@ -144,6 +158,14 @@ export function checkProjectSetup(value: unknown): ProjectSetup {
     || placementModels.some(link => !isText(link?.facilityId) || !isAssetRef(link.model))
     || new Set(placementModels.map(link => link.facilityId)).size !== placementModels.length))
     throw new ProjectSetupFieldError('profile.facilityPlacementModels')
+  if (setup?.spatialRegions !== undefined && (!Array.isArray(setup.spatialRegions)
+    || setup.spatialRegions.some(region => !region || !isText(region.objectId) || !isAssetRef(region.model)
+      || !isAssetRef(region.boundary) || !isAssetRef(region.footprints) || !isAssetRef(region.terrain)
+      || !isText(region.featureIdField) || !isText(region.verticalDatum)
+      || !Array.isArray(region.objects) || region.objects.some(row => !isText(row?.objectId)
+        || !Array.isArray(row.featureIds) || row.featureIds.some(id => !isText(id)))
+      || region.depth && (!isAssetRef(region.depth.asset) || !Number.isFinite(Date.parse(region.depth.sampledAt))))))
+    throw new ProjectSetupFieldError('spatialRegions')
   if (!setup || ![1, 2].includes(setup.schemaVersion) || !setup.profile || !Array.isArray(setup.profile.modelLayers)
     || !Array.isArray(setup.profile.colorRules) || !setup.profile.registration || !setup.profile.homePreview
     || !validRegistration(setup.profile.registration)
@@ -266,6 +288,7 @@ export function effectiveSetup(doc: ProjectSetup): ProjectSetup {
   const flags = doc.capabilities
   if (!flags) return doc
   const view = { ...doc }
+  if (flags.analysis === false) view.spatialRegions = undefined
   if (view.workflows) view.workflows = {
     ...view.workflows, duty: flags.duty === false ? undefined : view.workflows.duty, offline: flags.offline === false ? undefined : view.workflows.offline,
     blueprint: flags.blueprint === false ? undefined : view.workflows.blueprint,

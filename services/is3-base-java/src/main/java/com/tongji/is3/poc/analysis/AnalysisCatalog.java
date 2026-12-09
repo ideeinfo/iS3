@@ -71,7 +71,12 @@ public final class AnalysisCatalog {
         for (var entry : explicit ? declarations : document.path("runs")) {
             Key key=key(explicit?entry:entry.path("body"));
             Service adapter=INSTALLED.get(key);
+            if (SpatialAnalysis.SERVICE.equals(key.id()) && document.path("spatialRegions").isEmpty()) continue;
             if (adapter!=null) chosen.putIfAbsent(key, explicit ? configuredName(adapter, entry) : adapter);
+        }
+        if (document.path("spatialRegions").isArray() && !document.path("spatialRegions").isEmpty()) {
+            var key = new Key(SpatialAnalysis.SERVICE, SpatialAnalysis.SERVICE_VERSION);
+            chosen.putIfAbsent(key, INSTALLED.get(key));
         }
         return List.copyOf(chosen.values());
     }
