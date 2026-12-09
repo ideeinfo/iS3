@@ -408,6 +408,7 @@ async function saveLocation() {
 .component-list button[aria-pressed='true'] { border-color: var(--line); background: var(--accent-soft); color: var(--accent); }
 .component-list small { color: var(--muted); font-size: var(--type-meta); }
 .binding-summary, .binding-summary :deep(.el-descriptions__cell) { overflow-wrap: anywhere; }
+.binding-summary :deep(.el-descriptions__cell) { white-space: normal; }
 .placement-guide { position: absolute; z-index: 2; inset-inline-start: 50%; inset-block-end: 64px; transform: translateX(-50%);
   width: max-content; max-width: calc(100% - 20px); padding: 4px 8px; margin: 0; background: var(--panel); color: var(--text);
   border: 1px solid var(--line); border-radius: 5px; font-size: var(--type-meta); pointer-events: none; text-align: center; }

@@ -1096,7 +1096,12 @@ test('P02 and P09 use the registered facility model for its own measurement poin
   await page.goto('/iot/twin-unify')
   await page.getByRole('button', { name: '构件布点', exact: true }).click()
   await page.getByTestId('point-row-' + pointId).click()
-  await expect(page.getByTestId('placement-model-ref')).toContainText(facility.model.assetId)
+  const modelReference = page.getByTestId('placement-model-ref')
+  await expect(modelReference).toContainText(facility.model.assetId)
+  expect(await modelReference.evaluate(element => {
+    const panel = element.closest('aside')!
+    return element.getBoundingClientRect().right <= panel.getBoundingClientRect().right
+  })).toBe(true)
   const viewport = page.getByTestId('p09-geometry')
   await expect(viewport).toHaveAttribute('data-asset', facility.model.assetId)
   const components = page.getByTestId('p09-part')
