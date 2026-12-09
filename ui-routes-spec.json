@@ -617,7 +617,9 @@
         "listSceneVersions",
         "listReadyResults",
         "listMeasurementPoints",
-        "getFacilityZoneBindings"
+        "getFacilityZoneBindings",
+        "listObjects",
+        "getObjectSpatialResult"
       ],
       "allowedRoles": [
         "viewer",
@@ -630,7 +632,7 @@
       "verifiableAction": "在沙田区域播放并暂停，切换 NS23，从 08:15 播至 09:00，检查水面、分区水深与总积水量，返回后核对两条时间轴各自的进度。",
       "expectedState": "四平路建筑精确赋色：SPL_088=80.0→rgb(0,255,0)、SPL_092=92.0→rgb(0,0,255)、SPL_093=110.0→rgb(255,0,0)、SPL_094=93.0→rgb(0,0,255)；点选北入口时 08:15 显示模拟净水深 0.140m（外水位 3.340m 未越 3.400m 槛）与实测 0.120m，08:30 显示模拟净水深 0.310m（外水位 3.510m 越槛 0.110m）与实测缺测留空；切换主题/语言不丢失相机视点 三项目独立加载原模型、正射影像及实际高程三维视图，保留沙田工程示意、FBX 选取、同源读数和主题切换视点。参考地图待工程配准。",
       "hardwareBoundary": "PoC全闭环可验",
-      "acceptanceCheck": "区域 08:30 入口水深为 0.310 m，09:00 为 0.650 m。隧道 08:15 初始为干，08:50 总积水量 31.79 m³，09:00 为 19.65 m³。设施数据缺失、无权或格式错误时显示对应状态，模型仍可独立查看。"
+      "acceptanceCheck": "区域 08:30 入口水深为 0.310 m，09:00 为 0.650 m。隧道 08:15 初始为干，08:50 总积水量 31.79 m³，09:00 为 19.65 m³。设施数据缺失、无权或格式错误时显示对应状态，模型仍可独立查看。进入「空间成果」，点击计算区和各建筑轮廓，按同一运行的配置版本加载边界与要素，分别显示地形和水深成果，保留有效零值，可打开所选对象的运行和输入资产版本。"
     },
     {
       "pageId": "P18",
@@ -1021,8 +1023,8 @@
       "pageId": "P17",
       "routePath": "/scenes/cockpit",
       "componentId": "476278195646242816",
-      "revisionId": "481001570918617088",
-      "previewUrl": "https://designs.magicpath.ai/v1/joyfully-gulf-7836?fixture=portability"
+      "revisionId": "481548522513121280",
+      "previewUrl": "https://designs.magicpath.ai/v1/joyfully-gulf-7836?view=spatial"
     },
     {
       "pageId": "P18",

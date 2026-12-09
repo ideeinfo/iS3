@@ -843,6 +843,130 @@ test('P16 核对三个跨日源帧，并在成果缺帧时锁定发布', async (
   await expect(page.getByTestId('p16-comparison')).toContainText('2028-03-11 00:13')
 })
 
+test('P17 空间成果从运行修订定位三个对象，快速切换不串值', async ({ page, context }) => {
+  await routeStory(context, { readOnly: true })
+  const asset = (assetId: string) => ({ assetId, version: '1' })
+  const region = {
+    objectId: 'QA-AREA', model: asset('QA-MODEL'), boundary: asset('QA-BOUNDARY'),
+    footprints: asset('QA-FOOTPRINTS'), terrain: asset('QA-TERRAIN'), verticalDatum: 'HKPD', featureIdField: 'source',
+    objects: [
+      { objectId: 'QA-A', featureIds: ['feature-a'] },
+      { objectId: 'QA-B', featureIds: ['feature-b'] },
+    ],
+  }
+  const archived: ProjectSetup = { ...fixtureSetup(projectIds.water), spatialRegions: [region] }
+  const current: ProjectSetup = { ...archived, spatialRegions: [{ ...region, boundary: asset('QA-NEW-BOUNDARY') }] }
+  const objects = [
+    { objectId: 'QA-AREA', parentId: null, name: '测试计算区', kind: 'area' },
+    { objectId: 'QA-A', parentId: 'QA-AREA', name: '测试建筑 A', kind: 'facility' },
+    { objectId: 'QA-B', parentId: 'QA-AREA', name: '测试建筑 B', kind: 'facility' },
+  ]
+  function rectangle(id: string, west: number, south: number, east: number, north: number) {
+    return { type: 'Feature', properties: { source: id }, geometry: {
+      type: 'Polygon', coordinates: [[[west, south], [east, south], [east, north], [west, north], [west, south]]],
+    } }
+  }
+  const runId = 'QA-SPATIAL-RUN'
+  const revision = 'qa-computed'
+  const response = {
+    runId, configurationVersion: revision, regionId: region.objectId, model: region.model, crs: 'EPSG:2326',
+    verticalDatum: region.verticalDatum, inputs: [region.boundary, region.footprints],
+    ground: { coverage: 1, meanGroundM: 30 },
+    depth: { coverage: 1, sampledAt: '2026-11-16T00:30:00Z', maxDepthM: .25, inundatedAreaM2: 225 },
+  }
+  const requested: [string, string | null][] = []
+  const versions: string[] = []
+  let releaseSlow: () => void
+  const slow = new Promise<void>(resolve => { releaseSlow = resolve })
+  let statusA: 'slow' | 'ready' | 'denied' | 'missing' = 'slow'
+  await page.route('**/poc/v1/assets/GIS-AERIAL/versions/1/content', route => route.fulfill({
+    contentType: 'application/octet-stream', body: fixture('files/case-spatial/shatin/aerial-wgs84.webp'),
+  }))
+  await page.route(/\/poc\/v1\/(?:project-setup|objects|spatial-results|assets\/(?:PROJECT-SETUP|QA-[^/]+))(?:[/?]|$)/, async route => {
+    const { pathname, searchParams } = new URL(route.request().url())
+    if (pathname.endsWith('/project-setup')) return route.fulfill({
+      json: { ...setupStateFixture(projectIds.water), currentVersion: 'qa-current' },
+    })
+    if (pathname.endsWith('/objects')) return route.fulfill({ json: objects })
+    if (setupPath.test(pathname)) {
+      const old = pathname.endsWith('/' + revision + '/content')
+      if (old) versions.push(revision)
+      return route.fulfill({ json: old ? archived : current })
+    }
+    if (pathname.includes('/assets/QA-')) {
+      const id = pathname.split('/')[4]
+      versions.push(id)
+      if (id === 'QA-NEW-BOUNDARY') return route.fulfill({ status: 404, json: { code: 'NOT_FOUND' } })
+      const features = id === 'QA-BOUNDARY' ? [rectangle('', 114.184, 22.374, 114.198, 22.389)] : [
+        rectangle('feature-a', 114.186, 22.379, 114.187, 22.380),
+        rectangle('feature-b', 114.195, 22.385, 114.196, 22.386),
+      ]
+      return route.fulfill({ json: { type: 'FeatureCollection', features } })
+    }
+    const id = searchParams.get('objectId')!
+    requested.push([id, searchParams.get('runId')])
+    if (id === 'QA-AREA') return route.fulfill({ json: { ...response, objectId: id, featureIds: [], areaM2: 4_020_025 } })
+    if (id === 'QA-A') {
+      if (statusA === 'slow') {
+        await slow
+        return route.fulfill({ json: { ...response, objectId: id, areaM2: 63.7, featureIds: ['feature-a'] } }).catch(() => {})
+      }
+      if (statusA === 'denied') return route.fulfill({ status: 403, json: { code: 'FORBIDDEN_SCOPE' } })
+      if (statusA === 'missing') return route.fulfill({ status: 404, json: { code: 'NOT_FOUND' } })
+      return route.fulfill({ json: { ...response, objectId: id, areaM2: 63.7, featureIds: ['feature-a'] } })
+    }
+    return route.fulfill({ json: {
+      ...response, objectId: id, areaM2: 309.93, featureIds: ['feature-b'],
+      ground: { coverage: 0, meanGroundM: null },
+      depth: { ...response.depth, maxDepthM: 0, inundatedAreaM2: 0 },
+    } })
+  })
+
+  await page.goto('/scenes/cockpit?view=map')
+  await page.getByTestId('p17-spatial-mode').click()
+  const map = page.getByTestId('p17-spatial-map')
+  const panel = page.getByTestId('p17-spatial-panel')
+  const metrics = panel.getByTestId('p17-spatial-metrics')
+  const outline = (id: string) => map.getByTestId('p17-spatial-shape-' + id).locator('path').first()
+  await expect(map.locator('image')).toHaveAttribute('data-asset-id', 'GIS-AERIAL')
+  await outline('QA-AREA').click({ position: { x: 50, y: 60 } })
+  await expect(metrics.locator('[data-metric="area"]')).toHaveText('4,020,025.00 m²')
+  await expect(metrics.locator('[data-metric="inundation"]')).toHaveText('225.00 m²')
+  expect(versions).toEqual(expect.arrayContaining([revision, 'QA-BOUNDARY', 'QA-FOOTPRINTS']))
+  expect(versions).not.toContain('QA-NEW-BOUNDARY')
+
+  try {
+    await outline('QA-A').click()
+    await expect(panel.getByTestId('p17-spatial-selected')).toContainText('测试建筑 A')
+    await expect(panel.getByRole('status')).toHaveText('正在读取对象成果…')
+    await expect(metrics).toHaveCount(0)
+    await map.getByTestId('p17-spatial-shape-QA-B').press('Enter')
+    await expect(metrics.locator('[data-metric="area"]')).toHaveText('309.93 m²')
+    await expect(metrics.locator('[data-metric="ground"]')).toHaveText('—')
+    await expect(metrics.locator('[data-metric="depth"]')).toHaveText('0.00 m')
+  } finally { releaseSlow!() }
+  expect(requested).toEqual([['QA-AREA', null], ['QA-A', runId], ['QA-B', runId]])
+  await expect(panel.getByTestId('p17-spatial-selected')).toContainText('测试建筑 B')
+  await expect(metrics).toHaveAttribute('data-run-id', runId)
+  await expect(metrics).toHaveAttribute('data-revision', revision)
+  await expect(panel.getByRole('link', { name: '查看运行与输入版本' }))
+    .toHaveAttribute('href', '/tasks/runs?view=spatial&regionId=QA-AREA&objectId=QA-B&runId=' + runId)
+
+  statusA = 'ready'
+  await outline('QA-A').click()
+  await expect(metrics.locator('[data-metric="area"]')).toHaveText('63.70 m²')
+  statusA = 'denied'
+  await outline('QA-B').click()
+  await outline('QA-A').click()
+  await expect(panel.getByRole('alert')).toHaveText('当前会话无权读取这项成果。')
+  await expect(metrics).toHaveCount(0)
+  statusA = 'missing'
+  await outline('QA-B').click()
+  await outline('QA-A').click()
+  await expect(panel.getByRole('status')).toHaveText('当前对象暂无空间成果。')
+  await expect(metrics).toHaveCount(0)
+})
+
 test('P17 picks precise RGB values and distinguishes flood observations from model output', async ({ page, context }) => {
   test.setTimeout(360_000)
   await page.clock.install()

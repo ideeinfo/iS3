@@ -12,6 +12,7 @@ import ShatinEvidenceMap from '../duty/ShatinEvidenceMap.vue'
 import type { ListedObject } from '../projects/projectCatalog'
 import { observed, useAnalysisWorkflow, type Manifest, type Observation, type Sample, type Scene } from '../tasks/analysisWorkflow'
 import GeographicProjectView from './GeographicProjectView.vue'
+import SpatialResultsScene from './SpatialResultsScene.vue'
 import Flood3dViewport from './Flood3dViewport.vue'
 import OfficialFbxViewport from './OfficialFbxViewport.vue'
 import { evaluateColorRules } from './modelNormalization'
@@ -176,13 +177,14 @@ const pointReadStatus = ref<'idle' | 'loading' | 'ready' | 'unavailable'>('idle'
 
 const route = useRoute()
 const router = useRouter()
-type View = 'model' | 'map' | 'terrain' | 'engineering'
+type View = 'model' | 'map' | 'terrain' | 'engineering' | 'spatial'
 const activeView = computed<View>(() => {
   const view = route.query.view
-  if (view === 'map' || view === 'terrain' || view === 'engineering' && flood.value?.engineeringMap) return view
+  if (view === 'map' || view === 'terrain' || view === 'spatial' || view === 'engineering' && flood.value?.engineeringMap) return view
   return 'model'
 })
 const showEngineeringMap = computed(() => activeView.value === 'engineering')
+const showSpatialResults = computed(() => activeView.value === 'spatial')
 const geographicMode = computed(() => activeView.value === 'map' || activeView.value === 'terrain' ? activeView.value : undefined)
 const modelOpened = ref(false)
 function setView(view: View) {
@@ -470,7 +472,7 @@ watch([activeView, () => project.setupLoading, sceneProfile], ([view, loading, p
     <p v-if="error && activeView === 'model' && !microActive" class="suite-error" role="alert">{{ error }}</p>
     <Teleport to="#is3-page-actions">
       <div class="suite-actions">
-        <ElButton v-if="isFlood && (!microActive || facilityReplayConfigured)" class="replay-play" type="primary" data-testid="p17-play-toggle"
+        <ElButton v-if="!showSpatialResults && isFlood && (!microActive || facilityReplayConfigured)" class="replay-play" type="primary" data-testid="p17-play-toggle"
           :disabled="microActive ? microStatus !== 'ready' : !playing && activeView === 'model' && (busy || !frame || !!error || frameFailed)" @click="togglePlayback">
           <Pause v-if="activePlaying" :size="14" aria-hidden="true" /><Play v-else :size="14" aria-hidden="true" />
           {{ activePlaying ? t('暂停播放', 'Pause simulation') : microActive ? t('播放设施模拟', 'Play facility simulation') : t('播放模拟', 'Play simulation') }}
@@ -484,6 +486,8 @@ watch([activeView, () => project.setupLoading, sceneProfile], ([view, loading, p
             data-testid="p17-terrain-mode" @click="setView('terrain')">{{ t('地形', 'Terrain') }}</ElButton>
           <ElButton v-if="flood?.engineeringMap" :type="showEngineeringMap ? 'primary' : 'default'" :aria-pressed="showEngineeringMap"
             data-testid="p17-map-mode" @click="setView('engineering')">{{ t('工程示意', 'Engineering map') }}</ElButton>
+          <ElButton v-if="showSpatialResults || project.setup?.spatialRegions?.length" :type="showSpatialResults ? 'primary' : 'default'"
+            :aria-pressed="showSpatialResults" data-testid="p17-spatial-mode" @click="setView('spatial')">{{ t('空间成果', 'Spatial results') }}</ElButton>
         </ElButtonGroup>
         <ElButton v-if="activeView === 'model' && (!microActive || facilityReplayConfigured)" :type="isFlood ? 'default' : 'primary'" data-testid="p17-load-results"
           :loading="microActive ? microStatus === 'loading' : busy" @click="reloadResults">
@@ -562,8 +566,9 @@ watch([activeView, () => project.setupLoading, sceneProfile], ([view, loading, p
       </span>
     </section>
     <div class="cockpit-stage">
+      <SpatialResultsScene v-if="showSpatialResults" />
       <GeographicProjectView v-if="geographicMode" immersive :mode="geographicMode" :marker="activePoint?.coord" :point-label="selectedPoint" />
-      <div v-if="modelOpened || showEngineeringMap" v-show="!geographicMode" class="cockpit"
+      <div v-if="modelOpened || showEngineeringMap" v-show="!geographicMode && !showSpatialResults" class="cockpit"
         :class="{ 'flood-cockpit': isFlood && !showEngineeringMap }">
       <section class="is3-panel visual" :data-view-angle="viewAngle" data-testid="p17-view">
         <template v-if="isFlood">
@@ -602,7 +607,7 @@ watch([activeView, () => project.setupLoading, sceneProfile], ([view, loading, p
         </template>
       </section>
       </div>
-      <FloatingGlassWing v-if="!microActive && (geographicMode || !isFlood || showEngineeringMap || !viewportScene)"
+      <FloatingGlassWing v-if="!showSpatialResults && !microActive && (geographicMode || !isFlood || showEngineeringMap || !viewportScene)"
         v-model:collapsed="pointPanelCollapsed" class="cockpit-points" :title="t('测点列表', 'Measurement points')" data-testid="p17-point-list">
         <div v-if="!isFlood && activeView === 'model'" class="panel-switch" role="group" :aria-label="t('测点与图层', 'Points and layers')">
           <ElButton size="small" :type="!layersActive ? 'primary' : 'default'" :aria-pressed="!layersActive" @click="layersActive = false">
@@ -651,7 +656,7 @@ watch([activeView, () => project.setupLoading, sceneProfile], ([view, loading, p
         </p>
         <p class="suite-muted">{{ t('测绘边界 · 假设来水及排水', 'Surveyed boundary · Assumed inflow and drainage') }}</p>
       </FloatingGlassWing>
-      <FloatingGlassWing v-if="!microActive" v-model:collapsed="detailCollapsed" class="details" data-testid="p17-details" side="right" :title="t('对象详情', 'Object details')">
+      <FloatingGlassWing v-if="!showSpatialResults && !microActive" v-model:collapsed="detailCollapsed" class="details" data-testid="p17-details" side="right" :title="t('对象详情', 'Object details')">
         <template v-if="activePoint">
           <strong>{{ activePoint.id }} · {{ activePoint.name }}</strong>
           <dl>
