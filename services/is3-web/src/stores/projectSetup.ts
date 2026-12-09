@@ -139,6 +139,11 @@ export function checkProjectSetup(value: unknown): ProjectSetup {
   const site = setup?.profile?.surveyedFacility
   if (site !== undefined && !validFacilityAnchor(site?.anchor))
     throw new ProjectSetupFieldError('profile.surveyedFacility.anchor')
+  const placementModels = setup?.profile?.facilityPlacementModels
+  if (placementModels !== undefined && (!Array.isArray(placementModels)
+    || placementModels.some(link => !isText(link?.facilityId) || !isAssetRef(link.model))
+    || new Set(placementModels.map(link => link.facilityId)).size !== placementModels.length))
+    throw new ProjectSetupFieldError('profile.facilityPlacementModels')
   if (!setup || ![1, 2].includes(setup.schemaVersion) || !setup.profile || !Array.isArray(setup.profile.modelLayers)
     || !Array.isArray(setup.profile.colorRules) || !setup.profile.registration || !setup.profile.homePreview
     || !validRegistration(setup.profile.registration)

@@ -1120,6 +1120,103 @@ test('P02 and P09 use the registered facility model for its own measurement poin
   await expect(page.getByTestId('placement-model-ref')).toContainText('DISPLAY')
 })
 
+test('P02 publishes a selected facility model version and P09 flags old model coordinates', async ({ page }) => {
+  const initial = fixtureSetup(projectIds.water)
+  const facility = initial.profile.surveyedFacility
+  const nextModel = { ...facility.model, version: 'survey.2' }
+  const pointId = 'PT-FACILITY-TEST'
+  const objects = [...facilities,
+    { objectId: facility.id, kind: 'facility', name: facility.nameZh, parentId: 'AREA-01' },
+    { objectId: pointId, kind: 'point', name: '设施测试测点', parentId: facility.id },
+  ]
+  const state = setupStateFixture(projectIds.water)
+  let configuration = initial
+  let staleOnce = true
+  let publications = 0
+  await fixtureSession(page, ['project_admin', 'iot_engineer', 'viewer'])
+  await page.route(setupPath, route => route.fulfill({ json: configuration }))
+  await page.route('**/poc/v1/project-setup', route => route.fulfill({ json: state }))
+  await platform(page, (route, url) => {
+    if (url.pathname.endsWith('/objects')) return route.fulfill({ json: objects })
+    if (url.pathname.endsWith('/open/assets')) return route.fulfill({ json: [
+      ...fixtureAssets('water'), { ...nextModel, fileName: 'updated-model.glb', mediaType: 'model/gltf-binary' },
+    ] })
+    if (url.pathname.endsWith('/project-setup/preview')) {
+      const body = route.request().postDataJSON()
+      expect(body.expectedGeneration).toBe(state.generation)
+      expect(body.configuration).toEqual({ ...initial, profile: { ...initial.profile,
+        facilityPlacementModels: [{ facilityId: facility.id, model: nextModel }],
+      } })
+      if (staleOnce) {
+        staleOnce = false
+        state.generation++
+        return route.fulfill({ status: 409, json: { code: 'VERSION_CONFLICT', message: 'changed' } })
+      }
+      return route.fulfill({ json: { valid: true, issues: [], changes: [] } })
+    }
+    if (url.pathname.endsWith('/project-setup/publications')) {
+      const body = route.request().postDataJSON()
+      expect(body.expectedGeneration).toBe(state.generation)
+      configuration = body.configuration
+      state.currentVersion = body.version
+      state.generation++
+      publications++
+      return route.fulfill({ json: state })
+    }
+    if (url.pathname.endsWith('/measurement-points')) return route.fulfill({ json: pointPageFixture(objects) })
+    if (url.pathname.endsWith('/iot/twin-bindings')) return route.fulfill({ json: {
+      bindings: [], products: [], pointLocations: [{ pointId, revision: 1, bimElementId: 'ENT-01', coordinate: {
+        e: 2, n: 3, u: 1, crs: facility.model.assetId + ':v' + facility.model.version + '/XYZ',
+        placement: { method: 'model-surface', asset: facility.model, layerId: 'facility:' + facility.id },
+      } }],
+    } })
+    if (url.pathname.includes('/assets/' + facility.model.assetId + '/versions/')) return route.fulfill({ body: geometry,
+      headers: { 'Content-Length': String(geometry.length) } })
+    if (url.pathname.includes('/assets/' + facility.replay.assetId + '/versions/')) return route.fulfill({
+      contentType: 'application/json', body: sample('files/case-spatial/shatin/ns23/replay.json'),
+    })
+    if (url.pathname.endsWith('/iot/facility-zone-bindings')) return route.fulfill({ status: 404, json: denied })
+  })
+  await page.goto('/space/models')
+  await page.getByTestId('p02-facility-link').click()
+  await page.getByTestId('p02-facility').click()
+  await page.getByRole('option', { name: new RegExp(facility.id) }).click()
+  const save = page.getByTestId('p02-facility-model-save')
+  await expect(page.getByTestId('p02-current-facility-model')).toContainText(facility.model.assetId)
+  await expect(save).toBeDisabled()
+  const selectModel = async () => {
+    await page.getByRole('textbox', { name: '查找已登记的模型' }).fill('survey.2', { timeout: 5000 })
+    await page.getByTestId('p02-facility-model-version').click()
+    await page.getByRole('option', { name: /vsurvey\.2/ }).click()
+  }
+  await selectModel()
+  await save.click()
+  await expect(page.getByTestId('p02-facility-model-error')).toContainText('工程配置已更新')
+  await expect(save).toBeDisabled()
+  expect(publications).toBe(0)
+  await page.getByRole('button', { name: '重新读取', exact: true }).click()
+  await selectModel()
+  await save.click()
+  await expect(page.getByTestId('p02-facility-model-saved')).toBeVisible()
+  await expect(page.getByTestId('p02-current-facility-model')).toContainText('vsurvey.2')
+  expect(publications).toBe(1)
+  await page.getByRole('dialog').getByRole('button', { name: '关闭', exact: true }).click()
+  await switchBrowserRole(page, 'iot_engineer')
+  await page.goto('/iot/twin-unify')
+  await page.getByRole('button', { name: '构件布点', exact: true }).click()
+  await page.getByTestId('point-row-' + pointId).click()
+  await expect(page.getByTestId('placement-model-ref')).toContainText('vsurvey.2')
+  await expect(page.getByTestId('p09-placement-model-updated')).toContainText('需重新布点')
+  await expect(page.getByTestId('p09-coordinate')).toHaveText('2.000 / 3.000 / 1.000')
+  await page.getByTestId('point-row-PT-01').click()
+  await expect(page.getByTestId('placement-model-ref')).toContainText('DISPLAY v1')
+  await expect(page.getByTestId('p09-placement-model-updated')).toHaveCount(0)
+  await switchBrowserRole(page, 'viewer')
+  await page.goto('/space/models')
+  await page.getByTestId('p02-facility-link').click()
+  await expect(save).toBeDisabled()
+})
+
 for (const role of ['iot_engineer', 'project_admin']) {
   test(`P09 拾取构件并核对 ${role} 岗位的布点权限`, async ({ page }) => {
     await fixtureSession(page, [role, 'viewer'])

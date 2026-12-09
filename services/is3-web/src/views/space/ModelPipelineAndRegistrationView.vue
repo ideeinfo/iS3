@@ -8,6 +8,7 @@ import { useWorkbench } from '../../workbench/context'
 import { displayGeometry } from './displayGeometry'
 import OfficialFbxViewport from '../scenes/OfficialFbxViewport.vue'
 import { projectModelCatalog, projectSceneProfile, type ProjectModel, type RegistrationCoordinates } from '../scenes/sceneProfiles'
+import FacilityModelLink from './FacilityModelLink.vue'
 
 type ModelOutcome = operations['createModelJob']['responses'][202]['content']['application/json']
 type ModelJob = components['schemas']['ModelJobSummary']
@@ -33,6 +34,7 @@ const busy = ref(false)
 const confirmedKey = ref<{ body: string; key: string }>()
 const immersiveTab = ref<'model' | 'composite' | 'projection' | 'check'>('model')
 const modelAttempt = ref(0)
+const linkFacilityModel = ref(false)
 const startsCollapsed = window.matchMedia('(max-width: 1040px)').matches
 const leftCollapsed = ref(startsCollapsed)
 const rightCollapsed = ref(startsCollapsed)
@@ -294,11 +296,15 @@ async function operate(create: boolean, retry?: ModelInput) {
   <article class="case-page registration-page" data-testid="p02-page">
     <Teleport defer to="#is3-page-actions">
       <RouterLink class="el-button el-button--small" to="/data/explorer">{{ t('上传新模型资产 (P06)', 'Upload model asset') }}</RouterLink>
+      <ElButton size="small" data-testid="p02-facility-link" @click="linkFacilityModel = true">
+        {{ t('设施模型关联', 'Link a facility model') }}
+      </ElButton>
       <ElButton size="small" :type="immersiveTab === 'check' ? 'primary' : 'default'"
         :aria-pressed="immersiveTab === 'check'" data-testid="p02-compare" @click="immersiveTab = 'check'">
         {{ t('配准核查', 'Registration check') }}
       </ElButton>
     </Teleport>
+    <FacilityModelLink v-if="linkFacilityModel" @close="linkFacilityModel = false" />
     <RoleActionGuard
       :required-roles="['project_admin']"
       action-label-zh="提交模型转换与发布作业"

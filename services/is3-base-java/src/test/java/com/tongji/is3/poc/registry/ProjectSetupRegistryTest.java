@@ -48,6 +48,39 @@ class ProjectSetupRegistryTest {
             .containsExactly("points/facility/TUNNEL/north/added");
     }
 
+    @Test void facilityPlacementRequiresAnExactModelVersionAndRegisteredProjectFacility() throws Exception {
+        try (var db = new StepTwoDatabase()) {
+            var registry = prepare(db);
+            var data = new DataServiceAdapter(db.jdbc, "../../samples/files", "sandbox", "", "", "us-east-1");
+            db.jdbc.update("INSERT INTO facility(project_id,object_id,kind,label) VALUES (?,?,?,?),(?,?,?,?)",
+                actor.projectId(), "PUMP-ROOM", "facility", "Pump room", actor.projectId(), "ENTRANCE", "entrance", "Entrance");
+            var gltf = new org.springframework.core.io.ByteArrayResource("""
+                {"asset":{"version":"2.0"},"nodes":[{"name":"Floor"}]}
+                """.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            data.uploadAsset(actor, "PUMP-MODEL", "2", gltf, "application/octet-stream", "project", "floor.gltf");
+            data.uploadAsset(actor, "NOT-MODEL", "2", gltf, "application/json", "project", "data.json");
+            var doc = (com.fasterxml.jackson.databind.node.ObjectNode) json.valueToTree(base);
+            var profile = (com.fasterxml.jackson.databind.node.ObjectNode) doc.path("profile");
+            var links = profile.putArray("facilityPlacementModels");
+            var link = links.addObject().put("facilityId", "PUMP-ROOM");
+            var model = link.putObject("model").put("assetId", "PUMP-MODEL").put("version", "2");
+            var request = new SetupChange(0L, "placement", json.convertValue(doc, new com.fasterxml.jackson.core.type.TypeReference<>() {}));
+            assertThat(registry.preview(actor, request).changes()).extracting(change -> change.id())
+                .containsExactly("facility-model/PUMP-ROOM");
+            assertThat(db.transaction(() -> registry.publish(actor, request)).currentVersion()).isEqualTo("placement");
+
+            link.put("facilityId", "ENTRANCE");
+            model.put("assetId", "NOT-MODEL");
+            var wrongKind = new SetupChange(1L, "invalid", json.convertValue(doc, new com.fasterxml.jackson.core.type.TypeReference<>() {}));
+            assertThat(registry.preview(actor, wrongKind).issues()).extracting(SetupIssue::field)
+                .containsExactly("profile.facilityPlacementModels[0].facilityId", "profile.facilityPlacementModels[0].model");
+            model.put("version", "404");
+            links.add(link.deepCopy());
+            assertThat(SetupValidation.check(doc, (id, version) -> !"404".equals(version))).extracting(SetupIssue::field)
+                .contains("profile.facilityPlacementModels[0].model", "profile.facilityPlacementModels[1].facilityId");
+        }
+    }
+
     @Test void channelAndMetricErrorsIdentifyTheFieldBeforePublication() {
         var doc = json.valueToTree(base).deepCopy();
         var root = (com.fasterxml.jackson.databind.node.ObjectNode) doc;

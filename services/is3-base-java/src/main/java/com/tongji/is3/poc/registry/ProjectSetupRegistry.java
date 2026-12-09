@@ -187,10 +187,32 @@ public class ProjectSetupRegistry {
         }));
         SetupWorkflowValidation.check(proposed, issues, json, validator);
         if (issues.isEmpty()) {
+            validateFacilityPlacementModels(identity, proposed.path("profile").path("facilityPlacementModels"), issues);
             validateSpatialAssets(identity, proposed, issues);
             validateFacilityReplayBindings(identity, proposed.path("profile").path("surveyedFacility"), issues);
         }
         return issues;
+    }
+
+    private void validateFacilityPlacementModels(SessionIdentity identity, JsonNode links, List<SetupIssue> issues) {
+        for (int i = 0; i < links.size(); i++) {
+            var link = links.get(i);
+            String field = "profile.facilityPlacementModels[" + i + "]";
+            var facilityId = link.path("facilityId").asText();
+            if (!Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM facility WHERE project_id=? AND object_id=? AND kind='facility')
+                """, Boolean.class, identity.projectId(), facilityId))) {
+                issues.add(new SetupIssue(field + ".facilityId", "请选择当前工程已登记的设施"));
+            }
+            var model = link.path("model");
+            var asset = assets.catalogAsset(identity, model.path("assetId").asText(), model.path("version").asText());
+            String type = asset.mediaType().split(";", 2)[0].strip().toLowerCase(java.util.Locale.ROOT);
+            String name = java.util.Objects.toString(asset.fileName(), "").toLowerCase(java.util.Locale.ROOT);
+            if (!java.util.Set.of("model/gltf-binary", "model/gltf+json", "model/fbx", "application/vnd.autodesk.fbx").contains(type)
+                && !name.endsWith(".glb") && !name.endsWith(".gltf") && !name.endsWith(".fbx")) {
+                issues.add(new SetupIssue(field + ".model", "布点模型需要已登记的 GLB、glTF 或 FBX 版本"));
+            }
+        }
     }
 
     private void validateFacilityReplayBindings(SessionIdentity identity, JsonNode facility, List<SetupIssue> issues) {

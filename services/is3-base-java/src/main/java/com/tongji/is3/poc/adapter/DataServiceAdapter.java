@@ -97,6 +97,10 @@ public class DataServiceAdapter {
         return requireCatalogRow(identity, assetId, version).asset();
     }
 
+    public CatalogAsset catalogAsset(SessionIdentity identity, String assetId, String version) {
+        return requireCatalogRow(identity, assetId, version).metadata();
+    }
+
     public record ScenePreview(Asset compressed, long decodedBytes) {}
 
     /** Derivatives inherit the source scope and are addressed by its immutable digest. */

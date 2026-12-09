@@ -55,6 +55,7 @@ final class SetupValidation {
             if (!profile.path(key).isArray()) issues.add(new SetupIssue("profile."+key, "需要数组"));
         }
         checkRegistration(profile, hasAsset, issues);
+        checkFacilityPlacementModels(profile.path("facilityPlacementModels"), issues);
         JsonNode hazards = doc.path("workflows").path("duty").path("hazards");
         if (!hazards.isMissingNode()) {
             try { new HazardVocabulary(hazards); }
@@ -284,6 +285,27 @@ final class SetupValidation {
 
     private static boolean assetRef(JsonNode value) {
         return text(value.path("assetId")) && text(value.path("version"));
+    }
+
+    private static void checkFacilityPlacementModels(JsonNode models, List<SetupIssue> issues) {
+        if (models.isMissingNode()) return;
+        String field = "profile.facilityPlacementModels";
+        if (!models.isArray()) {
+            issues.add(new SetupIssue(field, "需要设施模型关联数组"));
+            return;
+        }
+        var facilities = new HashSet<String>();
+        for (int i = 0; i < models.size(); i++) {
+            var entry = models.get(i);
+            String path = field + "[" + i + "]";
+            var facility = entry.path("facilityId");
+            if (!text(facility) || !facilities.add(facility.asText())) {
+                issues.add(new SetupIssue(path + ".facilityId", "请选择本工程设施，每个设施只能有一个布点模型"));
+            }
+            if (!assetRef(entry.path("model"))) {
+                issues.add(new SetupIssue(path + ".model", "请选择模型资产及版本"));
+            }
+        }
     }
 
     private static void checkData(JsonNode document, List<SetupIssue> issues) {

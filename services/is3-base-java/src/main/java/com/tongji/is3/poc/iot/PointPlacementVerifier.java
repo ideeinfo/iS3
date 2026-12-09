@@ -16,6 +16,7 @@ import org.springframework.util.ConcurrentLruCache;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.ZoneOffset;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Set;
 
@@ -96,29 +97,40 @@ public class PointPlacementVerifier {
     }
 
     private void checkRegisteredModel(SessionIdentity identity, JsonNode doc, String pointId, AssetRef ref, String layerId) {
-        var facility = doc.path("profile").path("surveyedFacility");
+        var profile = doc.path("profile");
+        var facility = profile.path("surveyedFacility");
         var facilityId = facility.path("id").asText();
+        var facilityModels = new HashMap<String, JsonNode>();
         if (!facilityId.isBlank() && facility.path("model").hasNonNull("version")) {
-            var facilityModel = matches(facility.path("model"), ref) && (layerId == null || layerId.equals("facility:" + facilityId));
-            if (pointHasParent(identity.projectId(), pointId, facilityId)) {
-                if (!facilityModel) throw invalid("请选择测点所属设施的已登记模型");
+            facilityModels.put(facilityId, facility.path("model"));
+        }
+        for (var link : profile.path("facilityPlacementModels")) {
+            facilityModels.put(link.path("facilityId").asText(), link.path("model"));
+        }
+        if (!facilityModels.isEmpty()) {
+            var parentId = pointParent(identity.projectId(), pointId);
+            var facilityModel = facilityModels.get(parentId);
+            if (facilityModel != null) {
+                if (!matches(facilityModel, ref) || layerId != null && !layerId.equals("facility:" + parentId))
+                    throw invalid("请选择测点所属设施的已登记模型");
                 return;
             }
-            if (facilityModel) throw invalid("该测点不属于所选模型的设施");
+            if (layerId != null && layerId.startsWith("facility:"))
+                throw invalid("该测点不属于所选模型的设施");
         }
-        for (JsonNode layer : doc.path("profile").path("modelLayers")) {
+        for (JsonNode layer : profile.path("modelLayers")) {
             if (matches(layer, ref) && (layerId == null || layer.path("id").asText().equals(layerId))) return;
         }
         throw invalid("所选模型或图层未在该工程修订中登记");
     }
 
-    private boolean pointHasParent(String project, String pointId, String parent) {
+    private String pointParent(String project, String pointId) {
         var now = clock.instant().atOffset(ZoneOffset.UTC);
-        return Boolean.TRUE.equals(jdbc.queryForObject("""
-            SELECT coalesce((SELECT parent_id FROM object_relation WHERE project_id=? AND child_id=?
+        return jdbc.queryForObject("""
+            SELECT (SELECT parent_id FROM object_relation WHERE project_id=? AND child_id=?
                 AND valid_from::timestamptz <= ? AND (valid_to IS NULL OR valid_to::timestamptz > ?)
-                ORDER BY valid_from::timestamptz DESC LIMIT 1)=?, false)
-            """, Boolean.class, project, pointId, now, now, parent));
+                ORDER BY valid_from::timestamptz DESC LIMIT 1)
+            """, String.class, project, pointId, now, now);
     }
 
     private void checkMap(SessionIdentity identity, JsonNode doc, PointPlacementSource source, String crs,

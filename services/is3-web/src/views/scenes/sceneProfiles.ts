@@ -20,6 +20,8 @@ export type SurveyedFacility = FacilityResources & {
   anchor: { longitude: number; latitude: number; heightM: number; verticalDatum: string }
 }
 
+export type FacilityPlacementModel = { facilityId: string; model: FacilityResources['model'] }
+
 export interface ModelLayerSpec {
   id: string
   assetId: string
@@ -103,6 +105,7 @@ export interface SceneProfile {
   cameraDirection?: [number, number, number]
   gisPlacement?: GisPlacement
   surveyedFacility?: SurveyedFacility
+  facilityPlacementModels?: readonly FacilityPlacementModel[]
 }
 
 export function findResultBinding(profile: SceneProfile | undefined, resultId: string | undefined) {
@@ -164,9 +167,15 @@ export function projectModelCatalog(profile: SceneProfile): ProjectModel[] {
     }
   }
   const facility = profile.surveyedFacility
+  const placementModels = new Map<string, FacilityPlacementModel['model']>()
   if (facility?.model.assetId && facility.model.version) {
-    models.push({ id: 'facility:' + facility.id, ...facility.model, role: 'interactive', source: 'facility',
-      facilityId: facility.id, labelZh: facility.buttonZh || facility.nameZh, labelEn: facility.buttonEn || facility.nameEn })
+    placementModels.set(facility.id, facility.model)
+  }
+  for (const link of profile.facilityPlacementModels ?? []) placementModels.set(link.facilityId, link.model)
+  for (const [facilityId, model] of placementModels) {
+    const surveyed = facility?.id === facilityId ? facility : undefined
+    models.push({ id: 'facility:' + facilityId, ...model, role: 'interactive', source: 'facility', facilityId,
+      labelZh: surveyed?.buttonZh || surveyed?.nameZh || facilityId, labelEn: surveyed?.buttonEn || surveyed?.nameEn || facilityId })
   }
   return models
 }

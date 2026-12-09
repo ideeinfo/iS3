@@ -120,8 +120,8 @@ class PointPlacementVerifierTest {
             {"asset":{"version":"2.0"},"nodes":[{"name":"Floor"}]}
             """);
         var now = clock.instant().atOffset(ZoneOffset.UTC);
-        when(jdbc.queryForObject(anyString(), eq(Boolean.class), eq("DELTA"), eq("PROBE-42"),
-            eq(now), eq(now), eq("PUMP-ROOM"))).thenReturn(true);
+        when(jdbc.queryForObject(anyString(), eq(String.class), eq("DELTA"), eq("PROBE-42"),
+            eq(now), eq(now))).thenReturn("PUMP-ROOM");
         assertThatThrownBy(this::check).isInstanceOf(PlatformException.class).hasMessageContaining("测点所属设施");
 
         placement.put("layerId","facility:PUMP-ROOM").putObject("asset").put("assetId","TUNNEL").put("version","2");
@@ -135,6 +135,31 @@ class PointPlacementVerifierTest {
         var wrongLayer = saveInput("TUNNEL@2/node:0");
         assertThatThrownBy(() -> verifier.check(operator,"PROBE-42",wrongLayer))
             .isInstanceOf(PlatformException.class).hasMessageContaining("测点所属设施");
+    }
+
+    @Test
+    void explicitFacilityVersionControlsPlacementWhileTheSurveyVersionStaysPinned() throws Exception {
+        var setup = (ObjectNode) registry.lockPlacementSetup("DELTA", "commissioned");
+        var profile = (ObjectNode) setup.path("profile");
+        profile.putObject("surveyedFacility").put("id", "PUMP-ROOM")
+            .putObject("model").put("assetId", "TUNNEL").put("version", "2");
+        profile.putArray("facilityPlacementModels").addObject().put("facilityId", "PUMP-ROOM")
+            .putObject("model").put("assetId", "TUNNEL").put("version", "3");
+        register("TUNNEL", "3", """
+            {"asset":{"version":"2.0"},"nodes":[{"name":"Floor"}]}
+            """);
+        var now = clock.instant().atOffset(ZoneOffset.UTC);
+        when(jdbc.queryForObject(anyString(), eq(String.class), eq("DELTA"), eq("PROBE-42"), eq(now), eq(now)))
+            .thenReturn("PUMP-ROOM");
+        placement.put("layerId", "facility:PUMP-ROOM").putObject("asset").put("assetId", "TUNNEL").put("version", "2");
+        coord.put("crs", "TUNNEL:v2/XYZ");
+        assertThatThrownBy(() -> verifier.check(operator, "PROBE-42", saveInput("TUNNEL@2/node:0")))
+            .isInstanceOf(PlatformException.class).hasMessageContaining("测点所属设施");
+
+        ((ObjectNode) placement.path("asset")).put("version", "3");
+        coord.put("crs", "TUNNEL:v3/XYZ");
+        verifier.check(operator, "PROBE-42", saveInput("TUNNEL@3/node:0"));
+        assertThat(profile.at("/surveyedFacility/model/version").asText()).isEqualTo("2");
     }
 
     @Test

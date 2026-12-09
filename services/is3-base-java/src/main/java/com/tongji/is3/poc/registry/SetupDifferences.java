@@ -40,6 +40,9 @@ final class SetupDifferences {
         var entries = new Entries(new TreeMap<>(), new TreeMap<>(), new TreeMap<>());
         var profile = doc.path("profile");
         for (var layer : profile.path("modelLayers")) entries.layers().put("model/" + layer.path("id").asText(), layer);
+        for (var link : profile.path("facilityPlacementModels")) {
+            entries.layers().put("facility-model/" + link.path("facilityId").asText(), link.path("model"));
+        }
         var geo = doc.path("geography");
         for (var key : List.of("image","scene","globe")) {
             if (geo.hasNonNull(key)) entries.layers().put("GIS/" + key, geo.get(key));
