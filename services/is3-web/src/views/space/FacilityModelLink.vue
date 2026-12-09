@@ -117,7 +117,7 @@ async function save() {
 </script>
 
 <template>
-  <ElDialog :model-value="true" :title="t('将模型关联到设施', 'Link model to facility')" width="min(35rem, calc(100% - 2rem))"
+  <ElDialog :model-value="true" :title="t('设施布点模型', 'Facility placement model')" width="min(35rem, calc(100% - 2rem))"
     :show-close="!saving" :close-on-click-modal="false" :close-on-press-escape="!saving" @close="emit('close')">
     <div class="facility-model-form" data-testid="p02-facility-model-form">
       <div class="selected-model" data-testid="p02-selected-facility-model">

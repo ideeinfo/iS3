@@ -190,7 +190,7 @@ async function save() {
 </script>
 
 <template>
-  <ElDialog :model-value="true" :title="t('关联区域模型', 'Link regional model')" width="min(48rem, calc(100% - 24px))"
+  <ElDialog :model-value="true" :title="t('区域计算模型', 'Regional analysis model')" width="min(48rem, calc(100% - 24px))"
     :show-close="!busy" :close-on-click-modal="false" :close-on-press-escape="!busy" @close="emit('close')">
     <div class="region-editor" data-testid="spatial-link-form">
       <div class="spatial-model-card">

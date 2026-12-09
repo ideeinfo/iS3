@@ -1,4 +1,5 @@
 import type { components } from '../../generated/platform.openapi'
+import type { SpatialRegionBinding } from '../../stores/projectSetup'
 import { assetLabel, type FileMeta } from '../projects/projectCatalog'
 import { projectModelCatalog, type ModelLayerSpec, type ProjectModel, type SceneProfile } from '../scenes/sceneProfiles'
 
@@ -8,6 +9,7 @@ export type DirectoryModel = Omit<ProjectModel, 'source'> & {
   source: ProjectModel['source'] | 'job' | 'registry'
   registered: boolean
   facilities: string[]
+  regions: string[]
   fileName?: string
 }
 
@@ -19,14 +21,15 @@ function isPlacementModel(file: FileMeta) {
     || /\.(glb|gltf|fbx)$/i.test(file.fileName ?? '')
 }
 
-export function modelDirectory(profile: SceneProfile, files: FileMeta[], jobs: components['schemas']['ModelJobSummary'][]) {
+export function modelDirectory(profile: SceneProfile, files: FileMeta[], jobs: components['schemas']['ModelJobSummary'][],
+  regions: Pick<SpatialRegionBinding, 'objectId' | 'model'>[] = []) {
   const registered = new Map(files.filter(isPlacementModel).map(file => [versionKey(file), file]))
   const entries: DirectoryModel[] = []
   const byVersion = new Map<string, DirectoryModel[]>()
-  function add(model: Omit<DirectoryModel, 'registered' | 'facilities'>) {
+  function add(model: Omit<DirectoryModel, 'registered' | 'facilities' | 'regions'>) {
     const key = versionKey(model)
     const file = registered.get(key)
-    const entry = { ...model, registered: !!file, fileName: file?.fileName, facilities: [] as string[] }
+    const entry: DirectoryModel = { ...model, registered: !!file, fileName: file?.fileName, facilities: [], regions: [] }
     entries.push(entry)
     byVersion.set(key, [...(byVersion.get(key) ?? []), entry])
   }
@@ -59,6 +62,14 @@ export function modelDirectory(profile: SceneProfile, files: FileMeta[], jobs: c
       add({ assetId: file.assetId, version: file.version, id: 'asset:' + key, role: 'interactive', source: 'registry',
         labelZh: label, labelEn: label })
     }
+  }
+  for (const { objectId, model } of regions) {
+    const key = versionKey(model)
+    if (!byVersion.has(key)) {
+      add({ ...model, id: 'asset:' + key, role: 'interactive', source: 'registry',
+        labelZh: model.assetId, labelEn: model.assetId })
+    }
+    for (const entry of byVersion.get(key)!) entry.regions.push(objectId)
   }
   return entries
 }

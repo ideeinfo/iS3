@@ -224,7 +224,7 @@ test('P02 直接预览已核验模型，区分内容拒绝与公网目录限制'
   await expect(page.getByTestId('p02-bytes')).toContainText(`${geometry.length} B`)
   await expect(page.getByRole('button', { name: '重试读取目录' })).toBeVisible()
   expect(directoryReads).toBe(1)
-  await expect(page.getByTestId('p02-facility-link')).toBeDisabled()
+  await expect(page.getByTestId('p02-model-link')).toBeDisabled()
 
   allowContent = false
   await page.getByTestId('p02-read-model').click()
@@ -1126,6 +1126,12 @@ test('P02 publishes a selected facility model version and P09 flags old model co
   const initial = fixtureSetup(projectIds.water)
   const facility = initial.profile.surveyedFacility
   const nextModel = { ...facility.model, version: 'survey.2' }
+  const areaModel = { assetId: 'REGION-DISPLAY', version: 'geo.1' }
+  initial.spatialRegions = [{
+    objectId: 'AREA-01', model: areaModel, boundary: { assetId: 'BOUND', version: '1' },
+    footprints: { assetId: 'OUTLINES', version: '1' }, featureIdField: 'BuildingCSUID',
+    terrain: { assetId: 'GIS-DEM', version: '1' }, verticalDatum: 'HKPD', objects: [],
+  }]
   const pointId = 'PT-FACILITY-TEST'
   const objects = [...facilities,
     { objectId: facility.id, kind: 'facility', name: facility.nameZh, parentId: 'AREA-01' },
@@ -1142,6 +1148,7 @@ test('P02 publishes a selected facility model version and P09 flags old model co
     if (url.pathname.endsWith('/objects')) return route.fulfill({ json: objects })
     if (url.pathname.endsWith('/open/assets')) return route.fulfill({ json: [
       ...fixtureAssets('water'), { ...nextModel, fileName: 'updated-model.glb', mediaType: 'model/gltf-binary' },
+      { ...areaModel, fileName: 'regional-model.gltf', mediaType: 'model/gltf+json' },
     ] })
     if (url.pathname.endsWith('/project-setup/preview')) {
       const body = route.request().postDataJSON()
@@ -1172,8 +1179,8 @@ test('P02 publishes a selected facility model version and P09 flags old model co
         placement: { method: 'model-surface', asset: facility.model, layerId: 'facility:' + facility.id },
       } }],
     } })
-    if (url.pathname.includes('/assets/' + facility.model.assetId + '/versions/')) return route.fulfill({ body: geometry,
-      headers: { 'Content-Length': String(geometry.length) } })
+    if ([facility.model.assetId, areaModel.assetId].some(assetId => url.pathname.includes('/assets/' + assetId + '/versions/')))
+      return route.fulfill({ body: geometry, headers: { 'Content-Length': String(geometry.length) } })
     if (url.pathname.includes('/assets/' + facility.replay.assetId + '/versions/')) return route.fulfill({
       contentType: 'application/json', body: sample('files/case-spatial/shatin/ns23/replay.json'),
     })
@@ -1181,8 +1188,15 @@ test('P02 publishes a selected facility model version and P09 flags old model co
   })
   await page.goto('/space/models')
   const directory = page.getByTestId('p02-model-directory')
-  const link = directory.getByRole('button', { name: '关联到设施', exact: true })
+  const link = directory.getByTestId('p02-model-link')
   const dialog = page.getByRole('dialog')
+  const placementMenuItem = page.getByTestId('p02-placement-purpose')
+  const analysisMenuItem = page.getByTestId('p02-analysis-purpose')
+  const openPlacement = async () => {
+    await link.click()
+    await placementMenuItem.click()
+    await expect(dialog).toHaveAccessibleName('设施布点模型')
+  }
   const target = dialog.getByRole('combobox', { name: '目标设施' })
   const save = dialog.getByTestId('p02-facility-model-save')
   const selectTarget = async (id: string) => {
@@ -1191,11 +1205,20 @@ test('P02 publishes a selected facility model version and P09 flags old model co
   }
   const selectVersion = async (version: string, assetId = facility.model.assetId) => {
     await directory.getByRole('button', { name: new RegExp(assetId + ' · v' + version + '(?: |$)') }).click()
-    await link.click()
+    await openPlacement()
     await expect(dialog.getByTestId('p02-selected-facility-model')).toContainText(assetId + ' · v' + version)
     await expect(dialog.getByRole('combobox')).toHaveCount(1)
     await expect(save).toBeDisabled()
   }
+  await expect(link).toHaveCount(1)
+  await expect(link).toHaveText('关联模型')
+  await link.click()
+  await expect(placementMenuItem).toBeVisible()
+  await analysisMenuItem.click()
+  await expect(dialog).toHaveAccessibleName('区域计算模型')
+  await expect(dialog.getByTestId('spatial-link-region')).toBeVisible()
+  await expect(dialog.getByTestId('spatial-link-save')).toBeDisabled()
+  await dialog.getByRole('button', { name: '关闭', exact: true }).click()
   await selectVersion(facility.model.version)
   await selectTarget(facility.id)
   await expect(dialog.getByRole('status')).toContainText('该设施已使用此版本')
@@ -1221,7 +1244,7 @@ test('P02 publishes a selected facility model version and P09 flags old model co
   expect(publications).toBe(1)
   await dialog.getByRole('button', { name: '关闭', exact: true }).click()
   await expect(directory.locator('button[aria-pressed="true"]')).toContainText('vsurvey.2')
-  await link.click()
+  await openPlacement()
   await selectTarget(facility.id)
   await expect(dialog.getByRole('status')).toContainText('已使用此版本')
   await expect(save).toBeDisabled()
@@ -1247,6 +1270,17 @@ test('P02 publishes a selected facility model version and P09 flags old model co
   await expect(dialog).toContainText('仅工程与数据管理员可保存关联')
   await expect(save).toHaveText('替换关联')
   await expect(save).toBeDisabled()
+  await dialog.getByRole('button', { name: '关闭', exact: true }).click()
+  await directory.getByRole('button', { name: /REGION-DISPLAY · vgeo\.1/ }).click()
+  await expect(directory.locator('button[aria-pressed="true"]')).toContainText('计算区域 · AREA-01')
+  await expect(link).toHaveText('查看关联')
+  await link.click()
+  await analysisMenuItem.click()
+  await expect(dialog).toHaveAccessibleName('区域计算模型')
+  await dialog.getByTestId('spatial-link-region').click()
+  await page.getByRole('option', { name: /\(AREA-01\)/ }).click()
+  await expect(dialog.getByTestId('spatial-link-datum')).toHaveValue('HKPD')
+  await expect(dialog.getByTestId('spatial-link-save')).toBeDisabled()
   expect(catalogReads).toHaveLength(0)
   expect(publications).toBe(1)
 })

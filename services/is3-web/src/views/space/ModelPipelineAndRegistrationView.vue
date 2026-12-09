@@ -2,6 +2,7 @@
 import FloatingGlassWing from '../../components/FloatingGlassWing.vue'
 import RoleActionGuard from '../../components/RoleActionGuard.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { ChevronDown } from 'lucide-vue-next'
 import { PlatformError } from '../../api/platformClient'
 import type { components, operations } from '../../generated/platform.openapi'
 import { useWorkbench } from '../../workbench/context'
@@ -11,7 +12,7 @@ import { projectModelCatalog, projectSceneProfile, type RegistrationCoordinates 
 import FacilityModelLink from './FacilityModelLink.vue'
 import RegionModelLink from './RegionModelLink.vue'
 import { assetCatalog, type FileMeta } from '../projects/projectCatalog'
-import { modelDirectory, versionKey, type DirectoryModel, type SelectedModel } from './modelDirectory'
+import { modelDirectory, type DirectoryModel, type SelectedModel } from './modelDirectory'
 
 type ModelOutcome = operations['createModelJob']['responses'][202]['content']['application/json']
 type ModelJob = components['schemas']['ModelJobSummary']
@@ -37,8 +38,8 @@ const busy = ref(false)
 const confirmedKey = ref<{ body: string; key: string }>()
 const immersiveTab = ref<'model' | 'composite' | 'projection' | 'check'>('model')
 const modelAttempt = ref(0)
-const linkModel = ref<SelectedModel>()
-const regionModel = ref<SelectedModel>()
+type LinkPurpose = 'placement' | 'analysis'
+const modelLink = ref<{ model: SelectedModel; purpose: LinkPurpose }>()
 const registeredFiles = ref<FileMeta[]>([])
 const filesLoading = ref(false)
 const filesFailed = ref(false)
@@ -60,10 +61,10 @@ const jobIssue = ref('')
 const modelSearch = ref('')
 const selectedModel = ref('')
 const projectModels = computed(() => projectModelCatalog(sceneProfile.value))
-const catalog = computed(() => modelDirectory(sceneProfile.value, registeredFiles.value, jobs.value))
+const catalog = computed(() => modelDirectory(sceneProfile.value, registeredFiles.value, jobs.value, project.setupDocument?.spatialRegions))
 const visibleModels = computed(() => {
   const query = modelSearch.value.trim().toLocaleLowerCase()
-  return catalog.value.filter(model => [model.labelZh, model.labelEn, model.assetId, 'v' + model.version, model.fileName, ...model.facilities]
+  return catalog.value.filter(model => [model.labelZh, model.labelEn, model.assetId, 'v' + model.version, model.fileName, ...model.facilities, ...model.regions]
     .some(value => value?.toLocaleLowerCase().includes(query)))
 })
 const inspectedModel = computed(() => catalog.value.find(model => model.id === selectedModel.value)
@@ -214,8 +215,7 @@ const checkPhases = computed(() => checkPoint.value ? [
   { id: 'after', value: checkPoint.value.after, label: t('配准后', 'After registration') },
 ] : [])
 watch(bearer, () => {
-  linkModel.value = undefined
-  regionModel.value = undefined
+  modelLink.value = undefined
   selectedModel.value = ''
   modelSearch.value = ''
   registeredFiles.value = []
@@ -328,8 +328,8 @@ async function operate(create: boolean, retry?: ModelInput) {
         {{ t('配准核查', 'Registration check') }}
       </ElButton>
     </Teleport>
-    <FacilityModelLink v-if="linkModel" :model="linkModel" @close="linkModel = undefined" />
-    <RegionModelLink v-if="regionModel" :model="regionModel" :files="registeredFiles" @close="regionModel = undefined" />
+    <FacilityModelLink v-if="modelLink?.purpose === 'placement'" :model="modelLink.model" @close="modelLink = undefined" />
+    <RegionModelLink v-else-if="modelLink?.purpose === 'analysis'" :model="modelLink.model" :files="registeredFiles" @close="modelLink = undefined" />
     <RoleActionGuard
       :required-roles="['project_admin']"
       action-label-zh="提交模型转换与发布作业"
@@ -352,19 +352,34 @@ async function operate(create: boolean, retry?: ModelInput) {
                 <strong>{{ t(model.labelZh, model.labelEn) }}</strong>
                 <code>{{ model.assetId }} · v{{ model.version }}</code>
                 <small>{{ modelUse(model) }}</small>
-                <small v-if="model.facilities.length">{{ t('使用此版本的设施', 'Facilities using this version') }} · {{ model.facilities.join('、') }}</small>
-                <small v-for="area in project.setupDocument?.spatialRegions?.filter(row => versionKey(row.model) === versionKey(model))"
-                  :key="area.objectId">{{ t('已关联区域', 'Linked region') }} · {{ area.objectId }}</small>
+                <small v-if="model.facilities.length">{{ t('布点设施', 'Placement facilities') }} · {{ model.facilities.join('、') }}</small>
+                <small v-if="model.regions.length">{{ t('计算区域', 'Analysis regions') }} · {{ model.regions.join('、') }}</small>
               </button>
-              <ElButton v-if="immersiveTab === 'model' && inspectedModel?.id === model.id" size="small" plain
-                :disabled="canSubmit && (!model.registered || filesLoading || filesFailed)" data-testid="p02-facility-link"
-                @click="linkModel = model">{{ t('关联到设施', 'Link to facility') }}</ElButton>
-              <ElButton v-if="immersiveTab === 'model' && inspectedModel?.id === model.id &&
-                  (canSubmit || project.setupDocument?.spatialRegions?.some(row => versionKey(row.model) === versionKey(model)))"
-                size="small" plain :disabled="canSubmit && (!model.registered || filesLoading || filesFailed)"
-                data-testid="p02-region-link" @click="regionModel = model">{{ t('关联到工程对象', 'Link to engineering objects') }}</ElButton>
+              <ElDropdown v-if="immersiveTab === 'model' && inspectedModel?.id === model.id" class="model-link-menu"
+                trigger="click" placement="bottom-start" :disabled="canSubmit && (!model.registered || filesLoading || filesFailed)"
+                @command="(purpose: LinkPurpose) => { modelLink = { model, purpose } }">
+                <ElButton size="small" plain :disabled="canSubmit && (!model.registered || filesLoading || filesFailed)" data-testid="p02-model-link">
+                  {{ canSubmit ? t('关联模型', 'Link model') : t('查看关联', 'View links') }} <ChevronDown :size="13" aria-hidden="true" />
+                </ElButton>
+                <template #dropdown>
+                  <ElDropdownMenu :aria-label="t('模型用途', 'Model purpose')">
+                    <ElDropdownItem command="placement" data-testid="p02-placement-purpose">
+                      <span class="model-purpose-detail">
+                        <strong>{{ t('设施布点', 'Facility point placement') }}</strong>
+                        <small>{{ t('为设施的直属测点指定布点模型', 'Set the model for the facility’s direct measurement points') }}</small>
+                      </span>
+                    </ElDropdownItem>
+                    <ElDropdownItem v-if="canSubmit || model.regions.length" command="analysis" data-testid="p02-analysis-purpose">
+                      <span class="model-purpose-detail">
+                        <strong>{{ t('区域计算', 'Regional analysis') }}</strong>
+                        <small>{{ t('关联区域、建筑要素和计算资料', 'Link a region, building features and analysis inputs') }}</small>
+                      </span>
+                    </ElDropdownItem>
+                  </ElDropdownMenu>
+                </template>
+              </ElDropdown>
               <small v-if="canSubmit && immersiveTab === 'model' && inspectedModel?.id === model.id && !model.registered && !filesLoading && !filesFailed"
-                class="catalog-note">{{ t('此版本缺少可用于布点的登记文件。', 'This version has no registered placement file.') }}</small>
+                class="catalog-note">{{ t('此版本缺少已登记的模型文件。', 'This version has no registered model file.') }}</small>
             </li>
           </ul>
           <p v-else-if="!filesLoading && !filesFailed" class="case-caption" role="status">{{ catalog.length || !canSubmit
@@ -522,8 +537,6 @@ async function operate(create: boolean, retry?: ModelInput) {
 </template>
 
 <style scoped>
-.spatial-links { flex-wrap: wrap; }
-.spatial-links .el-button + .el-button { margin-left: 0; }
 .card-title { margin: 0; font-size: 14px; font-weight: 600; }
 .registration-page { height: 100%; min-height: 395px; display: block; }
 .model-layout { position: relative; height: 100%; min-height: 395px; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
@@ -537,7 +550,12 @@ async function operate(create: boolean, retry?: ModelInput) {
 .model-entries { margin: 0; padding: 0; list-style: none; }
 .model-entries li { border: 1px solid var(--line); border-radius: 5px; background: var(--panel); overflow-wrap: anywhere; }
 .model-entries li.inspected { border-color: var(--accent); background: var(--el-color-primary-light-9); }
-.model-entries li > .el-button { margin: 0 8px 7px; }
+.model-link-menu { margin: 0 8px 7px; }
+.model-link-menu .el-button { gap: 4px; }
+.model-purpose-detail {
+  display: grid; padding-block: 4px; max-inline-size: min(21rem, calc(100vw - 44px)); white-space: normal;
+}
+.model-purpose-detail small { color: var(--muted); line-height: 1.4; }
 .model-entries .catalog-note { display: block; margin: 0 8px 7px; }
 .model-entries button[aria-pressed] {
   display: grid; gap: 4px; width: 100%; padding: 7px 8px; border-radius: 5px; border: 0;
