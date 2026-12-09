@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import PointDirectory from './PointDirectory.vue'
-import { useMeasurementPage } from './measurementPage'
+import { useMeasurementPage, type CatalogPoint } from './measurementPage'
 import FacilityZoneBindingForm from './FacilityZoneBindingForm.vue'
 import FloatingGlassWing from '../../components/FloatingGlassWing.vue'
 import RoleActionGuard from '../../components/RoleActionGuard.vue'
@@ -11,7 +11,7 @@ import { useWorkbench } from '../../workbench/context'
 import { fromModelPosition, modelPosition, type MarkerCoordinate, type ModelPart, type ModelXYZ } from './pointCatalog'
 import GeographicProjectView from '../scenes/GeographicProjectView.vue'
 import OfficialFbxViewport from '../scenes/OfficialFbxViewport.vue'
-import { projectSceneProfile } from '../scenes/sceneProfiles'
+import { projectModelCatalog, projectSceneProfile, type ModelLayerSpec } from '../scenes/sceneProfiles'
 
 type Workspace = components['schemas']['IotTwinWorkspace']
 type Location = components['schemas']['PointLocation']
@@ -36,6 +36,7 @@ const directoryControls = pageDirectory.controls
 const workspace = ref<Workspace>()
 const viewport = ref<InstanceType<typeof OfficialFbxViewport>>()
 const pointId = ref('')
+const selectedPoint = ref<CatalogPoint>()
 const partKey = ref('')
 const partSearch = ref('')
 const parts = ref<ModelPart[]>([])
@@ -49,6 +50,28 @@ const stale = ref(false)
 const busy = ref(false)
 const loading = ref(false)
 const generation = ref(0)
+const modelSelection = ref('')
+const placementModels = computed(() => projectModelCatalog(sceneProfile.value).filter(model => model.source !== 'registration'))
+const sceneModels = computed(() => placementModels.value.filter(model => model.source === 'scene'))
+const modelOptions = computed(() => {
+  const useComposite = sceneModels.value.length > 1
+    && new Set(sceneModels.value.map(layer => JSON.stringify([layer.assetId, layer.version]))).size === sceneModels.value.length
+  const options: { key: string; label: string; layers: ModelLayerSpec[]; facilityId?: string }[] = useComposite ? [{
+    key: 'composite', label: t('工程合模', 'Project composite'), layers: sceneModels.value,
+  }] : []
+  for (const model of placementModels.value) {
+    options.push({ key: 'model:' + model.id, label: t(model.labelZh, model.labelEn) + ' · ' + model.assetId + ' v' + model.version,
+      layers: [model], facilityId: model.facilityId })
+  }
+  return options
+})
+const pointFacility = computed(() => facility.value?.id === selectedPoint.value?.parentId ? facility.value?.id : undefined)
+const eligibleModels = computed(() => modelOptions.value.filter(model => !pointId.value || model.facilityId === pointFacility.value))
+const activeModel = computed(() => eligibleModels.value.find(model => model.key === modelSelection.value) ?? eligibleModels.value[0])
+const activeLayers = computed(() => activeModel.value?.layers ?? [])
+const viewportKey = computed(() => JSON.stringify([project.currentProjectId, project.setupState?.generation,
+  activeLayers.value.map(layer => [layer.id, layer.version])]))
+watch(viewportKey, () => { parts.value = [] }, { flush: 'sync' })
 const savedByPoint = computed(() => new Map((workspace.value?.pointLocations ?? []).map(point => [point.pointId, point])))
 const legacyByPoint = computed(() => {
   const result = new Map<string, Workspace['bindings'][number]>()
@@ -96,14 +119,30 @@ const canSave = computed(() => canWrite.value && !!pointId.value && !!draft.valu
   && !loading.value && !busy.value && !stale.value && draft.value.coordinate.placement.configurationVersion === project.setupState?.currentVersion)
 
 function selectPoint(id: string) {
+  selectedPoint.value = id ? pageDirectory.known.value.find(row => row.objectId === id)
+    ?? (selectedPoint.value?.objectId === id ? selectedPoint.value : undefined) : undefined
   pointId.value = id
   draft.value = undefined
   placing.value = false
   stale.value = false
   issue.value = ''
   partKey.value = locatedPart.value
-  if (persisted.value) mode.value = persisted.value.placement?.method === 'gis-surface' ? 'gis' : 'model'
+  const source = persisted.value?.placement
+  const model = source?.method === 'gis-surface' ? source.modelReference : source?.asset
+  modelSelection.value = eligibleModels.value.find(option => option.layers.length === 1 && option.layers.some(layer =>
+    layer.assetId === model?.assetId && layer.version === model.version
+    && (source?.method !== 'model-surface' || layer.id === source.layerId)))?.key ?? ''
+  mode.value = source?.method === 'gis-surface' ? 'gis' : 'model'
   void nextTick(focusPart)
+}
+
+function chooseModel(key: string) {
+  if (!eligibleModels.value.some(model => model.key === key)) return
+  draft.value = undefined
+  placing.value = false
+  partKey.value = locatedPart.value
+  issue.value = ''
+  modelSelection.value = key
 }
 function focusPart() {
   if (mode.value === 'model' && partKey.value) viewport.value?.focusObject(partKey.value, inModel.value)
@@ -115,7 +154,7 @@ function choosePart(id: string) {
 function pickModel(id: string) {
   if (busy.value || placing.value) return
   const match = Object.entries(configured.value?.points ?? {}).find(([, point]) => point.objectId === id)
-  if (match && !pointId.value) selectPoint(match[0])
+  if (match && !pointId.value && workspace.value && !pageDirectory.loading.value) selectPoint(match[0])
   choosePart(id)
 }
 function finishPick(coordinate: Coordinate, bimElementId?: string) {
@@ -179,12 +218,6 @@ watch([bearer, generation, configured, () => project.setupLoading, view], async 
     if (!controller.signal.aborted) loading.value = false
   }
 }, { immediate: true })
-watch([() => project.currentProjectId, () => configured.value?.modelAsset.assetId, view], () => {
-  parts.value = []
-  gisReady.value = false
-  mode.value = 'model'
-})
-
 async function reloadLocation() {
   const session = bearer.value
   const id = pointId.value
@@ -243,6 +276,15 @@ async function saveLocation() {
           <div class="case-row">
             <strong>{{ t('空间视图', 'Spatial view') }}</strong>
             <ElSegmented v-model="mode" :options="inputMode" size="small" data-testid="p09-mode" />
+            <label v-if="mode === 'model'" class="placement-model-picker">
+              <span>{{ t('布点模型', 'Placement model') }}</span>
+              <ElSelect :model-value="activeModel?.key ?? ''" size="small" data-testid="p09-model-source"
+                :aria-label="t('布点模型', 'Placement model')" :placeholder="t('暂无可用模型','No available model')"
+                :disabled="busy || !eligibleModels.length" @change="chooseModel">
+                <ElOption v-for="option in modelOptions" :key="option.key" :value="option.key" :label="option.label"
+                  :disabled="!eligibleModels.includes(option)" />
+              </ElSelect>
+            </label>
             <ElButton v-if="canWrite" size="small" :disabled="!placeReady" :type="placing ? 'primary' : 'default'"
               :aria-pressed="placing" data-testid="p09-place" @click="togglePlacement">{{ placementLabel }}</ElButton>
           </div>
@@ -254,12 +296,17 @@ async function saveLocation() {
         </div>
         <div class="binding-stage">
           <div class="binding-viewport">
-            <OfficialFbxViewport ref="viewport" v-show="mode === 'model'" catalog-parts :placing="placing && mode === 'model'"
+            <OfficialFbxViewport v-if="activeLayers.length" ref="viewport" v-show="mode === 'model'" catalog-parts :placing="placing && mode === 'model'"
               :marker-position="inModel" @catalog="parts = $event" @place="placeModel" @miss="miss"
-              :key="`${project.currentProjectId}-${configured?.modelAsset.assetId ?? ''}`" immersive viewport-id="p09-geometry"
+              :key="viewportKey" immersive viewport-id="p09-geometry"
               :enable-gis-basemap="!project.setup?.flood" :gis-placement="sceneProfile.gisPlacement"
-              :layers="sceneProfile.modelLayers" :allowed-ids="models" :selected="partKey" :colors="colors" :view-angle="0"
+              :layers="activeLayers" :allowed-ids="activeLayers.length > 1 ? models : []" :optional-object-ids="models"
+              :selected="partKey" :colors="colors" :view-angle="0"
               :pick-labels="models" :marker-label="pointId" @pick="pickModel" @ready="focusPart" />
+            <ElEmpty v-else-if="mode === 'model' && !project.setupLoading" class="placement-model-empty" data-testid="p09-no-model"
+              :description="t('当前工程没有可用于布点的模型。', 'This project has no model available for placement.')">
+              <RouterLink :to="{ name: 'P02' }">{{ t('查看工程模型目录', 'Open project model catalog') }}</RouterLink>
+            </ElEmpty>
             <GeographicProjectView v-if="mode === 'gis'" mode="map" interactive immersive :placing="placing"
               :marker="coordinate" :point-label="pointId" @ready="gisReady = $event" @place="placeGis" @miss="miss" />
             <p v-if="placing" class="placement-guide" role="status">{{ mode === 'gis'
@@ -268,15 +315,16 @@ async function saveLocation() {
             <FloatingGlassWing v-model:collapsed="leftCollapsed" class="binding-points"
               :title="t('测点列表', 'Measurement points')" data-testid="p09-point">
               <PointDirectory :key="project.currentProjectId" :entries="directory" :controls="directoryControls" :selected="pointId"
-                :loading="loading || pageDirectory.loading.value" :issue="catalogIssue || pageDirectory.error.value" :disabled="busy"
+                :loading="loading || pageDirectory.loading.value" :issue="catalogIssue || pageDirectory.error.value"
+                :disabled="busy || loading || pageDirectory.loading.value || !workspace"
                 @select="selectPoint" @retry="generation++; pageDirectory.reload()" />
             </FloatingGlassWing>
           </div>
           <FloatingGlassWing v-model:collapsed="rightCollapsed" class="binding-settings" side="right" :title="t('位置详情', 'Location details')">
             <details class="component-directory" data-testid="p09-part">
               <summary>
-                {{ t('模型与构件', 'Models and components') }}
-                <span :title="modelPart?.label" data-is3-source-label>{{ partKey || parts.length }}</span>
+                {{ t('构件列表', 'Components') }}
+                <span>{{ parts.length }}</span>
               </summary>
               <ElInput v-model="partSearch" size="small" clearable data-testid="p09-part-search"
                 :aria-label="t('搜索构件或模型', 'Search component or model')" :placeholder="t('搜索构件或模型', 'Search component or model')" />
@@ -294,6 +342,12 @@ async function saveLocation() {
             <div class="binding-summary">
               <ElDescriptions :column="1" size="small">
                 <ElDescriptionsItem :label="t('台账测点', 'Registered point')">{{ pointId || '—' }}</ElDescriptionsItem>
+                <ElDescriptionsItem :label="t('所属对象', 'Parent object')">
+                  {{ selectedPoint?.parentName ? selectedPoint.parentName + ' (' + selectedPoint.parentId + ')' : selectedPoint?.parentId || '—' }}
+                </ElDescriptionsItem>
+                <ElDescriptionsItem :label="t('当前模型', 'Current model')">
+                  <span data-testid="placement-model-ref">{{ activeModel?.label || '—' }}</span>
+                </ElDescriptionsItem>
                 <ElDescriptionsItem :label="t('选中构件', 'Selected component')"><span data-testid="p09-component">{{ component || '—' }}</span></ElDescriptionsItem>
                 <ElDescriptionsItem v-if="coordinate" :label="t('位置来源', 'Placement source')">
                   {{ coordinate.placement?.method === 'gis-surface' ? t('GIS 地形', 'GIS terrain')
@@ -304,6 +358,9 @@ async function saveLocation() {
                   <span data-testid="p09-coordinate">{{ coordinate.e.toFixed(3) }} / {{ coordinate.n.toFixed(3) }} / {{ coordinate.u.toFixed(3) }}</span>
                 </ElDescriptionsItem>
               </ElDescriptions>
+              <RouterLink v-if="activeLayers.length" class="placement-catalog-link" :to="{ name: 'P02' }">
+                {{ t('查看工程模型目录', 'Open project model catalog') }}
+              </RouterLink>
               <div role="status" class="case-row">
                 <ElTag v-if="draft" type="warning" disable-transitions data-testid="p09-placement-draft">{{ t('待保存', 'Unsaved') }}</ElTag>
                 <ElTag v-else-if="saved" type="success" disable-transitions data-testid="p09-result">{{ t('位置已保存', 'Location saved') }} · v{{ saved.revision }}</ElTag>
@@ -331,6 +388,11 @@ async function saveLocation() {
 .binding-toolbar { padding: 5px 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .binding-toolbar .el-button { margin: 0; }
 .binding-toolbar .case-row { min-width: 0; flex-wrap: wrap; gap: 6px; }
+.placement-model-picker { display: flex; align-items: center; flex-wrap: wrap; min-width: 0; gap: 6px; }
+.placement-model-picker .el-select { width: min(350px, 92vw); max-width: 100%; }
+.placement-model-empty { flex: 1; }
+.placement-model-empty a, .placement-catalog-link { color: var(--accent); font-size: var(--type-meta); }
+.placement-catalog-link { display: inline-block; margin-block: 5px; }
 .binding-stage { position: relative; isolation: isolate; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .binding-viewport { position: relative; min-width: 0; min-height: 340px; flex: 1; display: flex; }
 .binding-points { width: min(248px, 34%); max-height: calc(100% - 78px); }

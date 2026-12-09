@@ -5,14 +5,19 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.tongji.is3.poc.adapter.DataServiceAdapter;
 import com.tongji.is3.poc.auth.SessionIdentity;
 import com.tongji.is3.poc.common.PlatformException;
+import com.tongji.is3.poc.generated.model.SavePointLocation;
 import com.tongji.is3.poc.generated.model.UnifyIotTwinBindingRequest;
 import com.tongji.is3.poc.registry.ProjectSetupRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -24,6 +29,8 @@ class PointPlacementVerifierTest {
     private final ObjectMapper json = new ObjectMapper();
     private final ProjectSetupRegistry registry = mock(ProjectSetupRegistry.class);
     private final DataServiceAdapter assets = mock(DataServiceAdapter.class);
+    private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
+    private final Clock clock = Clock.fixed(Instant.parse("2026-11-16T00:15:00Z"), ZoneOffset.UTC);
     private final SessionIdentity operator = new SessionIdentity("DELTA", "mapper", Set.of("iot_engineer"), Set.of(), true);
     private PointPlacementVerifier verifier;
     private ObjectNode request;
@@ -45,7 +52,7 @@ class PointPlacementVerifierTest {
             {"projectId":"DELTA","bounds":[0,0,10,10],"crs":"EPSG:4326",
              "sources":{"verticalDatum":"Bench A"},"grid":{"rows":2,"cols":2,"heights":[1,2,3,4]}}
             """);
-        verifier = new PointPlacementVerifier(registry, assets, json);
+        verifier = new PointPlacementVerifier(registry, assets, json, jdbc, clock);
         request = (ObjectNode) json.readTree(Path.of("../../samples/requests/unifyIotTwinBinding.json").toFile());
         request.put("pointId","PROBE-42").put("bimElementId","EQUIPMENT@7/node:0");
         coord = (ObjectNode) request.get("markerCoord");
@@ -67,6 +74,12 @@ class PointPlacementVerifierTest {
 
     private void check() throws Exception {
         verifier.check(operator, json.treeToValue(request, UnifyIotTwinBindingRequest.class));
+    }
+
+    private SavePointLocation saveInput(String element) throws Exception {
+        var input = json.createObjectNode().put("expectedRevision", 0).put("bimElementId", element);
+        input.set("coordinate", coord);
+        return json.treeToValue(input, SavePointLocation.class);
     }
 
     @Test
@@ -96,6 +109,32 @@ class PointPlacementVerifierTest {
         coord.put("e",8).put("u",4);
         placement.put("verticalDatum","other");
         assertThatThrownBy(this::check).isInstanceOf(PlatformException.class).hasMessageContaining("基准");
+    }
+
+    @Test
+    void usesTheFacilityModelOnlyForPointsInThatFacility() throws Exception {
+        var setup = (ObjectNode) registry.lockPlacementSetup("DELTA", "commissioned");
+        ((ObjectNode) setup.path("profile")).putObject("surveyedFacility").put("id","PUMP-ROOM")
+            .putObject("model").put("assetId","TUNNEL").put("version","2");
+        register("TUNNEL", "2", """
+            {"asset":{"version":"2.0"},"nodes":[{"name":"Floor"}]}
+            """);
+        var now = clock.instant().atOffset(ZoneOffset.UTC);
+        when(jdbc.queryForObject(anyString(), eq(Boolean.class), eq("DELTA"), eq("PROBE-42"),
+            eq(now), eq(now), eq("PUMP-ROOM"))).thenReturn(true);
+        assertThatThrownBy(this::check).isInstanceOf(PlatformException.class).hasMessageContaining("测点所属设施");
+
+        placement.put("layerId","facility:PUMP-ROOM").putObject("asset").put("assetId","TUNNEL").put("version","2");
+        coord.put("crs","TUNNEL:v2/XYZ");
+        var input = saveInput("TUNNEL@2/node:0");
+        verifier.check(operator, "PROBE-42", input);
+        assertThatThrownBy(() -> verifier.check(operator, "PROBE-OUTSIDE", input))
+            .isInstanceOf(PlatformException.class).hasMessageContaining("不属于");
+
+        placement.put("layerId","facility:OTHER-ROOM");
+        var wrongLayer = saveInput("TUNNEL@2/node:0");
+        assertThatThrownBy(() -> verifier.check(operator,"PROBE-42",wrongLayer))
+            .isInstanceOf(PlatformException.class).hasMessageContaining("测点所属设施");
     }
 
     @Test

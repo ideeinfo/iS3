@@ -11,8 +11,11 @@ import com.tongji.is3.poc.generated.model.SavePointLocation;
 import com.tongji.is3.poc.generated.model.UnifyIotTwinBindingRequest;
 import com.tongji.is3.poc.registry.ProjectSetupRegistry;
 import org.springframework.stereotype.Component;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.util.ConcurrentLruCache;
 import java.io.IOException;
+import java.time.Clock;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
 
@@ -20,12 +23,17 @@ import java.util.Set;
 public class PointPlacementVerifier {
     private final ProjectSetupRegistry registry;
     private final DataServiceAdapter assets;
+    private final JdbcTemplate jdbc;
+    private final Clock clock;
     private final ConcurrentLruCache<DataServiceAdapter.Asset, Set<String>> elements;
     private final ConcurrentLruCache<DataServiceAdapter.Asset, JsonNode> maps;
 
-    public PointPlacementVerifier(ProjectSetupRegistry registry, DataServiceAdapter assets, ObjectMapper json) {
+    public PointPlacementVerifier(ProjectSetupRegistry registry, DataServiceAdapter assets, ObjectMapper json,
+                                  JdbcTemplate jdbc, Clock clock) {
         this.registry = registry;
         this.assets = assets;
+        this.jdbc = jdbc;
+        this.clock = clock;
         var index = new ModelElementIndex(json);
         elements = new ConcurrentLruCache<>(48, asset -> {
             try (var file = assets.verify(asset)) { return index.read(file.path()); }
@@ -67,8 +75,9 @@ public class PointPlacementVerifier {
         boolean gis = source.method() == PointPlacementSource.MethodEnum.GIS_SURFACE;
         AssetRef model = gis ? source.modelReference() : source.asset();
         if (!gis || element != null || model != null) {
-            if (model == null || element == null || !modelListed(doc, model, gis ? null : source.layerId()))
+            if (model == null || element == null)
                 throw invalid("所选模型或图层未在该工程修订中登记");
+            checkRegisteredModel(identity, doc, pointId, model, gis ? null : source.layerId());
             checkElement(identity, doc, pointId, element, model);
         }
         if (gis) checkMap(identity, doc, source, crs, east, north, height);
@@ -86,11 +95,30 @@ public class PointPlacementVerifier {
         if (!names.contains(key)) throw invalid("该构件在指定模型版本中不存在");
     }
 
-    private static boolean modelListed(JsonNode doc, AssetRef ref, String layerId) {
-        for (JsonNode layer : doc.path("profile").path("modelLayers")) {
-            if (matches(layer, ref) && (layerId == null || layer.path("id").asText().equals(layerId))) return true;
+    private void checkRegisteredModel(SessionIdentity identity, JsonNode doc, String pointId, AssetRef ref, String layerId) {
+        var facility = doc.path("profile").path("surveyedFacility");
+        var facilityId = facility.path("id").asText();
+        if (!facilityId.isBlank() && facility.path("model").hasNonNull("version")) {
+            var facilityModel = matches(facility.path("model"), ref) && (layerId == null || layerId.equals("facility:" + facilityId));
+            if (pointHasParent(identity.projectId(), pointId, facilityId)) {
+                if (!facilityModel) throw invalid("请选择测点所属设施的已登记模型");
+                return;
+            }
+            if (facilityModel) throw invalid("该测点不属于所选模型的设施");
         }
-        return false;
+        for (JsonNode layer : doc.path("profile").path("modelLayers")) {
+            if (matches(layer, ref) && (layerId == null || layer.path("id").asText().equals(layerId))) return;
+        }
+        throw invalid("所选模型或图层未在该工程修订中登记");
+    }
+
+    private boolean pointHasParent(String project, String pointId, String parent) {
+        var now = clock.instant().atOffset(ZoneOffset.UTC);
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+            SELECT coalesce((SELECT parent_id FROM object_relation WHERE project_id=? AND child_id=?
+                AND valid_from::timestamptz <= ? AND (valid_to IS NULL OR valid_to::timestamptz > ?)
+                ORDER BY valid_from::timestamptz DESC LIMIT 1)=?, false)
+            """, Boolean.class, project, pointId, now, now, parent));
     }
 
     private void checkMap(SessionIdentity identity, JsonNode doc, PointPlacementSource source, String crs,

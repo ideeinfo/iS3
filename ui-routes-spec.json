@@ -195,7 +195,7 @@
       "titleZh": "模型转换流水线与点云两期配准核查页",
       "titleEn": "Model Pipeline & Registration Check",
       "refPrototype": "05_14套既有专业工作台参考原型/registration.html（图6.1-1）",
-      "layoutZones": "模型和转换作业分置两侧浮层。配准核查使用同一工作区对比配准前后 ENU 图，查看当前修订的核查点、容差和空间残差。",
+      "layoutZones": "左侧可搜索工程模型目录，显示已配置图层、设施模型及已发布作业产物的名称、资产编号、版本和用途。选择模型后在中间预览。配准核查使用当前修订的核查点、容差和空间残差，转换作业位于右侧。",
       "boundOperations": [
         "createModelJob",
         "readFile",
@@ -386,7 +386,7 @@
       "titleZh": "IoT × SUITGP 数字孪生一体化挂接工作台页",
       "titleEn": "IoT × SUITGP Unified Binding Studio",
       "refPrototype": "第2.2与3.3节四元一体化配置核心创新页",
-      "layoutZones": "有设施模拟的工程默认进入设施分区。显示模型和模拟来源、时次、测点及已启用通道，直接保存。构件布点在模型或交互式 GIS 中拾取位置，右侧显示来源和坐标。",
+      "layoutZones": "有设施模拟的工程默认进入设施分区。构件布点的顶部可选择已配置模型，按台账上级设施确定可用模型。支持模型表面或交互式 GIS 拾取，右侧显示测点归属、模型来源和坐标。",
       "boundOperations": [
         "savePointLocation",
         "getIotTwinWorkspace",
@@ -891,7 +891,7 @@
       "pageId": "P02",
       "routePath": "/space/models",
       "componentId": "476272711480528896",
-      "revisionId": "478355795726176256",
+      "revisionId": "481233987658981376",
       "previewUrl": "https://designs.magicpath.ai/v1/gracefully-city-8034"
     },
     {
@@ -944,7 +944,7 @@
       "pageId": "P09",
       "routePath": "/iot/twin-unify",
       "componentId": "476275435282509824",
-      "revisionId": "481073601521528832",
+      "revisionId": "481233994080464896",
       "previewUrl": "https://designs.magicpath.ai/v1/brightly-rock-7583"
     },
     {

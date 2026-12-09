@@ -150,3 +150,23 @@ export function registrationLayers(registration: RegistrationSpec): ModelLayerSp
     role: 'interactive', labelZh: registration.labelZh, labelEn: registration.labelEn, isolateIds: registration.isolateIds,
   }]
 }
+
+export type ProjectModel = ModelLayerSpec & {
+  source: 'scene' | 'registration' | 'facility'
+  facilityId?: string
+}
+
+export function projectModelCatalog(profile: SceneProfile): ProjectModel[] {
+  const models: ProjectModel[] = profile.modelLayers.map(layer => ({ ...layer, source: 'scene' }))
+  for (const layer of registrationLayers(profile.registration)) {
+    if (!models.some(item => item.assetId === layer.assetId && item.version === layer.version)) {
+      models.push({ ...layer, source: 'registration' })
+    }
+  }
+  const facility = profile.surveyedFacility
+  if (facility?.model.assetId && facility.model.version) {
+    models.push({ id: 'facility:' + facility.id, ...facility.model, role: 'interactive', source: 'facility',
+      facilityId: facility.id, labelZh: facility.buttonZh || facility.nameZh, labelEn: facility.buttonEn || facility.nameEn })
+  }
+  return models
+}

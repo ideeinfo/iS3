@@ -7,7 +7,7 @@ import type { components, operations } from '../../generated/platform.openapi'
 import { useWorkbench } from '../../workbench/context'
 import { displayGeometry } from './displayGeometry'
 import OfficialFbxViewport from '../scenes/OfficialFbxViewport.vue'
-import { projectSceneProfile, registrationLayers, type RegistrationCoordinates } from '../scenes/sceneProfiles'
+import { projectModelCatalog, projectSceneProfile, type ProjectModel, type RegistrationCoordinates } from '../scenes/sceneProfiles'
 
 type ModelOutcome = operations['createModelJob']['responses'][202]['content']['application/json']
 type ModelJob = components['schemas']['ModelJobSummary']
@@ -25,7 +25,6 @@ const outcome = ref<ModelOutcome>()
 const projectSupportsModel = computed(() => sceneProfile.value.registration.supportsBuiltinJob)
 const supportsComposite = computed(() => Boolean(sceneProfile.value.registration.supportsCompositePreview || sceneProfile.value.modelLayers.length > 1))
 const compositeObjectIds = computed(() => sceneProfile.value.resultBinding?.objects.map(obj => String(obj.id)) ?? [])
-const catalogueModel = computed(() => t(sceneProfile.value.registration.labelZh, sceneProfile.value.registration.labelEn))
 const faces = ref<ReturnType<typeof displayGeometry>>([])
 const modelBytes = ref<number>()
 const compositeBytes = ref<number>()
@@ -48,23 +47,51 @@ const submittedState = computed(() => jobs.value.find(job => job.jobId === outco
 const selectedJob = ref('')
 const activeJob = computed(() => jobs.value.find(job => job.jobId === selectedJob.value))
 const jobIssue = ref('')
-const publishedAsset = ref<components['schemas']['AssetRef']>()
+type CatalogModel = Omit<ProjectModel, 'source'> & { source: ProjectModel['source'] | 'job' }
+const modelSearch = ref('')
+const selectedModel = ref('')
+const projectModels = computed(() => projectModelCatalog(sceneProfile.value))
+const catalog = computed<CatalogModel[]>(() => {
+  const entries: CatalogModel[] = [...projectModels.value]
+  for (const job of jobs.value) {
+    const asset = job.outputAsset
+    if (asset && !entries.some(row => row.assetId === asset.assetId && row.version === asset.version)) {
+      entries.push({ id: 'job:' + job.jobId, ...asset, role: 'interactive', source: 'job',
+        labelZh: job.modelId, labelEn: job.modelId })
+    }
+  }
+  return entries
+})
+const visibleModels = computed(() => {
+  const query = modelSearch.value.trim().toLocaleLowerCase()
+  return catalog.value.filter(model => [model.labelZh, model.labelEn, model.assetId, model.version, model.facilityId]
+    .some(value => value?.toLocaleLowerCase().includes(query)))
+})
+const inspectedModel = computed(() => catalog.value.find(model => model.id === selectedModel.value)
+  ?? catalog.value.find(model => model.assetId === sourceAsset.value && model.version === sourceVersion.value)
+  ?? catalog.value[0])
+const canProject = computed(() => projectSupportsModel.value && inspectedModel.value?.assetId === sourceAsset.value
+  && inspectedModel.value?.version === sourceVersion.value)
+function modelUse(model: CatalogModel) {
+  if (model.source === 'facility') return t('设施模型', 'Facility model') + ' · ' + model.facilityId
+  if (model.source === 'job') return t('已发布作业产物', 'Published job output')
+  if (model.source === 'registration') return t('配准模型', 'Registration model')
+  const use = model.role === 'reference' ? t('参考图层', 'Reference layer') : t('工程图层', 'Project layer')
+  return model.isolateIds?.length === 1 ? use + ' · ' + model.isolateIds[0] : use
+}
 const jobSources = computed(() => [...new Set([
-  sourceAsset.value, ...sceneProfile.value.modelLayers.map(layer => layer.assetId),
+  sourceAsset.value, ...projectModels.value.map(layer => layer.assetId),
   ...(project.setup?.twin?.model ? [project.setup.twin.model] : []),
   ...jobs.value.flatMap(job => job.sourceAsset ? [job.sourceAsset.assetId] : []),
 ])].filter(Boolean))
 const sourceParts = computed(() => sceneProfile.value.registration.isolateIds)
-const renderedLayer = computed(() => publishedAsset.value ? [{
-  id: 'published', ...publishedAsset.value, role: 'interactive' as const,
-  labelZh: publishedAsset.value.assetId, labelEn: publishedAsset.value.assetId,
-}] : registrationLayers(sceneProfile.value.registration))
+const renderedLayer = computed(() => inspectedModel.value ? [inspectedModel.value] : [])
 let refreshTimer: ReturnType<typeof setTimeout> | undefined
 let directoryRequest = 0
 function chooseSource(id: string) {
   inputAsset.value = id
   const known = jobs.value.filter(job => job.sourceAsset?.assetId === id)
-  const references = [...sceneProfile.value.modelLayers, ...(project.setup?.referencedAssets ?? []),
+  const references = [...projectModels.value, ...(project.setup?.referencedAssets ?? []),
     ...known.flatMap(job => job.sourceAsset ? [job.sourceAsset] : [])]
   const versions = new Set(references.filter(asset => asset.assetId === id).map(asset => asset.version))
   inputVersion.value = id === sourceAsset.value && sourceVersion.value ? sourceVersion.value
@@ -103,8 +130,9 @@ const loadedAssets = computed(() => {
     const { assetId, version, byteSize } = projection.value
     return `${byteSize} B · ${assetId} v${version}`
   }
-  if (immersiveTab.value === 'model' && modelBytes.value !== undefined) {
-    return `${modelBytes.value} B · ${publishedAsset.value?.assetId ?? sourceAsset.value} v${publishedAsset.value?.version ?? sourceVersion.value}`
+  if (immersiveTab.value === 'model' && inspectedModel.value && modelBytes.value !== undefined) {
+    const model = inspectedModel.value
+    return `${modelBytes.value} B · ${model.assetId} v${model.version}`
   }
   return ''
 })
@@ -116,11 +144,20 @@ watch(sourceAsset, value => {
 })
 
 function reloadModel() {
-  publishedAsset.value = undefined
   immersiveTab.value = 'model'
   modelBytes.value = undefined
   compositeBytes.value = undefined
   modelAttempt.value++
+}
+
+function inspectModel(id: string) {
+  selectedModel.value = id
+  reloadModel()
+}
+
+function inspectJobAsset(asset: components['schemas']['AssetRef']) {
+  const model = catalog.value.find(entry => entry.assetId === asset.assetId && entry.version === asset.version)
+  if (model) inspectModel(model.id)
 }
 
 function showProjection() {
@@ -155,8 +192,10 @@ const checkPhases = computed(() => checkPoint.value ? [
   { id: 'before', value: checkPoint.value.before, label: t('配准前', 'Before registration') },
   { id: 'after', value: checkPoint.value.after, label: t('配准后', 'After registration') },
 ] : [])
-watch([bearer, sourceAsset, sourceVersion], () => {
+watch([bearer, sourceAsset, sourceVersion, () => project.setupState?.generation], () => {
   jobs.value = []
+  selectedModel.value = ''
+  modelSearch.value = ''
   chooseSource(project.setup?.twin?.model ?? sourceAsset.value)
   selectedJob.value = ''
   faces.value = []
@@ -266,14 +305,33 @@ async function operate(create: boolean, retry?: ModelInput) {
       action-label-en="submitting model conversion jobs"
     />
     <div class="model-layout">
-      <FloatingGlassWing v-if="immersiveTab !== 'check'" v-model:collapsed="leftCollapsed" :title="t('分层空间模型目录', 'Spatial model layers')">
+      <FloatingGlassWing v-if="immersiveTab !== 'check'" v-model:collapsed="leftCollapsed" :title="t('工程模型目录', 'Project model catalog')">
         <ElDescriptions :column="1" size="small">
           <ElDescriptionsItem v-if="project.activeProject?.spatial" :label="t('工程高程基准', 'Engineering vertical datum')">
             {{ project.activeProject.spatial.verticalDatum }} · {{ project.activeProject.spatial.localCrs }}
           </ElDescriptionsItem>
-          <ElDescriptionsItem :label="catalogueModel">{{ sourceAsset && sourceVersion ? sourceAsset + ' · v' + sourceVersion : sourceAsset || '—' }}</ElDescriptionsItem>
         </ElDescriptions>
-        <ElButton type="primary" size="small" data-testid="p02-read-model" @click="reloadModel">{{ t('读取已登记模型', 'Read registered model') }}</ElButton>
+        <div class="model-directory" data-testid="p02-model-directory">
+          <ElInput v-if="catalog.length" v-model="modelSearch" clearable size="small"
+            :aria-label="t('搜索工程模型', 'Search project models')" :placeholder="t('搜索名称或资产编号', 'Search names or asset IDs')" />
+          <ul v-if="visibleModels.length" class="model-entries">
+            <li v-for="model in visibleModels" :key="model.id">
+              <button type="button" :aria-pressed="immersiveTab === 'model' && inspectedModel?.id === model.id"
+                @click="inspectModel(model.id)">
+                <strong>{{ t(model.labelZh, model.labelEn) }}</strong>
+                <code>{{ model.assetId }} · v{{ model.version }}</code>
+                <small>{{ modelUse(model) }}</small>
+              </button>
+            </li>
+          </ul>
+          <p v-else class="case-caption" role="status">{{ catalog.length
+            ? t('没有匹配的模型。', 'No matching models.')
+            : t('当前工程暂无已登记模型。', 'This project has no registered models.') }}</p>
+          <RouterLink :to="{ name: 'P06' }">{{ t('查看受控文件资产库', 'Open controlled file library') }}</RouterLink>
+          <ElButton v-if="inspectedModel" size="small" data-testid="p02-read-model" @click="reloadModel">
+            {{ t('重新读取模型', 'Reload model') }}
+          </ElButton>
+        </div>
       </FloatingGlassWing>
       <FloatingGlassWing v-if="immersiveTab !== 'check'" v-model:collapsed="rightCollapsed" :title="t('模型转换发布作业', 'Model conversion and publishing')" side="right">
         <ElForm label-position="top" @submit.prevent="operate(true)">
@@ -329,7 +387,7 @@ async function operate(create: boolean, retry?: ModelInput) {
             <code v-if="activeJob.outputSha256">{{ activeJob.outputSha256 }}</code>
             <p v-if="activeJob.message" data-source-text>{{ activeJob.message === '等待外部转换服务接入' ? t('等待外部转换服务接入','Awaiting external converter') : activeJob.message }}</p>
             <ElButton v-if="activeJob.outputAsset" size="small" data-testid="p02-show-output"
-              @click="publishedAsset = activeJob.outputAsset; immersiveTab = 'model'; modelBytes = undefined; modelAttempt++">{{ t('查看发布产物','View published output') }}</ElButton>
+              @click="inspectJobAsset(activeJob.outputAsset)">{{ t('查看发布产物','View published output') }}</ElButton>
             <ElButton v-if="canSubmit && activeJob.state === 'failed' && activeJob.request" size="small"
               :loading="busy" @click="operate(true, activeJob.request)">{{ t('重新转换','Retry conversion') }}</ElButton>
           </template>
@@ -344,7 +402,7 @@ async function operate(create: boolean, retry?: ModelInput) {
             <ElButton v-if="supportsComposite" size="small" data-testid="p02-composite-tab"
               :type="immersiveTab === 'composite' ? 'primary' : 'default'" :aria-pressed="immersiveTab === 'composite'"
               @click="immersiveTab = 'composite'">{{ t('合模预览', 'Composite view') }}</ElButton>
-            <ElButton v-if="projectSupportsModel && sourceAsset" size="small" data-testid="p02-projection-tab" :aria-pressed="immersiveTab === 'projection'"
+            <ElButton v-if="canProject && sourceAsset" size="small" data-testid="p02-projection-tab" :aria-pressed="immersiveTab === 'projection'"
               :type="immersiveTab === 'projection' ? 'primary' : 'default'" @click="showProjection">{{ t('正投影', 'Orthographic view') }}</ElButton>
           </div>
           <div class="case-row spatial-links">
@@ -353,7 +411,7 @@ async function operate(create: boolean, retry?: ModelInput) {
             <RouterLink class="el-button el-button--small" :to="{ name: 'P17', query: { view: 'terrain' } }">{{ t('查看地形', 'Open terrain') }}</RouterLink>
           </div>
         </div>
-        <OfficialFbxViewport v-if="immersiveTab === 'model'" :key="`${project.currentProjectId}-${modelAttempt}`" immersive viewport-id="p02-viewport"
+        <OfficialFbxViewport v-if="immersiveTab === 'model'" :key="`${project.currentProjectId}-${inspectedModel?.id}-${inspectedModel?.version}-${modelAttempt}`" immersive viewport-id="p02-viewport"
           :layers="renderedLayer" :allowed-ids="noPicking" :colors="noMaterials" selected=""
           :view-angle="0" @ready="(_, size) => modelBytes = size" />
         <OfficialFbxViewport v-else-if="immersiveTab === 'composite'" :key="`composite-${project.currentProjectId}-${modelAttempt}`" immersive
@@ -427,6 +485,17 @@ async function operate(create: boolean, retry?: ModelInput) {
 .model-stage-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; padding: 6px 9px; border-bottom: 1px solid var(--line); }
 .model-stage-header .el-button { margin: 0; }
 .model-stage-meta { margin: 0; padding: 4px 9px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.model-directory, .model-entries { display: grid; gap: 6px; }
+.model-entries { margin: 0; padding: 0; list-style: none; }
+.model-entries button {
+  display: grid; gap: 4px; width: 100%; padding: 7px 8px; border-radius: 5px; border: 1px solid var(--line);
+  color: var(--text); background: var(--panel); text-align: start; cursor: pointer; overflow-wrap: anywhere;
+}
+.model-entries button[aria-pressed='true'] { border-color: var(--accent); background: var(--el-color-primary-light-9); }
+.model-entries button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.model-entries small { color: var(--muted); }
+.model-directory > a { color: var(--accent); font-size: 13px; }
+.model-directory > .el-button { justify-self: start; }
 .model-projection { flex: 1; display: grid; place-items: center; min-height: 0; background: var(--scene-bg); }
 .model-projection svg { width: 100%; height: 100%; }
 .geometry-alert { width: min(360px, 100%); }
