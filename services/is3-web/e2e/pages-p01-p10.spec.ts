@@ -1189,10 +1189,10 @@ test('P02 publishes a selected facility model version and P09 flags old model co
     await target.click()
     await page.getByRole('option', { name: new RegExp(id) }).click()
   }
-  const selectVersion = async (version: string) => {
-    await directory.getByRole('button', { name: new RegExp(facility.model.assetId + ' · v' + version + '(?: |$)') }).click()
+  const selectVersion = async (version: string, assetId = facility.model.assetId) => {
+    await directory.getByRole('button', { name: new RegExp(assetId + ' · v' + version + '(?: |$)') }).click()
     await link.click()
-    await expect(dialog.getByTestId('p02-selected-facility-model')).toContainText(facility.model.assetId + ' · v' + version)
+    await expect(dialog.getByTestId('p02-selected-facility-model')).toContainText(assetId + ' · v' + version)
     await expect(dialog.getByRole('combobox')).toHaveCount(1)
     await expect(save).toBeDisabled()
   }
@@ -1236,13 +1236,18 @@ test('P02 publishes a selected facility model version and P09 flags old model co
   await page.getByTestId('point-row-PT-01').click()
   await expect(page.getByTestId('placement-model-ref')).toContainText('DISPLAY v1')
   await expect(page.getByTestId('p09-placement-model-updated')).toHaveCount(0)
+  const catalogReads: string[] = []
+  page.on('request', request => {
+    if (new URL(request.url()).pathname.endsWith('/open/assets')) catalogReads.push(request.url())
+  })
   await switchBrowserRole(page, 'viewer')
   await page.goto('/space/models')
-  await selectVersion(facility.model.version)
+  await selectVersion('1', 'DISPLAY')
   await selectTarget(facility.id)
   await expect(dialog).toContainText('仅工程与数据管理员可保存关联')
   await expect(save).toHaveText('替换关联')
   await expect(save).toBeDisabled()
+  expect(catalogReads).toHaveLength(0)
   expect(publications).toBe(1)
 })
 

@@ -78,7 +78,7 @@ function modelUse(model: DirectoryModel) {
 }
 async function readRegisteredModels() {
   filesRequest?.abort()
-  if (!bearer.value) return
+  if (!bearer.value || !canSubmit.value) return
   const request = new AbortController()
   filesRequest = request
   filesLoading.value = true
@@ -351,13 +351,13 @@ async function operate(create: boolean, retry?: ModelInput) {
                 <small v-if="model.facilities.length">{{ t('使用此版本的设施', 'Facilities using this version') }} · {{ model.facilities.join('、') }}</small>
               </button>
               <ElButton v-if="immersiveTab === 'model' && inspectedModel?.id === model.id" size="small" plain
-                :disabled="!model.registered || filesLoading || filesFailed" data-testid="p02-facility-link"
+                :disabled="canSubmit && (!model.registered || filesLoading || filesFailed)" data-testid="p02-facility-link"
                 @click="linkModel = model">{{ t('关联到设施', 'Link to facility') }}</ElButton>
-              <small v-if="immersiveTab === 'model' && inspectedModel?.id === model.id && !model.registered && !filesLoading && !filesFailed"
+              <small v-if="canSubmit && immersiveTab === 'model' && inspectedModel?.id === model.id && !model.registered && !filesLoading && !filesFailed"
                 class="catalog-note">{{ t('此版本缺少可用于布点的登记文件。', 'This version has no registered placement file.') }}</small>
             </li>
           </ul>
-          <p v-else-if="!filesLoading && !filesFailed" class="case-caption" role="status">{{ catalog.length
+          <p v-else-if="!filesLoading && !filesFailed" class="case-caption" role="status">{{ catalog.length || !canSubmit
             ? t('没有匹配的模型。', 'No matching models.')
             : t('当前工程暂无已登记模型。', 'This project has no registered models.') }}</p>
           <p v-if="filesLoading" class="case-caption" role="status">{{ t('正在读取已登记版本…', 'Loading registered versions…') }}</p>
