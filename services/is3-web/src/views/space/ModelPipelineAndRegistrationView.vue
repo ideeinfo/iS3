@@ -7,8 +7,10 @@ import type { components, operations } from '../../generated/platform.openapi'
 import { useWorkbench } from '../../workbench/context'
 import { displayGeometry } from './displayGeometry'
 import OfficialFbxViewport from '../scenes/OfficialFbxViewport.vue'
-import { projectModelCatalog, projectSceneProfile, type ProjectModel, type RegistrationCoordinates } from '../scenes/sceneProfiles'
+import { projectModelCatalog, projectSceneProfile, type RegistrationCoordinates } from '../scenes/sceneProfiles'
 import FacilityModelLink from './FacilityModelLink.vue'
+import { assetCatalog, type FileMeta } from '../projects/projectCatalog'
+import { modelDirectory, type DirectoryModel, type SelectedModel } from './modelDirectory'
 
 type ModelOutcome = operations['createModelJob']['responses'][202]['content']['application/json']
 type ModelJob = components['schemas']['ModelJobSummary']
@@ -34,7 +36,11 @@ const busy = ref(false)
 const confirmedKey = ref<{ body: string; key: string }>()
 const immersiveTab = ref<'model' | 'composite' | 'projection' | 'check'>('model')
 const modelAttempt = ref(0)
-const linkFacilityModel = ref(false)
+const linkModel = ref<SelectedModel>()
+const registeredFiles = ref<FileMeta[]>([])
+const filesLoading = ref(false)
+const filesFailed = ref(false)
+let filesRequest: AbortController | undefined
 const startsCollapsed = window.matchMedia('(max-width: 1040px)').matches
 const leftCollapsed = ref(startsCollapsed)
 const rightCollapsed = ref(startsCollapsed)
@@ -49,24 +55,13 @@ const submittedState = computed(() => jobs.value.find(job => job.jobId === outco
 const selectedJob = ref('')
 const activeJob = computed(() => jobs.value.find(job => job.jobId === selectedJob.value))
 const jobIssue = ref('')
-type CatalogModel = Omit<ProjectModel, 'source'> & { source: ProjectModel['source'] | 'job' }
 const modelSearch = ref('')
 const selectedModel = ref('')
 const projectModels = computed(() => projectModelCatalog(sceneProfile.value))
-const catalog = computed<CatalogModel[]>(() => {
-  const entries: CatalogModel[] = [...projectModels.value]
-  for (const job of jobs.value) {
-    const asset = job.outputAsset
-    if (asset && !entries.some(row => row.assetId === asset.assetId && row.version === asset.version)) {
-      entries.push({ id: 'job:' + job.jobId, ...asset, role: 'interactive', source: 'job',
-        labelZh: job.modelId, labelEn: job.modelId })
-    }
-  }
-  return entries
-})
+const catalog = computed(() => modelDirectory(sceneProfile.value, registeredFiles.value, jobs.value))
 const visibleModels = computed(() => {
   const query = modelSearch.value.trim().toLocaleLowerCase()
-  return catalog.value.filter(model => [model.labelZh, model.labelEn, model.assetId, model.version, model.facilityId]
+  return catalog.value.filter(model => [model.labelZh, model.labelEn, model.assetId, 'v' + model.version, model.fileName, ...model.facilities]
     .some(value => value?.toLocaleLowerCase().includes(query)))
 })
 const inspectedModel = computed(() => catalog.value.find(model => model.id === selectedModel.value)
@@ -74,12 +69,31 @@ const inspectedModel = computed(() => catalog.value.find(model => model.id === s
   ?? catalog.value[0])
 const canProject = computed(() => projectSupportsModel.value && inspectedModel.value?.assetId === sourceAsset.value
   && inspectedModel.value?.version === sourceVersion.value)
-function modelUse(model: CatalogModel) {
-  if (model.source === 'facility') return t('设施模型', 'Facility model') + ' · ' + model.facilityId
+function modelUse(model: DirectoryModel) {
+  if (model.source === 'facility' || model.source === 'registry') return t('已登记模型', 'Registered model')
   if (model.source === 'job') return t('已发布作业产物', 'Published job output')
   if (model.source === 'registration') return t('配准模型', 'Registration model')
   const use = model.role === 'reference' ? t('参考图层', 'Reference layer') : t('工程图层', 'Project layer')
   return model.isolateIds?.length === 1 ? use + ' · ' + model.isolateIds[0] : use
+}
+async function readRegisteredModels() {
+  filesRequest?.abort()
+  if (!bearer.value) return
+  const request = new AbortController()
+  filesRequest = request
+  filesLoading.value = true
+  filesFailed.value = false
+  try {
+    const rows = await assetCatalog(api, request.signal)
+    if (!request.signal.aborted) registeredFiles.value = rows
+  } catch {
+    if (!request.signal.aborted) {
+      registeredFiles.value = []
+      filesFailed.value = true
+    }
+  } finally {
+    if (!request.signal.aborted) filesLoading.value = false
+  }
 }
 const jobSources = computed(() => [...new Set([
   sourceAsset.value, ...projectModels.value.map(layer => layer.assetId),
@@ -113,7 +127,10 @@ async function refreshJobs() {
   try {
     const rows = await api.json<ModelJob[]>('/models/jobs')
     if (ticket !== directoryRequest) return
+    const newOutput = rows.some(row => row.outputAsset && !jobs.value.some(previous =>
+      previous.outputAsset?.assetId === row.outputAsset?.assetId && previous.outputAsset?.version === row.outputAsset?.version))
     jobs.value = rows
+    if (newOutput && !filesLoading.value) void readRegisteredModels()
     if (!rows.some(row => row.jobId === selectedJob.value)) selectedJob.value = rows[0]?.jobId ?? ''
     jobIssue.value = ''
     if (rows.some(row => ['queued','running'].includes(row.state) && row.request?.engineMode === 'builtin' && row.sourceFormat === 'fbx'))
@@ -122,7 +139,7 @@ async function refreshJobs() {
     if (ticket === directoryRequest) jobIssue.value = t('暂时无法读取作业目录。','Job directory temporarily unavailable.')
   }
 }
-onBeforeUnmount(() => { ++directoryRequest; clearTimeout(refreshTimer) })
+onBeforeUnmount(() => { ++directoryRequest; clearTimeout(refreshTimer); filesRequest?.abort() })
 const loadedAssets = computed(() => {
   if (immersiveTab.value === 'composite' && compositeBytes.value !== undefined) {
     const sources = sceneProfile.value.modelLayers.map(layer => `${layer.assetId} v${layer.version}`)
@@ -194,10 +211,17 @@ const checkPhases = computed(() => checkPoint.value ? [
   { id: 'before', value: checkPoint.value.before, label: t('配准前', 'Before registration') },
   { id: 'after', value: checkPoint.value.after, label: t('配准后', 'After registration') },
 ] : [])
-watch([bearer, sourceAsset, sourceVersion, () => project.setupState?.generation], () => {
-  jobs.value = []
+watch(bearer, () => {
+  linkModel.value = undefined
   selectedModel.value = ''
   modelSearch.value = ''
+  registeredFiles.value = []
+  filesFailed.value = false
+  filesLoading.value = false
+  void readRegisteredModels()
+}, { immediate: true })
+watch([bearer, sourceAsset, sourceVersion, () => project.setupState?.generation], () => {
+  jobs.value = []
   chooseSource(project.setup?.twin?.model ?? sourceAsset.value)
   selectedJob.value = ''
   faces.value = []
@@ -296,15 +320,12 @@ async function operate(create: boolean, retry?: ModelInput) {
   <article class="case-page registration-page" data-testid="p02-page">
     <Teleport defer to="#is3-page-actions">
       <RouterLink class="el-button el-button--small" to="/data/explorer">{{ t('上传新模型资产 (P06)', 'Upload model asset') }}</RouterLink>
-      <ElButton size="small" data-testid="p02-facility-link" @click="linkFacilityModel = true">
-        {{ t('设施模型关联', 'Link a facility model') }}
-      </ElButton>
       <ElButton size="small" :type="immersiveTab === 'check' ? 'primary' : 'default'"
         :aria-pressed="immersiveTab === 'check'" data-testid="p02-compare" @click="immersiveTab = 'check'">
         {{ t('配准核查', 'Registration check') }}
       </ElButton>
     </Teleport>
-    <FacilityModelLink v-if="linkFacilityModel" @close="linkFacilityModel = false" />
+    <FacilityModelLink v-if="linkModel" :model="linkModel" @close="linkModel = undefined" />
     <RoleActionGuard
       :required-roles="['project_admin']"
       action-label-zh="提交模型转换与发布作业"
@@ -319,20 +340,30 @@ async function operate(create: boolean, retry?: ModelInput) {
         </ElDescriptions>
         <div class="model-directory" data-testid="p02-model-directory">
           <ElInput v-if="catalog.length" v-model="modelSearch" clearable size="small"
-            :aria-label="t('搜索工程模型', 'Search project models')" :placeholder="t('搜索名称或资产编号', 'Search names or asset IDs')" />
+            :aria-label="t('搜索工程模型', 'Search project models')" :placeholder="t('搜索名称、资产编号或版本', 'Search names, asset IDs or versions')" />
           <ul v-if="visibleModels.length" class="model-entries">
-            <li v-for="model in visibleModels" :key="model.id">
+            <li v-for="model in visibleModels" :key="model.id" :class="{ inspected: immersiveTab === 'model' && inspectedModel?.id === model.id }">
               <button type="button" :aria-pressed="immersiveTab === 'model' && inspectedModel?.id === model.id"
                 @click="inspectModel(model.id)">
                 <strong>{{ t(model.labelZh, model.labelEn) }}</strong>
                 <code>{{ model.assetId }} · v{{ model.version }}</code>
                 <small>{{ modelUse(model) }}</small>
+                <small v-if="model.facilities.length">{{ t('使用此版本的设施', 'Facilities using this version') }} · {{ model.facilities.join('、') }}</small>
               </button>
+              <ElButton v-if="immersiveTab === 'model' && inspectedModel?.id === model.id" size="small" plain
+                :disabled="!model.registered || filesLoading || filesFailed" data-testid="p02-facility-link"
+                @click="linkModel = model">{{ t('关联到设施', 'Link to facility') }}</ElButton>
+              <small v-if="immersiveTab === 'model' && inspectedModel?.id === model.id && !model.registered && !filesLoading && !filesFailed"
+                class="catalog-note">{{ t('此版本缺少可用于布点的登记文件。', 'This version has no registered placement file.') }}</small>
             </li>
           </ul>
-          <p v-else class="case-caption" role="status">{{ catalog.length
+          <p v-else-if="!filesLoading && !filesFailed" class="case-caption" role="status">{{ catalog.length
             ? t('没有匹配的模型。', 'No matching models.')
             : t('当前工程暂无已登记模型。', 'This project has no registered models.') }}</p>
+          <p v-if="filesLoading" class="case-caption" role="status">{{ t('正在读取已登记版本…', 'Loading registered versions…') }}</p>
+          <div v-else-if="filesFailed" class="case-caption" role="status">{{ t('已登记版本读取失败。', 'Registered versions could not be loaded.') }}
+            <ElButton link @click="readRegisteredModels">{{ t('重试读取目录', 'Retry catalog') }}</ElButton>
+          </div>
           <RouterLink :to="{ name: 'P06' }">{{ t('查看受控文件资产库', 'Open controlled file library') }}</RouterLink>
           <ElButton v-if="inspectedModel" size="small" data-testid="p02-read-model" @click="reloadModel">
             {{ t('重新读取模型', 'Reload model') }}
@@ -490,14 +521,18 @@ async function operate(create: boolean, retry?: ModelInput) {
 .model-stage { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--panel); }
 .model-stage-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; padding: 6px 9px; border-bottom: 1px solid var(--line); }
 .model-stage-header .el-button { margin: 0; }
+.model-stage :deep(.fbx-fallback) { margin: auto; justify-items: center; text-align: center; }
 .model-stage-meta { margin: 0; padding: 4px 9px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .model-directory, .model-entries { display: grid; gap: 6px; }
 .model-entries { margin: 0; padding: 0; list-style: none; }
-.model-entries button {
-  display: grid; gap: 4px; width: 100%; padding: 7px 8px; border-radius: 5px; border: 1px solid var(--line);
-  color: var(--text); background: var(--panel); text-align: start; cursor: pointer; overflow-wrap: anywhere;
+.model-entries li { border: 1px solid var(--line); border-radius: 5px; background: var(--panel); overflow-wrap: anywhere; }
+.model-entries li.inspected { border-color: var(--accent); background: var(--el-color-primary-light-9); }
+.model-entries li > .el-button { margin: 0 8px 7px; }
+.model-entries .catalog-note { display: block; margin: 0 8px 7px; }
+.model-entries button[aria-pressed] {
+  display: grid; gap: 4px; width: 100%; padding: 7px 8px; border-radius: 5px; border: 0;
+  color: var(--text); background: transparent; text-align: start; cursor: pointer; overflow-wrap: anywhere;
 }
-.model-entries button[aria-pressed='true'] { border-color: var(--accent); background: var(--el-color-primary-light-9); }
 .model-entries button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .model-entries small { color: var(--muted); }
 .model-directory > a { color: var(--accent); font-size: 13px; }
