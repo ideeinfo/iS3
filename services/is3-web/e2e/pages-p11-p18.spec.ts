@@ -6,7 +6,7 @@ import { depthHighlightMask, rasterPosition, readAsciiGrid, sampleRaster } from 
 import type { RasterFrame } from '../src/adapters/SceneEngineAdapter'
 import type { ProjectSetup } from '../src/stores/projectSetup'
 import { buildFloodReplay } from '../src/views/scenes/shatinFloodReplay'
-import { fixtureSession, fixtureSetup, isAccountRoute, pointPageFixture, projectIds, requiredEnv, setLocale, setTheme, setupPath, setupStateFixture, switchBrowserProject, switchBrowserRole } from './official-runtime'
+import { fixtureSession, fixtureSetup, isAccountRoute, pointPageFixture, projectIds, requiredEnv, setLocale, setTheme, setupPath, setupStateFixture, switchBrowserProject, switchBrowserRole, switchCockpitView } from './official-runtime'
 
 type Run = components['schemas']['RunRequest']
 type RunState = components['schemas']['RunState']
@@ -843,7 +843,7 @@ test('P16 核对三个跨日源帧，并在成果缺帧时锁定发布', async (
   await expect(page.getByTestId('p16-comparison')).toContainText('2028-03-11 00:13')
 })
 
-test('P17 空间成果从运行修订定位三个对象，快速切换不串值', async ({ page, context }) => {
+test('P17 三维场景直接点选同版计算区和两栋建筑', async ({ page, context }) => {
   await routeStory(context, { readOnly: true })
   const asset = (assetId: string) => ({ assetId, version: '1' })
   const region = {
@@ -922,25 +922,58 @@ test('P17 空间成果从运行修订定位三个对象，快速切换不串值'
     } })
   })
 
-  await page.goto('/scenes/cockpit?view=map')
-  await page.getByTestId('p17-spatial-mode').click()
-  const map = page.getByTestId('p17-spatial-map')
+  await page.goto('/scenes/cockpit')
+  const viewport = page.getByTestId('p17-water-viewport')
+  await expect(viewport).toHaveAttribute('data-spatial-objects', 'QA-AREA,QA-A,QA-B', { timeout: 30_000 })
+  await expect(viewport).toHaveAttribute('data-geography', 'ready')
+  const canvas = viewport.locator('canvas')
+  await expect(canvas).toHaveAttribute('data-camera', /,/)
   const panel = page.getByTestId('p17-spatial-panel')
   const metrics = panel.getByTestId('p17-spatial-metrics')
-  const outline = (id: string) => map.getByTestId('p17-spatial-shape-' + id).locator('path').first()
-  await expect(map.locator('image')).toHaveAttribute('data-asset-id', 'GIS-AERIAL')
-  await outline('QA-AREA').click({ position: { x: 50, y: 60 } })
+  const surfaces = { 'QA-AREA': [114.190, 22.3827, 20], 'QA-A': [114.1865, 22.3795, 35], 'QA-B': [114.1955, 22.3855, 20] }
+  async function clickSurface(id: keyof typeof surfaces) {
+    const [longitude, latitude, altitude] = surfaces[id]
+    const fov = waterGeography.overview?.fovDeg ?? 60
+    // Project a fixture position with the live camera and send an ordinary canvas click.
+    const { x, y } = await canvas.evaluate((element, { longitude, latitude, altitude, fov }) => {
+      const radians = (degrees: number) => degrees * Math.PI / 180
+      function normal(lon: number, lat: number) {
+        return [Math.cos(radians(lat)) * Math.cos(radians(lon)),
+          Math.cos(radians(lat)) * Math.sin(radians(lon)), Math.sin(radians(lat))]
+      }
+      const dot = (a: number[], b: number[]) => a.reduce((sum, value, index) => sum + value * b[index], 0)
+      const cross = ([a, b, c]: number[], [d, e, f]: number[]) => [b * f - c * e, c * d - a * f, a * e - b * d]
+      const unit = (point: number[]) => point.map(value => value / Math.hypot(...point))
+      const vector = normal(longitude, latitude)
+      const e2 = .0066943799901413165
+      const radius = 6378137 / Math.sqrt(1 - e2 * vector[2] ** 2)
+      const world = vector.map((value, index) => value * (radius * (index === 2 ? 1 - e2 : 1) + altitude))
+      const [ex, ey, ez, dx, dy, dz] = (element.getAttribute('data-camera') ?? '').split(',').map(Number)
+      const direction = unit([dx, dy, dz])
+      const right = unit(cross(direction, normal(114.1917, 22.3819)))
+      const up = cross(right, direction)
+      const offset = [world[0] - ex, world[1] - ey, world[2] - ez]
+      const bounds = element.getBoundingClientRect()
+      const scale = Math.max(bounds.width, bounds.height) / (2 * Math.tan(radians(fov / 2))) / dot(offset, direction)
+      return { x: bounds.left + bounds.width / 2 + scale * dot(offset, right),
+        y: bounds.top + bounds.height / 2 - scale * dot(offset, up) }
+    }, { longitude, latitude, altitude, fov })
+    await page.mouse.click(x, y)
+  }
+  await clickSurface('QA-AREA')
+  await expect(canvas).toHaveAttribute('data-spatial-pick', 'surface')
   await expect(metrics.locator('[data-metric="area"]')).toHaveText('4,020,025.00 m²')
   await expect(metrics.locator('[data-metric="inundation"]')).toHaveText('225.00 m²')
   expect(versions).toEqual(expect.arrayContaining([revision, 'QA-BOUNDARY', 'QA-FOOTPRINTS']))
   expect(versions).not.toContain('QA-NEW-BOUNDARY')
 
   try {
-    await outline('QA-A').click()
+    await clickSurface('QA-A')
     await expect(panel.getByTestId('p17-spatial-selected')).toContainText('测试建筑 A')
     await expect(panel.getByRole('status')).toHaveText('正在读取对象成果…')
     await expect(metrics).toHaveCount(0)
-    await map.getByTestId('p17-spatial-shape-QA-B').press('Enter')
+    await clickSurface('QA-B')
+    await expect(canvas).toHaveAttribute('data-spatial-pick', 'surface')
     await expect(metrics.locator('[data-metric="area"]')).toHaveText('309.93 m²')
     await expect(metrics.locator('[data-metric="ground"]')).toHaveText('—')
     await expect(metrics.locator('[data-metric="depth"]')).toHaveText('0.00 m')
@@ -953,16 +986,16 @@ test('P17 空间成果从运行修订定位三个对象，快速切换不串值'
     .toHaveAttribute('href', '/tasks/runs?view=spatial&regionId=QA-AREA&objectId=QA-B&runId=' + runId)
 
   statusA = 'ready'
-  await outline('QA-A').click()
+  await clickSurface('QA-A')
   await expect(metrics.locator('[data-metric="area"]')).toHaveText('63.70 m²')
   statusA = 'denied'
-  await outline('QA-B').click()
-  await outline('QA-A').click()
+  await clickSurface('QA-B')
+  await clickSurface('QA-A')
   await expect(panel.getByRole('alert')).toHaveText('当前会话无权读取这项成果。')
   await expect(metrics).toHaveCount(0)
   statusA = 'missing'
-  await outline('QA-B').click()
-  await outline('QA-A').click()
+  await clickSurface('QA-B')
+  await clickSurface('QA-A')
   await expect(panel.getByRole('status')).toHaveText('当前对象暂无空间成果。')
   await expect(metrics).toHaveCount(0)
 })
@@ -973,13 +1006,13 @@ test('P17 picks precise RGB values and distinguishes flood observations from mod
   const calls = await routeStory(context, { readOnly: true, officialModels: true })
   await page.goto('/scenes/cockpit')
   await switchBrowserProject(page, 'energy')
-  await page.getByTestId('p17-load-results').click()
   const buildingsModel = page.locator('[data-asset="BUILDINGS-FBX"]')
   await expect(buildingsModel).toHaveAttribute('data-state', 'ready', { timeout: 25_000 })
   await expect(buildingsModel.locator('canvas')).toBeVisible()
-  await expect(page.getByTestId('p17-ortho-mode')).toBeVisible()
-  await expect(page.getByTestId('p17-terrain-mode')).toBeVisible()
-  await expect(page.getByTestId('p17-map-mode')).toHaveCount(0)
+  await page.getByTestId('p17-view-menu').click()
+  await expect(page.getByTestId('p17-view-options').getByRole('menuitem')).toHaveText(['三维场景', '正射影像', '地形'])
+  await expect(page.getByTestId('p17-model-mode')).toHaveAttribute('aria-current', 'true')
+  await page.getByTestId('p17-model-mode').click()
   expect(calls.some(call => call.path.includes('BRIDGE-FBX'))).toBe(false)
   for (const [id, value, rgb] of [
     ['SPL_088', '80.0', 'rgb(0,255,0)'], ['SPL_092', '92.0', 'rgb(0,0,255)'],
@@ -1004,17 +1037,12 @@ test('P17 picks precise RGB values and distinguishes flood observations from mod
   expect(await initialCanvas?.evaluate(element => element.isConnected)).toBe(true)
 
   await switchBrowserProject(page, 'water')
-  const engineeringMap = page.getByTestId('p17-engineering-map')
-  const mapMode = page.getByTestId('p17-map-mode')
-  const modelMode = page.getByTestId('p17-model-mode')
-  await mapMode.click()
-  await expect(mapMode).toHaveAttribute('aria-pressed', 'true')
-  await expect(engineeringMap.getByTestId('shatin-map')).toBeVisible()
-  await expect(engineeringMap).toContainText('© OpenStreetMap')
+  await switchCockpitView(page, 'ortho')
+  await expect(page.getByTestId('p17-view-menu')).toHaveText('Orthophoto')
+  await expect(page.getByTestId('p17-ortho-viewport')).toBeVisible()
   await expect(page.getByTestId('p17-details')).toContainText('ENT-01')
   await expect(page.getByTestId('p17-water-viewport')).toBeHidden()
-  await modelMode.click()
-  await page.getByTestId('p17-load-results').click()
+  await switchCockpitView(page, 'model')
   await expect(page.getByTestId('p17-water-viewport')).toHaveAttribute('data-state', 'ready', { timeout: 25_000 })
   const waterViewport = page.getByTestId('p17-water-viewport')
   await expect(waterViewport).toHaveAttribute('data-geography', 'ready')
@@ -1067,17 +1095,16 @@ test('P17 picks precise RGB values and distinguishes flood observations from mod
   await expect(details).toContainText('3.510 m')
   await expect(details).toContainText('0.110 m')
   await expect(page.getByTestId('p17-measured')).toHaveText('—')
-  await mapMode.click()
-  await expect(engineeringMap.getByTestId('shatin-map')).toBeVisible()
+  await switchCockpitView(page, 'ortho')
+  await expect(page.getByTestId('p17-ortho-viewport')).toBeVisible()
   await expect(page.getByTestId('p17-water-viewport')).toBeHidden()
-  await modelMode.click()
-  await expect(engineeringMap).toHaveCount(0)
+  await switchCockpitView(page, 'model')
+  await expect(page.getByTestId('p17-ortho-viewport')).toHaveCount(0)
   await expect(page.getByTestId('p17-water-viewport')).toBeVisible()
   await expect(details).toContainText('3.510 m')
   await expect(page.getByTestId('p17-measured')).toHaveText('—')
   expect(await waterCanvas?.evaluate(element => element.isConnected)).toBe(true)
   await switchBrowserProject(page, 'bridge')
-  await page.getByTestId('p17-load-results').click()
   const compositeBridge = page.locator('[data-asset="BRIDGE-CRACK-FBX"][data-base-asset="BRIDGE-FBX"][data-composite="true"]')
   await expect(compositeBridge).toHaveAttribute('data-state', 'ready', { timeout: 25_000 })
   await expect(compositeBridge.locator('canvas')).toBeVisible()
@@ -1337,7 +1364,7 @@ test('P17 隧道与区域分别回放并记住时次，隧道缺件可恢复', a
   await expect(micro).toContainText('当前岗位无权读取')
   await expect(view).toHaveAttribute('data-wet-zones','0')
   failure = -1
-  await page.getByTestId('p17-load-results').click()
+  await micro.getByRole('button', { name: '重试' }).click()
   await expect(micro).toContainText('请检查文件和模型版本')
   await expect(page.getByTestId('p17-facility-depths')).toBeHidden()
   failure = 0
@@ -1369,7 +1396,7 @@ test('P17 隧道与区域分别回放并记住时次，隧道缺件可恢复', a
   await expect(view).toHaveAttribute('data-perspective','facility')
   await play.click()
   await expect(micro).toHaveAttribute('data-frame','08:15')
-  await page.getByTestId('p17-ortho-mode').click()
+  await switchCockpitView(page, 'ortho', true)
   await expect(micro).toBeHidden()
   await play.click()
   await expect(view).toHaveAttribute('data-perspective','local')
@@ -1474,7 +1501,7 @@ test('P17 从地图页眉启动沙田 08:30 后播放，同步取值、暂停、
   await expect(axis).toContainText('模拟帧暂不可用')
   await expect(play).toBeDisabled()
   denied = false
-  await page.getByTestId('p17-load-results').click()
+  await page.getByRole('alert').getByRole('button', { name: '重试' }).click()
   await expect(axis).toHaveAttribute('data-frame', '08:30', { timeout: 25_000 })
   const camera = page.getByTestId('p17-water-viewport').locator('canvas')
   await expect(camera).toHaveAttribute('data-camera', /,/)
@@ -1516,7 +1543,7 @@ test('P17 从地图页眉启动沙田 08:30 后播放，同步取值、暂停、
   expect(calls.filter(call => call.method !== 'GET')).toEqual([])
   await play.click()
   await expect(axis).toHaveAttribute('data-frame', '08:30')
-  await page.getByTestId('p17-map-mode').click()
+  await switchCockpitView(page, 'ortho', true)
   await expect(axis).toBeHidden()
   await expect(play).toHaveText('播放模拟')
   await play.click()

@@ -1,18 +1,19 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Pause, Play } from 'lucide-vue-next'
+import { Check, ChevronDown, Pause, Play } from 'lucide-vue-next'
 import PointDirectory from '../iot/PointDirectory.vue'
 import { modelPosition, usePointCatalog, type ModelPart } from '../iot/pointCatalog'
 import type { IotMarker } from '../../adapters/SceneEngineAdapter'
 import FloatingGlassWing from '../../components/FloatingGlassWing.vue'
 import type { components } from '../../generated/platform.openapi'
 import { platformRasterSource } from '../../adapters/platformRasterSource'
-import ShatinEvidenceMap from '../duty/ShatinEvidenceMap.vue'
 import type { ListedObject } from '../projects/projectCatalog'
 import { observed, useAnalysisWorkflow, type Manifest, type Observation, type Sample, type Scene } from '../tasks/analysisWorkflow'
 import GeographicProjectView from './GeographicProjectView.vue'
-import SpatialResultsScene from './SpatialResultsScene.vue'
+import SpatialObjectDetails from './SpatialObjectDetails.vue'
+import { geographicAssets } from './geographicScene'
+import { useSpatialResults } from './useSpatialResults'
 import Flood3dViewport from './Flood3dViewport.vue'
 import OfficialFbxViewport from './OfficialFbxViewport.vue'
 import { evaluateColorRules } from './modelNormalization'
@@ -22,7 +23,10 @@ import SceneLayerProvenance from './SceneLayerProvenance.vue'
 import { findSceneVersion, hasReadyResult, levelAt, metre, readElevation, readFloodScene, type Elevation } from './floodScene'
 import { buildFloodReplay, type ShatinFloodReplayFrame } from './shatinFloodReplay'
 
-const { api, t, signal, project, busy, error, perform, explain, manifest, observation } = useAnalysisWorkflow()
+const { api, t, signal, project, sessionKey, busy, error, perform, explain, manifest, observation } = useAnalysisWorkflow()
+const { enabled: spatialEnabled, targets: spatialTargets, targetState: spatialTargetState, selectedTarget: spatialSelection,
+  select: selectSpatialTarget, result: spatialResult, resultState: spatialResultState, timeZone: spatialTimeZone,
+  retryResult: retrySpatialResult, retryTargets: retrySpatialTargets } = useSpatialResults()
 const sceneProfile = computed(() => projectSceneProfile(project))
 const fallbackModelLayers = computed(() => registrationLayers(sceneProfile.value.registration))
 const facilityView = ref(false)
@@ -138,6 +142,7 @@ const markerLocationStatus = computed(() => {
 })
 const pendingPointFocus = ref('')
 function selectPoint(id: string) {
+  selectSpatialTarget('')
   pendingPointFocus.value = ''
   selectedPoint.value = id
   const point = activePoint.value
@@ -157,6 +162,7 @@ function selectDirectoryItem(id: string) {
 function selectCompositeObject(id: string) {
   const point = spatialPoints.value.find(item => item.id === id)
   if (point) { void selectPoint(point.id); return }
+  selectSpatialTarget('')
   selectedPoint.value = ''
   selected.value = String(id)
   pendingPointFocus.value = ''
@@ -169,6 +175,7 @@ function pickPart(id: string) {
   else selectCompositeObject(id)
 }
 function selectEntrance() {
+  selectSpatialTarget('')
   selectedPoint.value = ''
   selected.value = entranceId.value
 }
@@ -177,18 +184,27 @@ const pointReadStatus = ref<'idle' | 'loading' | 'ready' | 'unavailable'>('idle'
 
 const route = useRoute()
 const router = useRouter()
-type View = 'model' | 'map' | 'terrain' | 'engineering' | 'spatial'
+type View = 'model' | 'map' | 'terrain'
 const activeView = computed<View>(() => {
   const view = route.query.view
-  if (view === 'map' || view === 'terrain' || view === 'spatial' || view === 'engineering' && flood.value?.engineeringMap) return view
+  if (view === 'map' || view === 'terrain') return view
   return 'model'
 })
-const showEngineeringMap = computed(() => activeView.value === 'engineering')
-const showSpatialResults = computed(() => activeView.value === 'spatial')
+const viewOptions = computed(() => [
+  { id: 'model' as const, label: t('三维场景', '3D scene'), testId: 'p17-model-mode' },
+  { id: 'map' as const, label: t('正射影像', 'Orthophoto'), testId: 'p17-ortho-mode' },
+  { id: 'terrain' as const, label: t('地形', 'Terrain'), testId: 'p17-terrain-mode' },
+])
+const showViewMenu = computed(() => !!geographicAssets(project.setup) || activeView.value !== 'model')
+const viewLabel = computed(() => viewOptions.value.find(row => row.id === activeView.value)?.label)
 const geographicMode = computed(() => activeView.value === 'map' || activeView.value === 'terrain' ? activeView.value : undefined)
 const modelOpened = ref(false)
 function setView(view: View) {
   void router.replace({ query: { ...route.query, view } })
+}
+function selectSpatial(key: string) {
+  selectSpatialTarget(key)
+  if (key) detailCollapsed.value = false
 }
 const selected = ref(isFlood.value ? entranceId.value : '')
 const samples = ref<Record<string, Sample>>({})
@@ -433,7 +449,6 @@ watch([metricPlaying, metricTime, metricBusy, activeView], ([play, time, loading
 onBeforeUnmount(() => pendingMetric?.abort())
 
 function reloadResults() {
-  if (microActive.value) return loadMicro()
   metricPlaying.value = false
   playing.value = false
   return perform(loadResults)
@@ -452,14 +467,25 @@ watch([pendingPointFocus, compositeViewport, floodViewport, activeView], async (
   }
   if (pendingPointFocus.value === id) pendingPointFocus.value = ''
 }, { flush: 'post' })
-watch(() => project.currentProjectId, () => { layersActive.value = false })
+watch(() => project.currentProjectId, () => {
+  layersActive.value = false
+  scene.value = undefined
+  replayFrames.value = []
+  result.value = undefined
+  samples.value = {}
+  twinLabel.value = ''
+})
 watch(error, value => { if (value) playing.value = false })
-watch([activeView, () => project.setupLoading, sceneProfile], ([view, loading, profile], previous) => {
+let loadedProfile: typeof sceneProfile.value | undefined
+let loadedSession: string | undefined
+watch([activeView, () => project.setupLoading, sceneProfile, sessionKey, busy], ([view, loading, profile, session, pending]) => {
   if (view !== 'model') {
     playing.value = false
     return
   }
-  if (loading || modelOpened.value && previous?.[2] === profile) return
+  if (loading || pending || !session || loadedProfile === profile && loadedSession === session) return
+  loadedProfile = profile
+  loadedSession = session
   modelOpened.value = true
   void perform(loadResults)
 }, { immediate: true })
@@ -469,30 +495,30 @@ watch([activeView, () => project.setupLoading, sceneProfile], ([view, loading, p
 
 <template>
   <section class="suite-page cockpit-page" data-testid="page-P17">
-    <p v-if="error && activeView === 'model' && !microActive" class="suite-error" role="alert">{{ error }}</p>
+    <div v-if="(error || metricError) && activeView === 'model' && !microActive" class="suite-error cockpit-error" role="alert">
+      <span>{{ error || metricError }}</span>
+      <ElButton size="small" :loading="busy || metricBusy" @click="reloadResults">{{ t('重试', 'Retry') }}</ElButton>
+    </div>
     <Teleport to="#is3-page-actions">
       <div class="suite-actions">
-        <ElButton v-if="!showSpatialResults && isFlood && (!microActive || facilityReplayConfigured)" class="replay-play" type="primary" data-testid="p17-play-toggle"
+        <ElButton v-if="isFlood && (!microActive || facilityReplayConfigured)" class="replay-play" type="primary" data-testid="p17-play-toggle"
           :disabled="microActive ? microStatus !== 'ready' : !playing && activeView === 'model' && (busy || !frame || !!error || frameFailed)" @click="togglePlayback">
           <Pause v-if="activePlaying" :size="14" aria-hidden="true" /><Play v-else :size="14" aria-hidden="true" />
           {{ activePlaying ? t('暂停播放', 'Pause simulation') : microActive ? t('播放设施模拟', 'Play facility simulation') : t('播放模拟', 'Play simulation') }}
         </ElButton>
-        <ElButtonGroup class="view-switch" role="group" :aria-label="t('空间视图', 'Spatial view')">
-          <ElButton :type="activeView === 'model' ? 'primary' : 'default'" :aria-pressed="activeView === 'model'"
-            data-testid="p17-model-mode" @click="setView('model')">{{ t('三维模型', '3D model') }}</ElButton>
-          <ElButton :type="activeView === 'map' ? 'primary' : 'default'" :aria-pressed="activeView === 'map'"
-            data-testid="p17-ortho-mode" @click="setView('map')">{{ t('正射地图', 'Orthophoto') }}</ElButton>
-          <ElButton :type="activeView === 'terrain' ? 'primary' : 'default'" :aria-pressed="activeView === 'terrain'"
-            data-testid="p17-terrain-mode" @click="setView('terrain')">{{ t('地形', 'Terrain') }}</ElButton>
-          <ElButton v-if="flood?.engineeringMap" :type="showEngineeringMap ? 'primary' : 'default'" :aria-pressed="showEngineeringMap"
-            data-testid="p17-map-mode" @click="setView('engineering')">{{ t('工程示意', 'Engineering map') }}</ElButton>
-          <ElButton v-if="showSpatialResults || project.setup?.spatialRegions?.length" :type="showSpatialResults ? 'primary' : 'default'"
-            :aria-pressed="showSpatialResults" data-testid="p17-spatial-mode" @click="setView('spatial')">{{ t('空间成果', 'Spatial results') }}</ElButton>
-        </ElButtonGroup>
-        <ElButton v-if="activeView === 'model' && (!microActive || facilityReplayConfigured)" :type="isFlood ? 'default' : 'primary'" data-testid="p17-load-results"
-          :loading="microActive ? microStatus === 'loading' : busy" @click="reloadResults">
-          {{ microActive ? t('读取设施模拟', 'Load facility simulation') : t('读取对象与成果', 'Load objects and results') }}
-        </ElButton>
+        <ElDropdown v-if="showViewMenu" trigger="click" placement="bottom-end" @command="setView">
+          <ElButton class="scene-view-button" data-testid="p17-view-menu">
+            {{ viewLabel }} <ChevronDown :size="14" aria-hidden="true" />
+          </ElButton>
+          <template #dropdown>
+            <ElDropdownMenu :aria-label="t('切换场景视图', 'Switch scene view')" data-testid="p17-view-options">
+              <ElDropdownItem v-for="option in viewOptions" :key="option.id" :command="option.id"
+                :data-testid="option.testId" :aria-current="activeView === option.id">
+                <span class="scene-view-option">{{ option.label }} <Check v-if="activeView === option.id" :size="14" aria-hidden="true" /></span>
+              </ElDropdownItem>
+            </ElDropdownMenu>
+          </template>
+        </ElDropdown>
       </div>
     </Teleport>
     <section v-if="!isFlood && activeView === 'model' && (metricBindings.length > 1 || metricFrames.length > 1)" class="times" data-testid="p17-metric-replay">
@@ -513,7 +539,6 @@ watch([activeView, () => project.setupLoading, sceneProfile], ([view, loading, p
       <span v-else-if="!metricFrames.length && !metricError" class="frame-note" role="status">{{ t('当前指标尚无已接收的成果。','No collected results for this metric.') }}</span>
       <output v-else-if="selectedMetric">{{ selectedMetric.displayValue ?? '—' }} {{ selectedMetric.displayUnit }}</output>
     </section>
-    <p v-if="!isFlood && metricError" class="suite-error" role="alert">{{ metricError }}</p>
     <section v-if="isFlood && activeView === 'model' && !facilityView" class="times" data-testid="p17-replay"
       :aria-label="t('模拟时次', 'Simulation time steps')" :data-frame="shownFrame && timeLabel(shownFrame.simulationTime)">
       <div class="time-picker">
@@ -529,7 +554,8 @@ watch([activeView, () => project.setupLoading, sceneProfile], ([view, loading, p
       <span v-if="frameFailed" class="frame-note" role="status">{{ t('该时次暂不可用，已暂停。', 'This frame is unavailable. Playback paused.') }}</span>
       <span v-else-if="busy || frame && !shownFrame" class="frame-note" role="status">{{ t('正在读取模拟帧…', 'Loading simulation frames…') }}</span>
       <span v-else-if="!shownFrame" class="frame-note" role="status">
-        {{ t('模拟帧暂不可用，请重新读取成果。', 'Simulation frames unavailable. Reload the results.') }}
+        {{ t('模拟帧暂不可用。', 'Simulation frames are unavailable.') }}
+        <ElButton v-if="flood?.replay && !error" size="small" @click="reloadResults">{{ t('重试', 'Retry') }}</ElButton>
       </span>
       <div v-else class="replay-metrics">
         <ElTag :type="shownFrame.extrapolated ? 'primary' : 'info'" size="small">
@@ -562,23 +588,20 @@ watch([activeView, () => project.setupLoading, sceneProfile], ([view, loading, p
           : microStatus === 'missing' ? t('设施模拟文件暂不可用。', 'The facility simulation file is unavailable.')
           : microStatus === 'failed' ? t('设施模拟读取失败，请检查文件和模型版本。', 'Could not read the facility simulation. Check the file and model version.')
           : t('正在读取设施模拟…', 'Loading facility simulation…') }}
-        <ElButton v-if="facilityReplayConfigured && (microStatus === 'failed' || microStatus === 'missing')" size="small" @click="loadMicro">{{ t('重试', 'Retry') }}</ElButton>
+        <ElButton v-if="facilityReplayConfigured && (microStatus === 'failed' || microStatus === 'missing' || microStatus === 'denied')"
+          size="small" @click="loadMicro">{{ t('重试', 'Retry') }}</ElButton>
       </span>
     </section>
     <div class="cockpit-stage">
-      <SpatialResultsScene v-if="showSpatialResults" />
       <GeographicProjectView v-if="geographicMode" immersive :mode="geographicMode" :marker="activePoint?.coord" :point-label="selectedPoint" />
-      <div v-if="modelOpened || showEngineeringMap" v-show="!geographicMode && !showSpatialResults" class="cockpit"
-        :class="{ 'flood-cockpit': isFlood && !showEngineeringMap }">
+      <div v-if="modelOpened" v-show="!geographicMode" class="cockpit" :class="{ 'flood-cockpit': isFlood }">
       <section class="is3-panel visual" :data-view-angle="viewAngle" data-testid="p17-view">
         <template v-if="isFlood">
-          <div v-if="showEngineeringMap" class="engineering-map" data-testid="p17-engineering-map">
-            <ShatinEvidenceMap />
-          </div>
-          <div v-if="modelOpened" v-show="!showEngineeringMap" class="water-stage">
+          <div class="water-stage">
             <div v-if="viewportScene" class="water-map">
-              <Flood3dViewport ref="floodViewport" :markers="markers" :selected-point-id="selectedPoint" :entrance-name="entranceText" :key="JSON.stringify([viewportScene.sceneId,viewportScene.version])" :scene="viewportScene" :elevation="elevation" :frame="frame" :point-id="flood?.pointId" :result-id="flood?.resultId" :highlight="selected === entranceId"
+              <Flood3dViewport ref="floodViewport" :markers="markers" :selected-point-id="selectedPoint" :entrance-name="entranceText" :key="JSON.stringify([project.currentProjectId, viewportScene.sceneId, viewportScene.version])" :scene="viewportScene" :elevation="elevation" :frame="frame" :point-id="flood?.pointId" :result-id="flood?.resultId" :highlight="selected === entranceId"
                 :playing="playing" :facility-frame="microActive ? microFrame : undefined" :facility="facility"
+                :spatial-targets="spatialTargets" :spatial-selection="spatialSelection?.key" @select-spatial="selectSpatial"
                 :facility-markers="facilityMarkers" @facility-view="facilityView = $event" @select-point="selectPoint" @select-entrance="selectEntrance" @frame-ready="showFrame" @frame-error="stopOnFailedFrame"
                 @camera-motion="cameraMoving = $event" @earth-overview="playing = false">
                 <template #points>
@@ -607,7 +630,7 @@ watch([activeView, () => project.setupLoading, sceneProfile], ([view, loading, p
         </template>
       </section>
       </div>
-      <FloatingGlassWing v-if="!showSpatialResults && !microActive && (geographicMode || !isFlood || showEngineeringMap || !viewportScene)"
+      <FloatingGlassWing v-if="!microActive && (geographicMode || !isFlood || !viewportScene)"
         v-model:collapsed="pointPanelCollapsed" class="cockpit-points" :title="t('测点列表', 'Measurement points')" data-testid="p17-point-list">
         <div v-if="!isFlood && activeView === 'model'" class="panel-switch" role="group" :aria-label="t('测点与图层', 'Points and layers')">
           <ElButton size="small" :type="!layersActive ? 'primary' : 'default'" :aria-pressed="!layersActive" @click="layersActive = false">
@@ -656,57 +679,58 @@ watch([activeView, () => project.setupLoading, sceneProfile], ([view, loading, p
         </p>
         <p class="suite-muted">{{ t('测绘边界 · 假设来水及排水', 'Surveyed boundary · Assumed inflow and drainage') }}</p>
       </FloatingGlassWing>
-      <FloatingGlassWing v-if="!showSpatialResults && !microActive" v-model:collapsed="detailCollapsed" class="details" data-testid="p17-details" side="right" :title="t('对象详情', 'Object details')">
-        <template v-if="activePoint">
-          <strong>{{ activePoint.id }} · {{ activePoint.name }}</strong>
-          <dl>
-            <dt>{{ t('空间位置', 'Spatial location') }}</dt><dd>{{ activePoint.coord?.crs || markerLocationStatus }}</dd>
-            <dt>{{ t('关联构件', 'Linked component') }}</dt><dd>{{ activePoint.element }}</dd>
-            <dt>{{ t('实测记录', 'Observation') }}</dt><dd data-testid="p17-point-reading">
-              {{ pointReading?.value != null ? pointReading.value + ' ' + pointReading.unit
-                : pointReadStatus === 'loading' ? t('读取中', 'Loading')
-                : pointReadStatus === 'unavailable' ? t('暂无法读取', 'Unavailable') : t('当前时段无记录', 'No observation for this time') }}</dd>
-            <template v-if="!isFlood && selectedMetric">
-              <dt>{{ t(metricBinding?.metricLabelZh ?? '计算成果', metricBinding?.metricLabelEn ?? 'Result') }}</dt>
-              <dd>{{ selectedMetric.displayValue?.toFixed(metricBinding?.decimals ?? 2) ?? '—' }} {{ selectedMetric.displayUnit }}</dd>
-              <template v-if="selectedRule"><dt>{{ t('分级状态', 'Grade') }}</dt><dd>{{ t(selectedRule.labelZh, selectedRule.labelEn) }}</dd></template>
-            </template>
-          </dl>
-        </template>
-        <template v-else-if="showEngineeringMap">
-          <strong>{{ entranceText }} · {{ entranceId }}</strong>
-          <dl v-if="elevation"><dt>{{ t('工程坐标', 'Engineering coordinates') }}</dt>
-            <dd>E {{ elevation.localXY[0] }} m · N {{ elevation.localXY[1] }} m</dd></dl>
-        </template>
-        <p v-else-if="!selected" class="suite-muted">{{ t('请选择对象。', 'Select an object.') }}</p>
-        <template v-else-if="isFlood">
-          <strong>{{ entranceText }} · {{ entranceId }}</strong>
-          <dl>
-            <dt>{{ t('模拟净水深', 'Simulated depth') }}</dt><dd data-testid="p17-simulated">{{ metre(shownFrame?.displayValue) }}</dd>
-            <dt>{{ t('实测净水深', 'Observed depth') }}</dt><dd data-testid="p17-measured">{{ metre(observedDepth) }}</dd>
-            <dt>{{ t('入口外水位', 'Outside water level') }}</dt><dd>{{ metre(level) }}</dd>
-            <dt>{{ t('门槛高程', 'Sill elevation') }}</dt><dd>{{ metre(elevation?.sillM) }}</dd>
-            <dt>{{ t('越槛高度', 'Depth above sill') }}</dt><dd>{{ above === 0 ? t('未越槛', 'Below sill') : metre(above) }}</dd>
-            <dt>{{ t('高程基准', 'Vertical datum') }}</dt><dd>{{ elevation?.verticalDatum }}</dd>
-            <dt>{{ t('模型版本', 'Model version') }}</dt><dd>{{ scene?.model.assetId }} · {{ scene?.model.version }}</dd>
-          </dl>
-        </template>
-        <template v-else>
-          <strong>{{ selected }}</strong>
-          <dl>
-            <dt>{{ t(metricBinding?.metricLabelZh ?? '指标', metricBinding?.metricLabelEn ?? 'Metric') }}</dt>
-            <dd>{{ selectedMetric?.displayValue == null ? '—' : selectedMetric.displayValue.toFixed(metricBinding?.decimals ?? 2) }}
-              {{ metricBinding?.unit ?? selectedMetric?.displayUnit }}</dd>
-            <template v-if="metricBinding?.showExactColor">
-              <dt>{{ t('填充颜色', 'Fill color') }}</dt><dd>{{ selectedRule?.color ?? '—' }}</dd>
-            </template>
-            <template v-if="selectedRule">
-              <dt>{{ t('分级状态', 'Grade status') }}</dt>
-              <dd><ElTag size="small" :type="selectedRule.tagType" effect="plain">{{ t(selectedRule.labelZh, selectedRule.labelEn) }}</ElTag></dd>
-            </template>
-            <dt>{{ t('模型版本', 'Model version') }}</dt><dd>{{ result?.modelVersion }}</dd>
-            <dt>{{ t('高程基准', 'Vertical datum') }}</dt><dd>{{ result?.verticalDatum }}</dd>
-          </dl>
+      <FloatingGlassWing v-if="!microActive" v-model:collapsed="detailCollapsed" class="details" data-testid="p17-details"
+        :class="{ 'spatial-details-wing': spatialEnabled && !geographicMode }" side="right" :title="t('对象详情', 'Object details')">
+        <SpatialObjectDetails v-if="spatialEnabled && !geographicMode" :targets="spatialTargets" :selected="spatialSelection"
+          :result="spatialResult" :state="spatialResultState" :time-zone="spatialTimeZone" :target-state="spatialTargetState"
+          @select="selectSpatial" @retry-result="retrySpatialResult" @retry-targets="retrySpatialTargets" />
+        <template v-if="!spatialSelection || geographicMode">
+          <template v-if="activePoint">
+            <strong>{{ activePoint.id }} · {{ activePoint.name }}</strong>
+            <dl>
+              <dt>{{ t('空间位置', 'Spatial location') }}</dt><dd>{{ activePoint.coord?.crs || markerLocationStatus }}</dd>
+              <dt>{{ t('关联构件', 'Linked component') }}</dt><dd>{{ activePoint.element }}</dd>
+              <dt>{{ t('实测记录', 'Observation') }}</dt><dd data-testid="p17-point-reading">
+                {{ pointReading?.value != null ? pointReading.value + ' ' + pointReading.unit
+                  : pointReadStatus === 'loading' ? t('读取中', 'Loading')
+                  : pointReadStatus === 'unavailable' ? t('暂无法读取', 'Unavailable') : t('当前时段无记录', 'No observation for this time') }}</dd>
+              <template v-if="!isFlood && selectedMetric">
+                <dt>{{ t(metricBinding?.metricLabelZh ?? '计算成果', metricBinding?.metricLabelEn ?? 'Result') }}</dt>
+                <dd>{{ selectedMetric.displayValue?.toFixed(metricBinding?.decimals ?? 2) ?? '—' }} {{ selectedMetric.displayUnit }}</dd>
+                <template v-if="selectedRule"><dt>{{ t('分级状态', 'Grade') }}</dt><dd>{{ t(selectedRule.labelZh, selectedRule.labelEn) }}</dd></template>
+              </template>
+            </dl>
+          </template>
+          <p v-else-if="!selected" class="suite-muted">{{ t('请选择对象。', 'Select an object.') }}</p>
+          <template v-else-if="isFlood">
+            <strong>{{ entranceText }} · {{ entranceId }}</strong>
+            <dl>
+              <dt>{{ t('模拟净水深', 'Simulated depth') }}</dt><dd data-testid="p17-simulated">{{ metre(shownFrame?.displayValue) }}</dd>
+              <dt>{{ t('实测净水深', 'Observed depth') }}</dt><dd data-testid="p17-measured">{{ metre(observedDepth) }}</dd>
+              <dt>{{ t('入口外水位', 'Outside water level') }}</dt><dd>{{ metre(level) }}</dd>
+              <dt>{{ t('门槛高程', 'Sill elevation') }}</dt><dd>{{ metre(elevation?.sillM) }}</dd>
+              <dt>{{ t('越槛高度', 'Depth above sill') }}</dt><dd>{{ above === 0 ? t('未越槛', 'Below sill') : metre(above) }}</dd>
+              <dt>{{ t('高程基准', 'Vertical datum') }}</dt><dd>{{ elevation?.verticalDatum }}</dd>
+              <dt>{{ t('模型版本', 'Model version') }}</dt><dd>{{ scene?.model.assetId }} · {{ scene?.model.version }}</dd>
+            </dl>
+          </template>
+          <template v-else>
+            <strong>{{ selected }}</strong>
+            <dl>
+              <dt>{{ t(metricBinding?.metricLabelZh ?? '指标', metricBinding?.metricLabelEn ?? 'Metric') }}</dt>
+              <dd>{{ selectedMetric?.displayValue == null ? '—' : selectedMetric.displayValue.toFixed(metricBinding?.decimals ?? 2) }}
+                {{ metricBinding?.unit ?? selectedMetric?.displayUnit }}</dd>
+              <template v-if="metricBinding?.showExactColor">
+                <dt>{{ t('填充颜色', 'Fill color') }}</dt><dd>{{ selectedRule?.color ?? '—' }}</dd>
+              </template>
+              <template v-if="selectedRule">
+                <dt>{{ t('分级状态', 'Grade status') }}</dt>
+                <dd><ElTag size="small" :type="selectedRule.tagType" effect="plain">{{ t(selectedRule.labelZh, selectedRule.labelEn) }}</ElTag></dd>
+              </template>
+              <dt>{{ t('模型版本', 'Model version') }}</dt><dd>{{ result?.modelVersion }}</dd>
+              <dt>{{ t('高程基准', 'Vertical datum') }}</dt><dd>{{ result?.verticalDatum }}</dd>
+            </dl>
+          </template>
         </template>
       </FloatingGlassWing>
     </div>
@@ -723,6 +747,7 @@ watch([activeView, () => project.setupLoading, sceneProfile], ([view, loading, p
 .visual > :deep(.fbx .fbx-canvas) { position: absolute; inset: 0; height: auto; min-height: 0; }
 .cockpit-points { width: min(248px, 34%); max-height: calc(100% - 70px); }
 .details { max-height: calc(100% - 70px); }
+.details.spatial-details-wing:not(.collapsed) { width: min(310px, 36%); }
 .details p { margin: 4px 0; }
 .details strong, .details dd { overflow-wrap: anywhere; }
 .flood-cockpit .visual { border: 0; background: transparent; }
@@ -738,11 +763,13 @@ watch([activeView, () => project.setupLoading, sceneProfile], ([view, loading, p
 .color-key { list-style: none; display: grid; gap: 4px; margin: 5px 0 0; padding: 0; font-size: var(--type-meta); }
 .color-key i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; }
 .visual :deep(.fbx + .fbx) { margin-top: 8px; }
-.engineering-map { max-width: 920px; margin-inline: auto; }
 .water-stage { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .water-map { position: relative; flex: 1; min-height: 300px; }
 .entrance { position: absolute; bottom: 32px; right: 10px; z-index: 2; }
 .replay-play svg { margin-inline-end: 5px; }
+.scene-view-button svg { margin-inline-start: 6px; }
+.scene-view-option { display: flex; justify-content: space-between; gap: 10px; align-items: center; min-width: 110px; }
+.cockpit-error { display: flex; align-items: center; gap: 8px; }
 .times { flex-shrink: 0; display: flex; gap: 6px 12px; flex-wrap: wrap; align-items: center;
   padding: 5px 9px; margin-bottom: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
 .time-picker { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: 6px 12px; align-items: center; min-width: 0; max-width: 100%; }
@@ -771,15 +798,13 @@ watch([activeView, () => project.setupLoading, sceneProfile], ([view, loading, p
   .cockpit-stage { flex: auto; }
   .cockpit .visual { flex: auto; width: 100%; min-height: max(342px, 62dvh); }
   .cockpit-points { width: min(232px, 64%); max-height: 45dvh; }
-  .cockpit-stage .details { position: relative; inset: auto; width: auto; max-width: none; max-height: none; margin-block-start: 5px; }
+  .cockpit-stage .details, .cockpit-stage .details.spatial-details-wing:not(.collapsed) { position: relative; inset: auto; width: auto; max-width: none; max-height: none; margin-block-start: 5px; }
   .water-map > :deep(.water-viewport) { position: absolute; inset: 0; height: auto; }
   .water-map :deep(.context-layers) { max-height: 45dvh; }
   .cockpit-stage > :deep(.geographic-view) { min-height: max(342px, 62dvh); }
 }
 @media (max-width: 620px) {
   .time-picker { grid-template-columns: minmax(0, 1fr); }
-  .view-switch { display: flex; flex-wrap: wrap; gap: 4px; }
-  .view-switch :deep(.el-button) { border-radius: 4px; margin-inline: 0; }
   .water-legend { inset-inline: 6px; }
 }
 </style>

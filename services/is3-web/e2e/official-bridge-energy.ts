@@ -281,7 +281,6 @@ export function registerBridgeAndEnergyCases() {
         objectId: 'BRG-01', scenarioStart: '2026-11-16T08:00:00+08:00', snapshotId: 'SNAP-CRACK-01', inputs: [],
       }, 'RES-CRACK-01', 'CRACK-01-v1')
       await page.goto('/scenes/cockpit')
-      await page.getByTestId('p17-load-results').click()
       const viewport = page.locator('[data-testid="p17-fbx"][data-asset="BRIDGE-CRACK-FBX"][data-base-asset="BRIDGE-FBX"]')
       await expect(viewport).toHaveAttribute('data-state', 'ready', { timeout: 45_000 })
       await expect(viewport.locator('canvas')).toBeVisible()
@@ -357,7 +356,6 @@ export function registerBridgeAndEnergyCases() {
       }
       await expect(samples).not.toContainText('08:30')
       await page.goto('/scenes/cockpit')
-      await page.getByTestId('p17-load-results').click()
       const model = page.getByTestId('p17-fbx').filter({ has: page.locator('canvas') })
       await expect(model).toHaveAttribute('data-asset', 'BUILDINGS-FBX', { timeout: 30_000 })
       await expect(model).toHaveAttribute('data-state', 'ready')

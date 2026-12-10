@@ -4,7 +4,7 @@ import { expect, test, type APIRequestContext } from '@playwright/test'
 import type { operations } from '../src/generated/platform.openapi'
 import { registerBridgeAndEnergyCases } from './official-bridge-energy'
 import {
-  accepted, api, asBrowser, computeAndCollect, fixedCompose, fixedEvidence, projectIds, requiredEnv, sampleRequest, switchBrowserProject, waitApi, type Model, type ProjectCase,
+  accepted, api, asBrowser, computeAndCollect, fixedCompose, fixedEvidence, projectIds, requiredEnv, sampleRequest, switchBrowserProject, switchCockpitView, waitApi, type Model, type ProjectCase,
 } from './official-runtime'
 
 registerBridgeAndEnergyCases()
@@ -31,7 +31,7 @@ test('三项目的坐标页、真实正射影像和三维地形按当前工程�
     await expect(page.getByTestId('p17-ortho-viewport').locator('image')).toHaveAttribute('href', /^blob:/)
     await expect(page.getByTestId('p17-geographic-footprints')).toHaveAttribute('d', /^M/)
     await page.screenshot({ path: info.outputPath(selected + '-orthophoto.png') })
-    await page.getByTestId('p17-terrain-mode').click()
+    await switchCockpitView(page, 'terrain')
     await expect(view).toHaveAttribute('data-state', 'ready')
     await expect(view).toContainText(datum)
     await expect(page.getByTestId('p17-terrain-canvas')).toBeVisible({ timeout: 20000 })

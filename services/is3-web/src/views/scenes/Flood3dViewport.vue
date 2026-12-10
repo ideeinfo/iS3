@@ -14,11 +14,13 @@ import { useWorkbench } from '../../workbench/context'
 import FloatingGlassWing from '../../components/FloatingGlassWing.vue'
 import FloodGridPreview from './FloodGridPreview.vue'
 import ShatinSceneControls from './ShatinSceneControls.vue'
+import type { SpatialTarget } from './spatialResultGeometry'
 
-const props = defineProps<{ scene: Scene; markers?: IotMarker[]; selectedPointId?: string; entranceName?: string; elevation?: Elevation; frame?: ShatinFloodReplayFrame; highlight: boolean; playing: boolean; pointId?: string; resultId?: string; facility?: SurveyedFacility; facilityFrame?: FacilityFrame; facilityMarkers?: FacilityMarker[] }>()
+const props = defineProps<{ scene: Scene; markers?: IotMarker[]; selectedPointId?: string; entranceName?: string; elevation?: Elevation; frame?: ShatinFloodReplayFrame; highlight: boolean; playing: boolean; pointId?: string; resultId?: string; facility?: SurveyedFacility; facilityFrame?: FacilityFrame; facilityMarkers?: FacilityMarker[]; spatialTargets?: SpatialTarget[]; spatialSelection?: string }>()
 const emit = defineEmits<{
   selectPoint: [pointId: string]
   selectEntrance: []
+  selectSpatial: [key: string]
   frameReady: [frame: ShatinFloodReplayFrame]
   frameError: [frame: ShatinFloodReplayFrame]
   cameraMotion: [moving: boolean]
@@ -56,6 +58,17 @@ let overview: SceneCameraView | undefined
 let pendingMarker: IotMarker | undefined
 let drawRevision = 0
 let flightRevision = 0
+let fitInitialRegion = true
+const emptySpatialTargets: readonly SpatialTarget[] = []
+
+watch([() => props.spatialTargets, () => props.spatialSelection, perspective, status], ([targets, selection, view, state]) => {
+  if (!engine || state !== 'ready') return
+  engine.setSpatialTargets(targets ?? emptySpatialTargets, selection, view === 'local', key => emit('selectSpatial', key))
+  if (fitInitialRegion && overview && view === 'local' && targets?.length) {
+    fitInitialRegion = false
+    void engine.restoreView(engine.spatialOverview(overview, targets))
+  }
+})
 
 async function drawFrame() {
   const instance = engine
@@ -86,6 +99,7 @@ async function updateMarker() {
 
 async function focusPoint(marker: IotMarker) {
   if (!engine || status.value !== 'ready') { pendingMarker = marker; return }
+  fitInitialRegion = false
   if (perspective.value !== 'local') await changePerspective('local')
   visible.gauge = true
   await engine.focusPoint(marker, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : .45)
@@ -109,6 +123,7 @@ async function open(previousView?: SceneCameraView) {
   facilityRequest?.abort()
   facilityState.value = undefined
   perspective.value = 'local'
+  fitInitialRegion = !previousView
   status.value = 'loading'
   await nextTick()
   const container = host.value
@@ -136,7 +151,9 @@ async function open(previousView?: SceneCameraView) {
         onState: next => { geography.value = next } },
       allowedObjectIds: scene.scopeObjectIds })
     if (lifetime.signal.aborted) return
-    await engine.restoreView(previousView ?? overview)
+    const fitted = !previousView && !!props.spatialTargets?.length
+    if (fitted) fitInitialRegion = false
+    await engine.restoreView(previousView ?? (fitted ? engine.spatialOverview(overview, props.spatialTargets ?? emptySpatialTargets) : overview))
     engine.onPickElement(picked => {
       if (props.markers?.some(item => item.pointId === picked.objectId)) emit('selectPoint', picked.objectId)
       else if (picked.objectId === scene.objectId || picked.objectId === props.pointId) emit('selectEntrance')
@@ -165,6 +182,7 @@ async function unavailable() {
 async function changePerspective(next: Perspective) {
   const instance = engine
   if (!instance || !overview || status.value !== 'ready') return
+  fitInitialRegion = false
   if (next !== 'local') emit('earthOverview')
   facilityRequest?.abort()
   const retryModel = facilityState.value === 'failed'
@@ -183,7 +201,7 @@ async function changePerspective(next: Perspective) {
       await instance.locateFacility(props.facility, api, request.signal, duration)
       if (!request.signal.aborted && revision === flightRevision) facilityState.value = 'ready'
     } else if (next === 'earth') await instance.viewEarth(duration)
-    else await instance.restoreView(overview, duration)
+    else await instance.restoreView(instance.spatialOverview(overview, props.spatialTargets ?? emptySpatialTargets), duration)
   } catch (error) {
     if (revision !== flightRevision || lifetime.signal.aborted) return
     if (next === 'facility') {
@@ -221,8 +239,10 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="water-viewport" data-testid="p17-water-viewport" :data-state="status"
+    :data-spatial-objects="status === 'ready' && perspective === 'local' ? spatialTargets?.map(target => target.id).join(',') : undefined"
     :data-geography="geography.status" :data-buildings="geography.buildings" :data-perspective="perspective" :data-flight="flight" :data-facility-state="facilityState" :data-wet-zones="wetZones">
-    <div v-if="status !== 'unavailable'" ref="host" class="cesium-host"></div>
+    <div v-if="status !== 'unavailable'" ref="host" class="cesium-host"
+      @pointerdown="fitInitialRegion = false" @wheel="fitInitialRegion = false"></div>
     <ShatinSceneControls :geography="geography" :ready="status === 'ready'" :perspective="perspective" :flight="flight"
       @local="changePerspective('local')" @earth="changePerspective('earth')" @retry="retry">
       <template v-if="facility" #facility>

@@ -1,13 +1,25 @@
 import type { PlatformClient } from '../../api/platformClient'
 import type { components } from '../../generated/platform.openapi'
-import { validGeographicBounds, type GeographicBounds, type ProjectGeography, type SpatialRegionBinding } from '../../stores/projectSetup'
+import { validGeographicBounds, type GeographicBounds, type SpatialRegionBinding } from '../../stores/projectSetup'
 
 type AssetRef = components['schemas']['AssetRef']
 type Point = [number, number]
 type Polygon = Point[][]
 type Feature = { type: string; id?: unknown; properties?: Record<string, unknown>; geometry?: { type: string; coordinates?: unknown } }
+export type SpatialTarget = {
+  key: string
+  id: string
+  regionId: string
+  name: string
+  featureIds: string[]
+  isRegion: boolean
+  bounds: GeographicBounds
+  polygons: Polygon[]
+  anchor: Point
+}
 
 const maxVectorBytes = 4 * 1024 ** 2
+const samePoint = (a: Point, b: Point) => Math.abs(a[0] - b[0]) <= 1e-8 && Math.abs(a[1] - b[1]) <= 1e-8
 
 function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)
@@ -33,11 +45,16 @@ function polygonRings(feature: Feature): Polygon[] {
     if (!Array.isArray(polygon) || !polygon.length) throw new Error('Invalid polygon')
     return polygon.map((ring: unknown) => {
       if (!Array.isArray(ring) || ring.length < 3) throw new Error('Invalid polygon ring')
-      return ring.map((point: unknown): Point => {
+      const positions = ring.map((point: unknown): Point => {
         if (!Array.isArray(point) || point.length < 2 || !Number.isFinite(point[0]) || !Number.isFinite(point[1])
           || Math.abs(point[0]) > 180 || Math.abs(point[1]) > 90) throw new Error('Invalid WGS84 position')
         return [point[0], point[1]]
       })
+      const open = positions.filter((point, index) => index === 0 || !samePoint(point, positions[index - 1]))
+      // GroundPolylineGeometry closes the loop itself.
+      if (open.length > 1 && samePoint(open[0], open[open.length - 1])) open.pop()
+      if (open.length < 3) throw new Error('Degenerate polygon ring')
+      return open
     })
   })
 }
@@ -57,13 +74,29 @@ function boundsOf(polygons: Polygon[]): GeographicBounds {
   return bounds
 }
 
-function covers(outer: GeographicBounds, inner: GeographicBounds) {
-  const tolerance = 1e-8
-  return outer[0] <= inner[0] + tolerance && outer[1] <= inner[1] + tolerance
-    && outer[2] >= inner[2] - tolerance && outer[3] >= inner[3] - tolerance
+function withinRing(ring: Point[], lon: number, lat: number) {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [x, y] = ring[i]
+    const [previousX, previousY] = ring[j]
+    if ((y > lat) !== (previousY > lat) && lon < x + (previousX - x) * (lat - y) / (previousY - y)) inside = !inside
+  }
+  return inside
 }
 
-export async function readSpatialMap(api: PlatformClient, region: SpatialRegionBinding, names: ReadonlyMap<string, string>, signal: AbortSignal) {
+function contains(polygons: Polygon[], lon: number, lat: number) {
+  return polygons.some(([outer, ...holes]) => withinRing(outer, lon, lat) && !holes.some(ring => withinRing(ring, lon, lat)))
+}
+
+export function spatialTargetAt(targets: readonly SpatialTarget[], lon: number, lat: number) {
+  const hit = (shape: SpatialTarget) => {
+    const [west, south, east, north] = shape.bounds
+    return lon >= west && lon <= east && lat >= south && lat <= north && contains(shape.polygons, lon, lat)
+  }
+  return targets.find(shape => !shape.isRegion && hit(shape)) ?? targets.find(shape => shape.isRegion && hit(shape))
+}
+
+export async function readSpatialTargets(api: PlatformClient, region: SpatialRegionBinding, names: ReadonlyMap<string, string>, signal: AbortSignal) {
   const objects = region.objects.filter(row => names.has(row.objectId))
   const [boundaries, footprints] = await Promise.all([
     features(api, region.boundary, signal),
@@ -78,70 +111,23 @@ export async function readSpatialMap(api: PlatformClient, region: SpatialRegionB
     if (byId.has(id)) throw new Error('Duplicate footprint identifier')
     byId.set(id, polygonRings(feature))
   }
-  const boundary = boundaries.flatMap(polygonRings)
-  const bounds = boundsOf(boundary)
-  const [west, south, east, north] = bounds
-  // Project both the WGS84 imagery and its vector overlays in the same local frame.
-  const longitudeScale = Math.cos((south + north) * Math.PI / 360)
-  const scale = 1000 / Math.max((east - west) * longitudeScale, north - south)
-  const point = ([lon, lat]: Point): Point => [(lon - west) * longitudeScale * scale, (north - lat) * scale]
-  function rectangle([minLon, minLat, maxLon, maxLat]: GeographicBounds) {
-    const [x, y] = point([minLon, maxLat])
-    const [right, bottom] = point([maxLon, minLat])
-    return { x, y, width: right - x, height: bottom - y }
-  }
-  function shape(id: string, featureIds: string[], polygons: Polygon[], isRegion: boolean) {
-    const box = rectangle(boundsOf(polygons))
-    const paths = polygons.map(polygon => polygon.map(ring => ring.map((coord, index) => {
-      const [x, y] = point(coord)
-      return (index ? 'L' : 'M') + x.toFixed(3) + ' ' + y.toFixed(3)
-    }).join(' ') + ' Z').join(' '))
+  function shape(id: string, featureIds: string[], polygons: Polygon[], isRegion: boolean): SpatialTarget {
+    const bounds = boundsOf(polygons)
+    const [west, south, east, north] = bounds
+    const centre: Point = [(west + east) / 2, (south + north) / 2]
+    const preferred: Point = isRegion ? [west + (east - west) * .18, north - (north - south) * .13] : centre
     return {
-      id, name: names.get(id) ?? id, featureIds, paths, isRegion,
-      labelX: box.x + box.width * (isRegion ? .18 : .5),
-      labelY: box.y + box.height * (isRegion ? .13 : .5),
+      key: JSON.stringify([region.objectId, id]), regionId: region.objectId, id, name: names.get(id) ?? id,
+      featureIds, isRegion, bounds, polygons,
+      anchor: contains(polygons, ...preferred) ? preferred : polygons[0][0][0],
     }
   }
-  return {
-    bounds, box: rectangle(bounds), rectangle,
-    shapes: [
-      shape(region.objectId, [], boundary, true),
-      ...objects.map(row => shape(row.objectId, row.featureIds, row.featureIds.flatMap(id => {
-        const polygons = byId.get(id)
-        if (!polygons) throw new Error('Footprint missing from registered version')
-        return polygons
-      }), false)),
-    ],
-  }
-}
-
-export type SpatialMap = Awaited<ReturnType<typeof readSpatialMap>>
-
-export async function readSpatialImagery(api: PlatformClient, geography: ProjectGeography | undefined,
-                                        projectId: string, bounds: GeographicBounds, signal: AbortSignal) {
-  if (!geography) return
-  const candidates: { asset: AssetRef; bounds: GeographicBounds; credit?: string }[] = []
-  // The ortho scene may use a projected CRS. The globe manifest supplies its separate WGS84 image.
-  if (geography.globe) {
-    try {
-      const globe: unknown = await (await api.readFile(geography.globe, signal)).json()
-      if (record(globe) && globe.projectId === projectId && globe.crs === 'EPSG:4326' && validGeographicBounds(globe.bounds)
-        && covers(globe.bounds, bounds) && record(globe.imagery)
-        && typeof globe.imagery.assetId === 'string' && typeof globe.imagery.version === 'string') {
-        candidates.push({ asset: { assetId: globe.imagery.assetId, version: globe.imagery.version }, bounds: globe.bounds })
-      }
-    } catch (error) { if (signal.aborted) throw error }
-  }
-  candidates.push(...(geography.region?.imagery ?? []).filter(layer => covers(layer.bounds, bounds))
-    .sort((a, b) => b.minimumLevel - a.minimumLevel))
-  for (const candidate of candidates) {
-    try {
-      const blob = await (await api.readFile(candidate.asset, signal)).blob()
-      if (!blob.size || signal.aborted) continue
-      // The asset gateway may serve registered imagery as application/octet-stream.
-      const decoded = await createImageBitmap(blob)
-      decoded.close()
-      if (!signal.aborted) return { ...candidate, blob }
-    } catch (error) { if (signal.aborted) throw error }
-  }
+  return [
+    shape(region.objectId, [], boundaries.flatMap(polygonRings), true),
+    ...objects.map(row => shape(row.objectId, row.featureIds, row.featureIds.flatMap(id => {
+      const polygons = byId.get(id)
+      if (!polygons) throw new Error('Footprint missing from registered version')
+      return polygons
+    }), false)),
+  ]
 }

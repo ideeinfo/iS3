@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
-import { fixtureSession, fixtureSetup, pointPageFixture, sampleRequest, setLocale, setTheme, setupPath, setupStateFixture } from './official-runtime'
+import { fixtureSession, fixtureSetup, pointPageFixture, sampleRequest, setLocale, setTheme, setupPath, setupStateFixture, switchCockpitView } from './official-runtime'
 
 const draftState = { publicationId: 'PUB-01', version: '1', approval: 'draft', delivery: 'pending', mode: 'sandbox' }
 
@@ -269,7 +269,7 @@ test('V1.0.1 补丁：侧栏切换零报错、中等视口不折行、英文无 
   releaseModel()
 
   // 切换语言后仍显示工程正射影像来源和坐标基准。
-  await page.getByTestId('p17-ortho-mode').click()
+  await switchCockpitView(page, 'ortho')
   await setLocale(page, 'en-US')
   const geographic = page.getByTestId('p17-geographic-view')
   await expect(geographic).toHaveAttribute('data-state', 'ready')

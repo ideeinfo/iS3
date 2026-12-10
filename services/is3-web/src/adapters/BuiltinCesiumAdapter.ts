@@ -16,12 +16,14 @@ import { ShatinCesiumContext, type ShatinGeographyOptions, type ShatinLayer } fr
 import type { PlatformClient } from '../api/platformClient'
 import type { FacilityFrame, FacilityMarker } from '../views/scenes/useFacilityReplay'
 import type { SurveyedFacility } from '../views/scenes/sceneProfiles'
+import type { SpatialTarget } from '../views/scenes/spatialResultGeometry'
+import { SpatialSceneOverlay } from './SpatialSceneOverlay'
 
 interface GeographicOrigin { longitude: number; latitude: number; height: number; crs: string }
 interface ModelNode { name?: string; extras?: { objectId?: string | number } }
 interface ModelDocument { nodes?: ModelNode[]; buffers?: { uri?: string }[]; images?: { uri?: string }[] }
 interface PickResult {
-  id?: PickedTwinElement
+  id?: PickedTwinElement | { spatialKey: string }
   detail?: { node?: { name?: string; node?: { name?: string } } }
 }
 
@@ -59,6 +61,8 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
   private readonly nodeObjects = new Map<string, string>()
   private readonly markers = new Map<string, Label>()
   private onPick?: (picked: PickedTwinElement) => void
+  private spatialOverlay?: SpatialSceneOverlay
+  private onSpatialPick?: (key: string) => void
   private focusDistance = 100
 
   constructor(private readonly origin: GeographicOrigin, private readonly loadFrame: SceneFrameSource) {
@@ -549,6 +553,31 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
 
   onPickElement(handler: (picked: PickedTwinElement) => void): void { this.onPick = handler }
 
+  setSpatialTargets(targets: readonly SpatialTarget[], selection: string | undefined, visible: boolean, onPick: (key: string) => void) {
+    if (!this.widget || !this.geography) return
+    if (!this.spatialOverlay && targets.length) this.spatialOverlay = new SpatialSceneOverlay(this.widget.scene)
+    this.onSpatialPick = onPick
+    this.spatialOverlay?.setTargets(targets, selection, visible)
+  }
+
+  spatialOverview(view: SceneCameraView, targets: readonly SpatialTarget[]): SceneCameraView {
+    const regions = targets.filter(target => target.isRegion)
+    const canvas = this.widget?.canvas
+    if (!canvas?.clientWidth || !canvas.clientHeight || !regions.length) return view
+    const corners = regions.flatMap(({ bounds: [west, south, east, north] }) =>
+      Cartesian3.fromDegreesArray([west, south, east, south, east, north, west, north])
+        .map(point => Matrix4.multiplyByPoint(this.toLocal, point, new Cartesian3())))
+    const sphere = BoundingSphere.fromPoints(corners)
+    const target = new Cartesian3(sphere.center.x, sphere.center.y, view.target[2])
+    const direction = Cartesian3.subtract(new Cartesian3(...view.eye), new Cartesian3(...view.target), new Cartesian3())
+    const aspect = canvas.clientWidth / canvas.clientHeight
+    const fov = CesiumMath.toRadians(view.fovDeg ?? 60)
+    const halfAngle = Math.atan(Math.tan(fov / 2) * Math.min(aspect, 1 / aspect))
+    const distance = Math.max(Cartesian3.magnitude(direction), sphere.radius / Math.sin(halfAngle) * 1.14)
+    const offset = Cartesian3.multiplyByScalar(Cartesian3.normalize(direction, direction), distance, direction)
+    return { ...view, target: tuple(target), eye: tuple(Cartesian3.add(target, offset, new Cartesian3())) }
+  }
+
   async getView(): Promise<SceneCameraView> {
     const camera = this.requireScene().camera
     const eye = Matrix4.multiplyByPoint(this.toLocal, camera.positionWC, new Cartesian3())
@@ -590,6 +619,8 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
     this.sceneRequest?.abort()
     this.sceneRequest = undefined
     this.geography = undefined
+    this.spatialOverlay = undefined
+    this.onSpatialPick = undefined
     this.frame = undefined
     this.frameLayer = undefined
     this.input?.destroy()
@@ -612,8 +643,14 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
 
   private pick(position: Cartesian2) {
     const { scene } = this.requireScene()
+    delete scene.canvas.dataset.spatialPick
     const picked = scene.drillPick(position) as PickResult[]
+    let spatialLabel: string | undefined
     for (const item of picked) {
+      if (item.id && typeof item.id === 'object' && 'spatialKey' in item.id) {
+        spatialLabel ??= item.id.spatialKey
+        continue
+      }
       if (item.id?.objectId && this.permitted(item.id.objectId)) {
         this.onPick?.(item.id)
         return
@@ -628,6 +665,11 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
       const value = this.frame?.kind === 'raster' ? sampleRaster(this.frame.grid, coord.e, coord.n)?.value : undefined
       this.onPick?.({ objectId, bimElementId: name!, worldCoord: { ...coord, crs: this.origin.crs }, displayedValue: value })
       return
+    }
+    const key = this.spatialOverlay?.pick(position, spatialLabel)
+    if (key) {
+      scene.canvas.dataset.spatialPick = spatialLabel === key ? 'label' : 'surface'
+      this.onSpatialPick?.(key)
     }
   }
 

@@ -202,6 +202,12 @@ export async function switchBrowserProject(page: Page, target: ProjectCase) {
   await expect(selector).toContainText(name)
 }
 
+export async function switchCockpitView(page: Page, view: 'model' | 'ortho' | 'terrain', clockPaused = false) {
+  await page.getByTestId('p17-view-menu').click()
+  if (clockPaused) await page.clock.runFor(200)
+  await page.getByTestId('p17-' + view + '-mode').click()
+}
+
 export async function accepted<T>(response: APIResponse, status: number): Promise<T> {
   let reason = ''
   if (response.status() !== status) {
