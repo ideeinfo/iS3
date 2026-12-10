@@ -1,0 +1,7 @@
+{
+  "enabled": true,
+  "config": {
+    "clientId": "sh-example-client"
+  },
+  "secret": ""
+}

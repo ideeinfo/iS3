@@ -295,7 +295,9 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .spatial-viewport { position: relative; flex: 1; width: 100%; height: 100%; min-height: 340px; background: #10202d; overflow: hidden; }
-.spatial-canvas { position: absolute; inset: 0; }
+.spatial-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.spatial-canvas :deep(.cesium-widget),
+.spatial-canvas :deep(.cesium-widget canvas) { width: 100%; height: 100%; display: block; }
 .spatial-overlay { position: absolute; inset: auto 12% 46%; padding: 10px 14px; border-radius: 6px; background: #152535e6; color: #e8f0f6; text-align: center; font-size: 13px; }
 .spatial-errors { position: absolute; inset-inline: 12px; bottom: 10px; max-height: 90px; overflow: auto; padding: 6px 10px; border-radius: 6px; background: #5a1d1de6; color: #ffe4e4; font-size: 12px; }
 </style>

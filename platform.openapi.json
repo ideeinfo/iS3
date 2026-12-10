@@ -10863,6 +10863,425 @@
           }
         ]
       }
+    },
+    "/integrations": {
+      "get": {
+        "operationId": "listIntegrations",
+        "summary": "查询平台外部数据源与 AI 服务的脱敏配置状态",
+        "x-roles": [
+          "project_admin",
+          "iot_engineer",
+          "operator",
+          "authorizer",
+          "viewer",
+          "config_assistant"
+        ],
+        "responses": {
+          "200": {
+            "description": "脱敏后的外部资源配置列表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationConfigList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份没有操作权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/integrations/{provider}": {
+      "put": {
+        "operationId": "saveIntegration",
+        "summary": "保存或更新外部数据源或 AI 服务配置（支持留空保留原密钥）",
+        "x-roles": [
+          "project_admin"
+        ],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "cdse",
+                "tianditu",
+                "cloudflare_ai"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveIntegrationRequest"
+              },
+              "example": {
+                "enabled": true,
+                "config": {
+                  "clientId": "sh-example-client"
+                },
+                "secret": ""
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新后的脱敏配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationConfigItem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份没有操作权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/integrations/{provider}/test": {
+      "post": {
+        "operationId": "testIntegration",
+        "summary": "对指定外部数据源或 AI 服务执行真实连通性探活测试",
+        "x-roles": [
+          "project_admin"
+        ],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "cdse",
+                "tianditu",
+                "cloudflare_ai"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "连通性测试结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationTestResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份没有操作权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "服务未配置或参数无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/spatial/online-gis/search": {
+      "post": {
+        "operationId": "searchOnlineGis",
+        "summary": "按工程地理范围检索 Copernicus DEM GLO-30 与 Sentinel-2 L2A 候选景",
+        "x-roles": [
+          "project_admin"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnlineGisSearchRequest"
+              },
+              "example": {
+                "bbox": [
+                  120.145,
+                  30.255,
+                  120.175,
+                  30.28
+                ],
+                "startDate": "2026-06-01",
+                "endDate": "2026-12-31",
+                "maxCloudCover": 30,
+                "limit": 8
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "DEM 瓦片与 Sentinel-2 候选列表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnlineGisSearchResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份没有操作权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "检索范围或参数无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "在线 GIS 检索服务暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/spatial/online-gis/fetch": {
+      "post": {
+        "operationId": "fetchOnlineGis",
+        "summary": "按工程范围拉取 Copernicus DEM 与 Sentinel-2 真彩色影像并登记为本工程受控资产",
+        "x-roles": [
+          "project_admin"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnlineGisFetchRequest"
+              },
+              "example": {
+                "bbox": [
+                  120.145,
+                  30.255,
+                  120.175,
+                  30.28
+                ],
+                "fetchDem": true,
+                "fetchSentinel2": true,
+                "demAssetId": "COPERNICUS-DEM",
+                "demVersion": "1",
+                "imageryAssetId": "SENTINEL2-RGB",
+                "imageryVersion": "1",
+                "verticalDatum": "EGM2008",
+                "startDate": "2026-06-01",
+                "endDate": "2026-12-31",
+                "maxCloudCover": 30,
+                "width": 512,
+                "height": 512
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "在线地形与卫星影像拉取并登记完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnlineGisFetchResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份没有操作权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "目标资产版本已存在且内容不一致",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "范围、凭据或影像参数无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "外部 GIS 或空间处理服务暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -16988,6 +17407,445 @@
           "crs",
           "bounds"
         ]
+      },
+      "IntegrationConfigItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "provider",
+          "label",
+          "enabled",
+          "configured",
+          "source",
+          "config",
+          "hasSecret"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "cdse",
+              "tianditu",
+              "cloudflare_ai"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "configured": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "database",
+              "environment",
+              "unconfigured"
+            ]
+          },
+          "config": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "hasSecret": {
+            "type": "boolean"
+          },
+          "secretMask": {
+            "type": "string"
+          },
+          "lastTestStatus": {
+            "type": "string"
+          },
+          "lastTestMessage": {
+            "type": "string"
+          },
+          "lastTestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "IntegrationConfigList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IntegrationConfigItem"
+            }
+          }
+        }
+      },
+      "SaveIntegrationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "config": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "secret": {
+            "type": "string"
+          }
+        }
+      },
+      "IntegrationTestResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "provider",
+          "ok",
+          "statusCode",
+          "latencyMs",
+          "message",
+          "testedAt"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "statusCode": {
+            "type": "integer"
+          },
+          "latencyMs": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "testedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "OnlineGisSearchRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "bbox"
+        ],
+        "properties": {
+          "bbox": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "items": {
+              "type": "number"
+            }
+          },
+          "startDate": {
+            "type": "string"
+          },
+          "endDate": {
+            "type": "string"
+          },
+          "maxCloudCover": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          }
+        }
+      },
+      "OnlineGisDemCandidate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "product",
+          "tileName",
+          "sourceUrl",
+          "resolutionM",
+          "verticalDatum",
+          "note"
+        ],
+        "properties": {
+          "product": {
+            "type": "string"
+          },
+          "tileName": {
+            "type": "string"
+          },
+          "sourceUrl": {
+            "type": "string"
+          },
+          "resolutionM": {
+            "type": "integer"
+          },
+          "verticalDatum": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "OnlineGisSentinelCandidate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "resolutionM"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "datetime": {
+            "type": "string"
+          },
+          "cloudCover": {
+            "type": "number"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "resolutionM": {
+            "type": "integer"
+          }
+        }
+      },
+      "OnlineGisSearchResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "bbox",
+          "demCandidate",
+          "sentinel2Candidates"
+        ],
+        "properties": {
+          "bbox": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "demCandidate": {
+            "$ref": "#/components/schemas/OnlineGisDemCandidate"
+          },
+          "sentinel2Candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnlineGisSentinelCandidate"
+            }
+          },
+          "warning": {
+            "type": "string"
+          }
+        }
+      },
+      "OnlineGisFetchRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "bbox"
+        ],
+        "properties": {
+          "bbox": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "items": {
+              "type": "number"
+            }
+          },
+          "fetchDem": {
+            "type": "boolean"
+          },
+          "fetchSentinel2": {
+            "type": "boolean"
+          },
+          "demAssetId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "demVersion": {
+            "type": "string",
+            "minLength": 1
+          },
+          "imageryAssetId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "imageryVersion": {
+            "type": "string",
+            "minLength": 1
+          },
+          "verticalDatum": {
+            "type": "string"
+          },
+          "geoidOffsetM": {
+            "type": "number"
+          },
+          "startDate": {
+            "type": "string"
+          },
+          "endDate": {
+            "type": "string"
+          },
+          "maxCloudCover": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 64,
+            "maximum": 1536
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 64,
+            "maximum": 1536
+          }
+        }
+      },
+      "OnlineGisDemSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sourceProduct",
+          "verticalDatum",
+          "geoidOffsetM",
+          "geoidSource",
+          "nativeRangeM",
+          "ellipsoidRangeM",
+          "columns",
+          "rows",
+          "credit"
+        ],
+        "properties": {
+          "sourceProduct": {
+            "type": "string"
+          },
+          "verticalDatum": {
+            "type": "string"
+          },
+          "geoidOffsetM": {
+            "type": "number"
+          },
+          "geoidSource": {
+            "type": "string"
+          },
+          "nativeRangeM": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "ellipsoidRangeM": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "columns": {
+            "type": "integer"
+          },
+          "rows": {
+            "type": "integer"
+          },
+          "credit": {
+            "type": "string"
+          }
+        }
+      },
+      "OnlineGisImagerySummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sourceProduct",
+          "outputWidth",
+          "outputHeight",
+          "pngBytes",
+          "credit"
+        ],
+        "properties": {
+          "sourceProduct": {
+            "type": "string"
+          },
+          "outputWidth": {
+            "type": "integer"
+          },
+          "outputHeight": {
+            "type": "integer"
+          },
+          "pngBytes": {
+            "type": "integer"
+          },
+          "credit": {
+            "type": "string"
+          }
+        }
+      },
+      "OnlineGisFetchResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "jobId",
+          "bbox",
+          "warnings"
+        ],
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "bbox": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "demAsset": {
+            "$ref": "#/components/schemas/CatalogAsset"
+          },
+          "demSummary": {
+            "$ref": "#/components/schemas/OnlineGisDemSummary"
+          },
+          "imageryAsset": {
+            "$ref": "#/components/schemas/CatalogAsset"
+          },
+          "imagerySummary": {
+            "$ref": "#/components/schemas/OnlineGisImagerySummary"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
       }
     }
   }

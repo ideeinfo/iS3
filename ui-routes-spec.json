@@ -176,7 +176,9 @@
         "publishProjectSetup",
         "getProjectSetupDraft",
         "saveProjectSetupDraft",
-        "deleteProjectSetupDraft"
+        "deleteProjectSetupDraft",
+        "searchOnlineGis",
+        "fetchOnlineGis"
       ],
       "allowedRoles": [
         "viewer",
@@ -827,7 +829,10 @@
         "openAssets",
         "getOfflineStatus",
         "getMcpCapabilityManifest",
-        "listProjectAuditEvents"
+        "listProjectAuditEvents",
+        "listIntegrations",
+        "saveIntegration",
+        "testIntegration"
       ],
       "allowedRoles": [
         "project_admin",
@@ -912,7 +917,7 @@
       "pageId": "P01",
       "routePath": "/projects/list",
       "componentId": "476272713627996160",
-      "revisionId": "481638213203660800",
+      "revisionId": "481721230307770368",
       "previewUrl": "https://designs.magicpath.ai/v1/fancy-room-7515"
     },
     {
@@ -1095,7 +1100,7 @@
       "pageId": "P24",
       "routePath": "/ops/audit-and-shells",
       "componentId": "476187075201343488",
-      "revisionId": "478532824949989376",
+      "revisionId": "481721225224269824",
       "previewUrl": "https://designs.magicpath.ai/v1/breezily-noon-9317"
     },
     {

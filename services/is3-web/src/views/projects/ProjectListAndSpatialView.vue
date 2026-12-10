@@ -6,6 +6,7 @@ import { PlatformError } from '../../api/platformClient'
 import type { components } from '../../generated/platform.openapi'
 import ProjectMembers from './ProjectMembers.vue'
 import ProjectSetupEditor from './ProjectSetupEditor.vue'
+import OnlineGisFetchPanel from './OnlineGisFetchPanel.vue'
 import RoleActionGuard from '../../components/RoleActionGuard.vue'
 import { useWorkbench } from '../../workbench/context'
 import { useClientList } from '../../workbench/useClientList'
@@ -326,6 +327,7 @@ async function switchToCreated() {
       </div>
     </ElCard>
     <ProjectSetupEditor :key="sessionKey" :manage="canCreateProject" :root-area-id="rootAreaId" />
+    <OnlineGisFetchPanel :key="`gis-${sessionKey}`" @fetched="assetReload++" />
     <div class="case-split project-detail">
       <div class="case-stack">
         <ElCard shadow="never" v-loading="objectsLoading">

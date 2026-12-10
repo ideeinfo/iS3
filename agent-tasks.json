@@ -123,7 +123,12 @@
         "commitUploadSession",
         "abortUploadSession",
         "readAssetBundleEntry",
-        "processSpatialAsset"
+        "processSpatialAsset",
+        "listIntegrations",
+        "saveIntegration",
+        "testIntegration",
+        "searchOnlineGis",
+        "fetchOnlineGis"
       ],
       "sampleFiles": [
         "samples/registry.csv",
@@ -140,7 +145,10 @@
         "samples/requests/grantProjectMember.json",
         "samples/requests/publishProjectSetup.json",
         "samples/requests/saveProjectSetupDraft.json",
-        "samples/requests/saveFacilityZoneProfile.json"
+        "samples/requests/saveFacilityZoneProfile.json",
+        "samples/requests/saveIntegration.json",
+        "samples/requests/searchOnlineGis.json",
+        "samples/requests/fetchOnlineGis.json"
       ],
       "gateCommand": "mvn -f services/is3-base-java/pom.xml test -Dtest=RegistryImportTest,AssetRangeTest"
     },
@@ -621,7 +629,12 @@
       "POST /poc/v1/assets/upload-sessions/{sessionId}/commit",
       "DELETE /poc/v1/assets/upload-sessions/{sessionId}",
       "GET /poc/v1/assets/{assetId}/versions/{version}/entries/{fileKey}",
-      "POST /poc/v1/assets/{assetId}/versions/{version}/process-spatial"
+      "POST /poc/v1/assets/{assetId}/versions/{version}/process-spatial",
+      "GET /poc/v1/integrations",
+      "PUT /poc/v1/integrations/{provider}",
+      "POST /poc/v1/integrations/{provider}/test",
+      "POST /poc/v1/spatial/online-gis/search",
+      "POST /poc/v1/spatial/online-gis/fetch"
     ],
     "mustDenyPlatformOps13B": [
       "POST /poc/v1/publications/{publicationId}/dispatch",

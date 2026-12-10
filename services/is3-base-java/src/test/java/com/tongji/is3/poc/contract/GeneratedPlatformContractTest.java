@@ -45,7 +45,12 @@ class GeneratedPlatformContractTest {
                 }
             })
         );
-        assertThat(expected).hasSize(108)
+        assertThat(expected).hasSize(113)
+            .containsEntry("listIntegrations", "GET /poc/v1/integrations")
+            .containsEntry("saveIntegration", "PUT /poc/v1/integrations/{provider}")
+            .containsEntry("testIntegration", "POST /poc/v1/integrations/{provider}/test")
+            .containsEntry("searchOnlineGis", "POST /poc/v1/spatial/online-gis/search")
+            .containsEntry("fetchOnlineGis", "POST /poc/v1/spatial/online-gis/fetch")
             .containsEntry("getAssetQuota", "GET /poc/v1/assets/quota")
             .containsEntry("createUploadSession", "POST /poc/v1/assets/upload-sessions")
             .containsEntry("getUploadSession", "GET /poc/v1/assets/upload-sessions/{sessionId}")

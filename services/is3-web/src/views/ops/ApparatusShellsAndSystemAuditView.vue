@@ -2,6 +2,7 @@
 import ViewportTable from '../../components/ViewportTable.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import ProjectAudit from './ProjectAudit.vue'
+import ExternalIntegrationsPanel from './ExternalIntegrationsPanel.vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { routes } from '../../router/routes'
 import { resolveApparatus } from '../../workbench/apparatus'
@@ -144,6 +145,7 @@ function utc(header: string | null) {
           <RouterLink v-for="link in links" :key="link.path" class="control" :to="link.path">{{ t(link.zh, link.en) }}</RouterLink></nav></div>
     </section>
 
+    <ExternalIntegrationsPanel />
     <ProjectAudit />
   <div class="grid split">
       <section class="panel connectivity"><div class="panel-title"><h2>{{ t('基准时刻与连通核查', 'Reference time and connectivity') }}</h2></div>

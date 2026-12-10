@@ -1,0 +1,20 @@
+{
+  "bbox": [
+    120.145,
+    30.255,
+    120.175,
+    30.28
+  ],
+  "fetchDem": true,
+  "fetchSentinel2": true,
+  "demAssetId": "COPERNICUS-DEM",
+  "demVersion": "1",
+  "imageryAssetId": "SENTINEL2-RGB",
+  "imageryVersion": "1",
+  "verticalDatum": "EGM2008",
+  "startDate": "2026-06-01",
+  "endDate": "2026-12-31",
+  "maxCloudCover": 30,
+  "width": 512,
+  "height": 512
+}

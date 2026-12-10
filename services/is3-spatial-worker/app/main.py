@@ -4,6 +4,10 @@ import json
 import math
 import os
 import secrets
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from contextlib import ExitStack
 from typing import Annotated, Optional
 
@@ -492,3 +496,293 @@ async def process_ortho(request: Request):
         raise HTTPException(422, str(error)) from error
     except (ValidationError, rasterio.errors.RasterioError, ValueError) as error:
         raise HTTPException(422, "自有正射影像 GeoTIFF 无法解析或坐标系无效") from error
+
+
+# === Online GIS (Train 3): Copernicus CDSE Sentinel-2 L2A & AWS Copernicus DEM GLO-30 ===
+_CDSE_TOKEN_CACHE: dict[str, tuple[str, float]] = {}
+
+
+class OnlineGisSearchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    bbox: list[float] = Field(min_length=4, max_length=4)
+    startDate: str = Field(default="2026-06-01")
+    endDate: str = Field(default="2026-12-31")
+    maxCloudCover: float = Field(default=30.0, ge=0.0, le=100.0)
+    limit: int = Field(default=6, ge=1, le=20)
+    cdseClientId: Optional[str] = None
+    cdseClientSecret: Optional[str] = None
+
+
+class OnlineGisFetchDemRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    bbox: list[float] = Field(min_length=4, max_length=4)
+    verticalDatum: str = Field(default="EGM2008", min_length=1, max_length=64)
+    geoidOffsetM: Optional[float] = None
+    maxGridDim: int = Field(default=129, ge=16, le=256)
+
+
+class OnlineGisFetchSentinel2Request(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    bbox: list[float] = Field(min_length=4, max_length=4)
+    startDate: str = Field(default="2026-06-01")
+    endDate: str = Field(default="2026-12-31")
+    maxCloudCover: float = Field(default=30.0, ge=0.0, le=100.0)
+    width: int = Field(default=512, ge=64, le=1536)
+    height: int = Field(default=512, ge=64, le=1536)
+    cdseClientId: Optional[str] = None
+    cdseClientSecret: Optional[str] = None
+
+
+def _validate_bbox(bbox: list[float]):
+    w, s, e, n = bbox
+    if not (all(math.isfinite(x) for x in bbox) and -180 <= w < e <= 180 and -90 <= s < n <= 90):
+        raise InvalidInput("地理范围 bbox 无效，须为 [west, south, east, north]")
+    if (e - w) > 0.5 or (n - s) > 0.5:
+        raise InvalidInput("单次在线获取范围超出 0.5°×0.5° 上限，请缩小工程范围")
+    return w, s, e, n
+
+
+def _get_cdse_token(client_id: Optional[str], client_secret: Optional[str]) -> str:
+    cid = (client_id or os.environ.get("CDSE_CLIENT_ID") or "").strip()
+    sec = (client_secret or os.environ.get("CDSE_CLIENT_SECRET") or "").strip()
+    if not cid or not sec:
+        raise InvalidInput("未配置 Copernicus CDSE OAuth Client ID 或 Secret，请在系统管理中配置")
+    cached = _CDSE_TOKEN_CACHE.get(cid)
+    if cached and cached[1] > time.time() + 60:
+        return cached[0]
+    body = urllib.parse.urlencode({
+        "grant_type": "client_credentials",
+        "client_id": cid,
+        "client_secret": sec,
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        "https://identity.dataspace.copernicus.eu/auth/realms/CDSE/protocol/openid-connect/token",
+        data=body,
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as err:
+        raise HTTPException(502, f"CDSE 认证失败 ({err.code})") from err
+    except Exception as err:
+        raise HTTPException(503, f"无法连接 CDSE 认证服务: {err}") from err
+    token = payload.get("access_token")
+    if not token:
+        raise HTTPException(502, "CDSE 未返回有效 access_token")
+    expires_in = int(payload.get("expires_in", 3600))
+    _CDSE_TOKEN_CACHE[cid] = (token, time.time() + expires_in)
+    return token
+
+
+def _copernicus_dem_tile_name(lon: float, lat: float) -> str:
+    lat_deg = math.floor(lat)
+    lon_deg = math.floor(lon)
+    ns = "N" if lat_deg >= 0 else "S"
+    ew = "E" if lon_deg >= 0 else "W"
+    return f"Copernicus_DSM_COG_10_{ns}{abs(lat_deg):02d}_00_{ew}{abs(lon_deg):03d}_00_DEM"
+
+
+def _search_online_gis_sync(spec: OnlineGisSearchRequest):
+    w, s, e, n = _validate_bbox(spec.bbox)
+    center_lon, center_lat = (w + e) / 2.0, (s + n) / 2.0
+    dem_tile = _copernicus_dem_tile_name(center_lon, center_lat)
+    dem_url = f"https://copernicus-dem-30m.s3.eu-central-1.amazonaws.com/{dem_tile}/{dem_tile}.tif"
+
+    sentinel_items = []
+    stac_warning = None
+    try:
+        token = _get_cdse_token(spec.cdseClientId, spec.cdseClientSecret)
+        stac_body = json.dumps({
+            "collections": ["sentinel-2-l2a"],
+            "bbox": [w, s, e, n],
+            "datetime": f"{spec.startDate}T00:00:00Z/{spec.endDate}T23:59:59Z",
+            "limit": spec.limit,
+            "query": {"eo:cloud_cover": {"lte": spec.maxCloudCover}},
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            "https://sh.dataspace.copernicus.eu/api/v1/catalog/1.0.0/search",
+            data=stac_body,
+            headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=25) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        for feat in data.get("features", []):
+            props = feat.get("properties", {})
+            sentinel_items.append({
+                "id": feat.get("id"),
+                "datetime": props.get("datetime"),
+                "cloudCover": props.get("eo:cloud_cover"),
+                "platform": props.get("platform"),
+                "resolutionM": 10,
+            })
+    except Exception as err:
+        stac_warning = str(err)
+
+    return {
+        "bbox": [w, s, e, n],
+        "demCandidate": {
+            "product": "Copernicus DEM GLO-30 (COG)",
+            "tileName": dem_tile,
+            "sourceUrl": dem_url,
+            "resolutionM": 30,
+            "verticalDatum": "EGM2008",
+            "note": "GLO-30 为含地表地物的 DSM，精测积水建议上传自有裸地 DTM GeoTIFF",
+        },
+        "sentinel2Candidates": sentinel_items,
+        "warning": stac_warning,
+    }
+
+
+def _fetch_online_dem_sync(spec: OnlineGisFetchDemRequest):
+    w, s, e, n = _validate_bbox(spec.bbox)
+    center_lon, center_lat = (w + e) / 2.0, (s + n) / 2.0
+    tile = _copernicus_dem_tile_name(center_lon, center_lat)
+    url = f"/vsicurl/https://copernicus-dem-30m.s3.eu-central-1.amazonaws.com/{tile}/{tile}.tif"
+    geoid_offset, geoid_source = estimate_geoid_offset_m(center_lon, center_lat, spec.verticalDatum, spec.geoidOffsetM)
+
+    with rasterio.Env(
+        GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
+        CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif",
+        GDAL_HTTP_TIMEOUT="25",
+        PROJ_NETWORK="OFF",
+    ):
+        with rasterio.open(url) as src:
+            win = from_bounds(w, s, e, n, transform=src.transform)
+            win = win.intersection(Window(0, 0, src.width, src.height))
+            if win.width < 1 or win.height < 1:
+                raise InvalidInput("指定范围超出该 DEM 瓦片覆盖区")
+            out_w = max(8, min(spec.maxGridDim, int(math.ceil(win.width))))
+            out_h = max(8, min(spec.maxGridDim, int(math.ceil(win.height))))
+            arr = src.read(1, window=win, out_shape=(out_h, out_w), resampling=Resampling.bilinear, masked=True).astype("float64").filled(np.nan)
+
+    finite = arr[np.isfinite(arr)]
+    if finite.size == 0:
+        raise InvalidInput("在线 Copernicus DEM 在该范围无有效高程值")
+    native_min = round(float(finite.min()), 4)
+    native_max = round(float(finite.max()), 4)
+    ellip = arr + geoid_offset
+    valid = np.isfinite(ellip)
+    ellip_min = round(float(ellip[valid].min()), 4)
+    ellip_max = round(float(ellip[valid].max()), 4)
+
+    cm = np.full((out_h, out_w), -32768, dtype="<i2")
+    cm[valid] = np.clip(np.round(ellip[valid] * 100.0), -32767, 32767).astype("<i2")
+
+    return {
+        "kind": "dem_terrain_grid",
+        "crs": "EPSG:4326",
+        "sourceCrs": "EPSG:4326",
+        "sourceProduct": f"Copernicus DEM GLO-30 ({tile})",
+        "bounds": [round(float(w), 7), round(float(s), 7), round(float(e), 7), round(float(n), 7)],
+        "centerLon": round(float(center_lon), 7),
+        "centerLat": round(float(center_lat), 7),
+        "columns": int(out_w),
+        "rows": int(out_h),
+        "verticalDatum": spec.verticalDatum.strip(),
+        "geoidOffsetM": geoid_offset,
+        "geoidSource": geoid_source,
+        "nativeRangeM": [native_min, native_max],
+        "ellipsoidRangeM": [ellip_min, ellip_max],
+        "metresPerUnit": 0.01,
+        "heightsCm": base64.b64encode(cm.tobytes()).decode("ascii"),
+    }
+
+
+def _fetch_online_sentinel2_sync(spec: OnlineGisFetchSentinel2Request):
+    w, s, e, n = _validate_bbox(spec.bbox)
+    token = _get_cdse_token(spec.cdseClientId, spec.cdseClientSecret)
+    evalscript = """
+//VERSION=3
+function setup() {
+  return { input: ["B04", "B03", "B02", "dataMask"], output: { bands: 4 } };
+}
+function evaluatePixel(sample) {
+  return [Math.min(1, sample.B04 * 2.5), Math.min(1, sample.B03 * 2.5), Math.min(1, sample.B02 * 2.5), sample.dataMask];
+}
+""".strip()
+    payload = json.dumps({
+        "input": {
+            "bounds": {"bbox": [w, s, e, n], "properties": {"crs": "http://www.opengis.net/def/crs/EPSG/0/4326"}},
+            "data": [{
+                "type": "sentinel-2-l2a",
+                "dataFilter": {
+                    "timeRange": {"from": f"{spec.startDate}T00:00:00Z", "to": f"{spec.endDate}T23:59:59Z"},
+                    "maxCloudCoverage": spec.maxCloudCover,
+                    "mosaickingOrder": "leastCC",
+                },
+            }],
+        },
+        "output": {
+            "width": spec.width,
+            "height": spec.height,
+            "responses": [{"identifier": "default", "format": {"type": "image/png"}}],
+        },
+        "evalscript": evalscript,
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        "https://sh.dataspace.copernicus.eu/api/v1/process",
+        data=payload,
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json", "Accept": "image/png"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=45) as resp:
+            png_bytes = resp.read()
+    except urllib.error.HTTPError as err:
+        detail = err.read().decode("utf-8", errors="ignore")[:240]
+        raise HTTPException(502, f"Sentinel-2 Process API 错误 ({err.code}): {detail}") from err
+    except Exception as err:
+        raise HTTPException(503, f"Sentinel-2 拉取失败: {err}") from err
+    if not png_bytes.startswith(b"\x89PNG"):
+        raise HTTPException(502, "Sentinel-2 未返回有效 PNG 影像")
+    return {
+        "kind": "ortho_imagery_png",
+        "crs": "EPSG:4326",
+        "sourceProduct": f"Copernicus Sentinel-2 L2A ({spec.startDate}..{spec.endDate})",
+        "bounds": [round(float(w), 7), round(float(s), 7), round(float(e), 7), round(float(n), 7)],
+        "outputWidth": spec.width,
+        "outputHeight": spec.height,
+        "pngBytes": len(png_bytes),
+        "pngBase64": base64.b64encode(png_bytes).decode("ascii"),
+    }
+
+
+@app.post("/internal/v1/online-gis/search")
+async def online_gis_search(request: Request):
+    require_token(request)
+    try:
+        spec = OnlineGisSearchRequest.model_validate_json(await request.body())
+        return await run_in_threadpool(_search_online_gis_sync, spec)
+    except InvalidInput as error:
+        raise HTTPException(422, str(error)) from error
+    except ValidationError as error:
+        raise HTTPException(422, "在线 GIS 检索参数无效") from error
+
+
+@app.post("/internal/v1/online-gis/fetch-dem")
+async def online_gis_fetch_dem(request: Request):
+    require_token(request)
+    try:
+        spec = OnlineGisFetchDemRequest.model_validate_json(await request.body())
+        async with compute_slot:
+            return await run_in_threadpool(_fetch_online_dem_sync, spec)
+    except InvalidInput as error:
+        raise HTTPException(422, str(error)) from error
+    except (ValidationError, rasterio.errors.RasterioError, ValueError) as error:
+        raise HTTPException(422, f"在线 DEM 获取或重投影失败: {error}") from error
+
+
+@app.post("/internal/v1/online-gis/fetch-sentinel2")
+async def online_gis_fetch_sentinel2(request: Request):
+    require_token(request)
+    try:
+        spec = OnlineGisFetchSentinel2Request.model_validate_json(await request.body())
+        async with compute_slot:
+            return await run_in_threadpool(_fetch_online_sentinel2_sync, spec)
+    except InvalidInput as error:
+        raise HTTPException(422, str(error)) from error
+    except ValidationError as error:
+        raise HTTPException(422, "在线 Sentinel-2 参数无效") from error
