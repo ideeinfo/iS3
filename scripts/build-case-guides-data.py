@@ -269,8 +269,10 @@ class CasePack:
         writer = csv.writer(registry, lineterminator="\n")
         writer.writerow(["rowNo", "objectId", "parentId", "kind", "name"])
         writer.writerows((index, *row) for index, row in enumerate(self.rows, 2))
+        unpacked_assets = {f"assets/{path}": data for path, data in self.files.items() if path != "manifest.json"}
         return {
             "01-project.json": encode(dict(self.site, caseId=self.key, name=self.title[0], nameEn=self.title[1])),
+            **unpacked_assets,
             "02-assets.zip": archive(self.files),
             "03-dictionary-main.json": encode(dictionary(self.dictionary_code, self.title[0] + "对象字典")),
             "04-dictionary-telemetry.json": encode(dictionary(self.product["dictionaryCode"], self.title[0] + "感知字典",
@@ -281,11 +283,17 @@ class CasePack:
             "07-checks.json": encode(check),
             "08-source-inventory.json": encode({"schemaVersion": 1, "sources": self.original_files}),
             "README.txt": (
-                "在辅助页面按案例步骤操作。先将 05-registry.csv 中 AREA-NEW-PROJECT 替换成新建工程根区域编号。\n"
-                "02-assets.zip 直接在批量登记资料抽屉上传。导入数据均用于测试和成果复演。\n"
-                "先按 06-template.json 发布换算模板，再按 06-product.json 选择模板版本登记产品。\n"
-                "08-source-inventory.json 列出原始模型与 GIS 文件的字节数及 SHA-256。资料来源及许可.md 说明来源、测试用途与空间范围。\n"
-            ).encode(),
+                "【iS3 V22 案例配置数据包使用说明】\n"
+                "1. 新建工程：在「时空基座 → 项目管理」按 01-project.json 创建项目并记录根区域编号。\n"
+                "2. 逐个上传模型与文件（推荐主路径）：\n"
+                "   - 在「时空基座 → 底图与模型」点击「+ 上传三维模型 / 3D Tiles」，逐个上传 assets/models/ 中的模型文件。\n"
+                "   - 在「数据基座 → 文件与数据管理」点击「+ 上传项目文件」，逐个上传 assets/ 中的正射影像、地形高程与 project-setup.json（系统自动识别文件类型、编号与递增版本）。\n"
+                "   - （可选快速测试）如需一键导入整套示例数据，可在「数据基座 → 文件与数据管理」点击「更多操作」→「导入示例数据包 (ZIP)」上传 02-assets.zip。\n"
+                "3. 字典与台账：在「数据基座 → 项目数据字典」导入 03/04 字典 JSON；将 05-registry.csv 中 AREA-NEW-PROJECT 替换为新建工程根区域编号后，在「数据基座 → 工程对象」批量导入。\n"
+                "4. 物联接入：在「物联基座 → 物联产品」先按 06-template.json 发布换算模板，再按 06-product.json 登记产品，随后在「设备管理」「测点绑定」「物联任务」「数据查看」完成试采与回读。\n"
+                "5. 数字孪生：在「数字孪生 → 孪生体配置」「场景视图配置」「综合态势」完成装配、核值发布与模拟播放。\n"
+                "6. 校验清单：07-checks.json 列出核对值；08-source-inventory.json 与 资料来源及许可.md 说明原始文件 SHA-256 与数据许可。\n"
+            ).encode("utf-8"),
             "资料来源及许可.md": license_notes,
             **self.telemetry,
         }

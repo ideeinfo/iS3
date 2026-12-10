@@ -12,27 +12,28 @@
 <main class="guide-content"><div class="guide-preview-grid"><article class="step"><a href="01-香港沙田防洪.html"><img src="images/rebuild-water-19-cockpit-playback.png" alt="香港沙田防洪驾驶舱实测"></a><h2>香港沙田防洪</h2><p>区域淹没、入口水尺和室内进水</p><p><a href="01-香港沙田防洪.html">打开完整步骤</a></p></article><article class="step"><a href="02-城市桥梁监测.html"><img src="images/rebuild-bridge-18-cockpit-c01.png" alt="城市桥梁监测驾驶舱实测"></a><h2>城市桥梁监测</h2><p>桥梁合模、裂缝和节点位移</p><p><a href="02-城市桥梁监测.html">打开完整步骤</a></p></article><article class="step"><a href="03-四平路建筑能耗.html"><img src="images/rebuild-energy-18-cockpit-spl_093.png" alt="四平路建筑能耗驾驶舱实测"></a><h2>四平路建筑能耗</h2><p>四栋建筑、电表和单位面积能耗</p><p><a href="03-四平路建筑能耗.html">打开完整步骤</a></p></article></div><section class="step"><h2>开始前</h2>
 <p>使用已开通的工程与数据管理员账号登录 <a href="/login">iS3 工作台</a>。查看已有工程时，打开对应案例的「打开原始工程并核对配置」。复建案例时，从「创建工程」开始，每个案例建一个工程。人工上报报文请使用内网或已有沙箱。</p>
 <p>按步骤在顶部岗位栏选择已授予的岗位。建工程、管理台账、登记产品、试采激活、报文上报和时序回读分别见<a href="功能与列表操作.html#workspace-roles">岗位职责与交接</a>。</p>
-<p>解压案例数据包后，按 <code>README.txt</code> 的顺序使用文件。<code>07-checks.json</code> 列出核对值，<code>08-source-inventory.json</code> 列出原始文件摘要。</p></section><section id="download-water" class="step guide-download-card">
+<p>解压案例数据包后，顶层 <code>assets/</code> 已展开所有三维模型、底图与配置文件，按 <code>README.txt</code> 的顺序逐个上传即可；<code>07-checks.json</code> 列出核对值，<code>08-source-inventory.json</code> 列出原始文件摘要。</p>
+<p><strong>V22 新特性速览</strong>：工作台菜单已按 7 大业务基座（时空基座、数据基座、物联基座、分析基座、数字孪生、应急协同、系统管理）单向重排；文件上传统一自动识别类型、自动编号与递增版本；外部数据源（CDSE / 天地图）与五大 AI 模型（OpenAI / Gemini / DeepSeek / Qwen / Cloudflare）已独立迁至系统管理菜单。详见<a href="功能与列表操作.html#v22-unified-upload-and-settings">统一文件上传、在线 GIS、OSGB 转换与外部数据源 / 五大 AI 配置</a>。</p></section><section id="download-water" class="step guide-download-card">
 <div><h2>香港沙田防洪配置数据包</h2><p>地政总署地形、航空影像与建筑模型</p></div>
 <a class="guide-download" href="packages/is3-water-configuration.zip" download="is3-water-configuration.zip"
-data-download-asset="CASE-GUIDE-WATER" data-download-version="3-7a1420074502" data-project="PRJ-SHATIN"
-data-sha256="7a1420074502f88395e5ded4125c470d2262edd3b79b2720d264228eec8e264d" data-bytes="4709820">下载配置 ZIP</a>
+data-download-asset="CASE-GUIDE-WATER" data-download-version="4-c13459091466" data-project="PRJ-SHATIN"
+data-sha256="c13459091466562875ebbc7457dbd5ddf0a0b6b4c4fd1a519217d2b001ea3ad5" data-bytes="9452644">下载配置 ZIP</a>
 <div class="guide-hash"><p>在线下载需要登录工作台，并切换到本案例的示范项目 <code>PRJ-SHATIN</code>。</p>
-4,709,820 B · SHA-256 <code>7a1420074502f88395e5ded4125c470d2262edd3b79b2720d264228eec8e264d</code><p class="guide-status" data-download-status role="status"></p></div>
+9,452,644 B · SHA-256 <code>c13459091466562875ebbc7457dbd5ddf0a0b6b4c4fd1a519217d2b001ea3ad5</code><p class="guide-status" data-download-status role="status"></p></div>
 </section><section id="download-bridge" class="step guide-download-card">
 <div><h2>城市桥梁监测配置数据包</h2><p>原始桥梁与裂缝测点 FBX、正射影像和地形</p></div>
 <a class="guide-download" href="packages/is3-bridge-configuration.zip" download="is3-bridge-configuration.zip"
-data-download-asset="CASE-GUIDE-BRIDGE" data-download-version="3-45f873fca8e5" data-project="PRJ-BRIDGE"
-data-sha256="45f873fca8e53cfbf639b04fe3d84836176ad7542eaff71fbcd33be78b77895b" data-bytes="37968955">下载配置 ZIP</a>
+data-download-asset="CASE-GUIDE-BRIDGE" data-download-version="4-774e0f242658" data-project="PRJ-BRIDGE"
+data-sha256="774e0f24265873c978868ac7d724dfb4828b34bdcc1a12981a4855b9d45d5c29" data-bytes="75939221">下载配置 ZIP</a>
 <div class="guide-hash"><p>在线下载需要登录工作台，并切换到本案例的示范项目 <code>PRJ-BRIDGE</code>。</p>
-37,968,955 B · SHA-256 <code>45f873fca8e53cfbf639b04fe3d84836176ad7542eaff71fbcd33be78b77895b</code><p class="guide-status" data-download-status role="status"></p></div>
+75,939,221 B · SHA-256 <code>774e0f24265873c978868ac7d724dfb4828b34bdcc1a12981a4855b9d45d5c29</code><p class="guide-status" data-download-status role="status"></p></div>
 </section><section id="download-energy" class="step guide-download-card">
 <div><h2>四平路建筑能耗配置数据包</h2><p>原始四平路建筑 FBX、正射影像和地形</p></div>
 <a class="guide-download" href="packages/is3-energy-configuration.zip" download="is3-energy-configuration.zip"
-data-download-asset="CASE-GUIDE-ENERGY" data-download-version="3-c1c8610154f6" data-project="PRJ-SIPING"
-data-sha256="c1c8610154f6812f6e766574c36be6d7784635d46a3e356c986ffa0b04395d20" data-bytes="161127">下载配置 ZIP</a>
+data-download-asset="CASE-GUIDE-ENERGY" data-download-version="4-bdfc9d0dd5a0" data-project="PRJ-SIPING"
+data-sha256="bdfc9d0dd5a01b3c67e8b3ab31abb7d73d5c7c390ed6e1898643876b00f5aa0a" data-bytes="318299">下载配置 ZIP</a>
 <div class="guide-hash"><p>在线下载需要登录工作台，并切换到本案例的示范项目 <code>PRJ-SIPING</code>。</p>
-161,127 B · SHA-256 <code>c1c8610154f6812f6e766574c36be6d7784635d46a3e356c986ffa0b04395d20</code><p class="guide-status" data-download-status role="status"></p></div>
+318,299 B · SHA-256 <code>bdfc9d0dd5a01b3c67e8b3ab31abb7d73d5c7c390ed6e1898643876b00f5aa0a</code><p class="guide-status" data-download-status role="status"></p></div>
 </section><p><a href="#portable-configuration">第四业务练习 · 泵站双指标与跨日回放</a></p><section id="blueprint-dag" class="step dag-guide"><h2>读懂蓝图 DAG</h2>
 <p>工作台中能直接看到依赖图的地方是「系统管理 → 智能体蓝图」。选好顶部工程，粘贴配置草案，点「预览变更」，中栏便会出现「蓝图依赖」。DAG 是有向无环图，箭头从前置配置指向使用它的下游配置。</p>
 <figure class="dag-map" aria-label="蓝图依赖关系">

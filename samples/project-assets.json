@@ -236,6 +236,15 @@
         "mediaType": "application/zip",
         "byteSize": 4709820,
         "sha256": "7a1420074502f88395e5ded4125c470d2262edd3b79b2720d264228eec8e264d"
+      },
+      {
+        "assetId": "CASE-GUIDE-WATER",
+        "version": "4-c13459091466",
+        "file": "case-guides/is3-water-c13459091466.zip",
+        "mediaType": "application/zip",
+        "byteSize": 9452644,
+        "sha256": "c13459091466562875ebbc7457dbd5ddf0a0b6b4c4fd1a519217d2b001ea3ad5",
+        "scope": "sandbox"
       }
     ],
     "setupUpgrades": [
@@ -381,6 +390,15 @@
         "mediaType": "application/zip",
         "byteSize": 37968955,
         "sha256": "45f873fca8e53cfbf639b04fe3d84836176ad7542eaff71fbcd33be78b77895b"
+      },
+      {
+        "assetId": "CASE-GUIDE-BRIDGE",
+        "version": "4-774e0f242658",
+        "file": "case-guides/is3-bridge-774e0f242658.zip",
+        "mediaType": "application/zip",
+        "byteSize": 75939221,
+        "sha256": "774e0f24265873c978868ac7d724dfb4828b34bdcc1a12981a4855b9d45d5c29",
+        "scope": "sandbox"
       }
     ],
     "setupUpgrades": [
@@ -517,6 +535,15 @@
         "mediaType": "application/zip",
         "byteSize": 161127,
         "sha256": "c1c8610154f6812f6e766574c36be6d7784635d46a3e356c986ffa0b04395d20"
+      },
+      {
+        "assetId": "CASE-GUIDE-ENERGY",
+        "version": "4-bdfc9d0dd5a0",
+        "file": "case-guides/is3-energy-bdfc9d0dd5a0.zip",
+        "mediaType": "application/zip",
+        "byteSize": 318299,
+        "sha256": "bdfc9d0dd5a01b3c67e8b3ab31abb7d73d5c7c390ed6e1898643876b00f5aa0a",
+        "scope": "sandbox"
       }
     ],
     "setupUpgrades": [

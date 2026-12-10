@@ -111,9 +111,8 @@ def original_setup(key, project_id, portable):
         '工作台切换工程时读取本工程当前生效的 PROJECT-SETUP，再按其中的引用打开模型、绑定测点、构建运行树和驾驶舱。'
         '下表列出两个工程各自的引用编号，可在「底图与模型」「测点绑定」「分析任务」和「综合态势」中逐项核对。</p>'
         + table(("核对内容", "原始示范工程", "空白工程导包后"), rows)
-        + '<p><strong>目录有记录，读取返回 404 时</strong>　先确认顶部工程和资产版本。导包工程请到'
-        '「批量登记资料」重新选择当初使用的 02-assets.zip，核对清单并确认登记。相同大小和摘要的上传会补回缺失文件。'
-        '回到资产库重新点开编号，确认配置内容可读，再刷新驾驶舱核对本案例读数。若返回 409，请比对原始摘要并取回匹配版本。'
+        + '<p><strong>目录有记录，读取返回 404 时</strong>　先确认顶部工程和文件版本。可在「数据基座 → 文件与数据管理」重新单独上传解压目录 <code>assets/</code> 中对应的原文件，或点「更多操作」中的「导入示例数据包 (ZIP)」重新选择 02-assets.zip 补回缺失文件。'
+        '回到项目文件库重新点开编号，确认配置内容可读，再刷新驾驶舱核对本案例读数。若返回 409，请比对原始摘要并取回匹配版本。'
         '原始示范工程的同名配置可能使用不同的引用编号和摘要，运维可根据上方摘要从对应示范工程的种子目录恢复原文件。</p></section>'
     )
 
@@ -126,6 +125,13 @@ def case_page(key, archive_dir, download_item, offline=False):
         template = json.loads(source.read("06-template.json"))
         with zipfile.ZipFile(io.BytesIO(source.read("02-assets.zip"))) as contents:
             setup = json.loads(contents.read("project-setup.json"))
+            manifest = json.loads(contents.read("assets.json"))
+    asset_upload_rows = []
+    for entry in manifest.get("assets", []):
+        rel_path = entry.get("path", "")
+        is_model = rel_path.startswith("models/") or rel_path.lower().endswith((".glb", ".gltf", ".fbx"))
+        target_menu = "时空基座 → 底图与模型（+ 上传三维模型）" if is_model else "数据基座 → 文件与数据管理（+ 上传项目文件）"
+        asset_upload_rows.append((code(f"assets/{rel_path}"), code(entry.get("assetId", "")), target_menu))
     twin = setup["twin"]
     items = setup["iot"]["points"]
     module = {"water": "防洪内涝与地下空间", "bridge": "桥梁与结构监测", "energy": "园区与建筑能耗"}[key]
@@ -147,8 +153,10 @@ def case_page(key, archive_dir, download_item, offline=False):
         "点「创建项目」，再点「立即切换至该项目」。初始成员仅有创建者。需要其他账号协作时，在「工程成员」中按账号授予访问。",
     ], "工程仅有一条自动创建的总区。记录根区域编号，用于导入台账。", [("01-created", "新建工程回执与切换入口")])
     add("逐个上传三维模型、底图与数据文件", [
-        f"打开「时空基座 → 底图与模型」，点「+ 上传三维模型 / 3D Tiles」，将解压后的三维模型文件（如 {code(twin['model'])} 对应的 {code('.glb/.gltf/.fbx')} 或 3D Tiles 目录）逐个单独上传。系统自动分配文件编号、递增版本号并识别格式，无需手填内部 ID。",
-        f"打开「数据基座 → 文件与数据管理」，点「+ 上传项目文件」，逐个上传正射影像、地形高程（GeoTIFF / ASC）与工程配置（{code('project-setup.json')}）等数据文件；如需快速获取真实地形与卫星底图，也可在「时空基座 → 项目管理」直接在线拉取 Copernicus DEM 与 Sentinel-2 影像。随后在「时空基座 → 项目管理」点「预检配置」核对差异，确认后点「发布配置」，看到「配置已生效」后继续。",
+        f"解压案例数据包后，顶层 {code('assets/')} 目录已按类别展开全部单文件（同时保留 {code('02-assets.zip')} 供测试环境快速恢复）。",
+        f"打开「时空基座 → 底图与模型」，点「+ 上传三维模型 / 3D Tiles」，将 {code('assets/models/')} 中的三维模型文件（如 {code(twin['model'])}）逐个单独上传。系统自动分配文件编号、递增版本号并识别格式，无需手填内部 ID。",
+        f"打开「数据基座 → 文件与数据管理」，点「+ 上传项目文件」，逐个上传 {code('assets/')} 中的正射影像、地形高程（GeoTIFF / ASC）与工程配置（{code('project-setup.json')}）等数据文件；如需快速获取真实地形与卫星底图，也可在「时空基座 → 项目管理」直接在线拉取 Copernicus DEM 与 Sentinel-2 影像。随后在「时空基座 → 项目管理」点「预检配置」核对差异，确认后点「发布配置」，看到「配置已生效」后继续。",
+        table(["解压后单文件路径", "推荐文件编号（自动识别/高级可覆写）", "推荐上传入口"], asset_upload_rows),
         f"（可选 · 快速复现示例包）仅在测试环境需一键导入整套示例数据时，可在「数据基座 → 文件与数据管理」点击「更多操作」中的「导入示例数据包 (ZIP)」选择 {code('02-assets.zip')}。",
         MODEL_SOURCES[key],
         f"配置发布生效后，打开「时空基座 → 底图与模型」「物联基座 → 测点绑定」和「数字孪生 → 综合态势」，分别核对本工程的模型、测点和结果编号。",
@@ -280,7 +288,7 @@ def case_page(key, archive_dir, download_item, offline=False):
                 "⑤ 对照 08:45。区域与隧道的首个时间按钮在同一左侧位置。进入 NS23 后点 08:45，西北段、中段、东南段的最大水深分别为 0.346、0.192、0.201 m。该帧累计流入 40.9938 m³、排出 10.7456 m³，三段合计存水 30.25 m³。",
                 "中段为何较浅。该情景假设雨水从西北和东南两端进入，中段靠相邻区段补水，并设有集中排水。08:45 这一帧已计入此前 6 L/s 的排水能力，随后才按 30 L/s 计算。西北端的汇水面积和径流系数也较大。各段水深取假设横坡底面上方的最大值。",
                 "测绘与模拟的区别。NS23 边界和行人线来自公开测绘，采用 HKPD 高程基准。来水、排水和底面横坡属于情景假设，缺少同期隧道水尺和排水运行记录。用 ns23/replay.json 的 assumptions、zones 和 frames 核对各段面积与水量。沙田区域采用 DEMO-Z，08:30 后按两帧原始栅格逐格外推。",
-                "旧工程若已有 NS23 模型但提示尚未登记模拟数据，可从新配置包的 02-assets.zip 解出 ns23/replay.json，在该工程「数据基座 → 文件与数据管理」中上传。逻辑编号填 SHATIN-NS23-REPLAY，版本填 1，媒体类型填 application/json，共享范围选项目共享。返回设施后点「重试」。",
+                "旧工程若已有 NS23 模型但提示尚未登记模拟数据，可直接上传新配置包解压目录中的 assets/ns23/replay.json：打开「数据基座 → 文件与数据管理」点「+ 上传项目文件」，系统会自动识别 JSON 类型与版本号，展开「高级选项」将逻辑编号指定为 SHATIN-NS23-REPLAY 后提交，返回设施后点「重试」。",
             ]
             final.extend([("20-ns23", "隧道初始时次 08:15，三段均为干地"),
                           ("20-ns23-context", "从 NS23 拉远，城门河两岸的地形和影像连续覆盖工程边界"),
@@ -354,7 +362,8 @@ def index(inventory, packages, offline=False):
     start = f"""<section class="step"><h2>开始前</h2>
 <p>使用已开通的工程与数据管理员账号登录 <a href="{login}">iS3 工作台</a>。查看已有工程时，打开对应案例的「打开原始工程并核对配置」。复建案例时，从「创建工程」开始，每个案例建一个工程。人工上报报文请使用内网或已有沙箱。</p>
 <p>按步骤在顶部岗位栏选择已授予的岗位。建工程、管理台账、登记产品、试采激活、报文上报和时序回读分别见<a href="功能与列表操作.html#workspace-roles">岗位职责与交接</a>。</p>
-<p>解压案例数据包后，按 <code>README.txt</code> 的顺序使用文件。<code>07-checks.json</code> 列出核对值，<code>08-source-inventory.json</code> 列出原始文件摘要。</p></section>"""
+<p>解压案例数据包后，顶层 <code>assets/</code> 已展开所有三维模型、底图与配置文件，按 <code>README.txt</code> 的顺序逐个上传即可；<code>07-checks.json</code> 列出核对值，<code>08-source-inventory.json</code> 列出原始文件摘要。</p>
+<p><strong>V22 新特性速览</strong>：工作台菜单已按 7 大业务基座（时空基座、数据基座、物联基座、分析基座、数字孪生、应急协同、系统管理）单向重排；文件上传统一自动识别类型、自动编号与递增版本；外部数据源（CDSE / 天地图）与五大 AI 模型（OpenAI / Gemini / DeepSeek / Qwen / Cloudflare）已独立迁至系统管理菜单。详见<a href="功能与列表操作.html#v22-unified-upload-and-settings">统一文件上传、在线 GIS、OSGB 转换与外部数据源 / 五大 AI 配置</a>。</p></section>"""
     return shell("三案例配置手册", "", "从创建工程开始，登记资料、接入测点并核验三维场景。",
                  '<div class="guide-preview-grid">' + previews + "</div>" + start
                  + "".join(download(CASES[key][1], item, key, offline) for key, item in inventory.items())
