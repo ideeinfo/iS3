@@ -327,7 +327,10 @@ export function effectiveSetup(doc: ProjectSetup): ProjectSetup {
   if (flags.analysis === false) { view.runs = []; view.services = [] }
   if (flags.scene === false || flags.flood === false) {
     view.flood = undefined
-    view.profile = { ...view.profile, studioMode: 'composite-model-studio', surveyedFacility: undefined,
+    const nextStudioMode = view.profile.studioMode === 'cesium-layer-studio' && flags.scene !== false
+      ? 'cesium-layer-studio'
+      : 'composite-model-studio'
+    view.profile = { ...view.profile, studioMode: nextStudioMode, surveyedFacility: undefined,
       homePreview: { ...view.profile.homePreview, mode:'gis-metrics' } }
   }
   if (flags.scene === false) {

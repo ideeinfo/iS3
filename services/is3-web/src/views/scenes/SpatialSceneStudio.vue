@@ -256,8 +256,7 @@ async function bindToProjectSetupAndPublish() {
       body: {
         version: ver,
         expectedGeneration: project.setupState?.generation ?? 1,
-        note: `绑定纯空间场景 ${sceneId.value.trim()} v${sceneVersion.value.trim()}`,
-        document: base,
+        configuration: base,
       },
     })
     await project.reloadSetup()
