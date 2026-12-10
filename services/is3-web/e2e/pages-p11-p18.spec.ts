@@ -1236,6 +1236,61 @@ test('P17 工程图层关闭后仍绘制区域底图，影像缺失时可退回�
   }, { timeout: 15_000 }).toBeGreaterThan(15)
 })
 
+test('P17 分别提示缺少成果和未发布场景，按岗位定位对应运行', async ({ page, context }) => {
+  const calls = await routeStory(context, { roles: ['operator', 'project_admin', 'viewer'] })
+  await page.route('**/poc/v1/results?*', route => route.fulfill({ json: [] }))
+  await page.route('**/poc/v1/scenes?*', route => route.fulfill({
+    json: [{ sceneId: 'SC-W', version: '2', state: 'published' }],
+  }))
+  await page.goto('/scenes/cockpit')
+  const diagnostics = page.getByTestId('p17-replay-diagnostics')
+  const run = diagnostics.getByRole('link', { name: '打开任务与成果' })
+  await expect(diagnostics).toContainText('模拟成果尚未接收')
+  await expect(diagnostics).toContainText('模拟场景尚未发布')
+  await expect(diagnostics).toContainText('成果接收后才能核对并发布场景')
+  await expect(page.getByTestId('p17-play-toggle')).toBeDisabled()
+  await expect(run).toHaveAttribute('href', '/tasks/runs?runId=R-W01')
+  await expect(diagnostics.getByRole('link', { name: '打开场景装配' })).toHaveCount(0)
+
+  await switchBrowserRole(page, 'viewer')
+  await expect(diagnostics).toContainText('由业务运行员检查运行并接收成果')
+  await expect(diagnostics).toContainText('由工程与数据管理员核对并发布')
+  await expect(diagnostics.getByRole('link')).toHaveCount(0)
+  expect(calls.some(call => call.path === '/results/RES-W01/manifest')).toBe(false)
+
+  await switchBrowserRole(page, 'operator')
+  await run.click()
+  await expect(page).toHaveURL(/\/tasks\/runs\?runId=R-W01$/)
+  await expect(page.getByRole('searchbox', { name: '查找运行' })).toHaveValue('R-W01')
+  await expect(page.getByRole('heading', { name: '运行进度 · R-W01' })).toBeVisible()
+})
+
+test('P17 成果就绪时仍须发布场景草稿，管理员可进入场景装配', async ({ page, context }) => {
+  const calls = await routeStory(context, { roles: ['project_admin'], sceneState: 'draft', collected: true })
+  await page.goto('/scenes/cockpit')
+  const diagnostics = page.getByTestId('p17-replay-diagnostics')
+  await expect(diagnostics).toContainText('模拟场景尚未发布')
+  await expect(diagnostics).toContainText('SC-W')
+  await expect(diagnostics).not.toContainText('模拟成果尚未接收')
+  await expect(page.getByTestId('p17-play-toggle')).toBeDisabled()
+  expect(calls.some(call => call.path === '/scenes/SC-W/versions/1')).toBe(false)
+  await diagnostics.getByRole('link', { name: '打开场景装配' }).click()
+  await expect(page).toHaveURL(/\/scenes\/studio$/)
+  await expect(page.getByTestId('page-P16')).toBeVisible()
+})
+
+test('P17 清单缺时次时指出已接收成果缺少源帧', async ({ page, context }) => {
+  await routeStory(context, { roles: ['operator'], collected: true })
+  const { files, ...manifest } = manifests['RES-W01']
+  await page.route('**/poc/v1/results/RES-W01/manifest', route => route.fulfill({ json: { ...manifest, files: files.slice(0, 1) } }))
+  await page.goto('/scenes/cockpit')
+  const diagnostics = page.getByTestId('p17-replay-diagnostics')
+  await expect(diagnostics).toContainText('已接收成果缺少源帧')
+  await expect(diagnostics).not.toContainText('模拟场景尚未发布')
+  await expect(diagnostics.getByRole('link', { name: '打开任务与成果' })).toBeVisible()
+  await expect(page.getByTestId('p17-play-toggle')).toBeDisabled()
+})
+
 test('P17 未接收防洪成果时仍可定位测绘设施并重试模型读取', async ({ page, context }) => {
   await routeStory(context, { readOnly: true })
   await page.route('**/poc/v1/results?*', route => route.fulfill({ json: [] }))
@@ -1246,6 +1301,8 @@ test('P17 未接收防洪成果时仍可定位测绘设施并重试模型读取'
   await page.goto('/scenes/cockpit')
   const viewport = page.getByTestId('p17-water-viewport')
   await expect(viewport).toHaveAttribute('data-state', 'ready', { timeout: 30_000 })
+  await expect(page.getByTestId('p17-replay-diagnostics')).toContainText('模拟成果尚未接收')
+  await expect(page.getByTestId('p17-replay-diagnostics')).not.toContainText('模拟场景尚未发布')
   await expect(page.getByTestId('p17-play-toggle')).toBeDisabled()
   await viewport.getByRole('button', { name: 'NS23 行人隧道', exact: true }).click()
   await expect(viewport).toHaveAttribute('data-facility-state', 'failed')
@@ -1498,7 +1555,7 @@ test('P17 从地图页眉启动沙田 08:30 后播放，同步取值、暂停、
   await expect(play).toBeVisible()
   await play.click()
   await expect(page.getByRole('alert')).toContainText('当前岗位或项目范围不允许该操作')
-  await expect(axis).toContainText('模拟帧暂不可用')
+  await expect(axis.getByTestId('p17-replay-diagnostics')).toHaveCount(0)
   await expect(play).toBeDisabled()
   denied = false
   await page.getByRole('alert').getByRole('button', { name: '重试' }).click()

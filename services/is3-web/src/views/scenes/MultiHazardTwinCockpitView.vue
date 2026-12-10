@@ -6,6 +6,7 @@ import PointDirectory from '../iot/PointDirectory.vue'
 import { modelPosition, usePointCatalog, type ModelPart } from '../iot/pointCatalog'
 import type { IotMarker } from '../../adapters/SceneEngineAdapter'
 import FloatingGlassWing from '../../components/FloatingGlassWing.vue'
+import { PlatformError } from '../../api/platformClient'
 import type { components } from '../../generated/platform.openapi'
 import { platformRasterSource } from '../../adapters/platformRasterSource'
 import type { ListedObject } from '../projects/projectCatalog'
@@ -23,7 +24,7 @@ import SceneLayerProvenance from './SceneLayerProvenance.vue'
 import { findSceneVersion, hasReadyResult, levelAt, metre, readElevation, readFloodScene, type Elevation } from './floodScene'
 import { buildFloodReplay, type ShatinFloodReplayFrame } from './shatinFloodReplay'
 
-const { api, t, signal, project, sessionKey, busy, error, perform, explain, manifest, observation } = useAnalysisWorkflow()
+const { api, auth, t, signal, project, sessionKey, busy, error, perform, explain, manifest, observation } = useAnalysisWorkflow()
 const { enabled: spatialEnabled, targets: spatialTargets, targetState: spatialTargetState, selectedTarget: spatialSelection,
   select: selectSpatialTarget, result: spatialResult, resultState: spatialResultState, timeZone: spatialTimeZone,
   retryResult: retrySpatialResult, retryTargets: retrySpatialTargets } = useSpatialResults()
@@ -215,6 +216,9 @@ const elevation = ref<Elevation>()
 const series = ref<Observation[]>([])
 const twinLabel = ref('')
 const replayFrames = shallowRef<ShatinFloodReplayFrame[]>([])
+const replayIssues = ref<{ result?: 'uncollected' | 'missing-source'; sceneUnpublished?: boolean }>()
+const canCollectReplay = computed(() => auth.session?.role === 'operator')
+const canPublishReplay = computed(() => auth.session?.role === 'project_admin')
 const replayPolicy = computed(() => flood.value?.replay)
 const frameIndex = ref(replayPolicy.value?.initialIndex ?? 0)
 const playing = ref(false)
@@ -344,32 +348,59 @@ watch([playing, shownFrame, activeView, cameraMoving, facilityView], ([active, v
   clean(() => window.clearTimeout(timer))
 })
 
+function resetFloodReplay() {
+  playing.value = false
+  replayIssues.value = undefined
+  scene.value = undefined
+  result.value = undefined
+  replayFrames.value = []
+  elevation.value = undefined
+  series.value = []
+  twinLabel.value = ''
+}
+
 async function loadResults() {
   const profile = sceneProfile.value
   if (profile.studioMode === 'cesium-flood-gate') {
+    resetFloodReplay()
     const config = flood.value
     if (!config?.replay) return
+    const context = sessionKey.value
+    const current = () => !signal.aborted && sessionKey.value === context && flood.value === config
     const timeRange = config.times
     const resultId = config.resultId
     const [registered, collected] = await Promise.all([
       findSceneVersion(api, config.scene.sceneId, config.scene.version, signal),
       hasReadyResult(api, resultId, signal),
     ])
-    if (!registered || !collected) {
-      playing.value = false
-      scene.value = undefined
-      result.value = undefined
-      replayFrames.value = []
+    if (!current()) return
+    const sceneUnpublished = registered?.state !== 'published'
+    if (!collected || sceneUnpublished) {
+      replayIssues.value = { result: collected ? undefined : 'uncollected', sceneUnpublished }
       return
     }
     const [configuration, heights, measured, objects, published] = await Promise.all([
       readFloodScene(api, signal, config), readElevation(api, signal, config), observation(config.pointId, timeRange),
       api.json<ListedObject[]>('/objects', { signal }), manifest(resultId),
     ])
+    if (!current()) return
+    const publishedTimes = new Set(published.files.map(file => Date.parse(file.simulationTime)))
+    if (timeRange.some(time => !publishedTimes.has(Date.parse(time)))) {
+      replayIssues.value = { result: 'missing-source' }
+      return
+    }
     const read = platformRasterSource(api, configuration, heights.groundM, published)
     const sourceFrames = await Promise.all(timeRange.map(simulationTime => read({
       resultId, gridVersion: configuration.gridVersion, simulationTime, conditionRules: [],
-    }, signal)))
+    }, signal))).catch((failure: unknown) => {
+      if (failure instanceof PlatformError && failure.status === 404) return undefined
+      throw failure
+    })
+    if (!current()) return
+    if (!sourceFrames) {
+      replayIssues.value = { result: 'missing-source' }
+      return
+    }
     const timeline = buildFloodReplay(sourceFrames, timeRange, heights.localXY, config.replay)
     frameIndex.value = config.replay.initialIndex
     result.value = published
@@ -469,12 +500,12 @@ watch([pendingPointFocus, compositeViewport, floodViewport, activeView], async (
 }, { flush: 'post' })
 watch(() => project.currentProjectId, () => {
   layersActive.value = false
-  scene.value = undefined
-  replayFrames.value = []
-  result.value = undefined
+  resetFloodReplay()
   samples.value = {}
-  twinLabel.value = ''
 })
+watch(sessionKey, () => {
+  if (isFlood.value || replayFrames.value.length || replayIssues.value) resetFloodReplay()
+}, { flush: 'sync' })
 watch(error, value => { if (value) playing.value = false })
 let loadedProfile: typeof sceneProfile.value | undefined
 let loadedSession: string | undefined
@@ -553,11 +584,39 @@ watch([activeView, () => project.setupLoading, sceneProfile, sessionKey, busy], 
       </div>
       <span v-if="frameFailed" class="frame-note" role="status">{{ t('该时次暂不可用，已暂停。', 'This frame is unavailable. Playback paused.') }}</span>
       <span v-else-if="busy || frame && !shownFrame" class="frame-note" role="status">{{ t('正在读取模拟帧…', 'Loading simulation frames…') }}</span>
-      <span v-else-if="!shownFrame" class="frame-note" role="status">
-        {{ t('模拟帧暂不可用。', 'Simulation frames are unavailable.') }}
-        <ElButton v-if="flood?.replay && !error" size="small" @click="reloadResults">{{ t('重试', 'Retry') }}</ElButton>
+      <div v-else-if="replayIssues && flood" class="replay-diagnostics" role="status" data-testid="p17-replay-diagnostics">
+        <div v-if="replayIssues.result" class="replay-issue">
+          <div>
+            <strong>{{ replayIssues.result === 'missing-source'
+              ? t('已接收成果缺少源帧', 'Source frames are missing from the collected result')
+              : t('模拟成果尚未接收', 'Simulation result has not been collected') }}</strong>
+            <p>{{ t('运行', 'Run') }} <code>{{ flood.runId }}</code> · {{ t('成果', 'Result') }} <code>{{ flood.resultId }}</code></p>
+            <p v-if="!canCollectReplay">{{ replayIssues.result === 'missing-source'
+              ? t('由业务运行员核对成果清单与源文件。', 'An operations operator must check the manifest and source files.')
+              : t('由业务运行员检查运行并接收成果。', 'An operations operator must check the run and collect the result.') }}</p>
+          </div>
+          <RouterLink v-if="canCollectReplay" :to="{ name: 'P12', query: { runId: flood.runId } }"
+            class="el-button el-button--small replay-issue-link" data-testid="p17-replay-open-run">
+            {{ t('打开任务与成果', 'Open Runs & Results') }}
+          </RouterLink>
+        </div>
+        <div v-if="replayIssues.sceneUnpublished" class="replay-issue">
+          <div>
+            <strong>{{ t('模拟场景尚未发布', 'Simulation scene has not been published') }}</strong>
+            <p>{{ t('场景', 'Scene') }} <code>{{ flood.scene.sceneId }}</code> · {{ t('版本', 'Version') }} <code>{{ flood.scene.version }}</code></p>
+            <p v-if="replayIssues.result === 'uncollected'">{{ t('成果接收后才能核对并发布场景。', 'Collect the result before verifying and publishing the scene.') }}</p>
+            <p v-if="!canPublishReplay">{{ t('由工程与数据管理员核对并发布。', 'A project and data administrator must verify and publish the scene.') }}</p>
+          </div>
+          <RouterLink v-if="canPublishReplay" :to="{ name: 'P16' }"
+            class="el-button el-button--small replay-issue-link" data-testid="p17-replay-open-scene">
+            {{ t('打开场景装配', 'Open Scene Studio') }}
+          </RouterLink>
+        </div>
+      </div>
+      <span v-else-if="!replayPolicy && !error" class="frame-note" role="status">
+        {{ t('当前场景尚未配置模拟回放。', 'Simulation playback is not configured for this scene.') }}
       </span>
-      <div v-else class="replay-metrics">
+      <div v-else-if="shownFrame" class="replay-metrics">
         <ElTag :type="shownFrame.extrapolated ? 'primary' : 'info'" size="small">
           {{ shownFrame.extrapolated ? t('外推模拟', 'Extrapolated simulation') : t('原始成果', 'Source result') }}
         </ElTag>
@@ -780,6 +839,12 @@ watch([activeView, () => project.setupLoading, sceneProfile, sessionKey, busy], 
 .reference-time { margin-inline-end: 5px; }
 .frame-note { color: var(--muted); font-size: 12px; flex: 1 1 auto; }
 .time-actions:empty { display: none; }
+.replay-diagnostics { flex: 1 1 350px; display: grid; gap: 5px; min-width: 0; }
+.replay-issue { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px;
+  min-width: 0; padding: 6px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-raised); }
+.replay-issue > div { min-width: 0; overflow-wrap: anywhere; }
+.replay-issue p { color: var(--muted); font-size: 12px; margin: 1px 0 0; }
+.replay-issue-link { max-width: 100%; height: auto; min-height: 24px; white-space: normal; text-decoration: none; }
 .replay-metrics { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-inline-start: auto; color: var(--muted); font-size: 12px; }
 .times > :deep(.popover) { margin-inline-start: 0; }
 .replay-metrics strong { margin-inline-start: 4px; color: var(--text); font-variant-numeric: tabular-nums; }

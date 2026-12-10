@@ -18,6 +18,7 @@ const { t, project, auth, api, signal, busy, error, perform, explain, start, fin
 const route = useRoute()
 const router = useRouter()
 const spatialView = computed(() => route.query.view === 'spatial')
+const linkedRun = computed(() => !spatialView.value && typeof route.query.runId === 'string' ? route.query.runId : '')
 const viewOptions = computed(() => [
   { value: 'simulation', label: t('推演运行', 'Simulation runs') },
   { value: 'spatial', label: t('区域空间计算', 'Regional spatial analysis') },
@@ -30,7 +31,7 @@ type RunNode = { id: string; plan: Plan; children: RunNode[] }
 
 type DirectoryPage = components['schemas']['RunDirectoryPage']
 const storedPlans = ref<Plan[]>([])
-const runSearch = ref('')
+const runSearch = ref(linkedRun.value)
 const directoryCursor = ref<string | null>(null)
 const directoryBusy = ref(false)
 let directoryGeneration = 0
@@ -67,7 +68,7 @@ const runTree = computed(() => {
   }
   return roots
 })
-const selected = ref(String(projectPlans.value[0]?.body.runId ?? ''))
+const selected = ref(linkedRun.value || projectPlans.value[0]?.body.runId || '')
 watch(projectPlans, list => {
   if (!list.some(item => item.body.runId === selected.value)) select(list[0]?.body.runId ?? '')
 })
@@ -240,7 +241,8 @@ async function readDirectory(after?: string) {
     })
     storedPlans.value = after ? [...storedPlans.value, ...loaded] : loaded
     directoryCursor.value = page.nextCursor
-    const first = projectPlans.value.find(item => item.body.runId === selected.value) ?? projectPlans.value[0]
+    const preferred = runSearch.value === linkedRun.value && linkedRun.value ? linkedRun.value : selected.value
+    const first = projectPlans.value.find(item => item.body.runId === preferred) ?? projectPlans.value[0]
     if (!after && first) await openRun(first)
   } catch (failure) {
     if (active()) error.value = explain(failure)
@@ -252,12 +254,18 @@ watch(() => api.sessionContext(), () => {
   directoryGeneration++
   storedPlans.value = []
   runs.value = {}
-  selected.value = ''
+  selected.value = linkedRun.value
   details.value = undefined
   directoryCursor.value = null
   if (api.sessionContext()) void readDirectory()
 }, { immediate: true })
-watch(runSearch, (_, __, onCleanup) => {
+watch(linkedRun, (id, previous) => {
+  if (id) {
+    runSearch.value = id
+    select(id)
+  } else if (runSearch.value === previous) runSearch.value = ''
+})
+watch([runSearch, linkedRun], (_, __, onCleanup) => {
   directoryGeneration++
   directoryBusy.value = true
   directoryCursor.value = null
