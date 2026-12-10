@@ -126,12 +126,19 @@ def case_page(key, archive_dir, download_item, offline=False):
         with zipfile.ZipFile(io.BytesIO(source.read("02-assets.zip"))) as contents:
             setup = json.loads(contents.read("project-setup.json"))
             manifest = json.loads(contents.read("assets.json"))
-    asset_upload_rows = []
+    raw_model_rows = []
+    raw_gis_rows = []
+    replay_json_count = 0
     for entry in manifest.get("assets", []):
         rel_path = entry.get("path", "")
-        is_model = rel_path.startswith("models/") or rel_path.lower().endswith((".glb", ".gltf", ".fbx"))
-        target_menu = "时空基座 → 底图与模型（+ 上传三维模型）" if is_model else "数据基座 → 文件与数据管理（+ 上传项目文件）"
-        asset_upload_rows.append((code(f"assets/{rel_path}"), code(entry.get("assetId", "")), target_menu))
+        lower = rel_path.lower()
+        if lower.endswith((".glb", ".gltf", ".fbx", ".obj")):
+            raw_model_rows.append((code(f"models/{Path(rel_path).name}"), code(entry.get("assetId", "")), "时空基座 → 底图与模型（+ 上传三维模型 / 3D Tiles）"))
+        elif lower.endswith((".tif", ".tiff", ".webp", ".asc", ".geojson", ".png", ".jpg")):
+            raw_gis_rows.append((code(f"gis/{Path(rel_path).name}"), code(entry.get("assetId", "")), "数据基座 → 文件与数据管理（+ 上传项目文件）"))
+        else:
+            replay_json_count += 1
+    raw_upload_rows = raw_model_rows + raw_gis_rows
     twin = setup["twin"]
     items = setup["iot"]["points"]
     module = {"water": "防洪内涝与地下空间", "bridge": "桥梁与结构监测", "energy": "园区与建筑能耗"}[key]
@@ -152,12 +159,10 @@ def case_page(key, archive_dir, download_item, offline=False):
         + ("默认栅格分辨率填 5 m。" if key == "water" else "默认栅格分辨率留空。"),
         "点「创建项目」，再点「立即切换至该项目」。初始成员仅有创建者。需要其他账号协作时，在「工程成员」中按账号授予访问。",
     ], "工程仅有一条自动创建的总区。记录根区域编号，用于导入台账。", [("01-created", "新建工程回执与切换入口")])
-    add("逐个上传三维模型、底图与数据文件", [
-        f"解压案例数据包后，顶层 {code('assets/')} 目录已按类别展开全部单文件（同时保留 {code('02-assets.zip')} 供测试环境快速恢复）。",
-        f"打开「时空基座 → 底图与模型」，点「+ 上传三维模型 / 3D Tiles」，将 {code('assets/models/')} 中的三维模型文件（如 {code(twin['model'])}）逐个单独上传。系统自动分配文件编号、递增版本号并识别格式，无需手填内部 ID。",
-        f"打开「数据基座 → 文件与数据管理」，点「+ 上传项目文件」，逐个上传 {code('assets/')} 中的正射影像、地形高程（GeoTIFF / ASC）与工程配置（{code('project-setup.json')}）等数据文件；如需快速获取真实地形与卫星底图，也可在「时空基座 → 项目管理」直接在线拉取 Copernicus DEM 与 Sentinel-2 影像。随后在「时空基座 → 项目管理」点「预检配置」核对差异，确认后点「发布配置」，看到「配置已生效」后继续。",
-        table(["解压后单文件路径", "推荐文件编号（自动识别/高级可覆写）", "推荐上传入口"], asset_upload_rows),
-        f"（可选 · 快速复现示例包）仅在测试环境需一键导入整套示例数据时，可在「数据基座 → 文件与数据管理」点击「更多操作」中的「导入示例数据包 (ZIP)」选择 {code('02-assets.zip')}。",
+    add("上传三维模型、真实底图与教学复演包", [
+        f"<strong>① 原始三维模型与真实地理底图（推荐逐个单独上传，零 JSON）</strong>：解压案例包后，顶层 {code('models/')} 和 {code('gis/')} 目录仅包含真实原始模型与底图文件。在「时空基座 → 底图与模型」点击「+ 上传三维模型 / 3D Tiles」逐个上传模型；在「数据基座 → 文件与数据管理」点击「+ 上传项目文件」上传正射影像与地形高程（也可在「时空基座 → 项目管理」直接在线拉取 Copernicus 地形与 Sentinel-2 影像）。系统自动识别文件类型、编号与递增版本，无需手填内部 ID。",
+        table(["解压后原始文件路径", "推荐文件编号（自动识别/高级可覆写）", "上传入口"], raw_upload_rows),
+        f"<strong>② 预置仿真复演成果与配置包（无需手工编写或逐个上传 JSON）</strong>：因当前验证环境未部署重型商业三维水工/有限元/能耗求解器，本案例附带的 {code('02-assets.zip')} 中另外封装了 {replay_json_count} 个由离线预处理脚本及标准算例预生成的复演 JSON（包括 <code>project-setup.json</code> 关联配置、<code>manifest-*.json</code> 成果索引、预计算水深/位移/能耗帧等；在正式生产环境中，这些数据由系统界面配置及分析算子自动生成回写，无需人工准备）。完成本案例完整教学复演时，在「数据基座 → 文件与数据管理」点击「更多操作」中的「导入示例数据包 (ZIP)」直接选择 {code('02-assets.zip')} 即可一次注入，随后在「时空基座 → 项目管理」点「预检配置」核对差异并点「发布配置」，看到「配置已生效」后继续。",
         MODEL_SOURCES[key],
         f"配置发布生效后，打开「时空基座 → 底图与模型」「物联基座 → 测点绑定」和「数字孪生 → 综合态势」，分别核对本工程的模型、测点和结果编号。",
         f"用 {code('08-source-inventory.json')} 核对原始模型和空间资料的 SHA-256。{code('资料来源及许可.md')} 列出公开 GIS 的出处与许可。工程核值沿用本案例局部高程基准。",
@@ -362,8 +367,15 @@ def index(inventory, packages, offline=False):
     start = f"""<section class="step"><h2>开始前</h2>
 <p>使用已开通的工程与数据管理员账号登录 <a href="{login}">iS3 工作台</a>。查看已有工程时，打开对应案例的「打开原始工程并核对配置」。复建案例时，从「创建工程」开始，每个案例建一个工程。人工上报报文请使用内网或已有沙箱。</p>
 <p>按步骤在顶部岗位栏选择已授予的岗位。建工程、管理台账、登记产品、试采激活、报文上报和时序回读分别见<a href="功能与列表操作.html#workspace-roles">岗位职责与交接</a>。</p>
-<p>解压案例数据包后，顶层 <code>assets/</code> 已展开所有三维模型、底图与配置文件，按 <code>README.txt</code> 的顺序逐个上传即可；<code>07-checks.json</code> 列出核对值，<code>08-source-inventory.json</code> 列出原始文件摘要。</p>
-<p><strong>V22 新特性速览</strong>：工作台菜单已按 7 大业务基座（时空基座、数据基座、物联基座、分析基座、数字孪生、应急协同、系统管理）单向重排；文件上传统一自动识别类型、自动编号与递增版本；外部数据源（CDSE / 天地图）与五大 AI 模型（OpenAI / Gemini / DeepSeek / Qwen / Cloudflare）已独立迁至系统管理菜单。详见<a href="功能与列表操作.html#v22-unified-upload-and-settings">统一文件上传、在线 GIS、OSGB 转换与外部数据源 / 五大 AI 配置</a>。</p></section>"""
+<section class="step" id="zero-json-quickstart"><h2>真实新建项目快速上手（零 JSON 主路径）</h2>
+<p>创建自己的真实工程项目时，<strong>全程无需手工编写或上传任何 JSON 文件</strong>，只需按以下 4 步通过界面完成：</p>
+<ol>
+<li><strong>建项目与获取底图</strong>：在「时空基座 → 项目管理」新建工程并设置经纬度；直接点击「在线获取真实地形与卫星影像」拉取 Copernicus DEM / Sentinel-2，或在「数据基座 → 文件与数据管理」上传自有 GeoTIFF（自动转为三维图层）。</li>
+<li><strong>逐个上传三维模型</strong>：在「时空基座 → 底图与模型」点击「+ 上传三维模型 / 3D Tiles」，直接上传单个 <code>.glb / .gltf / .fbx</code> 或 3D Tiles 目录（倾斜摄影 OSGB ZIP 可在同页一键转换为 3D Tiles），编号、版本与格式均自动识别。</li>
+<li><strong>建台账与接物联</strong>：在「数据基座 → 工程对象」直接新增对象或导入 Excel/CSV 台账；依次在「物联基座 → 物联产品」「物联基座 → 设备管理」「物联基座 → 测点绑定」「物联基座 → 物联任务」按向导配置设备与实时采集。</li>
+<li><strong>装配场景与配置外部资源</strong>：依次在「数字孪生 → 孪生体配置」「数字孪生 → 场景视图配置」「数字孪生 → 综合态势」装配并发布场景；外部数据源（CDSE / 天地图）与五大 AI 模型（OpenAI / Gemini / DeepSeek / Qwen / Cloudflare）均在「系统管理」独立菜单可视化配置。详见<a href="功能与列表操作.html#v22-unified-upload-and-settings">统一文件上传、在线 GIS、OSGB 转换与外部数据源 / 五大 AI 配置</a>。</li>
+</ol>
+<p><em>说明</em>：下方三套教学案例包因需在无重型商业求解器环境下复演历史仿真结果，额外封装了预计算成果 JSON 于 <code>02-assets.zip</code> 中；顶层 <code>models/</code> 与 <code>gis/</code> 目录则仅保留原始三维模型与底图，方便体验单文件独立上传。</p></section>"""
     return shell("三案例配置手册", "", "从创建工程开始，登记资料、接入测点并核验三维场景。",
                  '<div class="guide-preview-grid">' + previews + "</div>" + start
                  + "".join(download(CASES[key][1], item, key, offline) for key, item in inventory.items())
