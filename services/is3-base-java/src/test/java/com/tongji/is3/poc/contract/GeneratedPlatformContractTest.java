@@ -45,8 +45,11 @@ class GeneratedPlatformContractTest {
                 }
             })
         );
-        assertThat(expected).hasSize(92)
+        assertThat(expected).hasSize(95)
             .containsEntry("getObjectSpatialResult", "GET /poc/v1/spatial-results")
+            .containsEntry("getProjectSetupDraft", "GET /poc/v1/project-setup/draft")
+            .containsEntry("saveProjectSetupDraft", "PUT /poc/v1/project-setup/draft")
+            .containsEntry("deleteProjectSetupDraft", "DELETE /poc/v1/project-setup/draft")
             .containsEntry("replayTelemetry", "POST /poc/v1/iot/telemetry-replays")
             .containsEntry("listMeasurementPoints", "GET /poc/v1/measurement-points")
             .containsEntry("listProjectAuditEvents", "GET /poc/v1/project-audit-events")

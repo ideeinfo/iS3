@@ -63,7 +63,7 @@ final class SetupValidation {
         }
         if (!validCaseLabel(profile.path("caseId").textValue()))
             issues.add(new SetupIssue("profile.caseId", "请填写 1 至 80 个字符的业务标签"));
-        if (!Set.of("cesium-flood-gate", "composite-model-studio").contains(profile.path("studioMode").asText())) {
+        if (!Set.of("cesium-flood-gate", "composite-model-studio", "cesium-layer-studio").contains(profile.path("studioMode").asText())) {
             issues.add(new SetupIssue("profile.studioMode", "请选择已安装的场景渲染器"));
         }
         JsonNode flags = doc.path("capabilities");
@@ -184,8 +184,16 @@ final class SetupValidation {
 
     private static void checkGeography(JsonNode geography, List<SetupIssue> issues) {
         if (geography.isMissingNode()) return;
-        for (String key : List.of("scene", "image"))
-            if (!assetRef(geography.path(key))) issues.add(new SetupIssue("geography." + key, "请选择地图资产及版本"));
+        boolean hasExtent = geography.has("extent") && !geography.path("extent").isNull();
+        boolean hasRegion = geography.has("region") && !geography.path("region").isNull();
+        if (hasExtent) {
+            checkGeographyExtent(geography.path("extent"), issues);
+        }
+        for (String key : List.of("scene", "image")) {
+            boolean required = !hasExtent && !hasRegion;
+            if ((required || geography.has(key)) && !assetRef(geography.path(key)))
+                issues.add(new SetupIssue("geography." + key, "请选择地图资产及版本"));
+        }
         if (geography.has("globe") && !assetRef(geography.path("globe")))
             issues.add(new SetupIssue("geography.globe", "请选择场景地理资料及版本"));
         var attribution = geography.path("attribution");
@@ -222,6 +230,37 @@ final class SetupValidation {
         if (!assetRef(terrain.path("asset"))) issues.add(new SetupIssue("geography.region.terrain.asset", "请选择高程资产及版本"));
         if (!text(terrain.path("verticalDatum"))) issues.add(new SetupIssue("geography.region.terrain.verticalDatum", "请登记地形高程基准"));
         if (!text(terrain.path("credit"))) issues.add(new SetupIssue("geography.region.terrain.credit", "请登记地形资料署名"));
+    }
+
+    private static void checkGeographyExtent(JsonNode extent, List<SetupIssue> issues) {
+        String base = "geography.extent";
+        if (!extent.isObject()) {
+            issues.add(new SetupIssue(base, "工程空间范围必须是对象"));
+            return;
+        }
+        if (extent.has("mode") && !Set.of("radius", "bounds").contains(extent.path("mode").asText())) {
+            issues.add(new SetupIssue(base + ".mode", "空间范围模式须为 radius 或 bounds"));
+        }
+        if (!geographicBounds(extent.path("bounds"))) {
+            issues.add(new SetupIssue(base + ".bounds", "请登记有效的 WGS84 工程范围 [west, south, east, north]"));
+        }
+        if (extent.has("centerLon")) coordinate(extent, base, "centerLon", 180, issues);
+        if (extent.has("centerLat")) coordinate(extent, base, "centerLat", 90, issues);
+        if (extent.has("radiusM")) {
+            var radius = extent.path("radiusM");
+            if (!finite(radius) || radius.asDouble() < 50 || radius.asDouble() > 500000) {
+                issues.add(new SetupIssue(base + ".radiusM", "覆盖半径须在 50 至 500000 米之间"));
+            }
+        }
+        if (extent.has("verticalDatum") && !text(extent.path("verticalDatum"))) {
+            issues.add(new SetupIssue(base + ".verticalDatum", "请登记有效的高程基准名称"));
+        }
+        if (extent.has("elevationStatus") && !Set.of("verified", "pending").contains(extent.path("elevationStatus").asText())) {
+            issues.add(new SetupIssue(base + ".elevationStatus", "高程基准状态须为 verified 或 pending"));
+        }
+        if (extent.has("geoidOffsetM") && !extent.path("geoidOffsetM").isNull() && !finite(extent.path("geoidOffsetM"))) {
+            issues.add(new SetupIssue(base + ".geoidOffsetM", "大地水准面差距须为有限米制数值"));
+        }
     }
 
     private static void checkRegistration(JsonNode profile, BiPredicate<String,String> hasAsset,

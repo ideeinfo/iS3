@@ -108,6 +108,9 @@
         "getProjectSetup",
         "previewProjectSetup",
         "publishProjectSetup",
+        "getProjectSetupDraft",
+        "saveProjectSetupDraft",
+        "deleteProjectSetupDraft",
         "listMeasurementPoints",
         "listProjectAuditEvents"
       ],
@@ -124,7 +127,8 @@
         "samples/requests/listDictionaryVersions.json",
         "samples/requests/previewProjectSetup.json",
         "samples/requests/grantProjectMember.json",
-        "samples/requests/publishProjectSetup.json"
+        "samples/requests/publishProjectSetup.json",
+        "samples/requests/saveProjectSetupDraft.json"
       ],
       "gateCommand": "mvn -f services/is3-base-java/pom.xml test -Dtest=RegistryImportTest,AssetRangeTest"
     },
@@ -564,6 +568,9 @@
       "GET /poc/v1/project-setup",
       "POST /poc/v1/project-setup/preview",
       "POST /poc/v1/project-setup/publications",
+      "GET /poc/v1/project-setup/draft",
+      "PUT /poc/v1/project-setup/draft",
+      "DELETE /poc/v1/project-setup/draft",
       "GET /poc/v1/project-members",
       "POST /poc/v1/project-members",
       "DELETE /poc/v1/project-members/{accountId}",

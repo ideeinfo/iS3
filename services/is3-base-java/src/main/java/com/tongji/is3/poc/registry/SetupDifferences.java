@@ -44,6 +44,7 @@ final class SetupDifferences {
             entries.layers().put("facility-model/" + link.path("facilityId").asText(), link.path("model"));
         }
         var geo = doc.path("geography");
+        if (geo.hasNonNull("extent")) entries.layers().put("GIS/extent", geo.get("extent"));
         for (var key : List.of("image","scene","globe")) {
             if (geo.hasNonNull(key)) entries.layers().put("GIS/" + key, geo.get(key));
         }

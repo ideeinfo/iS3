@@ -5,6 +5,7 @@ import com.tongji.is3.poc.adapter.DataServiceAdapter;
 import com.tongji.is3.poc.auth.SessionIdentity;
 import com.tongji.is3.poc.common.PlatformException;
 import com.tongji.is3.poc.generated.model.SetupChange;
+import com.tongji.is3.poc.generated.model.SetupDraftRequest;
 import com.tongji.is3.poc.generated.model.SetupIssue;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
@@ -350,6 +351,89 @@ class ProjectSetupRegistryTest {
         return json.readTree(java.nio.file.Path.of("../../samples/files/case-spatial",folder,"project-setup-workflows.json").toFile());
     }
 
+    @Test void blankSpatialLayerModeAndExtentValidateWithoutFloodOrLegacyGisAssets() throws Exception {
+        var blank = json.readTree("""
+            {
+              "schemaVersion": 2,
+              "capabilities": {"scene": true},
+              "geography": {
+                "extent": {
+                  "mode": "radius",
+                  "centerLon": 118.7265,
+                  "centerLat": 32.0085,
+                  "radiusM": 1200,
+                  "bounds": [118.7138, 31.9976, 118.7392, 32.0194],
+                  "verticalDatum": "EGM2008",
+                  "elevationStatus": "pending",
+                  "geoidOffsetM": 11.42
+                }
+              },
+              "profile": {
+                "caseId": "utility-corridor",
+                "studioMode": "cesium-layer-studio",
+                "sceneTitleZh": "南京河西滨江空间场景",
+                "sceneTitleEn": "Nanjing Hexi Spatial Scene",
+                "cockpitHintZh": "通用图层驱动场景",
+                "cockpitHintEn": "Generic layer scene",
+                "registration": {"primaryAssetId": "", "labelZh": "模型", "labelEn": "Model", "supportsBuiltinJob": true},
+                "modelLayers": [],
+                "colorRules": [],
+                "homePreview": {"mode": "gis-metrics", "kpiTitleZh": "空间基准", "kpiTitleEn": "Spatial"}
+              },
+              "runs": []
+            }
+            """);
+        assertThat(SetupValidation.check(blank, (id, ver) -> false)).isEmpty();
+        var bad = (com.fasterxml.jackson.databind.node.ObjectNode) blank.deepCopy();
+        ((com.fasterxml.jackson.databind.node.ObjectNode) bad.at("/geography/extent"))
+            .put("mode", "polygon")
+            .put("radiusM", 10)
+            .put("elevationStatus", "unknown");
+        ((com.fasterxml.jackson.databind.node.ObjectNode) bad.at("/geography/extent"))
+            .putArray("bounds").add(120).add(32).add(118).add(31);
+        assertThat(SetupValidation.check(bad, (id, ver) -> false)).extracting(SetupIssue::field)
+            .contains("geography.extent.mode", "geography.extent.bounds", "geography.extent.radiusM", "geography.extent.elevationStatus");
+    }
+
+    @Test void serverDraftPersistsDetectsStaleGenerationAndClearsOnPublish() throws Exception {
+        try (var db = new StepTwoDatabase()) {
+            var registry = prepare(db);
+            assertThat(registry.getDraft(actor).hasDraft()).isFalse();
+            var saved = registry.saveDraft(actor, new SetupDraftRequest(0L, "spatial.1", base));
+            assertThat(saved.hasDraft()).isTrue();
+            assertThat(saved.stale()).isFalse();
+            assertThat(saved.revisionVersion()).isEqualTo("spatial.1");
+            assertThat(saved.baseGeneration()).isEqualTo(0L);
+
+            var withExtent = new java.util.LinkedHashMap<String, Object>(base);
+            withExtent.put("geography", Map.of("extent", Map.of(
+                "mode", "radius",
+                "centerLon", 118.7265,
+                "centerLat", 32.0085,
+                "radiusM", 1200,
+                "bounds", List.of(118.7138, 31.9976, 118.7392, 32.0194),
+                "verticalDatum", "EGM2008",
+                "elevationStatus", "pending"
+            )));
+            var preview = registry.preview(actor, new SetupChange(0L, "spatial.1", withExtent));
+            assertThat(preview.valid()).isTrue();
+            assertThat(preview.changes()).extracting(com.tongji.is3.poc.generated.model.SetupDifference::id)
+                .contains("GIS/extent");
+
+            registry.publish(actor, new SetupChange(0L, "spatial.1", withExtent));
+            assertThat(registry.getDraft(actor).hasDraft()).isFalse();
+
+            var staleDraft = registry.saveDraft(actor, new SetupDraftRequest(0L, "spatial.2", base));
+            assertThat(staleDraft.hasDraft()).isTrue();
+            assertThat(staleDraft.stale()).isTrue();
+            assertThat(staleDraft.currentGeneration()).isEqualTo(1L);
+
+            var cleared = registry.deleteDraft(actor);
+            assertThat(cleared.hasDraft()).isFalse();
+            assertThat(cleared.stale()).isFalse();
+        }
+    }
+
     @Test void staleConcurrentDraftCannotReplaceAnotherPublication() throws Exception {
         try (var db=new StepTwoDatabase();var executor=Executors.newFixedThreadPool(2)) {
             var registry=prepare(db);var tx=new TransactionTemplate(db.manager);
@@ -367,7 +451,10 @@ class ProjectSetupRegistryTest {
     }
     private ProjectSetupRegistry prepare(StepTwoDatabase db) {
         db.jdbc.update("INSERT INTO project (project_id,name) VALUES (?,?)",actor.projectId(),"泵站试验");
-        new ResourceDatabasePopulator(new ClassPathResource("db/migration/V13__project_setup_publication.sql")).execute(db.manager.getDataSource());
+        new ResourceDatabasePopulator(
+            new ClassPathResource("db/migration/V13__project_setup_publication.sql"),
+            new ClassPathResource("db/migration/V20_1__project_setup_draft.sql")
+        ).execute(db.manager.getDataSource());
         var data=new DataServiceAdapter(db.jdbc,"../../samples/files","sandbox","","","us-east-1");
         return SetupFixtures.registry(db.jdbc,data,json,Clock.systemUTC());
     }

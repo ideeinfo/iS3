@@ -9573,6 +9573,172 @@
           }
         }
       }
+    },
+    "/project-setup/draft": {
+      "get": {
+        "operationId": "getProjectSetupDraft",
+        "summary": "读取当前工程的服务端配置草稿",
+        "x-roles": [
+          "project_admin"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "当前工程的服务端配置草稿状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupDraftState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份没有操作权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "saveProjectSetupDraft",
+        "summary": "保存当前工程的服务端配置草稿以支持跨会话续配",
+        "x-roles": [
+          "project_admin"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupDraftRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "已保存的服务端配置草稿状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupDraftState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份没有操作权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "草稿格式或字段无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "deleteProjectSetupDraft",
+        "summary": "清空并重置当前工程的服务端配置草稿",
+        "x-roles": [
+          "project_admin"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "重置后的服务端配置草稿状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupDraftState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份没有操作权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -14712,6 +14878,69 @@
           "wireChannel",
           "pointId"
         ]
+      },
+      "SetupDraftRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "baseGeneration",
+          "configuration"
+        ],
+        "properties": {
+          "baseGeneration": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "revisionVersion": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "configuration": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "SetupDraftState": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "hasDraft",
+          "currentGeneration",
+          "stale"
+        ],
+        "properties": {
+          "hasDraft": {
+            "type": "boolean"
+          },
+          "currentGeneration": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "baseGeneration": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "revisionVersion": {
+            "type": "string"
+          },
+          "configuration": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        }
       }
     }
   }

@@ -85,7 +85,8 @@ class SceneVerifyTest {
             new ClassPathResource("db/migration/V4__analysis_offer_and_event_source.sql"),
             new ClassPathResource("db/migration/V8__sandbox_publication_channel.sql"),
             new ClassPathResource("db/migration/V13__project_setup_publication.sql"),
-            new ClassPathResource("db/migration/V14__asset_filename.sql")).execute(dataSource);
+            new ClassPathResource("db/migration/V14__asset_filename.sql"),
+            new ClassPathResource("db/migration/V20_1__project_setup_draft.sql")).execute(dataSource);
         jdbc = new JdbcTemplate(dataSource);
         com.tongji.is3.poc.registry.StepTwoDatabase.applyPublicationMigration(jdbc);
         var transactionManager = new DataSourceTransactionManager(dataSource);

@@ -12,6 +12,8 @@ import com.tongji.is3.poc.generated.model.TwinBlueprint;
 import com.tongji.is3.poc.generated.model.DutyWorkflow;
 import com.tongji.is3.poc.generated.model.SetupChange;
 import com.tongji.is3.poc.generated.model.SetupCheck;
+import com.tongji.is3.poc.generated.model.SetupDraftRequest;
+import com.tongji.is3.poc.generated.model.SetupDraftState;
 import com.tongji.is3.poc.generated.model.SetupIssue;
 import com.tongji.is3.poc.generated.model.SetupRevision;
 import com.tongji.is3.poc.generated.model.RegistryTemplateRef;
@@ -27,6 +29,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -401,9 +404,89 @@ public class ProjectSetupRegistry {
             INSERT INTO project_setup_publication (project_id,generation,asset_id,version,author,published_at)
             VALUES (?,?,?,?,?,?)
             """, project,generation,ASSET,change.version(),identity.principal(),clock.instant().toString());
+        jdbc.update("DELETE FROM project_setup_draft WHERE project_id=?", project);
         var detail=json.createObjectNode().put("version",change.version()).put("generation",generation);
         if (before.version()!=null) detail.put("previousVersion",before.version());
         audit.append(project,ASSET,identity.principal(),"publishProjectSetup",detail);
         return state(identity);
+    }
+
+    @Transactional(readOnly = true)
+    public SetupDraftState getDraft(SessionIdentity identity) {
+        if (!identity.allObjects()) throw new PlatformException(403, "FORBIDDEN_SCOPE", "读取草稿需要工程级授权");
+        String project = identity.projectId();
+        Head current = head(project);
+        var rows = jdbc.query("""
+            SELECT base_generation, revision_version, draft_json, updated_by, updated_at
+            FROM project_setup_draft WHERE project_id=?
+            """, (row, index) -> {
+            long baseGen = row.getLong("base_generation");
+            String rev = row.getString("revision_version");
+            Map<String, Object> config = readDraftMap(row.getString("draft_json"));
+            String updatedBy = row.getString("updated_by");
+            String updatedAt = row.getTimestamp("updated_at").toInstant().toString();
+            return new SetupDraftState(true, current.generation(), baseGen, baseGen != current.generation(),
+                rev, config, updatedBy, updatedAt);
+        }, project);
+        return rows.stream().findFirst()
+            .orElseGet(() -> new SetupDraftState(false, current.generation(), null, false, null, null, null, null));
+    }
+
+    @Transactional
+    public SetupDraftState saveDraft(SessionIdentity identity, SetupDraftRequest request) {
+        if (!identity.allObjects()) throw new PlatformException(403, "FORBIDDEN_SCOPE", "保存草稿需要工程级授权");
+        if (request == null || request._configuration() == null || request.baseGeneration() == null || request.baseGeneration() < 0) {
+            throw new PlatformException(422, "INVALID_SETUP", "请提供有效的草稿配置对象与基线代次", List.of("configuration"));
+        }
+        String revision = request.revisionVersion() == null ? "" : request.revisionVersion().strip();
+        if (revision.length() > 64) {
+            throw new PlatformException(422, "INVALID_SETUP", "草稿修订版本号不能超过 64 个字符", List.of("revisionVersion"));
+        }
+        JsonNode node = json.valueToTree(request._configuration());
+        if (node == null || !node.isObject()) {
+            throw invalidDocument();
+        }
+        String payload;
+        try {
+            payload = json.writeValueAsString(node);
+        } catch (IOException error) {
+            throw invalidDocument();
+        }
+        String project = identity.projectId();
+        Instant now = clock.instant();
+        jdbc.update("""
+            INSERT INTO project_setup_draft (project_id, base_generation, revision_version, draft_json, updated_by, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT (project_id) DO UPDATE SET
+              base_generation = excluded.base_generation,
+              revision_version = excluded.revision_version,
+              draft_json = excluded.draft_json,
+              updated_by = excluded.updated_by,
+              updated_at = excluded.updated_at
+            """, project, request.baseGeneration(), revision, payload, identity.principal(), java.sql.Timestamp.from(now));
+        audit.append(project, ASSET, identity.principal(), "saveProjectSetupDraft",
+            json.createObjectNode().put("baseGeneration", request.baseGeneration()).put("revisionVersion", revision));
+        return getDraft(identity);
+    }
+
+    @Transactional
+    public SetupDraftState deleteDraft(SessionIdentity identity) {
+        if (!identity.allObjects()) throw new PlatformException(403, "FORBIDDEN_SCOPE", "重置草稿需要工程级授权");
+        String project = identity.projectId();
+        int removed = jdbc.update("DELETE FROM project_setup_draft WHERE project_id=?", project);
+        if (removed > 0) {
+            audit.append(project, ASSET, identity.principal(), "deleteProjectSetupDraft", json.createObjectNode());
+        }
+        Head current = head(project);
+        return new SetupDraftState(false, current.generation(), null, false, null, null, null, null);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> readDraftMap(String raw) {
+        try {
+            return json.readValue(raw, Map.class);
+        } catch (IOException error) {
+            throw invalidDocument();
+        }
     }
 }

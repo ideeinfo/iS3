@@ -103,13 +103,24 @@ export type ObjectDataset = {
 }
 
 export type GeographicBounds = [west: number, south: number, east: number, north: number]
+export type ProjectSpatialExtent = {
+  mode?: 'radius' | 'bounds'
+  centerLon?: number
+  centerLat?: number
+  radiusM?: number
+  bounds: GeographicBounds
+  verticalDatum?: string
+  elevationStatus?: 'verified' | 'pending'
+  geoidOffsetM?: number | null
+}
 export type GeographicRegion = {
   imagery: { asset: AssetRef; bounds: GeographicBounds; minimumLevel: number; credit: string }[]
   terrain?: { asset: AssetRef; verticalDatum: string; credit: string }
 }
 export type ProjectGeography = {
-  scene: AssetRef
-  image: AssetRef
+  extent?: ProjectSpatialExtent
+  scene?: AssetRef
+  image?: AssetRef
   sources?: AssetRef[]
   boundaryZh?: string
   boundaryEn?: string
@@ -174,7 +185,7 @@ export function checkProjectSetup(value: unknown): ProjectSetup {
     || !validObjectDatasets(setup.objectDatasets)
     || setup.registry && (setup.registry.templateId !== undefined && !isText(setup.registry.templateId)
       || setup.registry.importSample !== undefined && !isAssetRef(setup.registry.importSample))
-    || !['cesium-flood-gate', 'composite-model-studio'].includes(setup.profile.studioMode)
+    || !['cesium-flood-gate', 'composite-model-studio', 'cesium-layer-studio'].includes(setup.profile.studioMode)
     || site !== undefined && !validSurveyedFacility(site)
     || !Array.isArray(setup.runs) || setup.runs.some(run => !run?.body?.runId || !run.event?.eventId || !run.result)
     || setup.profile.studioMode === 'cesium-flood-gate' && !setup.flood
@@ -236,9 +247,26 @@ export function validGeographicBounds(bounds: unknown): bounds is GeographicBoun
   return west >= -180 && east <= 180 && south >= -90 && north <= 90 && west < east && south < north
 }
 
+function validSpatialExtent(extent: ProjectSpatialExtent | undefined): boolean {
+  if (!extent || !validGeographicBounds(extent.bounds)) return false
+  if (extent.mode !== undefined && !['radius', 'bounds'].includes(extent.mode)) return false
+  if (extent.centerLon !== undefined && (!Number.isFinite(extent.centerLon) || Math.abs(extent.centerLon) > 180)) return false
+  if (extent.centerLat !== undefined && (!Number.isFinite(extent.centerLat) || Math.abs(extent.centerLat) > 90)) return false
+  if (extent.radiusM !== undefined && (!Number.isFinite(extent.radiusM) || extent.radiusM < 50 || extent.radiusM > 500000)) return false
+  if (extent.verticalDatum !== undefined && !isText(extent.verticalDatum)) return false
+  if (extent.elevationStatus !== undefined && !['verified', 'pending'].includes(extent.elevationStatus)) return false
+  if (extent.geoidOffsetM !== undefined && extent.geoidOffsetM !== null && !Number.isFinite(extent.geoidOffsetM)) return false
+  return true
+}
+
 function validGeography(value: ProjectGeography) {
-  if (!value || !isAssetRef(value.scene) || !isAssetRef(value.image)
-    || value.globe !== undefined && !isAssetRef(value.globe)
+  if (!value) return false
+  const hasExtent = value.extent !== undefined
+  const hasRegion = value.region !== undefined
+  if (hasExtent && !validSpatialExtent(value.extent)) return false
+  if ((!hasExtent && !hasRegion || value.scene !== undefined) && !isAssetRef(value.scene)) return false
+  if ((!hasExtent && !hasRegion || value.image !== undefined) && !isAssetRef(value.image)) return false
+  if (value.globe !== undefined && !isAssetRef(value.globe)
     || value.sources !== undefined && (!Array.isArray(value.sources) || !value.sources.every(isAssetRef))) return false
   if (value.attribution !== undefined) {
     const credit = value.attribution

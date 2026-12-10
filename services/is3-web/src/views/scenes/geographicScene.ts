@@ -1,9 +1,14 @@
-import type { ProjectSetup } from '../../stores/projectSetup'
+import type { components } from '../../generated/platform.openapi'
+import type { ProjectGeography, ProjectSetup } from '../../stores/projectSetup'
 
 type Point = [number, number]
+type AssetRef = components['schemas']['AssetRef']
+export type GeographicAssetBundle = ProjectGeography & { scene: AssetRef; image: AssetRef }
 
-export function geographicAssets(setup?: ProjectSetup): ProjectSetup['geography'] {
-  return setup?.capabilities?.scene === false ? undefined : setup?.geography
+export function geographicAssets(setup?: ProjectSetup): GeographicAssetBundle | undefined {
+  if (setup?.capabilities?.scene === false) return undefined
+  const geo = setup?.geography
+  return geo?.scene && geo?.image ? (geo as GeographicAssetBundle) : undefined
 }
 
 export type GeographicScene = {

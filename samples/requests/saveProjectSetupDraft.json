@@ -1,0 +1,43 @@
+{
+  "baseGeneration": 0,
+  "revisionVersion": "spatial.1",
+  "configuration": {
+    "schemaVersion": 2,
+    "capabilities": {
+      "scene": true
+    },
+    "geography": {
+      "extent": {
+        "mode": "radius",
+        "centerLon": 118.7265,
+        "centerLat": 32.0085,
+        "radiusM": 1200,
+        "bounds": [118.7138, 31.9976, 118.7392, 32.0194],
+        "verticalDatum": "EGM2008",
+        "elevationStatus": "pending"
+      }
+    },
+    "profile": {
+      "caseId": "utility-corridor",
+      "studioMode": "cesium-layer-studio",
+      "sceneTitleZh": "南京河西滨江空间场景",
+      "sceneTitleEn": "Nanjing Hexi Spatial Scene",
+      "cockpitHintZh": "按工程空间范围与图层配置展示。",
+      "cockpitHintEn": "Rendered from configured project extent and spatial layers.",
+      "registration": {
+        "primaryAssetId": "",
+        "labelZh": "工程三维模型",
+        "labelEn": "Engineering 3D model",
+        "supportsBuiltinJob": true
+      },
+      "modelLayers": [],
+      "colorRules": [],
+      "homePreview": {
+        "mode": "gis-metrics",
+        "kpiTitleZh": "空间基准",
+        "kpiTitleEn": "Spatial reference"
+      }
+    },
+    "runs": []
+  }
+}

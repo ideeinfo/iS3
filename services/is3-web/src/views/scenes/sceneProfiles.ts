@@ -91,7 +91,7 @@ export interface GisPlacement {
 
 export interface SceneProfile {
   caseId: string
-  studioMode: 'cesium-flood-gate' | 'composite-model-studio'
+  studioMode: 'cesium-flood-gate' | 'composite-model-studio' | 'cesium-layer-studio'
   sceneTitleZh: string
   sceneTitleEn: string
   cockpitHintZh: string

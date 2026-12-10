@@ -10,6 +10,8 @@ import RoleActionGuard from '../../components/RoleActionGuard.vue'
 import { useWorkbench } from '../../workbench/context'
 import { useClientList } from '../../workbench/useClientList'
 import { assetCatalog, assetLabel, type FileMeta, type ListedObject } from './projectCatalog'
+import { buildDefaultExtent, deriveBoundsFromRadius, estimateAreaKm2 } from './spatialExtent'
+import { geographicAssets } from '../scenes/geographicScene'
 
 type CreateProjectBody = components['schemas']['CreateProjectRequest']
 type ProjectSummary = components['schemas']['ProjectSummary']
@@ -52,12 +54,23 @@ const canRead = computed(() => auth.session?.allowedRoles.includes('viewer') || 
 const canReadAssets = computed(() => auth.session?.role === 'project_admin')
 const canCreateProject = computed(() => auth.session?.role === 'project_admin')
 
+const rootAreaId = computed(() => {
+  const rootArea = catalog.value.find(item => item.kind === 'area' && !item.parentId) ?? catalog.value.find(item => !item.parentId)
+  if (rootArea?.objectId) return String(rootArea.objectId)
+  return current.value?.projectId ? `AREA-${current.value.projectId}` : ''
+})
+const hasVisualSceneAssets = computed(() => Boolean(
+  geographicAssets(project.setup) || project.setup?.profile.modelLayers.length || project.setup?.flood,
+))
+
 const membersOpen = ref(false)
 const createOpen = ref(false)
 const createFormRef = ref<FormInstance>()
 const creating = ref(false)
 const createError = ref('')
 const createdProject = ref<ProjectSummary>()
+const createdRadiusM = ref<number | undefined>()
+const copiedRoot = ref('')
 const newProject = ref({
   projectId: '',
   name: '',
@@ -65,9 +78,18 @@ const newProject = ref({
   caseId: '',
   originLon: '',
   originLat: '',
+  radiusM: '1200',
   localCrs: '',
   verticalDatum: '',
   cellSizeM: '',
+})
+
+const createExtentPreview = computed(() => {
+  const lon = Number(newProject.value.originLon)
+  const lat = Number(newProject.value.originLat)
+  const radius = Number(newProject.value.radiusM)
+  const bounds = deriveBoundsFromRadius(lon, lat, radius)
+  return bounds ? { bounds, areaKm2: estimateAreaKm2(bounds) } : undefined
 })
 
 const enu = computed(() => {
@@ -137,6 +159,28 @@ function projectIdRule(_: unknown, value: string, done: (error?: Error) => void)
   if (/^[A-Z0-9][A-Z0-9_-]{2,31}$/.test(value.trim())) done()
   else done(new Error(t('需为 3～32 位大写字母、数字、短横线或下划线（如 PRJ-METRO-01）', 'Use 3-32 uppercase letters, digits, - or _')))
 }
+function radiusRule(_: unknown, value: string, done: (error?: Error) => void) {
+  if (!value.trim()) {
+    done()
+    return
+  }
+  const n = Number(value)
+  if (Number.isFinite(n) && n >= 50 && n <= 500000) done()
+  else done(new Error(t('覆盖半径须在 50 至 500000 米之间', 'Radius must be between 50 and 500000 m')))
+}
+async function copyRootArea(value: string) {
+  if (!value) return
+  try {
+    await navigator.clipboard?.writeText(value)
+  } catch {
+    // Fallback silent when clipboard permission is unavailable
+  }
+  copiedRoot.value = value
+  ElMessage.success(t(`已复制根区域编号 ${value}`, `Copied root area ID ${value}`))
+  window.setTimeout(() => {
+    if (copiedRoot.value === value) copiedRoot.value = ''
+  }, 1800)
+}
 function openCheck() {
   if (!selected.value) return
   point.value = { lon: String(selected.value.originLon), lat: String(selected.value.originLat) }
@@ -146,11 +190,17 @@ function openCheck() {
 function openCreate() {
   createError.value = ''
   createdProject.value = undefined
+  createdRadiusM.value = undefined
   newProject.value.caseId = ''
   newProject.value.localCrs = ''
   newProject.value.verticalDatum = ''
+  newProject.value.radiusM = '1200'
   createFormRef.value?.clearValidate()
   createOpen.value = true
+}
+function fillLocalEnu() {
+  const id = newProject.value.projectId.trim().toUpperCase() || 'LOCAL'
+  newProject.value.localCrs = `ENU-${id}`
 }
 async function verify() {
   verified.value = await form.value?.validate().catch(() => false) ?? false
@@ -163,6 +213,8 @@ async function submitCreateProject() {
   createError.value = ''
   try {
     const cellVal = newProject.value.cellSizeM.trim()
+    const radiusNum = newProject.value.radiusM.trim() ? Number(newProject.value.radiusM.trim()) : undefined
+    const bounds = radiusNum ? deriveBoundsFromRadius(Number(newProject.value.originLon), Number(newProject.value.originLat), radiusNum) : undefined
     const body: CreateProjectBody = {
       projectId: newProject.value.projectId.trim().toUpperCase(),
       name: newProject.value.name.trim(),
@@ -173,10 +225,11 @@ async function submitCreateProject() {
       localCrs: newProject.value.localCrs.trim(),
       verticalDatum: newProject.value.verticalDatum.trim(),
       cellSizeM: cellVal ? Number(cellVal) : null,
-      defaultView: { center: [0, 0, 20], zoom: 16 },
+      defaultView: bounds ? { center: [0, 0, 20], zoom: 16, radiusM: radiusNum, bounds } : { center: [0, 0, 20], zoom: 16 },
     }
     const created = await api.json<ProjectSummary>('/projects', { method: 'POST', body })
     createdProject.value = created
+    createdRadiusM.value = radiusNum
     await auth.restore(true)
     await project.loadProjects()
     ElMessage.success(t(`工程项目 ${created.projectId} 已创建并初始化根区域`, `Project ${created.projectId} created`))
@@ -188,7 +241,41 @@ async function submitCreateProject() {
 }
 async function switchToCreated() {
   if (!createdProject.value) return
-  await auth.switchContext({ projectId: String(createdProject.value.projectId) })
+  const created = createdProject.value
+  const radius = createdRadiusM.value
+  await auth.switchContext({ projectId: String(created.projectId) })
+  if (radius && Number.isFinite(radius)) {
+    const extent = buildDefaultExtent(created.spatial.originLon, created.spatial.originLat, created.spatial.verticalDatum, radius)
+    try {
+      await api.json('/project-setup/draft', {
+        method: 'PUT',
+        body: {
+          baseGeneration: 0,
+          revisionVersion: 'spatial.1',
+          configuration: {
+            schemaVersion: 2,
+            capabilities: { scene: true },
+            geography: { extent },
+            profile: {
+              caseId: created.caseId,
+              studioMode: 'cesium-layer-studio',
+              sceneTitleZh: `${created.name}空间场景`,
+              sceneTitleEn: `${created.nameEn} Spatial Scene`,
+              cockpitHintZh: '按工程空间范围与图层配置展示。',
+              cockpitHintEn: 'Rendered from configured project extent and spatial layers.',
+              registration: { primaryAssetId: '', labelZh: '工程三维模型', labelEn: 'Engineering 3D model', supportsBuiltinJob: true },
+              modelLayers: [],
+              colorRules: [],
+              homePreview: { mode: 'gis-metrics', kpiTitleZh: '空间基准', kpiTitleEn: 'Spatial reference' },
+            },
+            runs: [],
+          },
+        },
+      })
+    } catch {
+      // Non-blocking: draft can still be edited and saved in P01
+    }
+  }
   createOpen.value = false
 }
 </script>
@@ -211,21 +298,34 @@ async function switchToCreated() {
     <ElCard v-if="current" shadow="never" class="selected-project" data-testid="p01-current-project">
       <div class="case-row current-project">
         <div>
-          <div class="case-row">
+          <div class="case-row" style="flex-wrap: wrap;">
             <strong>{{ t(current.name, current.nameEn) }}</strong>
             <ElTag type="success" size="small">{{ current.projectId }}</ElTag>
             <ElTag size="small" effect="plain">{{ current.caseId }}</ElTag>
+            <ElTag v-if="rootAreaId" size="small" type="info" effect="plain" data-testid="p01-root-area">
+              {{ t('根区域', 'Root') }}: {{ rootAreaId }}
+            </ElTag>
+            <ElButton v-if="rootAreaId" size="small" link data-testid="p01-copy-root-area" @click="copyRootArea(rootAreaId)">
+              {{ copiedRoot === rootAreaId ? t('已复制', 'Copied') : t('复制编号', 'Copy ID') }}
+            </ElButton>
           </div>
-          <p class="case-caption">{{ current.spatial.originLon.toFixed(4) }}° E, {{ current.spatial.originLat.toFixed(4) }}° N</p>
+          <p class="case-caption">{{ current.spatial.originLon.toFixed(4) }}° E, {{ current.spatial.originLat.toFixed(4) }}° N · {{ current.spatial.localCrs }}</p>
         </div>
         <div class="case-row spatial-links" :aria-label="t('当前项目空间预览', 'Current project spatial views')">
-          <RouterLink class="el-button" :to="{ name: 'P17', query: { view: 'model' } }">{{ t('查看原模型', 'Open source model') }}</RouterLink>
-          <RouterLink class="el-button" :to="{ name: 'P17', query: { view: 'map' } }">{{ t('查看正射地图', 'Open orthophoto') }}</RouterLink>
-          <RouterLink class="el-button" :to="{ name: 'P17', query: { view: 'terrain' } }">{{ t('查看地形', 'Open terrain') }}</RouterLink>
+          <template v-if="hasVisualSceneAssets">
+            <RouterLink class="el-button" :to="{ name: 'P17', query: { view: 'model' } }">{{ t('查看原模型', 'Open source model') }}</RouterLink>
+            <RouterLink class="el-button" :to="{ name: 'P17', query: { view: 'map' } }">{{ t('查看正射地图', 'Open orthophoto') }}</RouterLink>
+            <RouterLink class="el-button" :to="{ name: 'P17', query: { view: 'terrain' } }">{{ t('查看地形', 'Open terrain') }}</RouterLink>
+          </template>
+          <template v-else>
+            <RouterLink class="el-button" :to="{ name: 'P06' }">{{ t('上传底图/资产 (P06)', 'Upload basemaps (P06)') }}</RouterLink>
+            <RouterLink class="el-button" :to="{ name: 'P02' }">{{ t('添加三维模型 (P02)', 'Add 3D models (P02)') }}</RouterLink>
+            <RouterLink class="el-button" :to="{ name: 'P16' }">{{ t('场景装配 (P16)', 'Scene studio (P16)') }}</RouterLink>
+          </template>
         </div>
       </div>
     </ElCard>
-    <ProjectSetupEditor :key="sessionKey" :manage="canCreateProject" />
+    <ProjectSetupEditor :key="sessionKey" :manage="canCreateProject" :root-area-id="rootAreaId" />
     <div class="case-split project-detail">
       <div class="case-stack">
         <ElCard shadow="never" v-loading="objectsLoading">
@@ -296,11 +396,17 @@ async function switchToCreated() {
         <template #header><h2>{{ t('空间坐标基准详情', 'Spatial reference details') }}</h2></template>
         <ElDescriptions v-if="selected" :column="1" size="small">
           <ElDescriptionsItem :label="t('项目标识', 'Project ID')">{{ project.currentProjectId }}</ElDescriptionsItem>
+          <ElDescriptionsItem :label="t('根区域编号', 'Root area ID')">
+            <code>{{ rootAreaId || '—' }}</code>
+          </ElDescriptionsItem>
           <ElDescriptionsItem :label="t('WGS84 原点', 'WGS84 origin')">
             <span data-testid="p01-origin">{{ selected.originLon.toFixed(4) }}° E · {{ selected.originLat.toFixed(4) }}° N</span>
           </ElDescriptionsItem>
           <ElDescriptionsItem :label="t('局部坐标系', 'Local reference')">{{ selected.localCrs }}</ElDescriptionsItem>
           <ElDescriptionsItem :label="t('高程基准', 'Vertical datum')">{{ selected.verticalDatum }}</ElDescriptionsItem>
+          <ElDescriptionsItem v-if="project.setup?.geography?.extent" :label="t('已发布工程范围', 'Published extent')">
+            <code>{{ project.setup.geography.extent.bounds.map(n => n.toFixed(4)).join(', ') }}</code>
+          </ElDescriptionsItem>
         </ElDescriptions>
         <div class="case-row" style="margin-top: 10px;">
           <ElButton data-testid="p01-check" :disabled="!selected" @click="openCheck">{{ t('检查项目坐标', 'Check project coordinates') }}</ElButton>
@@ -324,7 +430,7 @@ async function switchToCreated() {
       </ElAlert>
     </ElDrawer>
 
-    <ElDrawer v-model="createOpen" :title="t('新建工程项目与空间基准', 'Create Engineering Project')" size="min(500px, 95vw)">
+    <ElDrawer v-model="createOpen" :title="t('新建工程项目 · 从空白配置', 'Create Blank Engineering Project')" size="min(520px, 95vw)">
       <ElForm ref="createFormRef" :model="newProject" label-position="top" @submit.prevent="submitCreateProject">
         <ElFormItem prop="projectId" :label="t('项目编号 (Project ID)', 'Project ID')" :rules="[{ required: true, validator: projectIdRule }]">
           <ElInput v-model.trim="newProject.projectId" placeholder="PRJ-TUNNEL-01" data-testid="p01-new-id" />
@@ -346,12 +452,29 @@ async function switchToCreated() {
             <ElInput v-model.trim="newProject.originLat" data-testid="p01-new-lat" />
           </ElFormItem>
         </div>
-        <div class="case-row" style="gap: 10px;">
+        <ElFormItem prop="radiusM" :label="t('初始工程范围半径 (m，自动写入空白草稿)', 'Initial extent radius (m, saved to blank draft)')" :rules="[{ validator: radiusRule }]">
+          <div class="case-row" style="width: 100%;">
+            <ElInput v-model.trim="newProject.radiusM" inputmode="decimal" data-testid="p01-new-radius" style="flex: 1;" />
+            <ElTag v-if="createExtentPreview" size="small" type="info" effect="plain">
+              ≈ {{ createExtentPreview.areaKm2.toFixed(2) }} km²
+            </ElTag>
+          </div>
+          <p v-if="createExtentPreview" class="case-caption" style="margin: 4px 0 0;">
+            WGS84 [{{ createExtentPreview.bounds.map(n => n.toFixed(4)).join(', ') }}]
+          </p>
+        </ElFormItem>
+        <div class="case-row" style="gap: 10px; align-items: start;">
           <ElFormItem prop="localCrs" :rules="[{ required: true, whitespace: true, message: t('请输入局部坐标系', 'Enter a local coordinate system') }]" :label="t('局部坐标系 (Local CRS)', 'Local CRS')" style="flex: 1;">
             <ElInput v-model.trim="newProject.localCrs" data-testid="p01-new-crs" />
+            <ElButton size="small" link style="margin-top: 2px;" @click="fillLocalEnu">{{ t('按编号填入 ENU', 'Fill ENU') }}</ElButton>
           </ElFormItem>
           <ElFormItem prop="verticalDatum" :rules="[{ required: true, whitespace: true, message: t('请输入高程基准', 'Enter a vertical datum') }]" :label="t('高程基准', 'Vertical datum')" style="flex: 1;">
             <ElInput v-model.trim="newProject.verticalDatum" data-testid="p01-new-datum" />
+            <div class="case-row" style="gap: 6px; margin-top: 2px;">
+              <ElButton size="small" link @click="newProject.verticalDatum = 'EGM2008'">EGM2008</ElButton>
+              <ElButton size="small" link @click="newProject.verticalDatum = 'WGS84'">WGS84</ElButton>
+              <ElButton size="small" link @click="newProject.verticalDatum = 'CGCS2000'">CGCS2000</ElButton>
+            </div>
           </ElFormItem>
         </div>
         <ElFormItem prop="cellSizeM" :label="t('默认栅格分辨率 (m，可选)', 'Grid cell size (m, optional)')">
@@ -359,10 +482,15 @@ async function switchToCreated() {
         </ElFormItem>
         <ElAlert v-if="createError" :title="createError" type="error" show-icon :closable="false" style="margin-bottom: 12px;" />
         <ElAlert v-if="createdProject" type="success" show-icon :closable="false" style="margin-bottom: 12px;" data-testid="p01-created-alert"
-          :title="t(`项目 ${createdProject.projectId} 创建成功，已自动初始化根区域 AREA-${createdProject.projectId}`, `Created ${createdProject.projectId}`)">
-          <ElButton type="primary" size="small" style="margin-top: 6px;" data-testid="p01-switch-created" @click="switchToCreated">
-            {{ t('立即切换至该项目', 'Switch to project now') }}
-          </ElButton>
+          :title="t(`项目 ${createdProject.projectId} 创建成功，已自动初始化根区域 AREA-${createdProject.projectId}`, `Created ${createdProject.projectId} with root area AREA-${createdProject.projectId}`)">
+          <div class="case-row" style="margin-top: 6px; flex-wrap: wrap;">
+            <ElButton size="small" data-testid="p01-copy-created-root" @click="copyRootArea(`AREA-${createdProject.projectId}`)">
+              {{ t('复制根区域编号', 'Copy root area ID') }}
+            </ElButton>
+            <ElButton type="primary" size="small" data-testid="p01-switch-created" @click="switchToCreated">
+              {{ t('立即切换至该项目', 'Switch to project now') }}
+            </ElButton>
+          </div>
         </ElAlert>
         <div class="case-row">
           <ElButton @click="createOpen = false">{{ t('取消', 'Cancel') }}</ElButton>

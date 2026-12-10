@@ -173,7 +173,10 @@
         "createProject",
         "getProjectSetup",
         "previewProjectSetup",
-        "publishProjectSetup"
+        "publishProjectSetup",
+        "getProjectSetupDraft",
+        "saveProjectSetupDraft",
+        "deleteProjectSetupDraft"
       ],
       "allowedRoles": [
         "viewer",
@@ -889,7 +892,7 @@
       "pageId": "P01",
       "routePath": "/projects/list",
       "componentId": "476272713627996160",
-      "revisionId": "478517649500942336",
+      "revisionId": "481638213203660800",
       "previewUrl": "https://designs.magicpath.ai/v1/fancy-room-7515"
     },
     {

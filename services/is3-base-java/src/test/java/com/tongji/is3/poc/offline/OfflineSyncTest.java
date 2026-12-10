@@ -69,7 +69,8 @@ class OfflineSyncTest {
             new ClassPathResource("db/migration/V4__analysis_offer_and_event_source.sql"),
             new ClassPathResource("db/migration/V8__sandbox_publication_channel.sql"),
             new ClassPathResource("db/migration/V13__project_setup_publication.sql"),
-            new ClassPathResource("db/migration/V14__asset_filename.sql")).execute(source);
+            new ClassPathResource("db/migration/V14__asset_filename.sql"),
+            new ClassPathResource("db/migration/V20_1__project_setup_draft.sql")).execute(source);
         jdbc = new JdbcTemplate(source);
         tx = new TransactionTemplate(new DataSourceTransactionManager(source));
         assets = new DataServiceAdapter(jdbc, SAMPLES.resolve("files").toString(), "sandbox", "", "", "us-east-1");
