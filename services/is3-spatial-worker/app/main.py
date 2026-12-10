@@ -598,8 +598,7 @@ def _search_online_gis_sync(spec: OnlineGisSearchRequest):
             "collections": ["sentinel-2-l2a"],
             "bbox": [w, s, e, n],
             "datetime": f"{spec.startDate}T00:00:00Z/{spec.endDate}T23:59:59Z",
-            "limit": spec.limit,
-            "query": {"eo:cloud_cover": {"lte": spec.maxCloudCover}},
+            "limit": min(50, max(spec.limit * 3, 20)),
         }).encode("utf-8")
         req = urllib.request.Request(
             "https://sh.dataspace.copernicus.eu/api/v1/catalog/1.0.0/search",
@@ -611,13 +610,18 @@ def _search_online_gis_sync(spec: OnlineGisSearchRequest):
             data = json.loads(resp.read().decode("utf-8"))
         for feat in data.get("features", []):
             props = feat.get("properties", {})
+            cc = props.get("eo:cloud_cover")
+            if cc is not None and float(cc) > spec.maxCloudCover:
+                continue
             sentinel_items.append({
                 "id": feat.get("id"),
                 "datetime": props.get("datetime"),
-                "cloudCover": props.get("eo:cloud_cover"),
+                "cloudCover": round(float(cc), 2) if cc is not None else None,
                 "platform": props.get("platform"),
                 "resolutionM": 10,
             })
+            if len(sentinel_items) >= spec.limit:
+                break
     except Exception as err:
         stac_warning = str(err)
 
