@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import {
-  ElAlert, ElButton, ElCard, ElCheckbox, ElForm, ElFormItem, ElInput, ElInputNumber,
+  ElAlert, ElButton, ElCard, ElCheckbox, ElCollapse, ElCollapseItem, ElDatePicker, ElForm, ElFormItem, ElInput, ElInputNumber,
   ElMessage, ElSelect, ElOption, ElTable, ElTableColumn, ElTag,
 } from 'element-plus'
 import type { components } from '../../generated/platform.openapi'
@@ -31,6 +31,7 @@ const demVersion = ref('1')
 const imageryAssetId = ref('SENTINEL2-RGB')
 const imageryVersion = ref('1')
 const verticalDatum = ref('EGM2008')
+const advancedOpen = ref<string[]>([])
 
 const searching = ref(false)
 const fetching = ref(false)
@@ -156,8 +157,8 @@ async function runFetch() {
         <div class="case-row" style="gap: 8px;">
           <ElTag size="small" type="primary" effect="plain">GLO-30 DEM · 30m</ElTag>
           <ElTag size="small" type="success" effect="plain">Sentinel-2 L2A · 10m</ElTag>
-          <RouterLink class="el-button el-button--small" :to="{ name: 'P24' }">
-            {{ t('配置 CDSE / 天地图凭据 (P24)', 'Configure CDSE / Tianditu (P24)') }}
+          <RouterLink class="el-button el-button--small" :to="{ name: 'P26' }">
+            {{ t('配置外部数据源凭据', 'Configure Data Sources') }}
           </RouterLink>
         </div>
       </div>
@@ -185,10 +186,10 @@ async function runFetch() {
           <ElInput v-model="north" data-testid="p01-gis-north" />
         </ElFormItem>
         <ElFormItem :label="t('起始日期', 'Start date')">
-          <ElInput v-model="startDate" placeholder="2026-06-01" />
+          <ElDatePicker v-model="startDate" type="date" value-format="YYYY-MM-DD" style="width: 100%;" />
         </ElFormItem>
         <ElFormItem :label="t('结束日期', 'End date')">
-          <ElInput v-model="endDate" placeholder="2026-12-31" />
+          <ElDatePicker v-model="endDate" type="date" value-format="YYYY-MM-DD" style="width: 100%;" />
         </ElFormItem>
         <ElFormItem :label="t('最大云量 (%)', 'Max cloud (%)')">
           <ElInputNumber v-model="maxCloudCover" :min="0" :max="100" style="width: 100%;" />
@@ -201,22 +202,29 @@ async function runFetch() {
         </ElFormItem>
       </div>
 
-      <div class="gis-grid" style="margin-top: 4px;">
-        <ElFormItem :label="t('地形资产编号 / 版本', 'DEM Asset ID / Version')">
-          <div class="case-row" style="gap: 6px; width: 100%;">
-            <ElCheckbox v-model="fetchDem">{{ t('获取 DEM', 'DEM') }}</ElCheckbox>
-            <ElInput v-model="demAssetId" :disabled="!fetchDem" style="flex: 1;" data-testid="p01-gis-dem-id" />
-            <ElInput v-model="demVersion" :disabled="!fetchDem" style="width: 68px;" />
-          </div>
-        </ElFormItem>
-        <ElFormItem :label="t('卫星影像资产编号 / 版本', 'Imagery Asset ID / Version')">
-          <div class="case-row" style="gap: 6px; width: 100%;">
-            <ElCheckbox v-model="fetchSentinel2">{{ t('获取 Sentinel-2', 'Sentinel-2') }}</ElCheckbox>
-            <ElInput v-model="imageryAssetId" :disabled="!fetchSentinel2" style="flex: 1;" data-testid="p01-gis-img-id" />
-            <ElInput v-model="imageryVersion" :disabled="!fetchSentinel2" style="width: 68px;" />
-          </div>
-        </ElFormItem>
+      <div class="case-row" style="gap: 14px; margin: 4px 0 8px;">
+        <ElCheckbox v-model="fetchDem">{{ t('获取地形高程 (DEM)', 'Fetch DEM') }}</ElCheckbox>
+        <ElCheckbox v-model="fetchSentinel2">{{ t('获取卫星影像 (Sentinel-2)', 'Fetch Sentinel-2') }}</ElCheckbox>
       </div>
+
+      <ElCollapse v-model="advancedOpen" style="margin-bottom: 10px;">
+        <ElCollapseItem name="advanced" :title="t('高级选项（自定义保存文件编号与版本）', 'Advanced (custom saved file IDs & versions)')">
+          <div class="gis-grid">
+            <ElFormItem :label="t('地形文件编号 / 版本', 'DEM File ID / Version')">
+              <div class="case-row" style="gap: 6px; width: 100%;">
+                <ElInput v-model="demAssetId" :disabled="!fetchDem" style="flex: 1;" data-testid="p01-gis-dem-id" />
+                <ElInput v-model="demVersion" :disabled="!fetchDem" style="width: 68px;" />
+              </div>
+            </ElFormItem>
+            <ElFormItem :label="t('卫星影像文件编号 / 版本', 'Imagery File ID / Version')">
+              <div class="case-row" style="gap: 6px; width: 100%;">
+                <ElInput v-model="imageryAssetId" :disabled="!fetchSentinel2" style="flex: 1;" data-testid="p01-gis-img-id" />
+                <ElInput v-model="imageryVersion" :disabled="!fetchSentinel2" style="width: 68px;" />
+              </div>
+            </ElFormItem>
+          </div>
+        </ElCollapseItem>
+      </ElCollapse>
 
       <div class="case-row" style="gap: 8px; margin-top: 4px;">
         <ElButton

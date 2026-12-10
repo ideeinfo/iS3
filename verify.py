@@ -517,19 +517,19 @@ def test_agent_execution_dag():
     require(covered_ops==all_ops,f'执行计划未100%覆盖全部平台与专业侧 OpenAPI 操作，遗漏: {all_ops-covered_ops}')
     ui=read(P/'ui-routes-spec.json'); pages=ui['pages']
     require(ui.get('specVersion')=='V1.0','ui-routes-spec.json 版本必须为 V1.0')
-    require(len(pages)==25 and [p['pageId'] for p in pages]==[f'P{i:02d}' for i in range(1,26)],'UI路由规格必须严格包含P01..P25共25个独立页面')
+    require(len(pages)==27 and [p['pageId'] for p in pages]==[f'P{i:02d}' for i in range(1,28)],'UI路由规格必须严格包含P01..P27共27个独立页面')
     auth = ui['authRoute']
     require(auth['routePath'] == '/login' and auth.get('public') is True and set(auth['boundOperations']) == {'authLogin','getAuthSession'}, '登录路由契约不完整')
     require((P/'services/is3-web'/auth['componentFile']).is_file(), '登录页面缺失')
     designs = ui['magicPathDesignBaseline']
     expected_ids = ['AUTH','SPEC','HOME',*(p['pageId'] for p in pages)]
-    require([entry['pageId'] for entry in designs] == expected_ids, 'MagicPath 定稿须覆盖全部 28 项')
+    require([entry['pageId'] for entry in designs] == expected_ids, 'MagicPath 定稿须覆盖全部 30 项')
     require(ui['magicPathProjectId'] == '476186867658797056'
-            and len({x['componentId'] for x in designs}) == len({x['revisionId'] for x in designs}) == 28
+            and len({x['componentId'] for x in designs}) == len({x['revisionId'] for x in designs}) == 30
             and all(re.fullmatch(r'[0-9]{18}', x[key]) for x in designs for key in ('componentId','revisionId')),
             'MagicPath 项目和定稿编号不完整')
     require([x['routePath'] for x in designs[3:]] == [x['routePath'] for x in pages], 'MagicPath 定稿路由与业务路由不一致')
-    require(len({p['routePath'] for p in pages})==25 and len({p['componentFile'] for p in pages})==25,'25个页面routePath与componentFile必须唯一且独立')
+    require(len({p['routePath'] for p in pages})==27 and len({p['componentFile'] for p in pages})==27,'27个页面routePath与componentFile必须唯一且独立')
     req_page_fields=('allowedRoles','dataSourceMode','contractBoundaryNote','verifiableAction','expectedState','hardwareBoundary')
     for p in pages:
         require(all(op in plat_ops for op in p['boundOperations']),f"{p['pageId']} 浏览器端严禁直接绑定专业侧/mock/pro/v1或未知接口: {set(p['boundOperations'])-plat_ops}")

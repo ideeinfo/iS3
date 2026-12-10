@@ -11,9 +11,11 @@ import OfficialFbxViewport from '../scenes/OfficialFbxViewport.vue'
 import { projectModelCatalog, projectSceneProfile, type RegistrationCoordinates } from '../scenes/sceneProfiles'
 import FacilityModelLink from './FacilityModelLink.vue'
 import RegionModelLink from './RegionModelLink.vue'
+import { ElCollapse, ElCollapseItem } from 'element-plus'
 import OsgbConvertDrawer from './OsgbConvertDrawer.vue'
-import SpatialAssetUploadDrawer from '../data/SpatialAssetUploadDrawer.vue'
+import UnifiedProjectFileDrawer from '../data/UnifiedProjectFileDrawer.vue'
 import { assetCatalog, type FileMeta } from '../projects/projectCatalog'
+import { nextAssetVersion } from '../../utils/autoIdentifier'
 import { modelDirectory, type DirectoryModel, type SelectedModel } from './modelDirectory'
 
 type ModelOutcome = operations['createModelJob']['responses'][202]['content']['application/json']
@@ -44,6 +46,7 @@ type LinkPurpose = 'placement' | 'analysis'
 const modelLink = ref<{ model: SelectedModel; purpose: LinkPurpose }>()
 const osgbDrawerOpen = ref(false)
 const spatialUploadOpen = ref(false)
+const jobAdvancedOpen = ref<string[]>([])
 const registeredFiles = ref<FileMeta[]>([])
 const filesLoading = ref(false)
 const filesFailed = ref(false)
@@ -397,9 +400,9 @@ async function operate(create: boolean, retry?: ModelInput) {
           <div v-else-if="filesFailed" class="case-caption" role="status">{{ t('已登记版本读取失败。', 'Registered versions could not be loaded.') }}
             <ElButton link @click="readRegisteredModels">{{ t('重试读取目录', 'Retry catalog') }}</ElButton>
           </div>
-          <RouterLink :to="{ name: 'P06' }">{{ t('查看受控文件资产库', 'Open controlled file library') }}</RouterLink>
+          <RouterLink :to="{ name: 'P06' }">{{ t('查看文件与数据管理', 'Open Files & Data') }}</RouterLink>
           <ElButton v-if="canSubmit" size="small" type="primary" plain data-testid="p02-spatial-upload-open" @click="spatialUploadOpen = true">
-            {{ t('+ 上传模型 / 3D Tiles 目录', '+ Upload model / 3D Tiles') }}
+            {{ t('+ 上传三维模型 / 3D Tiles', '+ Upload 3D Model / Tileset') }}
           </ElButton>
           <ElButton v-if="inspectedModel" size="small" data-testid="p02-read-model" @click="reloadModel">
             {{ t('重新读取模型', 'Reload model') }}
@@ -431,9 +434,16 @@ async function operate(create: boolean, retry?: ModelInput) {
               </ElSelect>
             </ElFormItem>
           </template>
-          <ElFormItem :label="t('作业编号', 'Job ID')"><ElInput v-model.trim="jobId" required /></ElFormItem>
-          <ElFormItem :label="t('模型编号', 'Model ID')"><ElInput v-model.trim="modelId" required /></ElFormItem>
-          <ElFormItem :label="t('发布版本', 'Release version')"><ElInput v-model.trim="version" required /></ElFormItem>
+          <p class="case-caption" style="margin: 4px 0 8px;">
+            {{ t('系统自动编号', 'Auto IDs') }}：<code>{{ jobId }}</code> · <code>{{ modelId || 'MODEL' }} v{{ version }}</code>
+          </p>
+          <ElCollapse v-model="jobAdvancedOpen" style="margin-bottom: 10px;">
+            <ElCollapseItem name="advanced" :title="t('高级选项（自定义作业/模型编号与版本）', 'Advanced (custom IDs & version)')">
+              <ElFormItem :label="t('作业编号', 'Job ID')"><ElInput v-model.trim="jobId" required /></ElFormItem>
+              <ElFormItem :label="t('模型编号', 'Model ID')"><ElInput v-model.trim="modelId" required /></ElFormItem>
+              <ElFormItem :label="t('发布版本', 'Release version')"><ElInput v-model.trim="version" required /></ElFormItem>
+            </ElCollapseItem>
+          </ElCollapse>
           <ElButton type="primary" native-type="submit" :loading="busy" :disabled="!canSubmit || engine === 'builtin' && (!inputAsset || !inputVersion)" data-testid="p02-submit">
             {{ t('提交模型作业', 'Submit model job') }}
           </ElButton>
@@ -544,8 +554,23 @@ async function operate(create: boolean, retry?: ModelInput) {
         </p>
       </section>
     </div>
-    <SpatialAssetUploadDrawer v-if="spatialUploadOpen && canSubmit" :key="'p02-sp-' + auth.sessionContext" v-model="spatialUploadOpen"
-      :allowed="canSubmit" default-kind="tileset_3d" @registered="readRegisteredModels" />
+    <UnifiedProjectFileDrawer
+      v-if="canSubmit"
+      v-model="spatialUploadOpen"
+      :allowed="canSubmit"
+      :existing-files="registeredFiles"
+      :prefer-model="true"
+      default-title-zh="上传三维模型或 3D Tiles"
+      default-title-en="Upload 3D Model or 3D Tiles"
+      accept-hint=".glb,.gltf,.fbx,.obj,.zip"
+      @registered="async (meta) => {
+        await readRegisteredModels()
+        inputAsset = meta.assetId
+        inputVersion = meta.version
+        modelId = meta.assetId
+        version = nextAssetVersion(registeredFiles, meta.assetId)
+      }"
+    />
   </article>
 </template>
 

@@ -2,12 +2,12 @@
 import TypedAssetPreview from './TypedAssetPreview.vue'
 import ViewportTable from '../../components/ViewportTable.vue'
 import { computed, ref, watch } from 'vue'
-import { ElDrawer, ElForm, ElFormItem, ElMessage } from 'element-plus'
+import { ElDropdown, ElDropdownItem, ElDropdownMenu, ElMessage } from 'element-plus'
 import { PlatformError } from '../../api/platformClient'
 import RoleActionGuard from '../../components/RoleActionGuard.vue'
-import DataTemplateBar from '../../components/DataTemplateBar.vue'
 import AssetBundleDrawer from './AssetBundleDrawer.vue'
-import SpatialAssetUploadDrawer from './SpatialAssetUploadDrawer.vue'
+import UnifiedProjectFileDrawer from './UnifiedProjectFileDrawer.vue'
+import { classifyAssetRow, type ProjectFileCategory } from '../../utils/fileTypeDetector'
 import type { ObjectDataset } from '../../stores/projectSetup'
 import { useWorkbench } from '../../workbench/context'
 import { useClientList } from '../../workbench/useClientList'
@@ -36,12 +36,20 @@ const directoryPending = ref(false)
 const objectsState = ref<'loading' | 'available' | 'unavailable'>('loading')
 const canBrowse = computed(() => auth.session?.allowedRoles.includes('viewer') || auth.session?.role === 'viewer' || auth.session?.role === 'operator')
 const canUpload = computed(() => auth.session?.role === 'project_admin')
+const fileCategory = ref<ProjectFileCategory>('all')
+const categoryOptions: Array<{ value: ProjectFileCategory; zh: string; en: string }> = [
+  { value: 'all', zh: '全部文件', en: 'All' },
+  { value: 'model', zh: '三维模型', en: '3D Models' },
+  { value: 'terrain_imagery', zh: '地形影像', en: 'Terrain & Imagery' },
+  { value: 'gis_vector', zh: '矢量地理', en: 'GIS & Vector' },
+  { value: 'tabular_doc', zh: '表格文档', en: 'Tables & Docs' },
+]
 const assetRows = computed<AssetRow[]>(() => {
-  if (files.value.length) return files.value
-  if (canBrowse.value && directoryRestricted.value) {
-    return project.setup?.referencedAssets ?? []
-  }
-  return []
+  const base = files.value.length
+    ? files.value
+    : (canBrowse.value && directoryRestricted.value ? (project.setup?.referencedAssets ?? []) : [])
+  if (fileCategory.value === 'all') return base
+  return base.filter(row => classifyAssetRow(row) === fileCategory.value)
 })
 const defaultAssetSort = { prop: 'name', order: 'ascending' } as const
 const { query, page, pageSize, items: visibleAssets, total, sortBy, reset } = useClientList(assetRows, {
@@ -124,22 +132,7 @@ watch([bearer, dataset, mode, focusedObject], async ([session, config, activeMod
 
 const uploadOpen = ref(false)
 const bundleOpen = ref(false)
-const spatialUploadOpen = ref(false)
-const uploading = ref(false)
-const uploadError = ref('')
-const uploadFile = ref<File | null>(null)
-const uploadForm = ref({
-  assetId: '',
-  version: '',
-  mediaType: '',
-  scope: 'shared' as 'shared' | 'project' | 'private',
-})
-const uploadedMeta = ref<FileMeta>()
 function openUpload() {
-  uploadForm.value = { assetId: '', version: '', mediaType: '', scope: 'shared' }
-  uploadFile.value = null
-  uploadError.value = ''
-  uploadedMeta.value = undefined
   uploadOpen.value = true
 }
 
@@ -179,7 +172,7 @@ watch(bearer, async (session, _, onCleanup) => {
   objects.value = []; files.value = []; selected.value = undefined
   directoryRestricted.value = false; directoryUnavailable.value = false
   focusedObject.value = ''; objectQuery.value = ''
-  uploading.value = false; uploadOpen.value = false; uploadFile.value = null; uploadedMeta.value = undefined
+  uploadOpen.value = false
   datasetCache.clear()
   directoryPending.value = false
   reset()
@@ -187,59 +180,13 @@ watch(bearer, async (session, _, onCleanup) => {
   await reloadDirectory(controller.signal)
 }, { immediate: true })
 
-function onPickUploadFile(event: Event) {
-  const input = event.target as HTMLInputElement
-  const picked = input.files?.[0] ?? null
-  uploadFile.value = picked
-  uploadError.value = ''
-  if (picked) {
-    if (picked.type) uploadForm.value.mediaType = picked.type
-    else if (picked.name.endsWith('.json') || picked.name.endsWith('.geojson')) uploadForm.value.mediaType = 'application/json'
-    else if (picked.name.endsWith('.gltf')) uploadForm.value.mediaType = 'model/gltf+json'
-    else if (picked.name.endsWith('.glb')) uploadForm.value.mediaType = 'model/gltf-binary'
-    else if (picked.name.endsWith('.asc') || picked.name.endsWith('.csv') || picked.name.endsWith('.txt')) uploadForm.value.mediaType = 'text/plain'
-    else uploadForm.value.mediaType = 'application/octet-stream'
-    if (!uploadForm.value.assetId.trim()) {
-      uploadForm.value.assetId = picked.name.replace(/\.[^.]+$/, '').toUpperCase().replace(/[^A-Z0-9_-]/g, '-').replace(/^-+|-+$/g, '').slice(0, 32)
-    }
-  }
-}
-
-async function submitUpload() {
-  if (!canUpload.value || uploading.value) return
-  if (!uploadForm.value.assetId.trim() || !uploadForm.value.version.trim() || !uploadFile.value) {
-    uploadError.value = t('请填写资产编号、版本号并选择待上传文件。', 'Fill asset ID, version, and choose a file.')
-    return
-  }
-  uploading.value = true
-  const session = bearer.value
-  uploadError.value = ''
-  uploadedMeta.value = undefined
-  try {
-    const meta = await api.uploadAsset(
-      { assetId: uploadForm.value.assetId.trim(), version: uploadForm.value.version.trim() },
-      uploadFile.value,
-      { mediaType: uploadForm.value.mediaType.trim() || 'application/octet-stream', scope: uploadForm.value.scope, fileName: uploadFile.value.name },
-    )
-    if (session !== bearer.value) return
-    uploadedMeta.value = meta
-    addFile(meta)
-    if (meta.assetId === 'PROJECT-SETUP') await project.reloadSetup()
-    if (session === bearer.value) ElMessage.success(t(`资产 ${meta.assetId} v${meta.version} 已上传并完成 SHA-256 登记`, `Asset ${meta.assetId} v${meta.version} uploaded`))
-  } catch (error) {
-    if (session === bearer.value) uploadError.value = error instanceof PlatformError ? `${error.code} · ${error.message}`
-      : t('资产上传失败，请重试。', 'Asset upload failed.')
-  } finally {
-    if (session === bearer.value) uploading.value = false
-  }
-}
-
 function assetKey(asset: Pick<AssetRow, 'assetId' | 'version'>) {
   return JSON.stringify([String(asset.assetId), String(asset.version)])
 }
 
-function addFile(meta: FileMeta) {
+async function addFile(meta: FileMeta) {
   files.value = [meta, ...files.value.filter(file => assetKey(file) !== assetKey(meta))]
+  if (meta.assetId === 'PROJECT-SETUP') await project.reloadSetup()
 }
 
 </script>
@@ -248,16 +195,22 @@ function addFile(meta: FileMeta) {
   <article class="case-page asset-workspace" data-testid="p06-page">
     <Teleport defer to="#is3-page-actions">
       <ElButton type="primary" size="small" :disabled="!canUpload" data-testid="p06-upload-open" @click="openUpload">
-        {{ t('+ 上传登记资产', '+ Upload asset') }}
+        {{ t('+ 上传项目文件', '+ Upload project file') }}
       </ElButton>
-      <ElButton size="small" type="primary" :disabled="!canUpload" data-testid="p06-spatial-upload-open" @click="spatialUploadOpen = true">
-        {{ t('+ 空间原件 / 目录续传', '+ Spatial / Directory Upload') }}
-      </ElButton>
-      <ElButton size="small" :disabled="!canUpload" data-testid="p06-bundle-open" @click="bundleOpen = true">
-        {{ t('批量登记资料', 'Register asset bundle') }}
-      </ElButton>
-      <ElButton size="small" :type="mode === 'assets' ? 'primary' : 'default'" data-testid="p06-assets" :aria-pressed="mode === 'assets'" @click="setMode('assets')">{{ t('受控文件资产库', 'Controlled assets') }}</ElButton>
-      <ElButton size="small" :type="mode === 'objects' ? 'primary' : 'default'" data-testid="p06-objects" :aria-pressed="mode === 'objects'" @click="setMode('objects')">{{ t('对象主从数据集', 'Object datasets') }}</ElButton>
+      <ElDropdown v-if="canUpload" trigger="click" @command="(cmd: string) => { if (cmd === 'bundle') bundleOpen = true }">
+        <ElButton size="small" data-testid="p06-more-actions">
+          {{ t('更多操作', 'More') }}
+        </ElButton>
+        <template #dropdown>
+          <ElDropdownMenu>
+            <ElDropdownItem command="bundle" data-testid="p06-bundle-open">
+              {{ t('导入示例数据包 (ZIP)', 'Import sample bundle (ZIP)') }}
+            </ElDropdownItem>
+          </ElDropdownMenu>
+        </template>
+      </ElDropdown>
+      <ElButton size="small" :type="mode === 'assets' ? 'primary' : 'default'" data-testid="p06-assets" :aria-pressed="mode === 'assets'" @click="setMode('assets')">{{ t('项目文件库', 'Project files') }}</ElButton>
+      <ElButton size="small" :type="mode === 'objects' ? 'primary' : 'default'" data-testid="p06-objects" :aria-pressed="mode === 'objects'" @click="setMode('objects')">{{ t('对象数据', 'Object data') }}</ElButton>
     </Teleport>
     <RoleActionGuard
       :required-roles="['project_admin']"
@@ -266,8 +219,21 @@ function addFile(meta: FileMeta) {
     />
     <div v-if="mode === 'assets'" class="case-split">
       <section class="is3-panel case-panel">
-        <div class="case-row" style="justify-content: space-between; margin-bottom: 8px;">
-          <h2 style="margin: 0;">{{ t('资产目录', 'Asset catalog') }}</h2>
+        <div class="case-row" style="justify-content: space-between; margin-bottom: 8px; flex-wrap: wrap; gap: 6px;">
+          <h2 style="margin: 0;">{{ t('项目文件目录', 'Project files') }}</h2>
+          <div class="case-row" style="gap: 4px;" data-testid="p06-category-tabs">
+            <ElButton
+              v-for="cat in categoryOptions"
+              :key="cat.value"
+              size="small"
+              :type="fileCategory === cat.value ? 'primary' : 'default'"
+              plain
+              :data-testid="`p06-cat-${cat.value}`"
+              @click="fileCategory = cat.value"
+            >
+              {{ t(cat.zh, cat.en) }}
+            </ElButton>
+          </div>
         </div>
         <div v-if="canBrowse || !directoryRestricted" class="asset-list-filters">
           <ElInput v-model="query" clearable class="is3-list-search" data-testid="p06-asset-search"
@@ -366,47 +332,12 @@ function addFile(meta: FileMeta) {
     </div>
 
     <AssetBundleDrawer v-if="bundleOpen && canUpload" :key="auth.sessionContext" v-model="bundleOpen" :allowed="canUpload" @registered="addFile" />
-    <SpatialAssetUploadDrawer v-if="spatialUploadOpen && canUpload" :key="'sp-' + auth.sessionContext" v-model="spatialUploadOpen" :allowed="canUpload" @registered="addFile" />
-    <ElDrawer v-model="uploadOpen" :title="t('上传并登记受控文件资产', 'Upload Controlled Asset')" size="min(500px, 95vw)">
-      <div style="margin-bottom: 12px;">
-        <DataTemplateBar category="asset" />
-      </div>
-      <ElForm label-position="top" @submit.prevent="submitUpload">
-        <ElFormItem :label="t('资产逻辑编号 (assetId)', 'Asset ID')" required>
-          <ElInput v-model.trim="uploadForm.assetId" data-testid="p06-upload-id" />
-        </ElFormItem>
-        <ElFormItem :label="t('版本号 (version)', 'Version')" required>
-          <ElInput v-model.trim="uploadForm.version" data-testid="p06-upload-version" />
-        </ElFormItem>
-        <ElFormItem :label="t('媒体类型 (Media Type)', 'Media Type')">
-          <ElInput v-model.trim="uploadForm.mediaType" placeholder="application/json" data-testid="p06-upload-type" />
-        </ElFormItem>
-        <ElFormItem :label="t('共享范围 (Scope)', 'Scope')">
-          <ElSelect v-model="uploadForm.scope" style="width: 100%;">
-            <ElOption value="shared" :label="t('shared（项目共享，支持预览与三维调用）', 'shared (recommended)')" />
-            <ElOption value="project" :label="t('project（仅当前项目内部）', 'project')" />
-            <ElOption value="private" :label="t('private（受限访问）', 'private')" />
-          </ElSelect>
-        </ElFormItem>
-        <ElFormItem :label="t('选择本地文件（模型/栅格/影像/JSON/GeoJSON）', 'Choose local file')" required>
-          <input type="file" data-testid="p06-upload-file" @change="onPickUploadFile">
-          <p v-if="uploadFile" class="case-caption" style="margin: 6px 0 0;">
-            {{ uploadFile.name }} · {{ uploadFile.size.toLocaleString(locale) }} B
-          </p>
-        </ElFormItem>
-        <ElAlert v-if="uploadError" :title="uploadError" type="error" show-icon :closable="false" style="margin-bottom: 10px;" />
-        <ElAlert v-if="uploadedMeta" type="success" show-icon :closable="false" style="margin-bottom: 10px;" data-testid="p06-upload-success"
-          :title="t(`上传成功：${uploadedMeta.assetId} v${uploadedMeta.version} (${uploadedMeta.byteSize} B)`, `Uploaded ${uploadedMeta.assetId} v${uploadedMeta.version}`)">
-          <code style="font-size: 11px; word-break: break-all;">SHA-256: {{ uploadedMeta.sha256 }}</code>
-        </ElAlert>
-        <div class="case-row">
-          <ElButton @click="uploadOpen = false">{{ t('关闭', 'Close') }}</ElButton>
-          <ElButton type="primary" native-type="submit" :loading="uploading" :disabled="!canUpload || !uploadFile || !uploadForm.assetId || !uploadForm.version" data-testid="p06-upload-submit">
-            {{ t('上传并计算 SHA-256 登记', 'Upload & register') }}
-          </ElButton>
-        </div>
-      </ElForm>
-    </ElDrawer>
+    <UnifiedProjectFileDrawer
+      v-model="uploadOpen"
+      :allowed="canUpload"
+      :existing-files="files"
+      @registered="addFile"
+    />
   </article>
 </template>
 

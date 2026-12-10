@@ -2,7 +2,8 @@
 import ViewportTable from '../../components/ViewportTable.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import legacyHazards from '../../../../is3-base-java/src/main/resources/terminology/legacy-hazards.json'
-import { ElDrawer, ElForm, ElFormItem, ElMessage } from 'element-plus'
+import { ElDatePicker, ElDrawer, ElForm, ElFormItem, ElMessage } from 'element-plus'
+import { generateShortRunId } from '../../utils/autoIdentifier'
 import type { components } from '../../generated/platform.openapi'
 import { PlatformError } from '../../api/platformClient'
 import RoleActionGuard from '../../components/RoleActionGuard.vue'
@@ -157,9 +158,11 @@ async function search() {
 }
 
 function openPlanForm() {
+  const fromIso = referenceTime.value || new Date().toISOString()
+  const untilDate = new Date(Date.parse(fromIso) + 365 * 86400_000)
   planForm.value = {
-    planId: '', version: '1', hazard: hazard.value, objectId: selectedObjectId.value, clause: '',
-    condition: '', source: '', bodyText: '', validFrom: referenceTime.value, validUntil: '',
+    planId: generateShortRunId('PLAN'), version: '1', hazard: hazard.value, objectId: selectedObjectId.value, clause: '',
+    condition: '', source: '', bodyText: '', validFrom: fromIso, validUntil: untilDate.toISOString(),
   }
   planFormError.value = ''
   createOpen.value = true
@@ -403,11 +406,11 @@ const localTime = (value: string) => value.slice(0, 16).replace('T', ' ') + ' ' 
           <ElInput v-model="planForm.bodyText" type="textarea" :rows="3" data-testid="p15-form-body" />
         </ElFormItem>
         <div class="suite-actions" style="gap: 10px;">
-          <ElFormItem :label="t('生效时间 (ISO-8601)', 'Valid from')" required style="flex: 1;">
-            <ElInput v-model.trim="planForm.validFrom" />
+          <ElFormItem :label="t('生效时间', 'Valid from')" required style="flex: 1;">
+            <ElDatePicker v-model="planForm.validFrom" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss[Z]" style="width: 100%;" />
           </ElFormItem>
-          <ElFormItem :label="t('失效时间 (ISO-8601)', 'Valid until')" required style="flex: 1;">
-            <ElInput v-model.trim="planForm.validUntil" data-testid="p15-form-until" />
+          <ElFormItem :label="t('失效时间', 'Valid until')" required style="flex: 1;">
+            <ElDatePicker v-model="planForm.validUntil" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss[Z]" style="width: 100%;" data-testid="p15-form-until" />
           </ElFormItem>
         </div>
         <ElAlert v-if="planFormError" :title="planFormError" type="error" show-icon :closable="false" style="margin-bottom: 10px;" />

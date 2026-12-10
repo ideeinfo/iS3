@@ -819,21 +819,18 @@
     },
     {
       "pageId": "P24",
-      "domain": "智能体与运维",
+      "domain": "系统管理",
       "routePath": "/ops/audit-and-shells",
       "componentFile": "src/views/ops/ApparatusShellsAndSystemAuditView.vue",
       "titleZh": "五大物理装置独立验收壳切换、仿真/预案时效基准时刻与运行诊断页",
       "titleEn": "5-Apparatus Acceptance Shells, Demo Clock & Diagnostics",
       "refPrototype": "第1.3节机房单装置应用壳验收与第2.4/2.5节仿真/预案时效基准时刻及权限治理",
-      "layoutZones": "统一应用壳内的五张装置过滤卡片、当前会话诊断表和仿真/预案时效基准时刻设置。 按岗位核查当前工程授权资产目录、已配置离线批次或 MCP 能力清单。会话请求支持路径等字段搜索、按状态、耗时及真实 UTC 列排序和分页，默认最新请求在前。",
+      "layoutZones": "统一应用壳内的五张装置过滤卡片、当前会话诊断表和仿真/预案时效基准时刻设置。外部数据源与 AI 模型配置已独立拆分至系统管理独立菜单 P26/P27。会话请求支持路径等字段搜索、按状态、耗时及真实 UTC 列排序和分页，默认最新请求在前。",
       "boundOperations": [
         "openAssets",
         "getOfflineStatus",
         "getMcpCapabilityManifest",
-        "listProjectAuditEvents",
-        "listIntegrations",
-        "saveIntegration",
-        "testIntegration"
+        "listProjectAuditEvents"
       ],
       "allowedRoles": [
         "project_admin",
@@ -850,7 +847,7 @@
     },
     {
       "pageId": "P25",
-      "domain": "物联感知中心",
+      "domain": "物联基座",
       "routePath": "/iot/channels",
       "componentFile": "src/views/iot/DeviceChannelDirectoryView.vue",
       "titleZh": "设备与通道",
@@ -881,6 +878,64 @@
       "expectedState": "整机原子生成通道，候选测点在试采后才可启用，新的生效区间保留旧读数。",
       "hardwareBoundary": "建档、试采、监听和现场在线分别核验。文件试采只能证明该文件在指定修订下的换算结果。",
       "acceptanceCheck": "按版本登记两台设备、核对通道生成、按设备和测点筛选、改绑、只读、冲突及窄屏。",
+      "routeVisibility": "public"
+    },
+    {
+      "pageId": "P26",
+      "domain": "系统管理",
+      "routePath": "/settings/data-sources",
+      "componentFile": "src/views/ops/ExternalDataSourcesView.vue",
+      "titleZh": "外部数据源配置",
+      "titleEn": "External Data Sources",
+      "refPrototype": "V22 系统管理独立外部数据源配置页（CDSE 卫星遥感与国家天地图）",
+      "layoutZones": "顶部摘要条 + 两张独立外部地理数据源配置卡片（Copernicus CDSE 与国家天地图），支持启用开关、脱敏密钥保存（留空不覆盖）与真实连通性探活测试。",
+      "boundOperations": [
+        "listIntegrations",
+        "saveIntegration",
+        "testIntegration"
+      ],
+      "allowedRoles": [
+        "project_admin",
+        "iot_engineer",
+        "operator",
+        "authorizer",
+        "viewer"
+      ],
+      "dataSourceMode": "PostgreSQL platform_integration_config 脱敏配置与环境变量兜底",
+      "contractBoundaryNote": "读取对已登录用户返回脱敏掩码；保存与探活测试仅限工程与数据管理员（project_admin），其他岗位返回 403。",
+      "verifiableAction": "工程与数据管理员配置或测试 CDSE 与国家天地图连通性，只读岗位查看脱敏状态且保存按钮禁用。",
+      "expectedState": "保存后持久化至数据库且响应永不返回明文密钥；探活返回真实 HTTP 状态码与延迟。",
+      "hardwareBoundary": "依赖 153 主机公网出口连通 Copernicus CDSE 与国家天地图 WMTS 服务",
+      "acceptanceCheck": "双数据源卡片状态准确、留空不覆盖原密钥、探活返回 200 OK、viewer 写操作被 403 拦截。",
+      "routeVisibility": "public"
+    },
+    {
+      "pageId": "P27",
+      "domain": "系统管理",
+      "routePath": "/settings/ai-models",
+      "componentFile": "src/views/ops/AiModelProvidersView.vue",
+      "titleZh": "AI 模型配置",
+      "titleEn": "AI Model Providers",
+      "refPrototype": "V22 系统管理多厂商 AI 模型配置页（OpenAI / Gemini / DeepSeek / Qwen / Cloudflare）",
+      "layoutZones": "顶部当前默认 AI 模型状态与快速切换栏 + 五大 AI 模型厂商独立配置卡片（OpenAI、Google Gemini、DeepSeek、通义千问 Qwen、Cloudflare Workers AI），支持自定义 Base URL、推荐模型下拉/自定义、脱敏密钥、设为默认与连通性测试。",
+      "boundOperations": [
+        "listIntegrations",
+        "saveIntegration",
+        "testIntegration"
+      ],
+      "allowedRoles": [
+        "project_admin",
+        "iot_engineer",
+        "operator",
+        "authorizer",
+        "viewer"
+      ],
+      "dataSourceMode": "PostgreSQL platform_integration_config (category=ai_provider) 脱敏配置与环境变量兜底",
+      "contractBoundaryNote": "读取对已登录用户返回脱敏掩码；保存、默认切换与探活测试仅限 project_admin，其余岗位 403。",
+      "verifiableAction": "展示五大 AI 厂商卡片，测试 Cloudflare Workers AI 连通性，切换全局默认 AI 模型并验证互斥持久化。",
+      "expectedState": "五厂商独立配置与默认模型互斥切换生效，API Key 永不回显明文，探活返回真实状态与延迟。",
+      "hardwareBoundary": "依赖 153 主机公网出口或自定义代理端点访问对应大模型 API",
+      "acceptanceCheck": "五大 AI 厂商均可见可配置，Cloudflare 探活 200 OK，默认 AI 切换后刷新仍保留，viewer 不可写。",
       "routeVisibility": "public"
     }
   ],
@@ -925,7 +980,7 @@
       "pageId": "P02",
       "routePath": "/space/models",
       "componentId": "476272711480528896",
-      "revisionId": "481660662385348608",
+      "revisionId": "481784323415097344",
       "previewUrl": "https://designs.magicpath.ai/v1/gracefully-city-8034",
       "spatialAnalysisDesign": {
         "componentId": "481362522008596480",
@@ -969,7 +1024,7 @@
       },
       "routePath": "/data/explorer",
       "componentId": "476274176001445888",
-      "revisionId": "481660655158566912",
+      "revisionId": "481784317337546752",
       "previewUrl": "https://designs.magicpath.ai/v1/rapidly-lake-4033"
     },
     {
@@ -1101,7 +1156,7 @@
       "pageId": "P24",
       "routePath": "/ops/audit-and-shells",
       "componentId": "476187075201343488",
-      "revisionId": "481721225224269824",
+      "revisionId": "481784307753553920",
       "previewUrl": "https://designs.magicpath.ai/v1/breezily-noon-9317"
     },
     {
@@ -1110,6 +1165,20 @@
       "componentId": "479489970395037696",
       "revisionId": "481020609397133312",
       "previewUrl": "https://designs.magicpath.ai/v1/daring-grass-4542"
+    },
+    {
+      "pageId": "P26",
+      "routePath": "/settings/data-sources",
+      "componentId": "481784286521995264",
+      "revisionId": "481784286521995265",
+      "previewUrl": "https://designs.magicpath.ai/v1/external-data-sources-p26"
+    },
+    {
+      "pageId": "P27",
+      "routePath": "/settings/ai-models",
+      "componentId": "481784294969315328",
+      "revisionId": "481784294969315329",
+      "previewUrl": "https://designs.magicpath.ai/v1/ai-model-providers-p27"
     }
   ],
   "magicPathProjectId": "476186867658797056",

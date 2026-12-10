@@ -21,8 +21,8 @@ public class IntegrationController implements IntegrationsApi {
     }
 
     @Override
-    public ResponseEntity<IntegrationConfigList> listIntegrations() {
-        return ResponseEntity.ok(integrations.list(SessionIdentity.require(request)));
+    public ResponseEntity<IntegrationConfigList> listIntegrations(String category) {
+        return ResponseEntity.ok(integrations.list(SessionIdentity.require(request), category));
     }
 
     @Override

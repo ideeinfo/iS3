@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { ElAlert, ElButton, ElDrawer, ElForm, ElFormItem, ElInput, ElInputNumber, ElMessage, ElOption, ElSelect, ElTag } from 'element-plus'
+import { ElAlert, ElButton, ElCollapse, ElCollapseItem, ElDrawer, ElForm, ElFormItem, ElInput, ElInputNumber, ElMessage, ElOption, ElSelect, ElTag } from 'element-plus'
 import type { components } from '../../generated/platform.openapi'
 import { useWorkbench } from '../../workbench/context'
 import type { FileMeta } from '../projects/projectCatalog'
+import { nextAssetVersion } from '../../utils/autoIdentifier'
 
 type ConvertResponse = components['schemas']['ConvertOsgbAssetResponse']
 
@@ -28,6 +29,17 @@ const maxTiles = ref(12)
 const converting = ref(false)
 const errorMsg = ref('')
 const result = ref<ConvertResponse>()
+const advancedOpen = ref<string[]>([])
+
+watch(selectedKey, key => {
+  if (!key) return
+  const [srcId] = key.split('@')
+  if (srcId) {
+    const clean = srcId.replace(/-OSGB$/i, '')
+    outputAssetId.value = `${clean}-3DTILES`.slice(0, 32)
+    outputVersion.value = nextAssetVersion(props.files, outputAssetId.value)
+  }
+})
 
 const candidateAssets = computed(() => {
   const zips = props.files.filter(f =>
@@ -103,14 +115,22 @@ async function runConvert() {
           </ElSelect>
         </ElFormItem>
 
-        <div class="osgb-row">
-          <ElFormItem :label="t('目标 3D Tiles 资产编号', 'Target 3D Tiles Asset ID')" style="flex: 1;">
-            <ElInput v-model="outputAssetId" data-testid="p02-osgb-out-id" />
-          </ElFormItem>
-          <ElFormItem :label="t('版本', 'Version')" style="width: 90px;">
-            <ElInput v-model="outputVersion" data-testid="p02-osgb-out-ver" />
-          </ElFormItem>
-        </div>
+        <p class="osgb-meta" style="margin-bottom: 10px;">
+          {{ t('自动输出目标', 'Auto output') }}：<code>{{ outputAssetId }}</code> · <code>v{{ outputVersion }}</code>
+        </p>
+
+        <ElCollapse v-model="advancedOpen" style="margin-bottom: 12px;">
+          <ElCollapseItem name="advanced" :title="t('高级选项（自定义输出编号与版本）', 'Advanced (custom output ID & version)')">
+            <div class="osgb-row">
+              <ElFormItem :label="t('目标 3D Tiles 编号', 'Target 3D Tiles ID')" style="flex: 1;">
+                <ElInput v-model="outputAssetId" data-testid="p02-osgb-out-id" />
+              </ElFormItem>
+              <ElFormItem :label="t('版本', 'Version')" style="width: 90px;">
+                <ElInput v-model="outputVersion" data-testid="p02-osgb-out-ver" />
+              </ElFormItem>
+            </div>
+          </ElCollapseItem>
+        </ElCollapse>
 
         <ElFormItem :label="t('最大转换 LOD 瓦片数（保护 384 MiB 容器预算）', 'Max LOD tiles (384 MiB container budget)')">
           <ElInputNumber v-model="maxTiles" :min="1" :max="48" />

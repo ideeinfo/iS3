@@ -3,7 +3,6 @@ package com.tongji.is3.poc.adapter.data;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.tongji.is3.poc.auth.SessionIdentity;
 import com.tongji.is3.poc.common.AuditEventStore;
 import com.tongji.is3.poc.common.PlatformException;
@@ -16,6 +15,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
@@ -31,11 +31,53 @@ import java.util.Optional;
 
 @Service
 public class IntegrationConfigService {
-    private static final List<String> PROVIDERS = List.of("cdse", "tianditu", "cloudflare_ai");
+    private static final List<String> PROVIDERS = List.of(
+        "cdse", "tianditu", "openai", "gemini", "deepseek", "qwen", "cloudflare_ai"
+    );
+
+    private static final Map<String, String> CATEGORIES = Map.of(
+        "cdse", "data_source",
+        "tianditu", "data_source",
+        "openai", "ai_provider",
+        "gemini", "ai_provider",
+        "deepseek", "ai_provider",
+        "qwen", "ai_provider",
+        "cloudflare_ai", "ai_provider"
+    );
+
     private static final Map<String, String> LABELS = Map.of(
         "cdse", "Copernicus 数据空间（CDSE · Sentinel-2 / DEM）",
         "tianditu", "国家天地图地理信息服务（WMTS 影像底图）",
-        "cloudflare_ai", "Cloudflare Workers AI（云端推理服务）"
+        "openai", "OpenAI（GPT / o 系列大模型）",
+        "gemini", "Google Gemini（Gemini 2.5 系列模型）",
+        "deepseek", "DeepSeek（深度求索大模型）",
+        "qwen", "Qwen 通义千问（阿里云百炼兼容接口）",
+        "cloudflare_ai", "Cloudflare Workers AI（云端边缘推理）"
+    );
+
+    private static final Map<String, String> DEFAULT_ENDPOINTS = Map.of(
+        "cdse", "https://identity.dataspace.copernicus.eu",
+        "tianditu", "https://t0.tianditu.gov.cn/img_w/wmts",
+        "openai", "https://api.openai.com/v1",
+        "gemini", "https://generativelanguage.googleapis.com/v1beta",
+        "deepseek", "https://api.deepseek.com/v1",
+        "qwen", "https://dashscope.aliyuncs.com/compatible-mode/v1",
+        "cloudflare_ai", "https://api.cloudflare.com/client/v4"
+    );
+
+    private static final Map<String, List<String>> RECOMMENDED_MODELS = Map.of(
+        "cdse", List.of(),
+        "tianditu", List.of(),
+        "openai", List.of("gpt-4o", "gpt-4o-mini", "gpt-4.1-mini", "o3-mini"),
+        "gemini", List.of("gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.0-flash"),
+        "deepseek", List.of("deepseek-chat", "deepseek-reasoner"),
+        "qwen", List.of("qwen-max", "qwen-plus", "qwen-turbo", "qwen2.5-72b-instruct"),
+        "cloudflare_ai", List.of(
+            "@cf/meta/llama-3.1-8b-instruct",
+            "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+            "@cf/qwen/qwen2.5-coder-32b-instruct",
+            "@cf/deepseek-ai/deepseek-r1-distill-qwen-32b"
+        )
     );
 
     private final JdbcClient jdbc;
@@ -49,6 +91,18 @@ public class IntegrationConfigService {
     private final String envCfAccountId;
     private final String envCfAiModel;
     private final String envCfApiToken;
+    private final String envOpenaiBaseUrl;
+    private final String envOpenaiModel;
+    private final String envOpenaiApiKey;
+    private final String envGeminiBaseUrl;
+    private final String envGeminiModel;
+    private final String envGeminiApiKey;
+    private final String envDeepseekBaseUrl;
+    private final String envDeepseekModel;
+    private final String envDeepseekApiKey;
+    private final String envQwenBaseUrl;
+    private final String envQwenModel;
+    private final String envQwenApiKey;
 
     public IntegrationConfigService(
         JdbcClient jdbc,
@@ -59,7 +113,19 @@ public class IntegrationConfigService {
         @Value("${TIANDITU_TK:}") String envTiandituTk,
         @Value("${CF_ACCOUNT_ID:}") String envCfAccountId,
         @Value("${CF_AI_MODEL:@cf/meta/llama-3.1-8b-instruct}") String envCfAiModel,
-        @Value("${CF_API_TOKEN:}") String envCfApiToken
+        @Value("${CF_API_TOKEN:}") String envCfApiToken,
+        @Value("${OPENAI_BASE_URL:}") String envOpenaiBaseUrl,
+        @Value("${OPENAI_MODEL:gpt-4o-mini}") String envOpenaiModel,
+        @Value("${OPENAI_API_KEY:}") String envOpenaiApiKey,
+        @Value("${GEMINI_BASE_URL:}") String envGeminiBaseUrl,
+        @Value("${GEMINI_MODEL:gemini-2.5-flash}") String envGeminiModel,
+        @Value("${GEMINI_API_KEY:}") String envGeminiApiKey,
+        @Value("${DEEPSEEK_BASE_URL:}") String envDeepseekBaseUrl,
+        @Value("${DEEPSEEK_MODEL:deepseek-chat}") String envDeepseekModel,
+        @Value("${DEEPSEEK_API_KEY:}") String envDeepseekApiKey,
+        @Value("${QWEN_BASE_URL:}") String envQwenBaseUrl,
+        @Value("${QWEN_MODEL:qwen-plus}") String envQwenModel,
+        @Value("${QWEN_API_KEY:}") String envQwenApiKey
     ) {
         this.jdbc = jdbc;
         this.json = json;
@@ -68,8 +134,20 @@ public class IntegrationConfigService {
         this.envCdseClientSecret = safeTrim(envCdseClientSecret);
         this.envTiandituTk = safeTrim(envTiandituTk);
         this.envCfAccountId = safeTrim(envCfAccountId);
-        this.envCfAiModel = safeTrim(envCfAiModel).isEmpty() ? "@cf/meta/llama-3.1-8b-instruct" : safeTrim(envCfAiModel);
+        this.envCfAiModel = defaultIfBlank(envCfAiModel, "@cf/meta/llama-3.1-8b-instruct");
         this.envCfApiToken = safeTrim(envCfApiToken);
+        this.envOpenaiBaseUrl = safeTrim(envOpenaiBaseUrl);
+        this.envOpenaiModel = defaultIfBlank(envOpenaiModel, "gpt-4o-mini");
+        this.envOpenaiApiKey = safeTrim(envOpenaiApiKey);
+        this.envGeminiBaseUrl = safeTrim(envGeminiBaseUrl);
+        this.envGeminiModel = defaultIfBlank(envGeminiModel, "gemini-2.5-flash");
+        this.envGeminiApiKey = safeTrim(envGeminiApiKey);
+        this.envDeepseekBaseUrl = safeTrim(envDeepseekBaseUrl);
+        this.envDeepseekModel = defaultIfBlank(envDeepseekModel, "deepseek-chat");
+        this.envDeepseekApiKey = safeTrim(envDeepseekApiKey);
+        this.envQwenBaseUrl = safeTrim(envQwenBaseUrl);
+        this.envQwenModel = defaultIfBlank(envQwenModel, "qwen-plus");
+        this.envQwenApiKey = safeTrim(envQwenApiKey);
 
         var factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(5000);
@@ -78,16 +156,28 @@ public class IntegrationConfigService {
     }
 
     public IntegrationConfigList list(SessionIdentity identity) {
+        return list(identity, null);
+    }
+
+    public IntegrationConfigList list(SessionIdentity identity, String category) {
+        String filter = safeTrim(category);
+        if (!filter.isEmpty() && !filter.equals("data_source") && !filter.equals("ai_provider")) {
+            throw new PlatformException(422, "INVALID_CATEGORY", "不支持的配置分类：" + category);
+        }
         Map<String, DbRow> rows = loadDbRows();
+        String defaultAi = resolveEffectiveDefaultAi(rows);
         List<IntegrationConfigItem> items = PROVIDERS.stream()
-            .map(p -> toPublicItem(p, rows.get(p)))
+            .filter(p -> filter.isEmpty() || filter.equals(CATEGORIES.get(p)))
+            .map(p -> toPublicItem(p, rows.get(p), p.equals(defaultAi)))
             .toList();
         return new IntegrationConfigList(items);
     }
 
+    @Transactional
     public IntegrationConfigItem save(SessionIdentity identity, String provider, SaveIntegrationRequest request) {
         requireAdmin(identity);
         String p = normalizeProvider(provider);
+        String cat = CATEGORIES.get(p);
         DbRow existing = loadDbRow(p).orElse(null);
 
         Map<String, String> mergedConfig = new LinkedHashMap<>(resolveEffectiveConfig(p, existing));
@@ -108,21 +198,38 @@ public class IntegrationConfigService {
         Map<String, String> secretMap = finalSecret.isEmpty() ? Map.of() : Map.of("secret", finalSecret);
 
         boolean enabled = Boolean.TRUE.equals(request.enabled());
+        boolean isDefault = existing != null && existing.isDefault();
+        if ("ai_provider".equals(cat) && request.isDefault() != null) {
+            isDefault = Boolean.TRUE.equals(request.isDefault());
+        } else if (!"ai_provider".equals(cat)) {
+            isDefault = false;
+        }
+
+        if ("ai_provider".equals(cat) && isDefault) {
+            jdbc.sql("UPDATE platform_integration_config SET is_default = false WHERE category = 'ai_provider' AND provider <> :provider")
+                .param("provider", p)
+                .update();
+        }
+
         String configJson = writeJson(cleanConfig);
         String secretJson = writeJson(secretMap);
 
         jdbc.sql("""
-            INSERT INTO platform_integration_config (provider, enabled, config_json, secret_json, updated_by, updated_at)
-            VALUES (:provider, :enabled, CAST(:configJson AS jsonb), CAST(:secretJson AS jsonb), :updatedBy, now())
+            INSERT INTO platform_integration_config (provider, category, enabled, is_default, config_json, secret_json, updated_by, updated_at)
+            VALUES (:provider, :category, :enabled, :isDefault, CAST(:configJson AS jsonb), CAST(:secretJson AS jsonb), :updatedBy, now())
             ON CONFLICT (provider) DO UPDATE SET
+                category = EXCLUDED.category,
                 enabled = EXCLUDED.enabled,
+                is_default = EXCLUDED.is_default,
                 config_json = EXCLUDED.config_json,
                 secret_json = EXCLUDED.secret_json,
                 updated_by = EXCLUDED.updated_by,
                 updated_at = now()
             """)
             .param("provider", p)
+            .param("category", cat)
             .param("enabled", enabled)
+            .param("isDefault", isDefault)
             .param("configJson", configJson)
             .param("secretJson", secretJson)
             .param("updatedBy", identity.principal())
@@ -131,15 +238,20 @@ public class IntegrationConfigService {
         audit.append(identity.projectId(), "integration:" + p, identity.principal(),
             "integrations.save", json.createObjectNode()
                 .put("provider", p)
+                .put("category", cat)
                 .put("enabled", enabled)
+                .put("isDefault", isDefault)
                 .put("secretUpdated", !incomingSecret.isEmpty()));
 
-        return toPublicItem(p, loadDbRow(p).orElse(null));
+        Map<String, DbRow> rows = loadDbRows();
+        String defaultAi = resolveEffectiveDefaultAi(rows);
+        return toPublicItem(p, rows.get(p), p.equals(defaultAi));
     }
 
     public IntegrationTestResult test(SessionIdentity identity, String provider) {
         requireAdmin(identity);
         String p = normalizeProvider(provider);
+        String cat = CATEGORIES.get(p);
         DbRow row = loadDbRow(p).orElse(null);
         Map<String, String> cfg = resolveEffectiveConfig(p, row);
         String secret = resolveEffectiveSecret(p, row);
@@ -193,6 +305,40 @@ public class IntegrationConfigService {
                         ? "天地图 WMTS 影像瓦片探活成功（" + len + " 字节）"
                         : "天地图返回非影像内容（" + statusCode + " / " + contentType + "）";
                 }
+                case "openai", "deepseek", "qwen" -> {
+                    if (secret.isEmpty()) {
+                        throw new PlatformException(422, "INTEGRATION_UNCONFIGURED", "请先填写 " + LABELS.get(p) + " 的 API Key");
+                    }
+                    String baseUrl = stripTrailingSlash(defaultIfBlank(cfg.get("baseUrl"), DEFAULT_ENDPOINTS.get(p)));
+                    var resp = http.get()
+                        .uri(baseUrl + "/models")
+                        .header("Authorization", "Bearer " + secret)
+                        .retrieve()
+                        .toEntity(String.class);
+                    statusCode = resp.getStatusCode().value();
+                    JsonNode body = json.readTree(resp.getBody() == null ? "{}" : resp.getBody());
+                    ok = statusCode == 200 && (body.has("data") || body.has("object"));
+                    message = ok
+                        ? LABELS.get(p) + " 连通性测试通过（模型 " + safeTrim(cfg.get("model")) + "）"
+                        : "接口返回 200 但未包含预期模型列表";
+                }
+                case "gemini" -> {
+                    if (secret.isEmpty()) {
+                        throw new PlatformException(422, "INTEGRATION_UNCONFIGURED", "请先填写 Google Gemini API Key");
+                    }
+                    String baseUrl = stripTrailingSlash(defaultIfBlank(cfg.get("baseUrl"), DEFAULT_ENDPOINTS.get("gemini")));
+                    var resp = http.get()
+                        .uri(baseUrl + "/models?pageSize=1")
+                        .header("x-goog-api-key", secret)
+                        .retrieve()
+                        .toEntity(String.class);
+                    statusCode = resp.getStatusCode().value();
+                    JsonNode body = json.readTree(resp.getBody() == null ? "{}" : resp.getBody());
+                    ok = statusCode == 200 && body.has("models");
+                    message = ok
+                        ? "Google Gemini 连通性测试通过（模型 " + safeTrim(cfg.get("model")) + "）"
+                        : "Gemini API 返回 200 但未包含 models 列表";
+                }
                 case "cloudflare_ai" -> {
                     String accountId = safeTrim(cfg.get("accountId"));
                     if (accountId.isEmpty() || secret.isEmpty()) {
@@ -231,14 +377,15 @@ public class IntegrationConfigService {
         OffsetDateTime testedAt = OffsetDateTime.now(ZoneOffset.UTC);
 
         jdbc.sql("""
-            INSERT INTO platform_integration_config (provider, enabled, config_json, secret_json, last_test_status, last_test_message, last_tested_at, updated_by, updated_at)
-            VALUES (:provider, true, '{}'::jsonb, '{}'::jsonb, :status, :msg, now(), :updatedBy, now())
+            INSERT INTO platform_integration_config (provider, category, enabled, is_default, config_json, secret_json, last_test_status, last_test_message, last_tested_at, updated_by, updated_at)
+            VALUES (:provider, :category, true, false, '{}'::jsonb, '{}'::jsonb, :status, :msg, now(), :updatedBy, now())
             ON CONFLICT (provider) DO UPDATE SET
                 last_test_status = EXCLUDED.last_test_status,
                 last_test_message = EXCLUDED.last_test_message,
                 last_tested_at = now()
             """)
             .param("provider", p)
+            .param("category", cat)
             .param("status", ok ? "ok" : "failed")
             .param("msg", message)
             .param("updatedBy", identity.principal())
@@ -247,6 +394,7 @@ public class IntegrationConfigService {
         audit.append(identity.projectId(), "integration:" + p, identity.principal(),
             "integrations.test", json.createObjectNode()
                 .put("provider", p)
+                .put("category", cat)
                 .put("ok", ok)
                 .put("statusCode", statusCode)
                 .put("latencyMs", latencyMs));
@@ -271,7 +419,25 @@ public class IntegrationConfigService {
         }
     }
 
-    private IntegrationConfigItem toPublicItem(String provider, DbRow row) {
+    private String resolveEffectiveDefaultAi(Map<String, DbRow> rows) {
+        for (String p : PROVIDERS) {
+            if ("ai_provider".equals(CATEGORIES.get(p))) {
+                DbRow row = rows.get(p);
+                if (row != null && row.isDefault()) {
+                    return p;
+                }
+            }
+        }
+        for (String p : List.of("cloudflare_ai", "openai", "gemini", "deepseek", "qwen")) {
+            DbRow row = rows.get(p);
+            if (isProviderConfigured(p, resolveEffectiveConfig(p, row), resolveEffectiveSecret(p, row))) {
+                return p;
+            }
+        }
+        return "cloudflare_ai";
+    }
+
+    private IntegrationConfigItem toPublicItem(String provider, DbRow row, boolean isDefault) {
         Map<String, String> dbCfg = row == null ? Map.of() : parseMap(row.configJson());
         String dbSecret = row == null ? "" : safeTrim(parseMap(row.secretJson()).get("secret"));
         boolean hasDbValues = !dbCfg.isEmpty() || !dbSecret.isEmpty();
@@ -290,8 +456,13 @@ public class IntegrationConfigService {
         }
 
         boolean enabled = row == null || row.enabled();
+        String cat = CATEGORIES.getOrDefault(provider, "data_source");
         return new IntegrationConfigItem(
             IntegrationConfigItem.ProviderEnum.fromValue(provider),
+            IntegrationConfigItem.CategoryEnum.fromValue(cat),
+            "ai_provider".equals(cat) && isDefault,
+            DEFAULT_ENDPOINTS.getOrDefault(provider, ""),
+            RECOMMENDED_MODELS.getOrDefault(provider, List.of()),
             LABELS.getOrDefault(provider, provider),
             enabled,
             configured,
@@ -315,6 +486,22 @@ public class IntegrationConfigService {
             case "tianditu" -> {
                 // 天地图仅依赖安全密钥 tk
             }
+            case "openai" -> {
+                out.put("baseUrl", defaultIfBlank(firstNonBlank(dbCfg.get("baseUrl"), envOpenaiBaseUrl), DEFAULT_ENDPOINTS.get("openai")));
+                out.put("model", firstNonBlank(dbCfg.get("model"), envOpenaiModel));
+            }
+            case "gemini" -> {
+                out.put("baseUrl", defaultIfBlank(firstNonBlank(dbCfg.get("baseUrl"), envGeminiBaseUrl), DEFAULT_ENDPOINTS.get("gemini")));
+                out.put("model", firstNonBlank(dbCfg.get("model"), envGeminiModel));
+            }
+            case "deepseek" -> {
+                out.put("baseUrl", defaultIfBlank(firstNonBlank(dbCfg.get("baseUrl"), envDeepseekBaseUrl), DEFAULT_ENDPOINTS.get("deepseek")));
+                out.put("model", firstNonBlank(dbCfg.get("model"), envDeepseekModel));
+            }
+            case "qwen" -> {
+                out.put("baseUrl", defaultIfBlank(firstNonBlank(dbCfg.get("baseUrl"), envQwenBaseUrl), DEFAULT_ENDPOINTS.get("qwen")));
+                out.put("model", firstNonBlank(dbCfg.get("model"), envQwenModel));
+            }
             case "cloudflare_ai" -> {
                 out.put("accountId", firstNonBlank(dbCfg.get("accountId"), envCfAccountId));
                 out.put("model", firstNonBlank(dbCfg.get("model"), envCfAiModel));
@@ -331,6 +518,10 @@ public class IntegrationConfigService {
         return switch (provider) {
             case "cdse" -> envCdseClientSecret;
             case "tianditu" -> envTiandituTk;
+            case "openai" -> envOpenaiApiKey;
+            case "gemini" -> envGeminiApiKey;
+            case "deepseek" -> envDeepseekApiKey;
+            case "qwen" -> envQwenApiKey;
             case "cloudflare_ai" -> envCfApiToken;
             default -> "";
         };
@@ -339,7 +530,7 @@ public class IntegrationConfigService {
     private boolean isProviderConfigured(String provider, Map<String, String> cfg, String secret) {
         return switch (provider) {
             case "cdse" -> !safeTrim(cfg.get("clientId")).isEmpty() && !secret.isEmpty();
-            case "tianditu" -> !secret.isEmpty();
+            case "tianditu", "openai", "gemini", "deepseek", "qwen" -> !secret.isEmpty();
             case "cloudflare_ai" -> !safeTrim(cfg.get("accountId")).isEmpty() && !secret.isEmpty();
             default -> false;
         };
@@ -352,10 +543,25 @@ public class IntegrationConfigService {
             case "tianditu" -> {
                 // no public fields
             }
+            case "openai" -> {
+                out.put("baseUrl", defaultIfBlank(input.get("baseUrl"), DEFAULT_ENDPOINTS.get("openai")));
+                out.put("model", defaultIfBlank(input.get("model"), "gpt-4o-mini"));
+            }
+            case "gemini" -> {
+                out.put("baseUrl", defaultIfBlank(input.get("baseUrl"), DEFAULT_ENDPOINTS.get("gemini")));
+                out.put("model", defaultIfBlank(input.get("model"), "gemini-2.5-flash"));
+            }
+            case "deepseek" -> {
+                out.put("baseUrl", defaultIfBlank(input.get("baseUrl"), DEFAULT_ENDPOINTS.get("deepseek")));
+                out.put("model", defaultIfBlank(input.get("model"), "deepseek-chat"));
+            }
+            case "qwen" -> {
+                out.put("baseUrl", defaultIfBlank(input.get("baseUrl"), DEFAULT_ENDPOINTS.get("qwen")));
+                out.put("model", defaultIfBlank(input.get("model"), "qwen-plus"));
+            }
             case "cloudflare_ai" -> {
                 out.put("accountId", safeTrim(input.get("accountId")));
-                String model = safeTrim(input.get("model"));
-                out.put("model", model.isEmpty() ? "@cf/meta/llama-3.1-8b-instruct" : model);
+                out.put("model", defaultIfBlank(input.get("model"), "@cf/meta/llama-3.1-8b-instruct"));
             }
         }
         return out;
@@ -363,13 +569,16 @@ public class IntegrationConfigService {
 
     private Map<String, DbRow> loadDbRows() {
         List<DbRow> list = jdbc.sql("""
-            SELECT provider, enabled, config_json::text AS config_json, secret_json::text AS secret_json,
+            SELECT provider, category, enabled, is_default,
+                   config_json::text AS config_json, secret_json::text AS secret_json,
                    last_test_status, last_test_message, last_tested_at, updated_by, updated_at
             FROM platform_integration_config
             """)
             .query((rs, i) -> new DbRow(
                 rs.getString("provider"),
+                rs.getString("category"),
                 rs.getBoolean("enabled"),
+                rs.getBoolean("is_default"),
                 rs.getString("config_json"),
                 rs.getString("secret_json"),
                 rs.getString("last_test_status"),
@@ -388,7 +597,8 @@ public class IntegrationConfigService {
 
     private Optional<DbRow> loadDbRow(String provider) {
         return jdbc.sql("""
-            SELECT provider, enabled, config_json::text AS config_json, secret_json::text AS secret_json,
+            SELECT provider, category, enabled, is_default,
+                   config_json::text AS config_json, secret_json::text AS secret_json,
                    last_test_status, last_test_message, last_tested_at, updated_by, updated_at
             FROM platform_integration_config
             WHERE provider = :provider
@@ -396,7 +606,9 @@ public class IntegrationConfigService {
             .param("provider", provider)
             .query((rs, i) -> new DbRow(
                 rs.getString("provider"),
+                rs.getString("category"),
                 rs.getBoolean("enabled"),
+                rs.getBoolean("is_default"),
                 rs.getString("config_json"),
                 rs.getString("secret_json"),
                 rs.getString("last_test_status"),
@@ -450,13 +662,28 @@ public class IntegrationConfigService {
         return sa.isEmpty() ? safeTrim(b) : sa;
     }
 
+    private static String defaultIfBlank(String v, String fallback) {
+        String sv = safeTrim(v);
+        return sv.isEmpty() ? fallback : sv;
+    }
+
+    private static String stripTrailingSlash(String url) {
+        String s = safeTrim(url);
+        while (s.endsWith("/")) {
+            s = s.substring(0, s.length() - 1);
+        }
+        return s;
+    }
+
     private static String safeTrim(String s) {
         return s == null ? "" : s.strip();
     }
 
     private record DbRow(
         String provider,
+        String category,
         boolean enabled,
+        boolean isDefault,
         String configJson,
         String secretJson,
         String lastTestStatus,

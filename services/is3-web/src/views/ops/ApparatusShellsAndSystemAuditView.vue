@@ -2,7 +2,6 @@
 import ViewportTable from '../../components/ViewportTable.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import ProjectAudit from './ProjectAudit.vue'
-import ExternalIntegrationsPanel from './ExternalIntegrationsPanel.vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { routes } from '../../router/routes'
 import { resolveApparatus } from '../../workbench/apparatus'
@@ -145,7 +144,22 @@ function utc(header: string | null) {
           <RouterLink v-for="link in links" :key="link.path" class="control" :to="link.path">{{ t(link.zh, link.en) }}</RouterLink></nav></div>
     </section>
 
-    <ExternalIntegrationsPanel />
+    <section class="panel" data-testid="p24-settings-migration-hint">
+      <div class="panel-title">
+        <h2>{{ t('外部数据源与 AI 模型配置已独立拆分', 'External Data Sources & AI Models') }}</h2>
+        <div class="actions">
+          <RouterLink class="control" to="/settings/data-sources" data-testid="p24-goto-data-sources">
+            {{ t('前往外部数据源配置', 'Open Data Sources') }}
+          </RouterLink>
+          <RouterLink class="control" to="/settings/ai-models" data-testid="p24-goto-ai-models">
+            {{ t('前往 AI 模型配置', 'Open AI Models') }}
+          </RouterLink>
+        </div>
+      </div>
+      <p class="hint">
+        {{ t('Copernicus CDSE、国家天地图与 OpenAI / Gemini / DeepSeek / Qwen / Cloudflare 五大 AI 厂商已迁至「系统管理」独立菜单，本页专注于装置验收、项目审计与请求诊断。', 'External data sources and multi-provider AI settings now have dedicated menus under System Management.') }}
+      </p>
+    </section>
     <ProjectAudit />
   <div class="grid split">
       <section class="panel connectivity"><div class="panel-title"><h2>{{ t('基准时刻与连通核查', 'Reference time and connectivity') }}</h2></div>

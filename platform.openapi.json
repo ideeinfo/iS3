@@ -10876,6 +10876,20 @@
           "viewer",
           "config_assistant"
         ],
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "data_source",
+                "ai_provider"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "脱敏后的外部资源配置列表",
@@ -10935,6 +10949,10 @@
               "enum": [
                 "cdse",
                 "tianditu",
+                "openai",
+                "gemini",
+                "deepseek",
+                "qwen",
                 "cloudflare_ai"
               ]
             }
@@ -11026,6 +11044,10 @@
               "enum": [
                 "cdse",
                 "tianditu",
+                "openai",
+                "gemini",
+                "deepseek",
+                "qwen",
                 "cloudflare_ai"
               ]
             }
@@ -17618,8 +17640,31 @@
             "enum": [
               "cdse",
               "tianditu",
+              "openai",
+              "gemini",
+              "deepseek",
+              "qwen",
               "cloudflare_ai"
             ]
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "data_source",
+              "ai_provider"
+            ]
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "defaultEndpoint": {
+            "type": "string"
+          },
+          "recommendedModels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "label": {
             "type": "string"
@@ -17702,6 +17747,9 @@
           },
           "secret": {
             "type": "string"
+          },
+          "isDefault": {
+            "type": "boolean"
           }
         }
       },
