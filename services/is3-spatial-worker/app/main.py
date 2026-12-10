@@ -790,3 +790,42 @@ async def online_gis_fetch_sentinel2(request: Request):
         raise HTTPException(422, str(error)) from error
     except ValidationError as error:
         raise HTTPException(422, "在线 Sentinel-2 参数无效") from error
+
+
+class ConvertOsgbSpec(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    maxTiles: int = Field(default=16, ge=1, le=48)
+    originLon: Optional[float] = None
+    originLat: Optional[float] = None
+    originHeightM: float = Field(default=0.0)
+
+
+@app.post("/internal/v1/convert-osgb")
+async def convert_osgb(request: Request):
+    require_token(request)
+    from app.osgb_converter import OsgbConversionError, convert_osgb_archive
+
+    form = await request.form()
+    spec_raw = form.get("spec")
+    archive_part = form.get("archive")
+    if not isinstance(archive_part, UploadFile):
+        raise HTTPException(422, "缺少 OSGB 压缩包文件 (archive)")
+    try:
+        spec = ConvertOsgbSpec.model_validate_json(spec_raw) if isinstance(spec_raw, str) and spec_raw.strip() else ConvertOsgbSpec()
+    except ValidationError as error:
+        raise HTTPException(422, "OSGB 转换参数无效") from error
+    archive_bytes = await archive_part.read()
+    if not archive_bytes or len(archive_bytes) > 64 * 1024 * 1024:
+        raise HTTPException(413, "OSGB 压缩包须在 1 字节至 64 MiB 之间")
+    try:
+        async with compute_slot:
+            return await run_in_threadpool(
+                convert_osgb_archive,
+                archive_bytes,
+                spec.maxTiles,
+                spec.originLon,
+                spec.originLat,
+                spec.originHeightM,
+            )
+    except OsgbConversionError as error:
+        raise HTTPException(422, str(error)) from error

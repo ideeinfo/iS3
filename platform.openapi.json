@@ -11282,6 +11282,130 @@
           }
         ]
       }
+    },
+    "/assets/{assetId}/versions/{version}/convert-osgb": {
+      "post": {
+        "operationId": "convertOsgbAsset",
+        "summary": "将已登记的原生 OSGB 倾斜摄影压缩包转换为受控 3D Tiles 1.0 多文件资产包",
+        "x-roles": [
+          "project_admin"
+        ],
+        "parameters": [
+          {
+            "name": "assetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConvertOsgbAssetRequest"
+              },
+              "example": {
+                "outputAssetId": "OSGB-3DTILES-01",
+                "outputVersion": "1",
+                "maxTiles": 12
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "原生 OSGB 已转换为受控 3D Tiles 资产包",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConvertOsgbAssetResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份没有操作权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "源资产版本不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "目标 3D Tiles 资产版本已存在且内容不一致",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "OSGB 压缩包、metadata.xml 或参数无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "空间处理与 OSGB 转换服务暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -17912,6 +18036,106 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "ConvertOsgbAssetRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "outputAssetId",
+          "outputVersion"
+        ],
+        "properties": {
+          "outputAssetId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "outputVersion": {
+            "type": "string",
+            "minLength": 1
+          },
+          "maxTiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 48
+          },
+          "originLon": {
+            "type": "number"
+          },
+          "originLat": {
+            "type": "number"
+          },
+          "originHeightM": {
+            "type": "number"
+          }
+        }
+      },
+      "ConvertOsgbAssetResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sourceAsset",
+          "derivedAsset",
+          "converter",
+          "sourceSrs",
+          "originLon",
+          "originLat",
+          "originHeightM",
+          "sourceOsgbCount",
+          "convertedTileCount",
+          "totalVertices",
+          "totalTriangles",
+          "elapsedMs",
+          "peakRssMb",
+          "entryCount",
+          "tilesetEntryKey"
+        ],
+        "properties": {
+          "sourceAsset": {
+            "$ref": "#/components/schemas/AssetRef"
+          },
+          "derivedAsset": {
+            "$ref": "#/components/schemas/CatalogAsset"
+          },
+          "converter": {
+            "type": "string"
+          },
+          "sourceSrs": {
+            "type": "string"
+          },
+          "originLon": {
+            "type": "number"
+          },
+          "originLat": {
+            "type": "number"
+          },
+          "originHeightM": {
+            "type": "number"
+          },
+          "sourceOsgbCount": {
+            "type": "integer"
+          },
+          "convertedTileCount": {
+            "type": "integer"
+          },
+          "totalVertices": {
+            "type": "integer"
+          },
+          "totalTriangles": {
+            "type": "integer"
+          },
+          "elapsedMs": {
+            "type": "integer"
+          },
+          "peakRssMb": {
+            "type": "number"
+          },
+          "entryCount": {
+            "type": "integer"
+          },
+          "tilesetEntryKey": {
+            "type": "string"
           }
         }
       }

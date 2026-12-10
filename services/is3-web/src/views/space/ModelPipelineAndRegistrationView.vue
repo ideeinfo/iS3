@@ -11,6 +11,7 @@ import OfficialFbxViewport from '../scenes/OfficialFbxViewport.vue'
 import { projectModelCatalog, projectSceneProfile, type RegistrationCoordinates } from '../scenes/sceneProfiles'
 import FacilityModelLink from './FacilityModelLink.vue'
 import RegionModelLink from './RegionModelLink.vue'
+import OsgbConvertDrawer from './OsgbConvertDrawer.vue'
 import SpatialAssetUploadDrawer from '../data/SpatialAssetUploadDrawer.vue'
 import { assetCatalog, type FileMeta } from '../projects/projectCatalog'
 import { modelDirectory, type DirectoryModel, type SelectedModel } from './modelDirectory'
@@ -41,6 +42,7 @@ const immersiveTab = ref<'model' | 'composite' | 'projection' | 'check'>('model'
 const modelAttempt = ref(0)
 type LinkPurpose = 'placement' | 'analysis'
 const modelLink = ref<{ model: SelectedModel; purpose: LinkPurpose }>()
+const osgbDrawerOpen = ref(false)
 const spatialUploadOpen = ref(false)
 const registeredFiles = ref<FileMeta[]>([])
 const filesLoading = ref(false)
@@ -325,6 +327,9 @@ async function operate(create: boolean, retry?: ModelInput) {
   <article class="case-page registration-page" data-testid="p02-page">
     <Teleport defer to="#is3-page-actions">
       <RouterLink class="el-button el-button--small" to="/data/explorer">{{ t('上传新模型资产 (P06)', 'Upload model asset') }}</RouterLink>
+      <ElButton size="small" type="primary" plain data-testid="p02-osgb-open" @click="osgbDrawerOpen = true">
+        {{ t('原生 OSGB → 3D Tiles', 'OSGB → 3D Tiles') }}
+      </ElButton>
       <ElButton size="small" :type="immersiveTab === 'check' ? 'primary' : 'default'"
         :aria-pressed="immersiveTab === 'check'" data-testid="p02-compare" @click="immersiveTab = 'check'">
         {{ t('配准核查', 'Registration check') }}
@@ -332,6 +337,7 @@ async function operate(create: boolean, retry?: ModelInput) {
     </Teleport>
     <FacilityModelLink v-if="modelLink?.purpose === 'placement'" :model="modelLink.model" @close="modelLink = undefined" />
     <RegionModelLink v-else-if="modelLink?.purpose === 'analysis'" :model="modelLink.model" :files="registeredFiles" @close="modelLink = undefined" />
+    <OsgbConvertDrawer v-model="osgbDrawerOpen" :files="registeredFiles" @converted="refreshJobs" />
     <RoleActionGuard
       :required-roles="['project_admin']"
       action-label-zh="提交模型转换与发布作业"

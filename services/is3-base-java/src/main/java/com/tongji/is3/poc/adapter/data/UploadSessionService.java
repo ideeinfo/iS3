@@ -818,6 +818,97 @@ public class UploadSessionService {
         }
     }
 
+    public record GeneratedBundleFile(String relativePath, String mediaType, byte[] content) {}
+    public record RegisteredBundleResult(CatalogAsset catalogAsset, String entryFileKey, int entryCount) {}
+
+    @Transactional
+    public RegisteredBundleResult registerGeneratedTilesetBundle(
+        SessionIdentity identity, String assetId, String version, String scope, List<GeneratedBundleFile> generatedFiles
+    ) {
+        requireAdminProjectGrant(identity);
+        if (assetExists(identity.projectId(), assetId, version)) {
+            throw new PlatformException(409, "VERSION_CONFLICT", "资产版本 " + assetId + " v" + version + " 已存在");
+        }
+        if (generatedFiles == null || generatedFiles.isEmpty()) {
+            throw new PlatformException(422, "EMPTY_BUNDLE", "生成的 3D Tiles 资产包不能为空");
+        }
+        Path workDir = null;
+        try {
+            workDir = Files.createTempDirectory("is3-osgb-bundle-");
+            List<FileRow> rows = new ArrayList<>();
+            Map<String, Path> byLogical = new LinkedHashMap<>();
+            Map<String, FileRow> rowByLogical = new LinkedHashMap<>();
+            int idx = 0;
+            for (GeneratedBundleFile gf : generatedFiles) {
+                String logical = gf.relativePath().replace('\\', '/').replaceAll("^/+", "");
+                String ext = logical.contains(".") ? logical.substring(logical.lastIndexOf('.')).toLowerCase(Locale.ROOT) : ".bin";
+                String fileKey = String.format(Locale.ROOT, "f%04d%s", idx++, ext.replaceAll("[^a-z0-9.]", ""));
+                String displayName = logical.contains("/") ? logical.substring(logical.lastIndexOf('/') + 1) : logical;
+                Path diskFile = workDir.resolve(fileKey);
+                Files.write(diskFile, gf.content());
+                FileRow row = new FileRow(fileKey, logical, displayName, gf.mediaType(), gf.content().length,
+                    gf.content().length, 1, List.of(0), null, "ready");
+                rows.add(row);
+                byLogical.put(logical, diskFile);
+                rowByLogical.put(logical, row);
+            }
+            String entryPath = rowByLogical.containsKey("tileset.json") ? "tileset.json" : rows.getFirst().logicalPath();
+            Map<String, byte[]> rewrittenBytes = new LinkedHashMap<>();
+            validateAndRewriteTileset(entryPath, byLogical, rowByLogical, rewrittenBytes);
+
+            Map<String, DataServiceAdapter.StoredBlob> storedEntries = new LinkedHashMap<>();
+            for (FileRow f : rows) {
+                Path targetPath = byLogical.get(f.logicalPath());
+                if (rewrittenBytes.containsKey(f.logicalPath())) {
+                    Path rewrittenFile = workDir.resolve("rewritten-" + f.fileKey());
+                    Files.write(rewrittenFile, rewrittenBytes.get(f.logicalPath()));
+                    targetPath = rewrittenFile;
+                }
+                storedEntries.put(f.fileKey(), assets.storeBlob(identity, targetPath, f.mediaType()));
+            }
+
+            String entryFileKey = rowByLogical.get(entryPath).fileKey();
+            ObjectNode manifest = json.createObjectNode();
+            manifest.put("schemaVersion", 1);
+            manifest.put("kind", "tileset_3d");
+            manifest.put("assetId", assetId);
+            manifest.put("version", version);
+            manifest.put("entryPath", entryPath);
+            manifest.put("entryFileKey", entryFileKey);
+            manifest.put("entryUrl", "/poc/v1/assets/" + assetId + "/versions/" + version + "/entries/" + entryFileKey);
+            ArrayNode fileArr = manifest.putArray("files");
+            for (FileRow f : rows) {
+                var blob = storedEntries.get(f.fileKey());
+                ObjectNode fn = fileArr.addObject();
+                fn.put("fileKey", f.fileKey());
+                fn.put("logicalPath", f.logicalPath());
+                fn.put("displayName", f.displayName());
+                fn.put("mediaType", f.mediaType());
+                fn.put("byteSize", blob.byteSize());
+                fn.put("sha256", blob.sha256());
+            }
+            byte[] manifestBytes = json.writerWithDefaultPrettyPrinter().writeValueAsBytes(manifest);
+            CatalogAsset catalogAsset = assets.uploadBytes(identity, assetId, version, manifestBytes,
+                "application/vnd.is3.spatial-bundle+json", scope, "tileset_3d-manifest.json");
+
+            for (FileRow f : rows) {
+                var blob = storedEntries.get(f.fileKey());
+                jdbc.update("""
+                    INSERT INTO asset_bundle_entry (project_id, asset_id, version, file_key, logical_path,
+                                                    display_name, media_type, byte_size, sha256, storage_key)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT (project_id, asset_id, version, file_key) DO NOTHING
+                    """, identity.projectId(), assetId, version, f.fileKey(),
+                    f.logicalPath(), f.displayName(), f.mediaType(), blob.byteSize(), blob.sha256(), blob.storageKey());
+            }
+            return new RegisteredBundleResult(catalogAsset, entryFileKey, rows.size());
+        } catch (IOException error) {
+            throw new PlatformException(500, "INTERNAL_ERROR", "3D Tiles 资产包写入失败");
+        } finally {
+            deleteRecursively(workDir);
+        }
+    }
+
     private void cleanupSessionDir(String sessionId) {
         deleteRecursively(stagingRoot.resolve(sessionId));
     }

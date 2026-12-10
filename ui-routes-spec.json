@@ -210,7 +210,8 @@
         "publishProjectSetup",
         "getAssetQuota",
         "createUploadSession",
-        "readAssetBundleEntry"
+        "readAssetBundleEntry",
+        "convertOsgbAsset"
       ],
       "allowedRoles": [
         "project_admin"
@@ -1154,5 +1155,12 @@
         "revisionId": "481728755241467904"
       }
     ]
+  },
+  "osgbConversionDesign": {
+    "status": "reviewable-design",
+    "projectId": "476186867658797056",
+    "pageId": "P02",
+    "componentId": "476272711480528896",
+    "revisionId": "481741519779409920"
   }
 }

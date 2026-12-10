@@ -45,7 +45,8 @@ class GeneratedPlatformContractTest {
                 }
             })
         );
-        assertThat(expected).hasSize(113)
+        assertThat(expected).hasSize(114)
+            .containsEntry("convertOsgbAsset", "POST /poc/v1/assets/{assetId}/versions/{version}/convert-osgb")
             .containsEntry("listIntegrations", "GET /poc/v1/integrations")
             .containsEntry("saveIntegration", "PUT /poc/v1/integrations/{provider}")
             .containsEntry("testIntegration", "POST /poc/v1/integrations/{provider}/test")

@@ -7,12 +7,15 @@ import com.tongji.is3.poc.generated.api.OpenApi;
 import com.tongji.is3.poc.generated.model.AddUploadSessionFilesRequest;
 import com.tongji.is3.poc.generated.model.AssetQuota;
 import com.tongji.is3.poc.generated.model.CatalogAsset;
+import com.tongji.is3.poc.generated.model.ConvertOsgbAssetRequest;
+import com.tongji.is3.poc.generated.model.ConvertOsgbAssetResponse;
 import com.tongji.is3.poc.generated.model.CreateUploadSessionRequest;
 import com.tongji.is3.poc.generated.model.ProcessSpatialAssetRequest;
 import com.tongji.is3.poc.generated.model.ProcessSpatialAssetResponse;
 import com.tongji.is3.poc.generated.model.UploadSessionFileState;
 import com.tongji.is3.poc.generated.model.UploadSessionState;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
@@ -32,13 +35,22 @@ public class AssetController implements AssetsApi, OpenApi {
     private final DataServiceAdapter assets;
     private final UploadSessionService uploads;
     private final SpatialAssetProcessor spatialProcessor;
+    private final OsgbConversionService osgbConverter;
 
     public AssetController(HttpServletRequest request, DataServiceAdapter assets,
                            UploadSessionService uploads, SpatialAssetProcessor spatialProcessor) {
+        this(request, assets, uploads, spatialProcessor, null);
+    }
+
+    @Autowired
+    public AssetController(HttpServletRequest request, DataServiceAdapter assets,
+                           UploadSessionService uploads, SpatialAssetProcessor spatialProcessor,
+                           OsgbConversionService osgbConverter) {
         this.request = request;
         this.assets = assets;
         this.uploads = uploads;
         this.spatialProcessor = spatialProcessor;
+        this.osgbConverter = osgbConverter;
     }
 
     @Override
@@ -141,5 +153,13 @@ public class AssetController implements AssetsApi, OpenApi {
     ) {
         return ResponseEntity.status(HttpStatus.CREATED)
             .body(spatialProcessor.process(SessionIdentity.require(request), assetId, version, body));
+    }
+
+    @Override
+    public ResponseEntity<ConvertOsgbAssetResponse> convertOsgbAsset(
+        String assetId, String version, ConvertOsgbAssetRequest body
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+            .body(osgbConverter.convert(SessionIdentity.require(request), assetId, version, body));
     }
 }

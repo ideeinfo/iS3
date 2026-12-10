@@ -128,7 +128,8 @@
         "saveIntegration",
         "testIntegration",
         "searchOnlineGis",
-        "fetchOnlineGis"
+        "fetchOnlineGis",
+        "convertOsgbAsset"
       ],
       "sampleFiles": [
         "samples/registry.csv",
@@ -148,7 +149,8 @@
         "samples/requests/saveFacilityZoneProfile.json",
         "samples/requests/saveIntegration.json",
         "samples/requests/searchOnlineGis.json",
-        "samples/requests/fetchOnlineGis.json"
+        "samples/requests/fetchOnlineGis.json",
+        "samples/requests/convertOsgbAsset.json"
       ],
       "gateCommand": "mvn -f services/is3-base-java/pom.xml test -Dtest=RegistryImportTest,AssetRangeTest"
     },
@@ -634,7 +636,8 @@
       "PUT /poc/v1/integrations/{provider}",
       "POST /poc/v1/integrations/{provider}/test",
       "POST /poc/v1/spatial/online-gis/search",
-      "POST /poc/v1/spatial/online-gis/fetch"
+      "POST /poc/v1/spatial/online-gis/fetch",
+      "POST /poc/v1/assets/{assetId}/versions/{version}/convert-osgb"
     ],
     "mustDenyPlatformOps13B": [
       "POST /poc/v1/publications/{publicationId}/dispatch",
