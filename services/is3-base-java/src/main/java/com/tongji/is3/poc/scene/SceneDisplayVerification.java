@@ -161,6 +161,22 @@ public class SceneDisplayVerification {
         if (!scene.objectId().equals(request.checkObjectId())) {
             throw invalid("提交对象须与场景的核验对象一致", "checkObjectId");
         }
+        boolean hasResultLayers = scene.layerBindings().stream()
+            .anyMatch(layer -> layer.resultId() != null
+                && (layer.mode() == LayerBinding.ModeEnum.GROUND_RASTER || layer.mode() == LayerBinding.ModeEnum.NODE_VALUES));
+        if (scene.sceneMode() == Scene.SceneModeEnum.SPATIAL_LAYERS && !hasResultLayers) {
+            if (scene.spatialLayers() == null || scene.spatialLayers().isEmpty()) {
+                throw invalid("纯空间场景至少需要配置一个有效空间图层", "spatialLayers");
+            }
+            configs.markPublished(session, scene);
+            audit.append(session.projectId(), sceneId + ":" + version, session.principal(), "scene.publishSpatial",
+                json.createObjectNode().put("sceneId", sceneId).put("version", version)
+                    .put("layerCount", scene.spatialLayers().size()));
+            return new PublishScene200Response(version, PublishScene200Response.StateEnum.PUBLISHED);
+        }
+        if (request.resultId() == null || request.resultId().isBlank()) {
+            throw invalid("成果叠加场景发布须提供核验成果编号", "resultId");
+        }
         boundResult(session, scene, request.resultId());
         EffectiveRevision revision = setups.lockEffectiveRevision(session.projectId());
         for (String resultId : scene.layerBindings().stream().map(LayerBinding::resultId).filter(Objects::nonNull).distinct().toList()) {

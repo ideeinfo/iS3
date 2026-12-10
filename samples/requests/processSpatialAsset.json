@@ -1,0 +1,7 @@
+{
+  "kind": "dem",
+  "outputAssetId": "SITE-TERRAIN",
+  "outputVersion": "1",
+  "verticalDatum": "EGM2008",
+  "credit": "自有测绘 DEM"
+}

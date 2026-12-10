@@ -129,7 +129,7 @@ class AssetRangeTest {
             var tokens = new SessionTokens(Base64.getEncoder().encodeToString(new byte[32]), CLOCK);
             var registry = new ExposedInterceptors();
             new PlatformAuthMvcConfiguration(tokens, new CasbinRoleGuard(JSON, "/poc/v1")).addInterceptors(registry);
-            var mvc = MockMvcBuilders.standaloneSetup(new AssetController(requestProxy(), store))
+            var mvc = MockMvcBuilders.standaloneSetup(new AssetController(requestProxy(), store, null, null))
                 .setControllerAdvice(new PlatformErrorAdvice()).addInterceptors(registry.handlers()).build();
             String userToken = "Bearer " + tokens.issue(USER, Duration.ofMinutes(5));
             mvc.perform(get(FILE).header("Authorization", userToken))
@@ -193,7 +193,7 @@ class AssetRangeTest {
                     var tokens = new SessionTokens(Base64.getEncoder().encodeToString(new byte[32]), CLOCK);
                     var registry = new ExposedInterceptors();
                     new PlatformAuthMvcConfiguration(tokens, new CasbinRoleGuard(JSON, "/poc/v1")).addInterceptors(registry);
-                    var mvc = MockMvcBuilders.standaloneSetup(new AssetController(requestProxy(), store))
+                    var mvc = MockMvcBuilders.standaloneSetup(new AssetController(requestProxy(), store, null, null))
                         .setControllerAdvice(new PlatformErrorAdvice()).addInterceptors(registry.handlers()).build();
                     String token = "Bearer " + tokens.issue(USER, Duration.ofMinutes(5));
                     mvc.perform(get(FILE).header("Authorization", token).header("Range", "bytes=3-5"))

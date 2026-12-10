@@ -147,10 +147,34 @@ public class PointPlacementVerifier {
     private void checkMap(SessionIdentity identity, JsonNode doc, PointPlacementSource source, String crs,
                           double x, double y, double elevation) {
         AssetRef ref = source.asset();
-        if (!matches(doc.path("geography").path("scene"), ref) || !ref.assetId().equals(source.layerId()))
-            throw invalid("地图未在当前工程修订中登记");
+        boolean isSceneMap = matches(doc.path("geography").path("scene"), ref);
+        boolean isRegionTerrain = matches(doc.path("geography").path("region").path("terrain").path("asset"), ref);
+        if ((!isSceneMap && !isRegionTerrain) || !ref.assetId().equals(source.layerId()))
+            throw invalid("地图未在当前工程修订中登记（也未登记为区域地形）");
         var map = maps.get(assets.requireAsset(identity, ref.assetId(), ref.version()));
         var bounds = map.path("bounds");
+        if (isRegionTerrain && "dem_terrain_grid".equals(map.path("kind").asText())) {
+            if (!identity.projectId().equals(map.path("projectId").asText()) || !crs.equals(map.path("crs").asText())
+                || !source.verticalDatum().equals(map.path("verticalDatum").asText()) || bounds.size() != 4)
+                throw invalid("自有地形的作用域、坐标系或高程基准不符");
+            double west = bounds.get(0).asDouble(), south = bounds.get(1).asDouble();
+            double east = bounds.get(2).asDouble(), north = bounds.get(3).asDouble();
+            if (east <= west || north <= south || x < west || x > east || y < south || y > north)
+                throw invalid("布点位于自有地形范围之外");
+            int rows = map.path("rows").asInt(), cols = map.path("columns").asInt();
+            byte[] raw = java.util.Base64.getDecoder().decode(map.path("heightsCm").asText(""));
+            if (rows < 2 || cols < 2 || raw.length != rows * cols * 2) throw invalid("自有地形高程网格无效");
+            int row = Math.min(rows - 1, Math.max(0, (int) ((north - y) / (north - south) * rows)));
+            int col = Math.min(cols - 1, Math.max(0, (int) ((x - west) / (east - west) * cols)));
+            int idx = (row * cols + col) * 2;
+            short cm = (short) ((raw[idx] & 0xff) | ((raw[idx + 1] & 0xff) << 8));
+            if (cm == Short.MIN_VALUE) throw invalid("该位置地形高程为缺测");
+            double expectedEllipsoid = cm * 0.01;
+            double expectedNative = expectedEllipsoid - map.path("geoidOffsetM").asDouble(0.0);
+            if (Math.abs(expectedEllipsoid - elevation) > 0.05 && Math.abs(expectedNative - elevation) > 0.05)
+                throw invalid("该格网的自有地形高程与布点不符");
+            return;
+        }
         if (!identity.projectId().equals(map.path("projectId").asText()) || !crs.equals(map.path("crs").asText())
             || !source.verticalDatum().equals(map.path("sources").path("verticalDatum").asText()) || bounds.size() != 4)
             throw invalid("地图作用域、坐标系或高程基准不符");

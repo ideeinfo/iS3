@@ -211,6 +211,69 @@ public class DataServiceAdapter {
         return storeAsset(identity, assetId, version, body, mediaType, scope, filename, false).metadata();
     }
 
+    public CatalogAsset uploadBytes(SessionIdentity identity, String assetId, String version, byte[] bytes,
+                                    String mediaType, String scope, String filename) {
+        return storeAsset(identity, assetId, version, new org.springframework.core.io.ByteArrayResource(bytes),
+            mediaType, scope, filename, false).metadata();
+    }
+
+    public record StoredBlob(String storageKey, long byteSize, String sha256) {}
+
+    public StoredBlob storeBlob(SessionIdentity identity, Path verifiedFile, String mediaType) {
+        requireProjectAssetGrant(identity);
+        String cleanType = (mediaType == null || mediaType.isBlank()) ? "application/octet-stream" : mediaType.strip();
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            long written = 0;
+            try (var input = new DigestInputStream(Files.newInputStream(verifiedFile), digest)) {
+                byte[] buffer = new byte[64 * 1024];
+                for (int count; (count = input.read(buffer)) != -1;) {
+                    written += count;
+                }
+            }
+            String sha256 = HexFormat.of().formatHex(digest.digest());
+            String projectDigest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                .digest(identity.projectId().getBytes(StandardCharsets.UTF_8))).substring(0, 16);
+            String relativeKey = projectDigest + "/" + sha256;
+            String storageKey;
+            if (s3 != null) {
+                putUploadedObject(relativeKey, verifiedFile, cleanType);
+                storageKey = "s3:uploads/" + relativeKey;
+            } else {
+                writeUploadedFile(relativeKey, verifiedFile);
+                storageKey = "upload:" + relativeKey;
+            }
+            return new StoredBlob(storageKey, written, sha256);
+        } catch (IOException | software.amazon.awssdk.core.exception.SdkException exception) {
+            throw new PlatformException(503, "DEPENDENCY_UNAVAILABLE", "资产存储写入暂不可用");
+        } catch (NoSuchAlgorithmException error) {
+            throw new IllegalStateException("SHA-256 unavailable", error);
+        }
+    }
+
+    public VerifiedAsset verifyBlob(String assetId, String version, String mediaType, long bytes,
+                                    String sha256, String storageKey, String scope) {
+        return verify(new Asset(assetId, version, mediaType, bytes, sha256, storageKey, scope));
+    }
+
+    public long projectUsedBytes(String projectId) {
+        Long assetBytes = jdbc.queryForObject(
+            "SELECT COALESCE(SUM(byte_size), 0) FROM asset_version WHERE project_id = ?", Long.class, projectId);
+        Long entryBytes = jdbc.queryForObject(
+            "SELECT COALESCE(SUM(byte_size), 0) FROM asset_bundle_entry WHERE project_id = ?", Long.class, projectId);
+        return (assetBytes == null ? 0L : assetBytes) + (entryBytes == null ? 0L : entryBytes);
+    }
+
+    public int projectAssetCount(String projectId) {
+        Integer count = jdbc.queryForObject(
+            "SELECT COUNT(*) FROM asset_version WHERE project_id = ?", Integer.class, projectId);
+        return count == null ? 0 : count;
+    }
+
+    public Path uploadRootDir() {
+        return uploadRoot;
+    }
+
     public FileMeta storeModelOutput(SessionIdentity identity, String assetId, String version, Resource body, Asset source) {
         Asset current = requireAsset(identity, source.id(), source.version());
         if (!current.equals(source)) throw integrity();

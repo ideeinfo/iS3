@@ -114,7 +114,16 @@
         "listMeasurementPoints",
         "listProjectAuditEvents",
         "listFacilityZones",
-        "saveFacilityZoneProfile"
+        "saveFacilityZoneProfile",
+        "getAssetQuota",
+        "createUploadSession",
+        "getUploadSession",
+        "addUploadSessionFiles",
+        "uploadSessionChunk",
+        "commitUploadSession",
+        "abortUploadSession",
+        "readAssetBundleEntry",
+        "processSpatialAsset"
       ],
       "sampleFiles": [
         "samples/registry.csv",
@@ -603,7 +612,16 @@
       "GET /poc/v1/objects/zones",
       "PUT /poc/v1/objects/zones/{objectId}",
       "GET /poc/v1/scenes/facility-zone-mappings",
-      "PUT /poc/v1/scenes/facility-zone-mappings"
+      "PUT /poc/v1/scenes/facility-zone-mappings",
+      "GET /poc/v1/assets/quota",
+      "POST /poc/v1/assets/upload-sessions",
+      "GET /poc/v1/assets/upload-sessions/{sessionId}",
+      "POST /poc/v1/assets/upload-sessions/{sessionId}/files",
+      "PUT /poc/v1/assets/upload-sessions/{sessionId}/files/{fileKey}/chunks/{chunkIndex}",
+      "POST /poc/v1/assets/upload-sessions/{sessionId}/commit",
+      "DELETE /poc/v1/assets/upload-sessions/{sessionId}",
+      "GET /poc/v1/assets/{assetId}/versions/{version}/entries/{fileKey}",
+      "POST /poc/v1/assets/{assetId}/versions/{version}/process-spatial"
     ],
     "mustDenyPlatformOps13B": [
       "POST /poc/v1/publications/{publicationId}/dispatch",

@@ -1,10 +1,11 @@
 """Calculate registered polygon/GeoTIFF statistics on the private platform network."""
+import base64
 import json
 import math
 import os
 import secrets
 from contextlib import ExitStack
-from typing import Annotated
+from typing import Annotated, Optional
 
 import anyio
 import numpy as np
@@ -13,7 +14,7 @@ import shapely
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 from rasterio.io import MemoryFile
-from rasterio.warp import transform_geom
+from rasterio.warp import Resampling, calculate_default_transform, reproject, transform_bounds, transform_geom
 from rasterio.windows import Window, from_bounds
 from shapely.geometry import shape
 from starlette.concurrency import run_in_threadpool
@@ -43,6 +44,217 @@ class AnalysisRequest(BaseModel):
     featureIdField: ID
     objects: list[ObjectLink] = Field(max_length=128)
     validateOnly: bool
+
+
+class ProcessDemRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    verticalDatum: str = Field(default="EGM2008", min_length=1, max_length=64)
+    geoidOffsetM: Optional[float] = None
+    maxGridDim: int = Field(default=129, ge=8, le=256)
+
+
+class ProcessOrthoRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    maxDim: int = Field(default=1024, ge=32, le=2048)
+
+
+# Coarse EGM2008 geoid undulation (N = h_WGS84 - H_orthometric, meters) control grid across China/East Asia
+# plus smooth fallback harmonic approximation elsewhere. Users can always override with surveyed geoidOffsetM.
+_EGM2008_EAST_ASIA_LATS = [18.0, 22.3, 26.0, 30.2, 31.3, 35.0, 39.9, 45.0]
+_EGM2008_EAST_ASIA_LONS = [100.0, 108.0, 114.2, 116.4, 120.2, 121.5, 126.0]
+_EGM2008_EAST_ASIA_N = [
+    [-25.0, -14.0, -3.5, -1.0, 6.5, 9.5, 18.0],
+    [-26.5, -15.5, -2.5, 0.5, 8.2, 11.2, 19.5],
+    [-31.0, -18.5, -4.5, -1.5, 9.2, 12.1, 21.0],
+    [-36.0, -22.5, -7.8, -4.2, 10.8, 13.0, 22.0],
+    [-37.5, -23.5, -8.5, -5.0, 10.6, 11.42, 21.5],
+    [-41.0, -26.0, -10.5, -7.2, 7.5, 9.8, 20.0],
+    [-43.0, -28.0, -12.0, -8.5, 4.2, 6.8, 17.5],
+    [-39.0, -25.0, -11.5, -8.0, 2.0, 4.5, 14.0],
+]
+
+
+def estimate_geoid_offset_m(lon: float, lat: float, vertical_datum: str, explicit_offset: Optional[float]):
+    if explicit_offset is not None:
+        if not math.isfinite(explicit_offset) or abs(explicit_offset) > 120.0:
+            raise InvalidInput("大地水准面改正 geoidOffsetM 须在 -120 至 +120 米范围内")
+        return round(float(explicit_offset), 4), "explicit"
+    datum = vertical_datum.strip().upper()
+    if datum in {"WGS84", "WGS84-ELLIPSOID", "ELLIPSOID", "EPSG:4979"}:
+        return 0.0, "datum-fixed"
+    if datum in {"HKPD", "HKPD-1980"}:
+        return -3.214, "datum-fixed"
+    # Bilinear interpolation inside East Asia table, smooth global harmonic fallback outside.
+    if _EGM2008_EAST_ASIA_LONS[0] <= lon <= _EGM2008_EAST_ASIA_LONS[-1] and _EGM2008_EAST_ASIA_LATS[0] <= lat <= _EGM2008_EAST_ASIA_LATS[-1]:
+        i = max(0, min(len(_EGM2008_EAST_ASIA_LATS) - 2,
+                       next((idx - 1 for idx, v in enumerate(_EGM2008_EAST_ASIA_LATS) if v > lat), len(_EGM2008_EAST_ASIA_LATS) - 2)))
+        j = max(0, min(len(_EGM2008_EAST_ASIA_LONS) - 2,
+                       next((idx - 1 for idx, v in enumerate(_EGM2008_EAST_ASIA_LONS) if v > lon), len(_EGM2008_EAST_ASIA_LONS) - 2)))
+        ty = (lat - _EGM2008_EAST_ASIA_LATS[i]) / (_EGM2008_EAST_ASIA_LATS[i + 1] - _EGM2008_EAST_ASIA_LATS[i])
+        tx = (lon - _EGM2008_EAST_ASIA_LONS[j]) / (_EGM2008_EAST_ASIA_LONS[j + 1] - _EGM2008_EAST_ASIA_LONS[j])
+        n00 = _EGM2008_EAST_ASIA_N[i][j]
+        n01 = _EGM2008_EAST_ASIA_N[i][j + 1]
+        n10 = _EGM2008_EAST_ASIA_N[i + 1][j]
+        n11 = _EGM2008_EAST_ASIA_N[i + 1][j + 1]
+        val = (n00 * (1 - tx) + n01 * tx) * (1 - ty) + (n10 * (1 - tx) + n11 * tx) * ty
+        return round(float(val), 3), "estimated-egm2008"
+    rad_lon, rad_lat = math.radians(lon), math.radians(lat)
+    approx = 18.0 * math.cos(rad_lat) * math.sin(rad_lon - 0.9) - 12.0 * math.sin(2.0 * rad_lat) * math.cos(rad_lon)
+    return round(float(approx), 3), "estimated-egm2008"
+
+
+def process_dem_raster(source: bytes, spec: ProcessDemRequest):
+    with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", PROJ_NETWORK="OFF"), ExitStack() as stack:
+        memory = stack.enter_context(MemoryFile(source))
+        raster = stack.enter_context(memory.open(driver="GTiff"))
+        if raster.driver != "GTiff" or raster.count != 1 or raster.crs is None:
+            raise InvalidInput("自有地形须为带坐标系信息的单波段 GeoTIFF")
+        if raster.width < 2 or raster.height < 2 or raster.width * raster.height > MAX_RASTER_PIXELS * 4:
+            raise InvalidInput(f"自有地形像元数须在 4 至 {MAX_RASTER_PIXELS * 4:,} 之间")
+        west, south, east, north = transform_bounds(raster.crs, "EPSG:4326", *raster.bounds, densify_pts=21)
+        if not (-180 <= west < east <= 180 and -90 <= south < north <= 90):
+            raise InvalidInput("自有地形转换至 WGS84 后的地理范围无效")
+        center_lon = (west + east) / 2.0
+        center_lat = (south + north) / 2.0
+        geoid_offset, geoid_source = estimate_geoid_offset_m(center_lon, center_lat, spec.verticalDatum, spec.geoidOffsetM)
+
+        dst_transform, dst_w, dst_h = calculate_default_transform(
+            raster.crs, "EPSG:4326", raster.width, raster.height, *raster.bounds
+        )
+        scale_down = max(dst_w / spec.maxGridDim, dst_h / spec.maxGridDim, 1.0)
+        out_w = max(2, min(spec.maxGridDim, int(round(dst_w / scale_down))))
+        out_h = max(2, min(spec.maxGridDim, int(round(dst_h / scale_down))))
+        out_transform = rasterio.transform.from_bounds(west, south, east, north, out_w, out_h)
+
+        src_band = raster.read(1, masked=True).astype("float64")
+        src_vals = (src_band * raster.scales[0] + raster.offsets[0]).filled(np.nan)
+        finite_src = src_vals[np.isfinite(src_vals)]
+        if finite_src.size == 0:
+            raise InvalidInput("自有地形不包含有效高程像元")
+        native_min = round(float(finite_src.min()), 4)
+        native_max = round(float(finite_src.max()), 4)
+
+        dst_arr = np.full((out_h, out_w), np.nan, dtype="float64")
+        reproject(
+            source=src_vals,
+            destination=dst_arr,
+            src_transform=raster.transform,
+            src_crs=raster.crs,
+            src_nodata=np.nan,
+            dst_transform=out_transform,
+            dst_crs="EPSG:4326",
+            dst_nodata=np.nan,
+            resampling=Resampling.bilinear,
+        )
+        # Convert orthometric elevation to WGS84 ellipsoidal height (cm int16, -32768 = nodata)
+        ellipsoid_arr = dst_arr + geoid_offset
+        valid_mask = np.isfinite(ellipsoid_arr)
+        if not valid_mask.any():
+            raise InvalidInput("自有地形重投影后无有效高程值")
+        ellip_min = round(float(ellipsoid_arr[valid_mask].min()), 4)
+        ellip_max = round(float(ellipsoid_arr[valid_mask].max()), 4)
+
+        cm = np.full((out_h, out_w), -32768, dtype="<i2")
+        clipped = np.clip(np.round(ellipsoid_arr[valid_mask] * 100.0), -32767, 32767).astype("<i2")
+        cm[valid_mask] = clipped
+        heights_cm_b64 = base64.b64encode(cm.tobytes()).decode("ascii")
+
+        return {
+            "kind": "dem_terrain_grid",
+            "crs": "EPSG:4326",
+            "sourceCrs": raster.crs.to_string(),
+            "sourceWidth": int(raster.width),
+            "sourceHeight": int(raster.height),
+            "bounds": [round(float(west), 7), round(float(south), 7), round(float(east), 7), round(float(north), 7)],
+            "centerLon": round(float(center_lon), 7),
+            "centerLat": round(float(center_lat), 7),
+            "columns": int(out_w),
+            "rows": int(out_h),
+            "verticalDatum": spec.verticalDatum.strip(),
+            "geoidOffsetM": geoid_offset,
+            "geoidSource": geoid_source,
+            "nativeRangeM": [native_min, native_max],
+            "ellipsoidRangeM": [ellip_min, ellip_max],
+            "metresPerUnit": 0.01,
+            "heightsCm": heights_cm_b64,
+        }
+
+
+def process_ortho_raster(source: bytes, spec: ProcessOrthoRequest):
+    with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", PROJ_NETWORK="OFF"), ExitStack() as stack:
+        memory = stack.enter_context(MemoryFile(source))
+        raster = stack.enter_context(memory.open(driver="GTiff"))
+        if raster.driver != "GTiff" or raster.count not in {1, 3, 4} or raster.crs is None:
+            raise InvalidInput("自有正射影像须为带坐标系信息的 1/3/4 波段 GeoTIFF")
+        if raster.width < 2 or raster.height < 2 or raster.width * raster.height > MAX_RASTER_PIXELS * 8:
+            raise InvalidInput(f"自有正射影像像元数须在 4 至 {MAX_RASTER_PIXELS * 8:,} 之间")
+        west, south, east, north = transform_bounds(raster.crs, "EPSG:4326", *raster.bounds, densify_pts=21)
+        if not (-180 <= west < east <= 180 and -90 <= south < north <= 90):
+            raise InvalidInput("自有正射影像转换至 WGS84 后的地理范围无效")
+
+        dst_transform, dst_w, dst_h = calculate_default_transform(
+            raster.crs, "EPSG:4326", raster.width, raster.height, *raster.bounds
+        )
+        scale_down = max(dst_w / spec.maxDim, dst_h / spec.maxDim, 1.0)
+        out_w = max(2, min(spec.maxDim, int(round(dst_w / scale_down))))
+        out_h = max(2, min(spec.maxDim, int(round(dst_h / scale_down))))
+        out_transform = rasterio.transform.from_bounds(west, south, east, north, out_w, out_h)
+
+        # Read source bands and normalize to uint8 RGBA
+        raw_bands = []
+        valid_union = np.zeros((raster.height, raster.width), dtype=bool)
+        band_indices = [1, 1, 1] if raster.count == 1 else [1, 2, 3]
+        for idx in band_indices:
+            masked = raster.read(idx, masked=True)
+            valid_union |= ~np.ma.getmaskarray(masked)
+            arr = masked.astype("float64").filled(np.nan)
+            if raster.dtypes[idx - 1] == "uint8":
+                norm = np.clip(np.nan_to_num(arr, nan=0.0), 0, 255).astype("uint8")
+            else:
+                finite = arr[np.isfinite(arr)]
+                if finite.size == 0:
+                    norm = np.zeros_like(arr, dtype="uint8")
+                else:
+                    lo, hi = np.percentile(finite, [2, 98])
+                    span = (hi - lo) if hi > lo else 1.0
+                    norm = np.clip((np.nan_to_num(arr, nan=lo) - lo) / span * 255.0, 0, 255).astype("uint8")
+            raw_bands.append(norm)
+        if raster.count == 4:
+            alpha_src = raster.read(4).astype("uint8")
+        else:
+            alpha_src = np.where(valid_union, 255, 0).astype("uint8")
+        raw_bands.append(alpha_src)
+
+        out_rgba = np.zeros((4, out_h, out_w), dtype="uint8")
+        for b in range(4):
+            reproject(
+                source=raw_bands[b],
+                destination=out_rgba[b],
+                src_transform=raster.transform,
+                src_crs=raster.crs,
+                dst_transform=out_transform,
+                dst_crs="EPSG:4326",
+                resampling=Resampling.bilinear if b < 3 else Resampling.nearest,
+            )
+        out_mem = stack.enter_context(MemoryFile())
+        with out_mem.open(driver="PNG", width=out_w, height=out_h, count=4, dtype="uint8") as png_ds:
+            png_ds.write(out_rgba)
+        png_bytes = out_mem.read()
+        return {
+            "kind": "ortho_imagery_png",
+            "crs": "EPSG:4326",
+            "sourceCrs": raster.crs.to_string(),
+            "sourceWidth": int(raster.width),
+            "sourceHeight": int(raster.height),
+            "outputWidth": int(out_w),
+            "outputHeight": int(out_h),
+            "bandCount": int(raster.count),
+            "bounds": [round(float(west), 7), round(float(south), 7), round(float(east), 7), round(float(north), 7)],
+            "centerLon": round(float((west + east) / 2.0), 7),
+            "centerLat": round(float((south + north) / 2.0), 7),
+            "pngBytes": len(png_bytes),
+            "pngBase64": base64.b64encode(png_bytes).decode("ascii"),
+        }
 
 
 class InvalidInput(ValueError):
@@ -250,3 +462,33 @@ async def region_statistics(request: Request):
         raise HTTPException(422, str(error)) from error
     except (ValidationError, rasterio.errors.RasterioError, shapely.errors.GEOSException, ValueError) as error:
         raise HTTPException(422, "空间资料的文件、几何或格网无法读取") from error
+
+
+@app.post("/internal/v1/process-dem")
+async def process_dem(request: Request):
+    require_token(request)
+    try:
+        async with compute_slot, request.form(max_files=1, max_fields=1) as form:
+            raw_spec = form.get("spec")
+            spec = ProcessDemRequest.model_validate_json(raw_spec) if raw_spec else ProcessDemRequest()
+            dem = await verified_part(form, "dem", MAX_RASTER_BYTES * 2)
+            return await run_in_threadpool(process_dem_raster, dem, spec)
+    except InvalidInput as error:
+        raise HTTPException(422, str(error)) from error
+    except (ValidationError, rasterio.errors.RasterioError, ValueError) as error:
+        raise HTTPException(422, "自有地形 GeoTIFF 无法解析或坐标系无效") from error
+
+
+@app.post("/internal/v1/process-ortho")
+async def process_ortho(request: Request):
+    require_token(request)
+    try:
+        async with compute_slot, request.form(max_files=1, max_fields=1) as form:
+            raw_spec = form.get("spec")
+            spec = ProcessOrthoRequest.model_validate_json(raw_spec) if raw_spec else ProcessOrthoRequest()
+            ortho = await verified_part(form, "ortho", MAX_RASTER_BYTES * 2)
+            return await run_in_threadpool(process_ortho_raster, ortho, spec)
+    except InvalidInput as error:
+        raise HTTPException(422, str(error)) from error
+    except (ValidationError, rasterio.errors.RasterioError, ValueError) as error:
+        raise HTTPException(422, "自有正射影像 GeoTIFF 无法解析或坐标系无效") from error

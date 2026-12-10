@@ -45,7 +45,16 @@ class GeneratedPlatformContractTest {
                 }
             })
         );
-        assertThat(expected).hasSize(99)
+        assertThat(expected).hasSize(108)
+            .containsEntry("getAssetQuota", "GET /poc/v1/assets/quota")
+            .containsEntry("createUploadSession", "POST /poc/v1/assets/upload-sessions")
+            .containsEntry("getUploadSession", "GET /poc/v1/assets/upload-sessions/{sessionId}")
+            .containsEntry("addUploadSessionFiles", "POST /poc/v1/assets/upload-sessions/{sessionId}/files")
+            .containsEntry("uploadSessionChunk", "PUT /poc/v1/assets/upload-sessions/{sessionId}/files/{fileKey}/chunks/{chunkIndex}")
+            .containsEntry("commitUploadSession", "POST /poc/v1/assets/upload-sessions/{sessionId}/commit")
+            .containsEntry("abortUploadSession", "DELETE /poc/v1/assets/upload-sessions/{sessionId}")
+            .containsEntry("readAssetBundleEntry", "GET /poc/v1/assets/{assetId}/versions/{version}/entries/{fileKey}")
+            .containsEntry("processSpatialAsset", "POST /poc/v1/assets/{assetId}/versions/{version}/process-spatial")
             .containsEntry("listFacilityZones", "GET /poc/v1/objects/zones")
             .containsEntry("saveFacilityZoneProfile", "PUT /poc/v1/objects/zones/{objectId}")
             .containsEntry("getFacilityZoneMappings", "GET /poc/v1/scenes/facility-zone-mappings")

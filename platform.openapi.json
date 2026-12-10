@@ -2827,7 +2827,6 @@
                   }
                 },
                 "required": [
-                  "resultId",
                   "checkObjectId"
                 ]
               },
@@ -10022,6 +10021,848 @@
           }
         ]
       }
+    },
+    "/assets/quota": {
+      "get": {
+        "operationId": "getAssetQuota",
+        "summary": "查询当前工程受控资产存储用量与配额",
+        "x-roles": [
+          "project_admin",
+          "viewer",
+          "operator",
+          "iot_engineer",
+          "authorizer"
+        ],
+        "responses": {
+          "200": {
+            "description": "工程资产存储配额与用量",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetQuota"
+                },
+                "example": {
+                  "projectId": "QA-BLANK-1210A",
+                  "usedBytes": 1048576,
+                  "quotaBytes": 5368709120,
+                  "assetCount": 4,
+                  "openSessions": 0
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份没有操作权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/assets/upload-sessions": {
+      "post": {
+        "operationId": "createUploadSession",
+        "summary": "开启大目录或空间原件分片续传会话",
+        "x-roles": [
+          "project_admin"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUploadSessionRequest"
+              },
+              "example": {
+                "assetId": "SITE-TILES",
+                "version": "1",
+                "kind": "tileset_3d",
+                "scope": "shared",
+                "entryPath": "tileset.json",
+                "chunkSize": 1048576,
+                "files": [
+                  {
+                    "logicalPath": "tileset.json",
+                    "byteSize": 512,
+                    "mediaType": "application/json"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "分片上传会话已创建",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadSessionState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份没有操作权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "同名资产版本已存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "路径不安全、参数无效或超出配额",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/assets/upload-sessions/{sessionId}": {
+      "get": {
+        "operationId": "getUploadSession",
+        "summary": "查询分片上传会话状态与断点续传进度",
+        "x-roles": [
+          "project_admin"
+        ],
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "会话及各文件分片状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadSessionState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份没有操作权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "上传会话不存在或已过期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "abortUploadSession",
+        "summary": "取消分片上传会话并清理临时分片",
+        "x-roles": [
+          "project_admin"
+        ],
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "会话已取消",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadSessionState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份没有操作权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "上传会话不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/assets/upload-sessions/{sessionId}/files": {
+      "post": {
+        "operationId": "addUploadSessionFiles",
+        "summary": "向打开的分片上传会话补传缺失依赖文件清单",
+        "x-roles": [
+          "project_admin"
+        ],
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddUploadSessionFilesRequest"
+              },
+              "example": {
+                "files": [
+                  {
+                    "logicalPath": "textures/wall.png",
+                    "byteSize": 256,
+                    "mediaType": "image/png"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "补件清单已登记",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadSessionState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份没有操作权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "上传会话不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "会话状态不允许追加文件",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "文件路径或配额无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/assets/upload-sessions/{sessionId}/files/{fileKey}/chunks/{chunkIndex}": {
+      "put": {
+        "operationId": "uploadSessionChunk",
+        "summary": "上传文件集合内指定文件的单个二进制分片",
+        "x-roles": [
+          "project_admin"
+        ],
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "fileKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "chunkIndex",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "X-IS3-Chunk-Sha256",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 64,
+              "maxLength": 64
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "分片已接收并校验",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadSessionFileState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份没有操作权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "会话或文件不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "会话状态不可写",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "分片序号、大小或校验和无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/assets/upload-sessions/{sessionId}/commit": {
+      "post": {
+        "operationId": "commitUploadSession",
+        "summary": "校验依赖并原子提交分片上传会话为受控资产版本",
+        "x-roles": [
+          "project_admin"
+        ],
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "文件集合依赖核对通过并已归档发布",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadSessionState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份没有操作权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "上传会话不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资产版本已存在或会话状态冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "分片不完整、缺少相对依赖或存在非法外链",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/assets/{assetId}/versions/{version}/entries/{fileKey}": {
+      "get": {
+        "operationId": "readAssetBundleEntry",
+        "summary": "按 ASCII 安全文件键读取已提交文件集合的子文件或 3D Tiles 瓦片",
+        "x-roles": [
+          "viewer",
+          "operator",
+          "project_admin",
+          "iot_engineer",
+          "authorizer",
+          "adapter",
+          "worker",
+          "config_assistant"
+        ],
+        "parameters": [
+          {
+            "name": "assetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "fileKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{1,128}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "不可变受控子文件内容",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份无权访问该工程资产",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "资产版本或子文件不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/assets/{assetId}/versions/{version}/process-spatial": {
+      "post": {
+        "operationId": "processSpatialAsset",
+        "summary": "对自有 DEM 或正射 GeoTIFF 执行重投影、高程基准换算并生成可渲染派生资产",
+        "x-roles": [
+          "project_admin"
+        ],
+        "parameters": [
+          {
+            "name": "assetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProcessSpatialAssetRequest"
+              },
+              "example": {
+                "kind": "dem",
+                "outputAssetId": "SITE-TERRAIN",
+                "outputVersion": "1",
+                "verticalDatum": "EGM2008",
+                "credit": "自有测绘 DEM"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "空间处理完成并已登记派生资产",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcessSpatialAssetResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份没有操作权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "源资产版本不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "派生资产版本已存在且内容不一致",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "源 GeoTIFF 格式、坐标系或高程基准参数无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "离线空间处理服务暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -10546,6 +11387,26 @@
                 "expr",
                 "color"
               ]
+            }
+          },
+          "sceneMode": {
+            "type": "string",
+            "enum": [
+              "result-gate",
+              "spatial-layers"
+            ],
+            "description": "result-gate 需要成果同点核值；spatial-layers 为纯空间多图层模式，可直接发布。"
+          },
+          "spatialLayers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpatialLayerSpec"
+            }
+          },
+          "viewpoints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SceneViewpoint"
             }
           }
         },
@@ -15548,6 +16409,584 @@
           "source",
           "expectedRevision",
           "mappings"
+        ]
+      },
+      "SpatialAnchor": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "heightM": {
+            "type": "number"
+          },
+          "headingDeg": {
+            "type": "number"
+          },
+          "pitchDeg": {
+            "type": "number"
+          },
+          "rollDeg": {
+            "type": "number"
+          },
+          "scale": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "verticalDatum": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "geoidOffsetM": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "longitude",
+          "latitude",
+          "heightM"
+        ]
+      },
+      "SpatialLayerSpec": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "layerId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "terrain",
+              "imagery",
+              "model",
+              "tileset3d",
+              "geojson"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "asset": {
+            "$ref": "#/components/schemas/AssetRef"
+          },
+          "entryFileKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "visible": {
+            "type": "boolean"
+          },
+          "opacity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "bounds": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "items": {
+              "type": "number"
+            }
+          },
+          "anchor": {
+            "$ref": "#/components/schemas/SpatialAnchor"
+          },
+          "verticalDatum": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "geoidOffsetM": {
+            "type": "number"
+          },
+          "credit": {
+            "type": "string",
+            "maxLength": 240
+          }
+        },
+        "required": [
+          "layerId",
+          "kind",
+          "name",
+          "asset",
+          "visible"
+        ]
+      },
+      "SceneViewpoint": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "heightM": {
+            "type": "number"
+          },
+          "headingDeg": {
+            "type": "number"
+          },
+          "pitchDeg": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "longitude",
+          "latitude",
+          "heightM"
+        ]
+      },
+      "AssetQuota": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "usedBytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "quotaBytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "assetCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "openSessions": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "projectId",
+          "usedBytes",
+          "quotaBytes",
+          "assetCount",
+          "openSessions"
+        ]
+      },
+      "UploadFileSpec": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "logicalPath": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "byteSize": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "mediaType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "logicalPath",
+          "byteSize"
+        ]
+      },
+      "CreateUploadSessionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "generic",
+              "gltf_bundle",
+              "tileset_3d",
+              "dem_geotiff",
+              "ortho_geotiff",
+              "fbx_bundle"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "shared",
+              "project",
+              "private"
+            ]
+          },
+          "entryPath": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "chunkSize": {
+            "type": "integer",
+            "minimum": 65536,
+            "maximum": 16777216
+          },
+          "files": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 2000,
+            "items": {
+              "$ref": "#/components/schemas/UploadFileSpec"
+            }
+          }
+        },
+        "required": [
+          "assetId",
+          "version",
+          "kind",
+          "files"
+        ]
+      },
+      "AddUploadSessionFilesRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "files": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "$ref": "#/components/schemas/UploadFileSpec"
+            }
+          }
+        },
+        "required": [
+          "files"
+        ]
+      },
+      "UploadSessionFileState": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "fileKey": {
+            "type": "string",
+            "minLength": 1
+          },
+          "logicalPath": {
+            "type": "string",
+            "minLength": 1
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mediaType": {
+            "type": "string",
+            "minLength": 1
+          },
+          "byteSize": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "receivedBytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "totalChunks": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "uploadedChunks": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "uploading",
+              "uploaded",
+              "committed"
+            ]
+          }
+        },
+        "required": [
+          "fileKey",
+          "logicalPath",
+          "displayName",
+          "mediaType",
+          "byteSize",
+          "receivedBytes",
+          "totalChunks",
+          "uploadedChunks",
+          "state"
+        ]
+      },
+      "UploadSessionState": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "projectId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "assetId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "generic",
+              "gltf_bundle",
+              "tileset_3d",
+              "dem_geotiff",
+              "ortho_geotiff",
+              "fbx_bundle"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "shared",
+              "project",
+              "private"
+            ]
+          },
+          "entryPath": {
+            "type": "string"
+          },
+          "entryFileKey": {
+            "type": "string"
+          },
+          "chunkSize": {
+            "type": "integer",
+            "minimum": 65536
+          },
+          "totalFiles": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "totalBytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "committing",
+              "committed",
+              "aborted",
+              "expired"
+            ]
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UploadSessionFileState"
+            }
+          },
+          "asset": {
+            "$ref": "#/components/schemas/CatalogAsset"
+          }
+        },
+        "required": [
+          "sessionId",
+          "projectId",
+          "assetId",
+          "version",
+          "kind",
+          "scope",
+          "chunkSize",
+          "totalFiles",
+          "totalBytes",
+          "state",
+          "expiresAt",
+          "files"
+        ]
+      },
+      "ProcessSpatialAssetRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "dem",
+              "ortho"
+            ]
+          },
+          "outputAssetId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "outputVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "verticalDatum": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "geoidOffsetM": {
+            "type": "number"
+          },
+          "maxGridDim": {
+            "type": "integer",
+            "minimum": 8,
+            "maximum": 256
+          },
+          "maxDim": {
+            "type": "integer",
+            "minimum": 32,
+            "maximum": 2048
+          },
+          "credit": {
+            "type": "string",
+            "maxLength": 240
+          }
+        },
+        "required": [
+          "kind",
+          "outputAssetId",
+          "outputVersion"
+        ]
+      },
+      "ProcessSpatialAssetResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "dem",
+              "ortho"
+            ]
+          },
+          "sourceAsset": {
+            "$ref": "#/components/schemas/AssetRef"
+          },
+          "derivedAsset": {
+            "$ref": "#/components/schemas/CatalogAsset"
+          },
+          "sourceCrs": {
+            "type": "string"
+          },
+          "crs": {
+            "type": "string"
+          },
+          "bounds": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "items": {
+              "type": "number"
+            }
+          },
+          "verticalDatum": {
+            "type": "string"
+          },
+          "geoidOffsetM": {
+            "type": "number"
+          },
+          "geoidSource": {
+            "type": "string"
+          },
+          "nativeRangeM": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "ellipsoidRangeM": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "width": {
+            "type": "integer"
+          },
+          "height": {
+            "type": "integer"
+          },
+          "credit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "sourceAsset",
+          "derivedAsset",
+          "crs",
+          "bounds"
         ]
       }
     }

@@ -205,7 +205,10 @@
         "openAssets",
         "listModelJobs",
         "previewProjectSetup",
-        "publishProjectSetup"
+        "publishProjectSetup",
+        "getAssetQuota",
+        "createUploadSession",
+        "readAssetBundleEntry"
       ],
       "allowedRoles": [
         "project_admin"
@@ -309,7 +312,16 @@
         "listObjects",
         "openAssets",
         "readFile",
-        "uploadAsset"
+        "uploadAsset",
+        "getAssetQuota",
+        "createUploadSession",
+        "getUploadSession",
+        "addUploadSessionFiles",
+        "uploadSessionChunk",
+        "commitUploadSession",
+        "abortUploadSession",
+        "readAssetBundleEntry",
+        "processSpatialAsset"
       ],
       "allowedRoles": [
         "viewer",
@@ -592,7 +604,8 @@
         "listReadyResults",
         "listRuns",
         "getFacilityZoneMappings",
-        "publishFacilityZoneMappings"
+        "publishFacilityZoneMappings",
+        "readAssetBundleEntry"
       ],
       "allowedRoles": [
         "operator",
@@ -628,7 +641,8 @@
         "listObjects",
         "getObjectSpatialResult",
         "listFacilityZones",
-        "getFacilityZoneMappings"
+        "getFacilityZoneMappings",
+        "readAssetBundleEntry"
       ],
       "allowedRoles": [
         "viewer",
@@ -905,7 +919,7 @@
       "pageId": "P02",
       "routePath": "/space/models",
       "componentId": "476272711480528896",
-      "revisionId": "481429657300914176",
+      "revisionId": "481660662385348608",
       "previewUrl": "https://designs.magicpath.ai/v1/gracefully-city-8034",
       "spatialAnalysisDesign": {
         "componentId": "481362522008596480",
@@ -949,7 +963,7 @@
       },
       "routePath": "/data/explorer",
       "componentId": "476274176001445888",
-      "revisionId": "479105157037174784",
+      "revisionId": "481660655158566912",
       "previewUrl": "https://designs.magicpath.ai/v1/rapidly-lake-4033"
     },
     {
@@ -1025,14 +1039,14 @@
       "pageId": "P16",
       "routePath": "/scenes/studio",
       "componentId": "476187036034932736",
-      "revisionId": "481649296345804800",
+      "revisionId": "481660721348886528",
       "previewUrl": "https://designs.magicpath.ai/v1/purely-road-4276"
     },
     {
       "pageId": "P17",
       "routePath": "/scenes/cockpit",
       "componentId": "476278195646242816",
-      "revisionId": "481649380298989568",
+      "revisionId": "481660726881169408",
       "previewUrl": "https://designs.magicpath.ai/v1/joyfully-gulf-7836"
     },
     {

@@ -1,3 +1,4 @@
+import base64
 import json
 import unittest
 
@@ -7,7 +8,15 @@ from rasterio.transform import from_origin
 from rasterio.warp import transform_geom
 from shapely.geometry import box, mapping
 
-from app.main import AnalysisRequest, InvalidInput, calculate
+from app.main import (
+    AnalysisRequest,
+    InvalidInput,
+    ProcessDemRequest,
+    ProcessOrthoRequest,
+    calculate,
+    process_dem_raster,
+    process_ortho_raster,
+)
 
 ORIGIN = from_origin(500000, 2250020, 10, 10)
 CRS = "EPSG:32650"
@@ -72,3 +81,41 @@ class SpatialRegionsTest(unittest.TestCase):
         boundary = vector(feature("partial", box(500002, 2250012, 500019.9, 2250019.9)))
         with self.assertRaisesRegex(InvalidInput, "超出区域范围"):
             calculate(self.binding, boundary, self.footprints, self.ground)
+
+    def test_process_dem_converts_utm_and_applies_egm2008_offset(self):
+        # Non-case location near Hangzhou (UTM 51N around 120.2E, 30.2N)
+        transform = from_origin(230000, 3345000, 10, 10)
+        with MemoryFile() as mem:
+            with mem.open(driver="GTiff", width=16, height=16, count=1, dtype="float32",
+                          crs="EPSG:32651", transform=transform, nodata=-9999) as ds:
+                ds.write(np.full((16, 16), 25.0, dtype="float32"), 1)
+            dem_bytes = mem.read()
+        out = process_dem_raster(dem_bytes, ProcessDemRequest(verticalDatum="EGM2008"))
+        self.assertEqual(out["crs"], "EPSG:4326")
+        self.assertEqual(out["verticalDatum"], "EGM2008")
+        self.assertGreater(out["geoidOffsetM"], 5.0)
+        self.assertEqual(out["nativeRangeM"], [25.0, 25.0])
+        self.assertAlmostEqual(out["ellipsoidRangeM"][0], 25.0 + out["geoidOffsetM"], places=2)
+        raw = base64.b64decode(out["heightsCm"])
+        self.assertEqual(len(raw), out["rows"] * out["columns"] * 2)
+
+        explicit = process_dem_raster(dem_bytes, ProcessDemRequest(verticalDatum="EGM2008", geoidOffsetM=12.34))
+        self.assertEqual(explicit["geoidSource"], "explicit")
+        self.assertAlmostEqual(explicit["geoidOffsetM"], 12.34, places=3)
+
+    def test_process_ortho_reprojects_rgb_geotiff_to_png(self):
+        transform = from_origin(230000, 3345000, 5, 5)
+        with MemoryFile() as mem:
+            with mem.open(driver="GTiff", width=32, height=24, count=3, dtype="uint8",
+                          crs="EPSG:32651", transform=transform) as ds:
+                ds.write(np.full((24, 32), 40, dtype="uint8"), 1)
+                ds.write(np.full((24, 32), 160, dtype="uint8"), 2)
+                ds.write(np.full((24, 32), 220, dtype="uint8"), 3)
+            ortho_bytes = mem.read()
+        out = process_ortho_raster(ortho_bytes, ProcessOrthoRequest(maxDim=64))
+        self.assertEqual(out["crs"], "EPSG:4326")
+        self.assertEqual(out["bandCount"], 3)
+        png = base64.b64decode(out["pngBase64"])
+        self.assertTrue(png.startswith(b"\x89PNG\r\n\x1a\n"))
+        self.assertGreater(out["bounds"][2], out["bounds"][0])
+        self.assertGreater(out["bounds"][3], out["bounds"][1])

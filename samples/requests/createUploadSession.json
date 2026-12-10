@@ -1,0 +1,15 @@
+{
+  "assetId": "SITE-TILES",
+  "version": "1",
+  "kind": "tileset_3d",
+  "scope": "shared",
+  "entryPath": "tileset.json",
+  "chunkSize": 1048576,
+  "files": [
+    {
+      "logicalPath": "tileset.json",
+      "byteSize": 512,
+      "mediaType": "application/json"
+    }
+  ]
+}

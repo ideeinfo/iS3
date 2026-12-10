@@ -118,6 +118,11 @@ public class SceneConfigurationStore {
             throw invalid("场景范围须包含主对象，且对象须已登记", "scopeObjectIds");
         }
         data.requireAsset(identity, scene.model().assetId(), scene.model().version());
+        if (scene.spatialLayers() != null) {
+            for (var sp : scene.spatialLayers()) {
+                data.requireAsset(identity, sp.asset().assetId(), sp.asset().version());
+            }
+        }
         for (LayerBinding layer : scene.layerBindings()) {
             if (layer.mode() == LayerBinding.ModeEnum.ORIGINAL_MODEL) {
                 data.requireAsset(identity, layer.asset().assetId(), layer.asset().version());
@@ -154,6 +159,28 @@ public class SceneConfigurationStore {
         var declared = new HashSet<>(scene.layers());
         if (declared.size() != scene.layers().size()) {
             throw invalid("[SCENE_LAYER_DUPLICATE] 请为每个图层使用唯一编号", "layers");
+        }
+        if (scene.sceneMode() == Scene.SceneModeEnum.SPATIAL_LAYERS) {
+            if (scene.spatialLayers() == null || scene.spatialLayers().isEmpty()) {
+                throw invalid("[SCENE_SPATIAL_LAYERS] 纯空间场景至少需要配置一个空间图层", "spatialLayers");
+            }
+            var layerIds = new HashSet<String>();
+            for (int i = 0; i < scene.spatialLayers().size(); i++) {
+                var sp = scene.spatialLayers().get(i);
+                String path = "spatialLayers[" + i + "]";
+                if (sp == null || !layerIds.add(sp.layerId())) {
+                    throw invalid("[SCENE_SPATIAL_LAYER_DUP] 空间图层编号重复", path + ".layerId");
+                }
+                if (sp.bounds() != null && sp.bounds().size() == 4) {
+                    double west = sp.bounds().get(0).doubleValue();
+                    double south = sp.bounds().get(1).doubleValue();
+                    double east = sp.bounds().get(2).doubleValue();
+                    double north = sp.bounds().get(3).doubleValue();
+                    if (!(west >= -180 && east <= 180 && south >= -90 && north <= 90 && west < east && south < north)) {
+                        throw invalid("[SCENE_SPATIAL_BOUNDS] 图层地理范围无效", path + ".bounds");
+                    }
+                }
+            }
         }
         var bound = new HashSet<String>();
         for (int i = 0; i < scene.layerBindings().size(); i++) {
