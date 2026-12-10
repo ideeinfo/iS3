@@ -49,6 +49,10 @@ function download(kind: string) {
     triggerFileDownload(buildDictionaryJson('general'), `is3-dict-general-${tag}.json`, 'application/json;charset=utf-8')
   } else if (kind === 'dict-timeseries') {
     triggerFileDownload(buildDictionaryJson('timeseries'), `is3-dict-timeseries-${tag}.json`, 'application/json;charset=utf-8')
+  } else if (kind === 'dict-low-lying') {
+    triggerFileDownload(buildDictionaryJson('low_lying_point'), `is3-dict-low_lying_point-${tag}.json`, 'application/json;charset=utf-8')
+  } else if (kind === 'dict-resilience') {
+    triggerFileDownload(buildDictionaryJson('building_resilience_valuation'), `is3-dict-building_resilience_valuation-${tag}.json`, 'application/json;charset=utf-8')
   } else if (kind === 'gis-scene') {
     triggerFileDownload(buildGisSceneJson(ctx), `is3-gis-scene-${tag}.json`, 'application/json;charset=utf-8')
   } else if (kind === 'telemetry-ndjson') {
@@ -83,6 +87,12 @@ function download(kind: string) {
       </ElButton>
       <ElButton size="small" data-testid="tpl-dict-ts" @click="download('dict-timeseries')">
         {{ workspace.t('下载时序字典 JSON', 'Timeseries Dict JSON') }}
+      </ElButton>
+      <ElButton size="small" data-testid="tpl-dict-low-lying" @click="download('dict-low-lying')">
+        {{ workspace.t('防汛低洼点模板', 'low_lying_point') }}
+      </ElButton>
+      <ElButton size="small" data-testid="tpl-dict-resilience" @click="download('dict-resilience')">
+        {{ workspace.t('建筑抗震韧性模板', 'building_resilience_valuation') }}
       </ElButton>
     </template>
 

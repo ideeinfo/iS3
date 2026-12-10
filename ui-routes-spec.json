@@ -1117,5 +1117,42 @@
     "componentId": "477421555631132672",
     "revisionId": "478049785371308032",
     "previewUrl": "https://designs.magicpath.ai/v1/wispy-flood-7354"
+  },
+  "train1FoundationAlignmentDesign": {
+    "status": "reviewable-design",
+    "projectId": "476186867658797056",
+    "updatedAt": "2026-12-10",
+    "pages": [
+      {
+        "pageId": "P10",
+        "componentId": "476275439673950208",
+        "revisionId": "481728675872653312"
+      },
+      {
+        "pageId": "P11",
+        "componentId": "476275437434191872",
+        "revisionId": "481728686131908608"
+      },
+      {
+        "pageId": "P15",
+        "componentId": "476278200108986368",
+        "revisionId": "481728696672194560"
+      },
+      {
+        "pageId": "P03",
+        "componentId": "476272708326412288",
+        "revisionId": "481728741609967616"
+      },
+      {
+        "pageId": "P04",
+        "componentId": "476274171601629184",
+        "revisionId": "481728749830811648"
+      },
+      {
+        "pageId": "P07",
+        "componentId": "476274173824602112",
+        "revisionId": "481728755241467904"
+      }
+    ]
   }
 }

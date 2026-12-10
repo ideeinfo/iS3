@@ -2,6 +2,7 @@
 import ViewportTable from '../../components/ViewportTable.vue'
 import ManifestFilesTable from '../../components/ManifestFilesTable.vue'
 import RoleActionGuard from '../../components/RoleActionGuard.vue'
+import PipelineFlowStrip from '../../components/PipelineFlowStrip.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useClientList } from '../../workbench/useClientList'
 import type { components } from '../../generated/platform.openapi'
@@ -31,6 +32,19 @@ function modeLabel(mode: Service['mode']) {
   if (mode === 'fixture') return t('内置基准算子', 'Sandbox fixture')
   if (mode === 'private') return t('专业实服', 'Professional service')
   return t('插件服务', 'Plugin service')
+}
+function readinessStatus(entry?: Service): 'ready' | 'catalog_only' | 'offline' {
+  return entry?.runtimeStatus ?? 'ready'
+}
+function readinessLabel(status: 'ready' | 'catalog_only' | 'offline') {
+  if (status === 'catalog_only') return t('仅目录登记（无镜像）', 'Catalog only')
+  if (status === 'offline') return t('实服离线', 'Offline')
+  return t('已就绪', 'Ready')
+}
+function readinessTagType(status: 'ready' | 'catalog_only' | 'offline'): 'success' | 'warning' | 'danger' {
+  if (status === 'catalog_only') return 'warning'
+  if (status === 'offline') return 'danger'
+  return 'success'
 }
 const { query, page, pageSize, items, total, sortBy } = useClientList(shown, {
   text: row => [row.serviceId, row.serviceVersion, row.nameZh, row.nameEn,
@@ -124,6 +138,13 @@ onMounted(() => { void perform(load) })
           <ElTableColumn :label="t('所需输入', 'Required inputs')" min-width="140" show-overflow-tooltip>
             <template #default="{ row }">{{ row.requiredInputs.join(' / ') || t('受控样例', 'Controlled fixture') }}</template>
           </ElTableColumn>
+          <ElTableColumn :label="t('运行就绪态', 'Readiness')" min-width="120">
+            <template #default="{ row }">
+              <ElTag size="small" :type="readinessTagType(readinessStatus(row))" :data-testid="'algorithm-readiness-' + row.serviceId">
+                {{ readinessLabel(readinessStatus(row)) }}
+              </ElTag>
+            </template>
+          </ElTableColumn>
           <ElTableColumn :label="t('接入方式', 'Provider mode')" min-width="135">
             <template #default="{ row }"><ElTag>{{ modeLabel(row.mode) }}</ElTag></template>
           </ElTableColumn>
@@ -137,8 +158,26 @@ onMounted(() => { void perform(load) })
           <p><strong>{{ label(selected) }}</strong> · <code>{{ selected.serviceId }} · {{ selected.serviceVersion }}</code></p>
           <p>{{ t('所需输入', 'Required inputs') }} · {{ selected.requiredInputs.join(' / ') || t('受控样例', 'Controlled fixture') }}</p>
         </div>
+        <PipelineFlowStrip
+          v-if="selected"
+          :algo-status="readinessStatus(selected)"
+          :storage-status="state?.ingest === 'ready' ? 'ready' : 'pending'"
+          :twin-status="details ? 'ready' : 'pending'"
+          :input-param="selected.pluginContract?.inputParam || 'pluginDataConfig'"
+          :output-param="selected.pluginContract?.outputParam || 'records'"
+          :target-table="selected.outputTargetTable || 'analysis_result'"
+        />
+        <ElAlert
+          v-if="selected && readinessStatus(selected) !== 'ready'"
+          type="warning"
+          :closable="false"
+          data-testid="algorithm-not-ready-alert"
+          :title="readinessStatus(selected) === 'catalog_only'
+            ? t('当前仅完成服务目录登记，尚未挂载可执行容器镜像，已拦截试调。', 'Catalog-only entry without runtime image; invocation blocked.')
+            : t('专业计算实服当前离线，请恢复后重试。', 'Professional runtime service is offline.')"
+        />
         <ElButton type="primary" class="is3-control primary" data-testid="algorithm-run" native-type="button"
-          :disabled="busy || !trial" @click="perform(run)">{{ t('试调所选算子', 'Run selected algorithm') }}</ElButton>
+          :disabled="busy || !trial || readinessStatus(selected) !== 'ready'" @click="perform(run)">{{ t('试调所选算子', 'Run selected algorithm') }}</ElButton>
         <p v-if="state" data-testid="algorithm-state"><code>{{ state.runId }}</code> · {{ state.compute }} / {{ state.ingest }}</p>
         <details><summary>{{ t('查看注册字段（只读）', 'Registration fields (read only)') }}</summary>
           <dl class="suite-card-detail"><dt>{{ t('服务标识', 'Service identifier') }}</dt><dd><code>service_id</code></dd>

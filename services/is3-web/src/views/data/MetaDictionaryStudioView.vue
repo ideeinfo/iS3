@@ -66,6 +66,15 @@ const blankDictionary = (): Dictionary => ({ dictCode: '', version: '1', label: 
 const draft = ref<DraftDictionary>({ ...blankDictionary(), fields: [] })
 const canPublish = computed(() => auth.session?.role === 'project_admin')
 const checked = ref(false)
+const confirmStringTsField = ref(false)
+const stringTsFields = computed(() =>
+  draft.value.fields.filter(f => f.tag === 'ts_field' && f.dataType === 'string').map(f => f.code.trim() || f.name.trim() || '(unnamed)'),
+)
+const missingUnitFields = computed(() =>
+  draft.value.fields
+    .filter(f => (f.tag === 'ts_field' || f.dataType === 'double' || f.dataType === 'integer') && !(f.unit ?? '').trim())
+    .map(f => f.code.trim() || f.name.trim() || '(unnamed)'),
+)
 const receipt = ref<Published>()
 const error = ref('')
 const busy = ref(false)
@@ -175,6 +184,7 @@ function labelFor(tag: Field['tag']) {
 function setDraft(dictionary: Dictionary) {
   draft.value = { ...dictionary, fields: dictionary.fields.map(draftField) }
   checked.value = false
+  confirmStringTsField.value = false
   receipt.value = undefined
   error.value = ''
 }
@@ -517,7 +527,16 @@ async function publish() {
           <ElButton size="small" data-testid="p04-check" :disabled="busy" @click="checked = true">{{ t('校验字段规则', 'Validate fields') }}</ElButton>
         </div>
 
-        <div v-if="checked || error || receipt" class="case-stack" style="margin-top: 10px;">
+        <div v-if="checked || error || receipt || stringTsFields.length || missingUnitFields.length" class="case-stack" style="margin-top: 10px;">
+          <ElAlert v-if="stringTsFields.length" type="warning" :closable="false" data-testid="p04-string-ts-warn"
+            :title="t(`非数值量值告警：${stringTsFields.join(', ')} 标记为 ts_field 但类型为 string，可能导致换算与计算异常。请改为 double/integer 或确认仅作文本留存。`,
+              `Non-numeric ts_field warning: ${stringTsFields.join(', ')} uses string type. Change to double/integer or confirm text-only storage.`)" />
+          <ElCheckbox v-if="stringTsFields.length" v-model="confirmStringTsField" data-testid="p04-confirm-string-ts">
+            {{ t('我已确认上述字符型 ts_field 仅作原始文本留存（不参与数值计算）', 'Confirm string ts_field is raw text only (no numeric computation)') }}
+          </ElCheckbox>
+          <ElAlert v-if="missingUnitFields.length" type="warning" :closable="false" data-testid="p04-missing-unit-warn"
+            :title="t(`缺失物理单位提示：${missingUnitFields.join(', ')} 未填写单位（将在数据浏览与驾驶舱标为「单位待核」）。`,
+              `Missing unit hint: ${missingUnitFields.join(', ')} has no physical unit.`)" />
           <ElAlert v-if="checked && missing.length" type="error" :closable="false" data-testid="p04-missing"
             :title="`${t('缺少时序字段用途', 'Missing time series field roles')} · ${missing.join(', ')}`" />
           <ElAlert v-if="checked && timeTypeInvalid" type="error" :closable="false" data-testid="p04-time-invalid"
@@ -534,7 +553,7 @@ async function publish() {
       </ElForm>
       <template #footer>
         <ElButton @click="editorOpen = false">{{ t('关闭', 'Close') }}</ElButton>
-        <ElButton type="primary" :disabled="!canSubmit" :loading="busy" data-testid="p04-publish" @click="publish">
+        <ElButton type="primary" :disabled="!canSubmit || (stringTsFields.length > 0 && !confirmStringTsField)" :loading="busy" data-testid="p04-publish" @click="publish">
           {{ t('发布字典版本', 'Publish dictionary version') }}
         </ElButton>
       </template>

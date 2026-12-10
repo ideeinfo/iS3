@@ -84,8 +84,12 @@ public final class AnalysisCatalog {
     private static Service configuredName(Service adapter, JsonNode declaration) {
         String zh = declaration.path("nameZh").asText(adapter.nameZh());
         String en = declaration.path("nameEn").asText(adapter.nameEn());
+        Service.RuntimeStatusEnum status = adapter.runtimeStatus() != null
+            ? adapter.runtimeStatus()
+            : Service.RuntimeStatusEnum.READY;
         return new Service(adapter.serviceId(), adapter.serviceVersion(), adapter.mode(), adapter.kind(),
-            adapter.requiredInputs(), adapter.offline(), zh, en);
+            adapter.requiredInputs(), adapter.offline(), zh, en, status,
+            adapter.outputTargetTable(), adapter.pluginContract());
     }
 
     static Service require(List<Service> choices, String id, String version) {

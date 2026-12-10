@@ -207,12 +207,18 @@ public class PlanSearchService {
                 expired = true;
                 continue;
             }
-            var item = new PlanMatchesItemsInner(plan.planId(), plan.version(), plan.clause(), plan.source(), plan.validUntil(), plan.condition());
+            String docNo = plan.source() != null && !plan.source().isBlank() ? plan.source() : (plan.planId() + "-v" + plan.version());
+            var item = new PlanMatchesItemsInner(
+                plan.planId(), plan.version(), plan.clause(), plan.source(), plan.validUntil(), plan.condition(),
+                docNo, plan.clause(), "工程防灾指挥中心", "approved"
+            );
             matched.add(item);
             if (hasEvent) recordEvidence(project, query, asOf, item);
         }
+        String searchedScope = "项目=" + project + " · 灾种=" + hazard + " · 对象=" + query.objectId();
         return new PlanMatches(!matched.isEmpty() ? PlanMatches.StatusEnum.MATCHED
-            : expired ? PlanMatches.StatusEnum.EXPIRED : PlanMatches.StatusEnum.NO_MATCH, matched);
+            : expired ? PlanMatches.StatusEnum.EXPIRED : PlanMatches.StatusEnum.NO_MATCH,
+            matched, searchedScope, matched.size() > 1);
     }
 
     private List<EmergencyPlanRecord> configuredPlans(String project) {

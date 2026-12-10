@@ -11,7 +11,13 @@
     ],
     "offline": true,
     "nameZh": "水工栅格",
-    "nameEn": "Hydraulics raster"
+    "nameEn": "Hydraulics raster",
+    "runtimeStatus": "ready",
+    "outputTargetTable": "analysis_result_grid",
+    "pluginContract": {
+      "inputParam": "pluginDataConfig",
+      "outputParam": "records"
+    }
   },
   {
     "serviceId": "A04-S-01",
@@ -24,7 +30,13 @@
     ],
     "offline": true,
     "nameZh": "室内进水曲线",
-    "nameEn": "Indoor ingress curve"
+    "nameEn": "Indoor ingress curve",
+    "runtimeStatus": "ready",
+    "outputTargetTable": "analysis_result_curve",
+    "pluginContract": {
+      "inputParam": "pluginDataConfig",
+      "outputParam": "records"
+    }
   },
   {
     "serviceId": "STRUCT-DEMO",
@@ -37,7 +49,13 @@
     ],
     "offline": true,
     "nameZh": "结构有限元",
-    "nameEn": "Structural FEM"
+    "nameEn": "Structural FEM",
+    "runtimeStatus": "ready",
+    "outputTargetTable": "analysis_result_fem",
+    "pluginContract": {
+      "inputParam": "pluginDataConfig",
+      "outputParam": "records"
+    }
   },
   {
     "serviceId": "ALGO-BRIDGE-CRACK",
@@ -47,7 +65,13 @@
     "requiredInputs": [],
     "offline": true,
     "nameZh": "桥梁裂缝",
-    "nameEn": "Bridge cracks"
+    "nameEn": "Bridge cracks",
+    "runtimeStatus": "ready",
+    "outputTargetTable": "analysis_result_metric",
+    "pluginContract": {
+      "inputParam": "pluginDataConfig",
+      "outputParam": "records"
+    }
   },
   {
     "serviceId": "ALGO-BLDG-ENERGY",
@@ -57,7 +81,13 @@
     "requiredInputs": [],
     "offline": true,
     "nameZh": "建筑能耗",
-    "nameEn": "Building energy"
+    "nameEn": "Building energy",
+    "runtimeStatus": "ready",
+    "outputTargetTable": "analysis_result_metric",
+    "pluginContract": {
+      "inputParam": "pluginDataConfig",
+      "outputParam": "records"
+    }
   },
   {
     "serviceId": "FILE-REPLAY",
@@ -67,7 +97,13 @@
     "requiredInputs": [],
     "offline": true,
     "nameZh": "文件成果复演",
-    "nameEn": "File result replay"
+    "nameEn": "File result replay",
+    "runtimeStatus": "ready",
+    "outputTargetTable": "analysis_result_replay",
+    "pluginContract": {
+      "inputParam": "pluginDataConfig",
+      "outputParam": "records"
+    }
   },
   {
     "serviceId": "SPATIAL-REGION-STATS",
@@ -81,6 +117,12 @@
     ],
     "offline": true,
     "nameZh": "区域空间计算",
-    "nameEn": "Regional spatial analysis"
+    "nameEn": "Regional spatial analysis",
+    "runtimeStatus": "ready",
+    "outputTargetTable": "spatial_run_object_result",
+    "pluginContract": {
+      "inputParam": "pluginDataConfig",
+      "outputParam": "records"
+    }
   }
 ]

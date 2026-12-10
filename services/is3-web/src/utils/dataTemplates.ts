@@ -194,7 +194,44 @@ export function buildRegistryCsv(ctx: TemplateContext = {}): string {
   return '\uFEFF' + rows.join('\n') + '\n'
 }
 
-export function buildDictionaryJson(kind: 'general' | 'timeseries'): string {
+export function buildDictionaryJson(
+  kind: 'general' | 'timeseries' | 'low_lying_point' | 'building_resilience_valuation',
+): string {
+  if (kind === 'low_lying_point') {
+    return JSON.stringify({
+      dictCode: 'low_lying_point',
+      version: '1',
+      dictCategory: 'general',
+      label: '防汛低洼点标准字典（同济校园防灾）',
+      fields: [
+        { code: 'model_code', label: '低洼点模型编码', type: 'string', required: true },
+        { code: 'lon', label: 'WGS84 经度', type: 'number', unit: '°', required: true },
+        { code: 'lat', label: 'WGS84 纬度', type: 'number', unit: '°', required: true },
+        { code: 'depth', label: '设计/实测最大积水深度', type: 'number', unit: 'm', required: true },
+        { code: 'area', label: '积水汇水面积', type: 'number', unit: 'm²', required: true },
+        { code: 'volume', label: '积水总容积', type: 'number', unit: 'm³', required: false },
+        { code: 'risk_level', label: '内涝风险等级', type: 'string', required: true },
+        { code: 'drainage_capacity', label: '排水泵站排涝能力', type: 'number', unit: 'm³/h', required: false },
+      ],
+    }, null, 2) + '\n'
+  }
+  if (kind === 'building_resilience_valuation') {
+    return JSON.stringify({
+      dictCode: 'building_resilience_valuation',
+      version: '1',
+      dictCategory: 'general',
+      label: '建筑抗震韧性评价标准字典（同济校园防灾）',
+      fields: [
+        { code: 'building_code', label: '建筑楼栋编号', type: 'string', required: true },
+        { code: 'stage1_level', label: '一阶段评价等级', type: 'string', required: true },
+        { code: 'stage2_level', label: '二阶段韧性星级', type: 'string', required: true },
+        { code: 'repair_cost', label: '预计修复费用', type: 'number', unit: '万元', required: true },
+        { code: 'repair_days', label: '预计功能恢复时间', type: 'number', unit: 'd', required: true },
+        { code: 'damage_ratio', label: '结构损伤比', type: 'number', unit: '%', required: false },
+        { code: 'resilience_index', label: '综合韧性指数', type: 'number', unit: '1', required: true },
+      ],
+    }, null, 2) + '\n'
+  }
   if (kind === 'general') {
     return JSON.stringify({
       dictCode: 'asset_general_info',

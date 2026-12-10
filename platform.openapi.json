@@ -11978,6 +11978,29 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200
+          },
+          "runtimeStatus": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "catalog_only",
+              "offline"
+            ]
+          },
+          "outputTargetTable": {
+            "type": "string"
+          },
+          "pluginContract": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "inputParam": {
+                "type": "string"
+              },
+              "outputParam": {
+                "type": "string"
+              }
+            }
           }
         },
         "required": [
@@ -12524,6 +12547,18 @@
                 "condition": {
                   "type": "string",
                   "minLength": 1
+                },
+                "docNo": {
+                  "type": "string"
+                },
+                "clauseRef": {
+                  "type": "string"
+                },
+                "approvingAuthority": {
+                  "type": "string"
+                },
+                "reviewStatus": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -12535,6 +12570,12 @@
                 "condition"
               ]
             }
+          },
+          "searchedScope": {
+            "type": "string"
+          },
+          "concurrentOverlap": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -13209,6 +13250,33 @@
                     "telemetry",
                     "simulation"
                   ]
+                },
+                "relationType": {
+                  "type": "string",
+                  "enum": [
+                    "one2one",
+                    "one2list"
+                  ]
+                },
+                "fromField": {
+                  "type": "string"
+                },
+                "toField": {
+                  "type": "string"
+                },
+                "sourceKind": {
+                  "type": "string",
+                  "enum": [
+                    "static_import",
+                    "iot_timeseries",
+                    "algo_output"
+                  ]
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "period": {
+                  "type": "string"
                 }
               },
               "required": [

@@ -284,14 +284,43 @@ const localTime = (value: string) => value.slice(0, 16).replace('T', ' ') + ' ' 
           </button>
         </li></ol>
       </section>
-      <aside class="is3-panel suite-stack plan-evidence" aria-live="polite"><h2>{{ t('条款依据', 'Plan evidence') }}</h2>
-        <p v-if="current?.status === 'expired'" class="suite-banner suite-warn" role="status" data-testid="graph-expired">{{ t('预案超期，不可直接自动引用。', 'The plan has expired and cannot be cited automatically.') }}</p>
-        <p v-else-if="current?.status === 'noMatch'">{{ t('没有匹配的条款。', 'No matching clause.') }}</p>
-        <div v-else-if="selected" class="suite-stack" data-testid="graph-match"><strong class="suite-true">{{ selected.planId }} · {{ selected.version }}</strong>
-          <p>{{ selected.clause }} · {{ selected.source }}</p><p>{{ selected.condition }}</p>
+      <aside class="is3-panel suite-stack plan-evidence" aria-live="polite"><h2>{{ t('条款依据（四态溯源）', 'Plan evidence (4-state provenance)') }}</h2>
+        <div v-if="current?.status === 'expired'" class="suite-banner suite-warn" role="status" data-testid="graph-expired">
+          <ElTag size="small" type="danger">{{ t('④ 已过期或受限拦截', 'Expired / Blocked') }}</ElTag>
+          <p>{{ t('预案超期，不可直接自动引用。', 'The plan has expired and cannot be cited automatically.') }}</p>
+          <p v-if="current.searchedScope" class="suite-muted">{{ t('已查范围：', 'Searched scope: ') }}{{ current.searchedScope }}</p>
+        </div>
+        <div v-else-if="current?.status === 'noMatch'" class="suite-banner" data-testid="graph-nomatch">
+          <ElTag size="small" type="info">{{ t('③ 无匹配预案', 'No match') }}</ElTag>
+          <p>{{ t('没有匹配的条款。', 'No matching clause.') }}</p>
+          <p v-if="current.searchedScope" class="suite-muted">{{ t('已查范围：', 'Searched scope: ') }}{{ current.searchedScope }}</p>
+        </div>
+        <div v-else-if="selected" class="suite-stack" data-testid="graph-match">
+          <div class="suite-actions">
+            <ElTag size="small" :type="current?.concurrentOverlap ? 'warning' : 'success'">
+              {{ current?.concurrentOverlap
+                ? t(`② 多预案并发比选（命中 ${current.items.length} 条）`, `Concurrent (${current.items.length} matched)`)
+                : t('① 已审定命中', 'Approved match') }}
+            </ElTag>
+            <ElTag v-if="selected.docNo" size="small" type="info" effect="plain">{{ t('文号', 'Doc') }}: {{ selected.docNo }}</ElTag>
+          </div>
+          <strong class="suite-true">{{ selected.planId }} · {{ selected.version }}</strong>
+          <p>{{ selected.clause }} · {{ selected.source }}</p>
+          <p v-if="selected.approvingAuthority" class="suite-muted">
+            {{ t('审定单位：', 'Authority: ') }}{{ selected.approvingAuthority }} · {{ t('条款位置：', 'Clause: ') }}{{ selected.clauseRef || selected.clause }}
+          </p>
+          <p>{{ selected.condition }}</p>
           <p v-if="clause">{{ t('有效起始', 'Valid from') }} · {{ localTime(clause.validFrom) }}</p>
           <p>{{ t('有效截至', 'Valid until') }} · {{ localTime(selected.validUntil) }}</p>
           <p v-if="clause">{{ clause.bodyText }}</p>
+          <div v-if="current?.concurrentOverlap && current.items.length > 1" class="suite-banner" data-testid="graph-concurrent">
+            <strong>{{ t('并发候选条款对比：', 'Concurrent candidate clauses:') }}</strong>
+            <ul>
+              <li v-for="cand in current.items" :key="`${cand.planId}:${cand.version}`">
+                <code>{{ cand.planId }}@{{ cand.version }}</code> · {{ cand.clause }}（{{ cand.condition }}）
+              </li>
+            </ul>
+          </div>
         </div>
         <p v-else>{{ t('运行检索后查看条款及有效期。', 'Search to see the matching clause and validity.') }}</p>
       </aside>

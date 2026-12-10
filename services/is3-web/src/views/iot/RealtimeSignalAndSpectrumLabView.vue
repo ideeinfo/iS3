@@ -51,6 +51,7 @@ const perspective = ref<Perspective>('point')
 const point = ref('')
 const device = ref('')
 const mode = ref<'live' | 'history'>('history')
+const sourceFilter = ref<'all' | 'measured' | 'simulated'>('all')
 const spanMinutes = ref(60)
 const appliedRange = ref<readonly string[]>([])
 const latest = computed(() => latestSample(source.value))
@@ -233,17 +234,96 @@ const { query: rowSearch, items: visibleRows, total: rowTotal, page: rowPage, pa
   },
 })
 const rowKey = (row: typeof viewRows.value[number]) => `${String(row.point)}:${row.time}`
-const lineChart = computed<EChartsOption>(() => ({
-  animation: false, grid: { left: 64, right: 22, bottom: 28, top: 42 },
-  tooltip: { trigger: 'axis' }, legend: { textStyle: { color: ink.value } },
-  xAxis: { type: 'time', axisLabel: { color: ink.value, formatter: value => stamp(Number(value)) },
-    axisLine: { lineStyle: { color: lines.value } } },
-  yAxis: { type: 'value', name: values.value[0]?.unit, nameTextStyle: { color: ink.value },
-    axisLabel: { color: ink.value }, splitLine: { lineStyle: { color: lines.value } } },
-  series: values.value.map(item => ({ type: 'line', name: item.point, connectNulls: false, showSymbol: true,
-    data: item.entries.map(entry => [entry.time, entry.value]),
-    markLine: thresholdFor(item.point) ? { silent: true, data: [{ yAxis: thresholdFor(item.point)!.threshold }], lineStyle: { color: '#d93026' } } : undefined })),
-}))
+function sampleOrigin(sample: Observation): 'measured' | 'simulated' {
+  const q = String(sample.quality ?? '').toLowerCase()
+  return q === 'simulated' || q === 'extrapolated' || q === 'forecast' ? 'simulated' : 'measured'
+}
+const splitSeries = computed(() => {
+  const out: Array<{
+    key: string
+    point: string
+    origin: 'measured' | 'simulated'
+    unit: string
+    entries: Array<{ time: number; value: number | null; recorded: boolean }>
+  }> = []
+  for (const { point: id, series } of source.value) {
+    const groups = new Map<string, { origin: 'measured' | 'simulated'; unit: string; map: Map<number, Observation> }>()
+    for (const entry of series) {
+      const origin = sampleOrigin(entry)
+      if (sourceFilter.value !== 'all' && origin !== sourceFilter.value) continue
+      const unit = entry.unit || ''
+      const gKey = `${origin}::${unit}`
+      let g = groups.get(gKey)
+      if (!g) {
+        g = { origin, unit, map: new Map() }
+        groups.set(gKey, g)
+      }
+      g.map.set(Date.parse(entry.sampledAt), entry)
+    }
+    if (!groups.size && sourceFilter.value === 'all') {
+      const fallbackUnit = series.find(e => e.unit)?.unit ?? ''
+      groups.set(`measured::${fallbackUnit}`, { origin: 'measured', unit: fallbackUnit, map: new Map() })
+    }
+    for (const [gKey, g] of groups.entries()) {
+      out.push({
+        key: `${id}::${gKey}`,
+        point: id,
+        origin: g.origin,
+        unit: g.unit,
+        entries: timeline.value.map(time => {
+          const sample = g.map.get(time)
+          return { time, value: sample?.value ?? null, recorded: sample !== undefined }
+        }),
+      })
+    }
+  }
+  return out
+})
+const unitAxes = computed(() => {
+  const units = [...new Set(splitSeries.value.map(s => s.unit || '—'))]
+  return units.length ? units : ['']
+})
+const lineChart = computed<EChartsOption>(() => {
+  const axes = unitAxes.value
+  const rightPadding = axes.length > 1 ? 56 + Math.max(0, axes.length - 2) * 52 : 22
+  return {
+    animation: false,
+    grid: { left: 64, right: rightPadding, bottom: 28, top: 44 },
+    tooltip: { trigger: 'axis' },
+    legend: { textStyle: { color: ink.value } },
+    xAxis: {
+      type: 'time',
+      axisLabel: { color: ink.value, formatter: value => stamp(Number(value)) },
+      axisLine: { lineStyle: { color: lines.value } },
+    },
+    yAxis: axes.map((unit, idx) => ({
+      type: 'value',
+      name: unit,
+      position: idx === 0 ? 'left' : 'right',
+      offset: idx > 1 ? (idx - 1) * 52 : 0,
+      nameTextStyle: { color: ink.value },
+      axisLabel: { color: ink.value },
+      splitLine: { show: idx === 0, lineStyle: { color: lines.value } },
+    })),
+    series: splitSeries.value.map(item => {
+      const yAxisIndex = Math.max(0, axes.indexOf(item.unit || '—'))
+      const originLabel = item.origin === 'simulated' ? t('模拟', 'Simulated') : t('实测', 'Measured')
+      const seriesName = `${item.point} · ${originLabel}${item.unit ? ` (${item.unit})` : ''}`
+      return {
+        type: 'line',
+        name: seriesName,
+        yAxisIndex,
+        connectNulls: false,
+        showSymbol: true,
+        lineStyle: item.origin === 'simulated' ? { type: 'dashed' } : undefined,
+        data: item.entries.map(entry => [entry.time, entry.value]),
+        markLine: thresholdFor(item.point) && item.origin === 'measured'
+          ? { silent: true, data: [{ yAxis: thresholdFor(item.point)!.threshold }], lineStyle: { color: '#d93026' } }
+          : undefined,
+      }
+    }),
+  }
+})
 const frequencyChart = computed<EChartsOption>(() => ({
   animation: false, grid: { left: 68, right: 22, bottom: 36, top: 22 },
   tooltip: { trigger: 'axis' },
@@ -285,6 +365,13 @@ const frequencyChart = computed<EChartsOption>(() => ({
                 size="small" type="danger">{{ t('窗口超限', 'Above threshold in window') }}</ElTag>
             </div>
           </div>
+          <ElFormItem :label="t('数据来源', 'Data source')">
+            <ElRadioGroup v-model="sourceFilter" size="small" data-testid="p10-source-filter">
+              <ElRadioButton value="all">{{ t('全部', 'All') }}</ElRadioButton>
+              <ElRadioButton value="measured">{{ t('实测', 'Measured') }}</ElRadioButton>
+              <ElRadioButton value="simulated">{{ t('模拟', 'Simulated') }}</ElRadioButton>
+            </ElRadioGroup>
+          </ElFormItem>
           <ElFormItem :label="t('时间模式', 'Time mode')">
             <ElRadioGroup v-model="mode" size="small" data-testid="p10-time-mode">
               <ElRadioButton value="history">{{ t('历史','History') }}</ElRadioButton>
