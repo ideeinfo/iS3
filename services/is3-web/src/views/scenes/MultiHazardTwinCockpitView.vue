@@ -13,6 +13,7 @@ import type { ListedObject } from '../projects/projectCatalog'
 import { observed, useAnalysisWorkflow, type Manifest, type Observation, type Sample, type Scene } from '../tasks/analysisWorkflow'
 import GeographicProjectView from './GeographicProjectView.vue'
 import SpatialObjectDetails from './SpatialObjectDetails.vue'
+import SpatialLayersCockpit from './SpatialLayersCockpit.vue'
 import { geographicAssets } from './geographicScene'
 import { useSpatialResults } from './useSpatialResults'
 import Flood3dViewport from './Flood3dViewport.vue'
@@ -33,6 +34,7 @@ const fallbackModelLayers = computed(() => registrationLayers(sceneProfile.value
 const facilityView = ref(false)
 const flood = computed(() => project.setup?.flood)
 const isFlood = computed(() => sceneProfile.value.studioMode === 'cesium-flood-gate')
+const isSpatialLayers = computed(() => sceneProfile.value.studioMode === 'cesium-layer-studio')
 const entranceId = computed(() => flood.value?.scene.objectId ?? '')
 const entranceText = computed(() => twinLabel.value || entranceId.value)
 const compositeViewport = ref<InstanceType<typeof OfficialFbxViewport>>()
@@ -588,6 +590,8 @@ watch([activeView, () => project.setupLoading, sceneProfile, sessionKey, busy], 
 
 <template>
   <section class="suite-page cockpit-page" data-testid="page-P17">
+    <SpatialLayersCockpit v-if="isSpatialLayers" :key="'sp-cockpit-' + project.currentProjectId" />
+    <template v-else>
     <div v-if="(error || metricError) && activeView === 'model' && !microActive" class="suite-error cockpit-error" role="alert">
       <span>{{ error || metricError }}</span>
       <ElButton size="small" :loading="busy || metricBusy" @click="reloadResults">{{ t('重试', 'Retry') }}</ElButton>
@@ -898,6 +902,7 @@ watch([activeView, () => project.setupLoading, sceneProfile, sessionKey, busy], 
         </template>
       </FloatingGlassWing>
     </div>
+    </template>
   </section>
 </template>
 

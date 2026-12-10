@@ -20,6 +20,7 @@ interface RequestOptions {
   query?: Params
   body?: unknown
   binary?: Blob
+  headers?: Record<string, string>
   idempotencyKey?: string
   signal?: AbortSignal
   range?: string
@@ -65,6 +66,12 @@ export class PlatformClient {
     return this.path('/assets/{assetId}/versions/{version}/content', { assetId: file.assetId, version: file.version })
   }
 
+  bundleEntryUrl(file: Pick<components['schemas']['FileMeta'], 'assetId' | 'version'>, fileKey: string): string {
+    return this.path('/assets/{assetId}/versions/{version}/entries/{fileKey}', {
+      assetId: file.assetId, version: file.version, fileKey,
+    })
+  }
+
   sessionContext(): string | undefined {
     return this.session().context
   }
@@ -108,6 +115,7 @@ export class PlatformClient {
     if (options.range) headers.Range = options.range
     if (demoClock) headers['X-Demo-Clock'] = demoClock
     if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey
+    if (options.headers) Object.assign(headers, options.headers)
     if (options.binary) headers['Content-Type'] = 'application/octet-stream'
     else if (options.body !== undefined) headers['Content-Type'] = 'application/json'
     const started = performance.now()

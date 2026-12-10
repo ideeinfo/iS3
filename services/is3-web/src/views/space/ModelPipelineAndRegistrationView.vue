@@ -11,6 +11,7 @@ import OfficialFbxViewport from '../scenes/OfficialFbxViewport.vue'
 import { projectModelCatalog, projectSceneProfile, type RegistrationCoordinates } from '../scenes/sceneProfiles'
 import FacilityModelLink from './FacilityModelLink.vue'
 import RegionModelLink from './RegionModelLink.vue'
+import SpatialAssetUploadDrawer from '../data/SpatialAssetUploadDrawer.vue'
 import { assetCatalog, type FileMeta } from '../projects/projectCatalog'
 import { modelDirectory, type DirectoryModel, type SelectedModel } from './modelDirectory'
 
@@ -40,6 +41,7 @@ const immersiveTab = ref<'model' | 'composite' | 'projection' | 'check'>('model'
 const modelAttempt = ref(0)
 type LinkPurpose = 'placement' | 'analysis'
 const modelLink = ref<{ model: SelectedModel; purpose: LinkPurpose }>()
+const spatialUploadOpen = ref(false)
 const registeredFiles = ref<FileMeta[]>([])
 const filesLoading = ref(false)
 const filesFailed = ref(false)
@@ -390,6 +392,9 @@ async function operate(create: boolean, retry?: ModelInput) {
             <ElButton link @click="readRegisteredModels">{{ t('重试读取目录', 'Retry catalog') }}</ElButton>
           </div>
           <RouterLink :to="{ name: 'P06' }">{{ t('查看受控文件资产库', 'Open controlled file library') }}</RouterLink>
+          <ElButton v-if="canSubmit" size="small" type="primary" plain data-testid="p02-spatial-upload-open" @click="spatialUploadOpen = true">
+            {{ t('+ 上传模型 / 3D Tiles 目录', '+ Upload model / 3D Tiles') }}
+          </ElButton>
           <ElButton v-if="inspectedModel" size="small" data-testid="p02-read-model" @click="reloadModel">
             {{ t('重新读取模型', 'Reload model') }}
           </ElButton>
@@ -533,6 +538,8 @@ async function operate(create: boolean, retry?: ModelInput) {
         </p>
       </section>
     </div>
+    <SpatialAssetUploadDrawer v-if="spatialUploadOpen && canSubmit" :key="'p02-sp-' + auth.sessionContext" v-model="spatialUploadOpen"
+      :allowed="canSubmit" default-kind="tileset_3d" @registered="readRegisteredModels" />
   </article>
 </template>
 

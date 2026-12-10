@@ -7,6 +7,7 @@ import { PlatformError } from '../../api/platformClient'
 import RoleActionGuard from '../../components/RoleActionGuard.vue'
 import DataTemplateBar from '../../components/DataTemplateBar.vue'
 import AssetBundleDrawer from './AssetBundleDrawer.vue'
+import SpatialAssetUploadDrawer from './SpatialAssetUploadDrawer.vue'
 import type { ObjectDataset } from '../../stores/projectSetup'
 import { useWorkbench } from '../../workbench/context'
 import { useClientList } from '../../workbench/useClientList'
@@ -123,6 +124,7 @@ watch([bearer, dataset, mode, focusedObject], async ([session, config, activeMod
 
 const uploadOpen = ref(false)
 const bundleOpen = ref(false)
+const spatialUploadOpen = ref(false)
 const uploading = ref(false)
 const uploadError = ref('')
 const uploadFile = ref<File | null>(null)
@@ -248,6 +250,9 @@ function addFile(meta: FileMeta) {
       <ElButton type="primary" size="small" :disabled="!canUpload" data-testid="p06-upload-open" @click="openUpload">
         {{ t('+ 上传登记资产', '+ Upload asset') }}
       </ElButton>
+      <ElButton size="small" type="primary" :disabled="!canUpload" data-testid="p06-spatial-upload-open" @click="spatialUploadOpen = true">
+        {{ t('+ 空间原件 / 目录续传', '+ Spatial / Directory Upload') }}
+      </ElButton>
       <ElButton size="small" :disabled="!canUpload" data-testid="p06-bundle-open" @click="bundleOpen = true">
         {{ t('批量登记资料', 'Register asset bundle') }}
       </ElButton>
@@ -361,6 +366,7 @@ function addFile(meta: FileMeta) {
     </div>
 
     <AssetBundleDrawer v-if="bundleOpen && canUpload" :key="auth.sessionContext" v-model="bundleOpen" :allowed="canUpload" @registered="addFile" />
+    <SpatialAssetUploadDrawer v-if="spatialUploadOpen && canUpload" :key="'sp-' + auth.sessionContext" v-model="spatialUploadOpen" :allowed="canUpload" @registered="addFile" />
     <ElDrawer v-model="uploadOpen" :title="t('上传并登记受控文件资产', 'Upload Controlled Asset')" size="min(500px, 95vw)">
       <div style="margin-bottom: 12px;">
         <DataTemplateBar category="asset" />
