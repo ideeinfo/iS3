@@ -112,7 +112,9 @@
         "saveProjectSetupDraft",
         "deleteProjectSetupDraft",
         "listMeasurementPoints",
-        "listProjectAuditEvents"
+        "listProjectAuditEvents",
+        "listFacilityZones",
+        "saveFacilityZoneProfile"
       ],
       "sampleFiles": [
         "samples/registry.csv",
@@ -128,7 +130,8 @@
         "samples/requests/previewProjectSetup.json",
         "samples/requests/grantProjectMember.json",
         "samples/requests/publishProjectSetup.json",
-        "samples/requests/saveProjectSetupDraft.json"
+        "samples/requests/saveProjectSetupDraft.json",
+        "samples/requests/saveFacilityZoneProfile.json"
       ],
       "gateCommand": "mvn -f services/is3-base-java/pom.xml test -Dtest=RegistryImportTest,AssetRangeTest"
     },
@@ -262,11 +265,14 @@
       "contractOperations": [
         "getMcpCapabilityManifest",
         "dryRunBlueprint",
-        "commitBlueprint"
+        "commitBlueprint",
+        "getFacilityZoneMappings",
+        "publishFacilityZoneMappings"
       ],
       "sampleFiles": [
         "samples/requests/dryRunBlueprint.json",
-        "samples/requests/commitBlueprint.json"
+        "samples/requests/commitBlueprint.json",
+        "samples/requests/publishFacilityZoneMappings.json"
       ],
       "gateCommand": "pytest services/stub-agent-harness && mvn -f services/is3-base-java/pom.xml test -Dtest=BlueprintDagTest,McpManifestTest"
     },
@@ -593,7 +599,11 @@
       "PUT /poc/v1/iot/device-channels/{channelId}/draft",
       "POST /poc/v1/iot/channel-trials",
       "POST /poc/v1/iot/device-channels/{channelId}/activate",
-      "POST /poc/v1/iot/device-channels/{channelId}/stop"
+      "POST /poc/v1/iot/device-channels/{channelId}/stop",
+      "GET /poc/v1/objects/zones",
+      "PUT /poc/v1/objects/zones/{objectId}",
+      "GET /poc/v1/scenes/facility-zone-mappings",
+      "PUT /poc/v1/scenes/facility-zone-mappings"
     ],
     "mustDenyPlatformOps13B": [
       "POST /poc/v1/publications/{publicationId}/dispatch",

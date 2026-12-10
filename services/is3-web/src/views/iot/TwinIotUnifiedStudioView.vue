@@ -62,14 +62,15 @@ const modelOptions = computed(() => {
     key: 'composite', label: t('工程合模', 'Project composite'), layers: sceneModels.value,
   }] : []
   for (const model of placementModels.value) {
-    const label = model.facilityId && model.facilityId === selectedPoint.value?.parentId && model.labelZh === model.facilityId
-      ? selectedPoint.value.parentName || model.facilityId : t(model.labelZh, model.labelEn)
+    const ownerFacility = selectedPoint.value?.facilityId ?? selectedPoint.value?.parentId
+    const label = model.facilityId && model.facilityId === ownerFacility && model.labelZh === model.facilityId
+      ? (selectedPoint.value?.facilityName || selectedPoint.value?.parentName || model.facilityId) : t(model.labelZh, model.labelEn)
     options.push({ key: 'model:' + model.id, label: label + ' · ' + model.assetId + ' v' + model.version,
       layers: [model], facilityId: model.facilityId })
   }
   return options
 })
-const pointFacility = computed(() => facilityModels.value.get(selectedPoint.value?.parentId ?? '')?.facilityId)
+const pointFacility = computed(() => facilityModels.value.get(selectedPoint.value?.facilityId ?? selectedPoint.value?.parentId ?? '')?.facilityId)
 const eligibleModels = computed(() => modelOptions.value.filter(model => !pointId.value || model.facilityId === pointFacility.value))
 const activeModel = computed(() => eligibleModels.value.find(model => model.key === modelSelection.value) ?? eligibleModels.value[0])
 const activeLayers = computed(() => activeModel.value?.layers ?? [])
@@ -95,9 +96,9 @@ function outdatedPlacement(parent: string | null | undefined, coordinate: Marker
 const directory = computed(() => pageDirectory.data.value.items.map(row => {
   const location = savedByPoint.value.get(row.objectId)?.coordinate ?? legacyByPoint.value.get(row.objectId)?.markerCoord
     ?? configured.value?.points[row.objectId]?.anchor
-  const outdated = outdatedPlacement(row.parentId, location)
+  const outdated = outdatedPlacement(row.facilityId ?? row.parentId, location)
   return { id: row.objectId, name: row.name, category: row.category, locatable: !!location && !outdated,
-    context: [row.parentName, row.channel].filter(Boolean).join(' · '),
+    context: [row.parentName, row.facilityName && row.facilityName !== row.parentName ? row.facilityName : '', row.channel].filter(Boolean).join(' · '),
     badge: outdated ? t('需重新布点', 'Placement needs updating') : location ? t('已布点', 'Placed') : t('未布点', 'Unplaced') }
 }))
 const inputMode = computed(() => [{ label: t('模型', 'Model'), value: 'model' }, { label: t('GIS 地图', 'GIS map'), value: 'gis' }])
@@ -110,7 +111,7 @@ const saved = computed(() => savedByPoint.value.get(pointId.value))
 const legacy = computed(() => legacyByPoint.value.get(pointId.value))
 const seed = computed(() => configured.value?.points[pointId.value])
 const persisted = computed<MarkerCoordinate | undefined>(() => saved.value?.coordinate ?? legacy.value?.markerCoord ?? seed.value?.anchor)
-const outdated = computed(() => !draft.value && outdatedPlacement(selectedPoint.value?.parentId, persisted.value))
+const outdated = computed(() => !draft.value && outdatedPlacement(selectedPoint.value?.facilityId ?? selectedPoint.value?.parentId, persisted.value))
 const recordedModel = computed(() => persisted.value?.placement?.asset)
 const coordinate = computed(() => draft.value?.coordinate ?? persisted.value)
 const modelPart = computed(() => parts.value.find(part => part.key === partKey.value))

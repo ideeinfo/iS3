@@ -227,10 +227,15 @@ const microActive = computed(() => facilityView.value && activeView.value === 'm
 const facility = computed(() => sceneProfile.value.surveyedFacility)
 const facilityReplayConfigured = computed(() => !!facility.value?.replay)
 const facilityLinks = shallowRef<components['schemas']['FacilityZoneBindingState']['links']>([])
+const facilityMapping = shallowRef<components['schemas']['FacilityZoneMappingState']>()
+const selectedFacilityZoneId = ref('')
+const facilityZoneObs = ref<Observation[]>([])
+const facilityZoneObsStatus = ref<'idle' | 'loading' | 'ready' | 'unavailable'>('idle')
 watch([microActive, () => api.sessionContext(), () => facility.value?.id, () => facility.value?.replay?.assetId,
   () => facility.value?.replay?.version, () => facility.value?.model.assetId, () => facility.value?.model.version],
 async ([active], _, cleanup) => {
   facilityLinks.value = []
+  facilityMapping.value = undefined
   const site = facility.value
   if (!active || !site?.replay) return
   const request = new AbortController()
@@ -243,6 +248,13 @@ async ([active], _, cleanup) => {
   } catch {
     // The simulation can still be played by roles that can read the asset.
   }
+  try {
+    const mapping = await api.json<components['schemas']['FacilityZoneMappingState']>('/scenes/facility-zone-mappings', { signal: request.signal })
+    if (!request.signal.aborted && mapping.facilityId === site.id && mapping.source.assetId === site.replay.assetId
+        && mapping.source.version === site.replay.version) facilityMapping.value = mapping
+  } catch {
+    // Fallback to bindings metadata when mapping endpoint is unavailable
+  }
 }, { immediate: true })
 const { dataset: microData, status: microStatus, index: microIndex, playing: microPlaying, frame: microFrame,
   volume: microVolume, load: loadMicro, select: selectMicro, toggle: toggleMicro } =
@@ -250,14 +262,64 @@ const { dataset: microData, status: microStatus, index: microIndex, playing: mic
 const activePlaying = computed(() => microActive.value ? microPlaying.value : playing.value)
 const microZones = computed(() => (microData.value?.zones ?? []).map(zone => {
   const configured = facilityLinks.value.find(link => link.zoneId === zone.id)
-  return { ...zone, configured: !!configured, link: configured?.channel,
-    value: microFrame.value?.zones.find(row => row.zoneId === zone.id)?.depthM }
+  const mapped = facilityMapping.value?.mappings.find(m => m.sourceZoneId === zone.id)
+  const frameZone = microFrame.value?.zones.find(row => row.zoneId === zone.id)
+  return {
+    ...zone,
+    configured: !!configured,
+    link: configured?.channel,
+    zoneObjectId: mapped?.zoneObjectId ?? configured?.zoneObjectId,
+    zoneName: mapped?.zoneName ?? configured?.zoneName,
+    boundarySource: mapped?.boundarySource ?? configured?.boundarySource,
+    value: frameZone?.depthM,
+    volumeM3: frameZone?.volumeM3,
+    wetAreaM2: frameZone?.wetAreaM2,
+  }
 }))
+watch(microZones, zones => {
+  if (!zones.length) { selectedFacilityZoneId.value = ''; return }
+  if (!zones.some(z => z.id === selectedFacilityZoneId.value)) {
+    selectedFacilityZoneId.value = zones[0].id
+  }
+}, { immediate: true })
+const activeFacilityZone = computed(() => microZones.value.find(z => z.id === selectedFacilityZoneId.value) ?? microZones.value[0])
+watch([microActive, () => activeFacilityZone.value?.link?.pointId, () => microData.value?.frames], async ([active, ptId, frames], _, clean) => {
+  facilityZoneObs.value = []
+  facilityZoneObsStatus.value = 'idle'
+  if (!active || !ptId || !frames?.length) return
+  const req = new AbortController()
+  clean(() => req.abort())
+  facilityZoneObsStatus.value = 'loading'
+  try {
+    const values = await api.json<Observation[]>('/observations', {
+      query: { pointId: ptId, from: frames[0].time, to: frames[frames.length - 1].time },
+      signal: req.signal,
+    })
+    if (!req.signal.aborted) { facilityZoneObs.value = values; facilityZoneObsStatus.value = 'ready' }
+  } catch {
+    if (!req.signal.aborted) facilityZoneObsStatus.value = 'unavailable'
+  }
+}, { immediate: true })
+const activeZoneMeasured = computed(() => {
+  const t0 = microFrame.value?.time
+  if (!t0) return undefined
+  return facilityZoneObs.value.find(row => Date.parse(row.sampledAt) === Date.parse(t0))
+})
+function zoneBoundaryText(source?: string) {
+  switch (source) {
+    case 'simulation': return t('模拟划分', 'Simulation boundary')
+    case 'survey': return t('测绘边界', 'Surveyed boundary')
+    case 'model_feature': return t('模型要素', 'Model feature')
+    case 'manual': return t('人工绘制', 'Manual boundary')
+    default: return ''
+  }
+}
 const facilityMarkers = computed<FacilityMarker[]>(() => microZones.value.flatMap(zone => {
   if (!zone.link || zone.value === undefined || !zone.ring?.length) return []
   // A simulation label represents the zone, so its position is derived from the zone footprint.
   const center = zone.ring.reduce(([e, n], [x, y]) => [e + x, n + y], [0, 0])
-  return [{ pointId: zone.link.pointId, label: zone.id + ' · ' + metre(zone.value),
+  const tag = zone.zoneObjectId || zone.id
+  return [{ pointId: zone.link.pointId, zoneId: zone.id, zoneObjectId: zone.zoneObjectId, label: tag + ' · ' + metre(zone.value),
     position: [center[0] / zone.ring.length, center[1] / zone.ring.length, zone.value + 0.06] }]
 }))
 const readyFrame = shallowRef<ShatinFloodReplayFrame>()
@@ -661,7 +723,9 @@ watch([activeView, () => project.setupLoading, sceneProfile, sessionKey, busy], 
               <Flood3dViewport ref="floodViewport" :markers="markers" :selected-point-id="selectedPoint" :entrance-name="entranceText" :key="JSON.stringify([project.currentProjectId, viewportScene.sceneId, viewportScene.version])" :scene="viewportScene" :elevation="elevation" :frame="frame" :point-id="flood?.pointId" :result-id="flood?.resultId" :highlight="selected === entranceId"
                 :playing="playing" :facility-frame="microActive ? microFrame : undefined" :facility="facility"
                 :spatial-targets="spatialTargets" :spatial-selection="spatialSelection?.key" @select-spatial="selectSpatial"
-                :facility-markers="facilityMarkers" @facility-view="facilityView = $event" @select-point="selectPoint" @select-entrance="selectEntrance" @frame-ready="showFrame" @frame-error="stopOnFailedFrame"
+                :facility-markers="facilityMarkers" :selected-facility-zone="selectedFacilityZoneId"
+                @select-facility-zone="selectedFacilityZoneId = $event"
+                @facility-view="facilityView = $event" @select-point="selectPoint" @select-entrance="selectEntrance" @frame-ready="showFrame" @frame-error="stopOnFailedFrame"
                 @camera-motion="cameraMoving = $event" @earth-overview="playing = false">
                 <template #points>
                   <PointDirectory :key="project.currentProjectId" :entries="directory" :controls="directoryControls" :selected="selectedPoint || selected"
@@ -720,10 +784,16 @@ watch([activeView, () => project.setupLoading, sceneProfile, sessionKey, busy], 
         </div>
       </FloatingGlassWing>
       <FloatingGlassWing v-if="microActive && microFrame" class="details" side="right" data-testid="p17-facility-depths"
-        :title="t('分区模拟水深', 'Simulated zone depths')">
+        :title="t('台账分区与模拟水深', 'Zone objects & simulated depths')">
         <dl>
           <template v-for="zone in microZones" :key="zone.id">
-            <dt>{{ t(zone.zh, zone.en) }}</dt><dd :data-zone="zone.id">{{ metre(zone.value) }}</dd>
+            <dt class="facility-zone-pick" :data-selected="zone.id === selectedFacilityZoneId || undefined"
+              :data-zone-object="zone.zoneObjectId" role="button" tabindex="0"
+              @click="selectedFacilityZoneId = zone.id" @keydown.enter.prevent="selectedFacilityZoneId = zone.id">
+              <code v-if="zone.zoneObjectId">{{ zone.zoneObjectId }}</code>
+              <span>{{ zone.zoneName || t(zone.zh, zone.en) }}</span>
+            </dt>
+            <dd :data-zone="zone.id">{{ metre(zone.value) }}</dd>
             <dd v-if="zone.link" class="facility-data-link" :data-linked-zone="zone.id">
               <code>{{ zone.link.pointId }}</code><br>
               <code>{{ zone.link.deviceId }} / {{ zone.link.wireChannel }}</code>
@@ -733,10 +803,45 @@ watch([activeView, () => project.setupLoading, sceneProfile, sessionKey, busy], 
             </dd>
           </template>
         </dl>
+        <section v-if="activeFacilityZone" class="facility-zone-detail" data-testid="p17-facility-zone-detail"
+          :data-zone-id="activeFacilityZone.id" :data-zone-object-id="activeFacilityZone.zoneObjectId || ''">
+          <header class="facility-zone-detail-head">
+            <strong><code>{{ activeFacilityZone.zoneObjectId || activeFacilityZone.id }}</code></strong>
+            <ElTag v-if="facilityMapping && facilityMapping.revision > 0" size="small" type="success" effect="plain">
+              {{ t(`映射修订 rev.${facilityMapping.revision}`, `Mapping rev.${facilityMapping.revision}`) }}
+            </ElTag>
+            <ElTag v-else-if="activeFacilityZone.boundarySource" size="small" type="warning" effect="plain">
+              {{ zoneBoundaryText(activeFacilityZone.boundarySource) }}
+            </ElTag>
+          </header>
+          <p class="suite-muted">
+            {{ activeFacilityZone.zoneName || t(activeFacilityZone.zh, activeFacilityZone.en) }}
+            · {{ t('所属设施', 'Facility') }} <code>{{ facility?.id }}</code>
+            <template v-if="activeFacilityZone.boundarySource"> · {{ zoneBoundaryText(activeFacilityZone.boundarySource) }}</template>
+          </p>
+          <div class="facility-data-block" data-testid="p17-zone-simulated-block">
+            <ElTag size="small" type="info">{{ t('模拟成果 · 情景模拟', 'Simulated result') }}</ElTag>
+            <span>{{ metre(activeFacilityZone.value) }} · {{ (activeFacilityZone.volumeM3 ?? 0).toFixed(2) }} m³ · {{ (activeFacilityZone.wetAreaM2 ?? 0).toFixed(1) }} m²</span>
+            <small class="suite-muted" v-if="facility?.replay">
+              {{ t('原始成果', 'Source asset') }} <code>{{ facility.replay.assetId }} @ {{ facility.replay.version }}</code> / <code>{{ activeFacilityZone.id }}</code>
+            </small>
+          </div>
+          <div class="facility-data-block" data-testid="p17-zone-measured-block">
+            <ElTag size="small" type="success">{{ t('实测观测 · 物联通道', 'Measured observation') }}</ElTag>
+            <span>
+              {{ activeZoneMeasured ? `${activeZoneMeasured.value} ${activeZoneMeasured.unit}`
+                : facilityZoneObsStatus === 'loading' ? t('读取实测中…', 'Loading observations…')
+                : t('当前时段无实测记录', 'No measured observation at this time') }}
+            </span>
+            <small class="suite-muted" v-if="activeFacilityZone.link">
+              <code>{{ activeFacilityZone.link.pointId }}</code> · <code>{{ activeFacilityZone.link.deviceId }} / {{ activeFacilityZone.link.wireChannel }}</code>
+            </small>
+          </div>
+        </section>
         <p v-if="facility?.replay && microZones.some(zone => zone.link)" class="suite-muted">
           {{ t('模拟来源', 'Simulation source') }} · <code>{{ facility.replay.assetId }} @ {{ facility.replay.version }}</code>
         </p>
-        <p class="suite-muted">{{ t('测绘边界 · 假设来水及排水', 'Surveyed boundary · Assumed inflow and drainage') }}</p>
+        <p class="suite-muted">{{ t('测绘边界 · 明确区分实测与模拟数据', 'Surveyed boundary · Measured and simulated data separated') }}</p>
       </FloatingGlassWing>
       <FloatingGlassWing v-if="!microActive" v-model:collapsed="detailCollapsed" class="details" data-testid="p17-details"
         :class="{ 'spatial-details-wing': spatialEnabled && !geographicMode }" side="right" :title="t('对象详情', 'Object details')">
@@ -858,6 +963,12 @@ watch([activeView, () => project.setupLoading, sceneProfile, sessionKey, busy], 
 .details dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); align-items: baseline; gap: 6px 8px; font-size: var(--type-body); }
 .details dt { color: var(--muted); }.details dd { margin: 0; font-variant-numeric: tabular-nums; }
 .details .facility-data-link { grid-column: 1 / -1; color: var(--muted); margin-bottom: 4px; }
+.details .facility-zone-pick { cursor: pointer; display: flex; flex-direction: column; gap: 2px; padding: 4px 6px; border-radius: 5px; transition: background .15s; }
+.details .facility-zone-pick:hover { background: var(--accent-soft); }
+.details .facility-zone-pick[data-selected] { background: var(--accent-soft); outline: 1px solid var(--accent); color: var(--text); }
+.details .facility-zone-detail { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); display: grid; gap: 7px; font-size: 12px; }
+.details .facility-zone-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.details .facility-data-block { display: grid; gap: 3px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel-raised); }
 @media (max-width: 720px) {
   .cockpit-page { height: auto; min-height: 100%; }
   .cockpit-stage { flex: auto; }

@@ -4,7 +4,7 @@ import type { SurveyedFacility } from './sceneProfiles'
 
 type Ring = [number, number][]
 interface Zone { id: string; zh: string; en: string; areaM2: number; ring?: Ring }
-export type FacilityMarker = { pointId: string; label: string; position: [number, number, number] }
+export type FacilityMarker = { pointId: string; zoneId?: string; zoneObjectId?: string; label: string; position: [number, number, number] }
 export interface FacilityFrame {
   time: string
   zones: { zoneId: string; depthM: number; volumeM3: number; wetAreaM2: number; wetRing: Ring }[]

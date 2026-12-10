@@ -8,7 +8,9 @@ import com.tongji.is3.poc.generated.api.RunsApi;
 import com.tongji.is3.poc.generated.api.ScenesApi;
 import com.tongji.is3.poc.generated.api.SuitgpApi;
 import com.tongji.is3.poc.generated.model.DisplayCheckResult;
+import com.tongji.is3.poc.generated.model.FacilityZoneMappingState;
 import com.tongji.is3.poc.generated.model.IssueSuitgpToken200Response;
+import com.tongji.is3.poc.generated.model.PublishFacilityZoneMappingsRequest;
 import com.tongji.is3.poc.generated.model.PublishScene200Response;
 import com.tongji.is3.poc.generated.model.PublishSceneRequest;
 import com.tongji.is3.poc.generated.model.SaveScene201Response;
@@ -37,14 +39,27 @@ public class SceneController implements ScenesApi, SuitgpApi {
     private final SceneConfigurationStore scenes;
     private final SceneDisplayVerification display;
     private final SuitgpSessionService sessions;
+    private final FacilityZoneMappingService zoneMappings;
 
     public SceneController(HttpServletRequest request, HttpCommandExecutor commands, SceneConfigurationStore scenes,
-                           SceneDisplayVerification display, SuitgpSessionService sessions) {
+                           SceneDisplayVerification display, SuitgpSessionService sessions,
+                           FacilityZoneMappingService zoneMappings) {
         this.request = request;
         this.commands = commands;
         this.scenes = scenes;
         this.display = display;
         this.sessions = sessions;
+        this.zoneMappings = zoneMappings;
+    }
+
+    @Override
+    public ResponseEntity<FacilityZoneMappingState> getFacilityZoneMappings() {
+        return ResponseEntity.ok(zoneMappings.read(SessionIdentity.require(request)));
+    }
+
+    @Override
+    public ResponseEntity<FacilityZoneMappingState> publishFacilityZoneMappings(PublishFacilityZoneMappingsRequest body) {
+        return ResponseEntity.ok(zoneMappings.publish(SessionIdentity.require(request), body));
     }
 
     @Override

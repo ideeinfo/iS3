@@ -45,7 +45,11 @@ class GeneratedPlatformContractTest {
                 }
             })
         );
-        assertThat(expected).hasSize(95)
+        assertThat(expected).hasSize(99)
+            .containsEntry("listFacilityZones", "GET /poc/v1/objects/zones")
+            .containsEntry("saveFacilityZoneProfile", "PUT /poc/v1/objects/zones/{objectId}")
+            .containsEntry("getFacilityZoneMappings", "GET /poc/v1/scenes/facility-zone-mappings")
+            .containsEntry("publishFacilityZoneMappings", "PUT /poc/v1/scenes/facility-zone-mappings")
             .containsEntry("getObjectSpatialResult", "GET /poc/v1/spatial-results")
             .containsEntry("getProjectSetupDraft", "GET /poc/v1/project-setup/draft")
             .containsEntry("saveProjectSetupDraft", "PUT /poc/v1/project-setup/draft")

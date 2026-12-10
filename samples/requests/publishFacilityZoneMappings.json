@@ -1,0 +1,23 @@
+{
+  "facilityId": "NS23",
+  "source": {
+    "assetId": "SHATIN-NS23-REPLAY",
+    "version": "1"
+  },
+  "expectedRevision": 0,
+  "migrationBasis": "NS23 首次设施分区对象统一映射",
+  "mappings": [
+    {
+      "sourceZoneId": "NW",
+      "zoneObjectId": "NS23-ZONE-NW"
+    },
+    {
+      "sourceZoneId": "MID",
+      "zoneObjectId": "NS23-ZONE-MID"
+    },
+    {
+      "sourceZoneId": "SE",
+      "zoneObjectId": "NS23-ZONE-SE"
+    }
+  ]
+}

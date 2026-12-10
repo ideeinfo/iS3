@@ -18,6 +18,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -120,8 +121,10 @@ class PointPlacementVerifierTest {
             {"asset":{"version":"2.0"},"nodes":[{"name":"Floor"}]}
             """);
         var now = clock.instant().atOffset(ZoneOffset.UTC);
-        when(jdbc.queryForObject(anyString(), eq(String.class), eq("DELTA"), eq("PROBE-42"),
-            eq(now), eq(now))).thenReturn("PUMP-ROOM");
+        when(jdbc.query(anyString(), org.mockito.ArgumentMatchers.<org.springframework.jdbc.core.RowMapper<String>>any(),
+            eq("PROBE-42"), eq("PROBE-42"), eq("DELTA"), eq(now), eq(now))).thenReturn(List.of("PUMP-ZONE-NW", "PUMP-ROOM"));
+        when(jdbc.query(anyString(), org.mockito.ArgumentMatchers.<org.springframework.jdbc.core.RowMapper<String>>any(),
+            eq("PROBE-OUTSIDE"), eq("PROBE-OUTSIDE"), eq("DELTA"), eq(now), eq(now))).thenReturn(List.of("AREA-01"));
         assertThatThrownBy(this::check).isInstanceOf(PlatformException.class).hasMessageContaining("测点所属设施");
 
         placement.put("layerId","facility:PUMP-ROOM").putObject("asset").put("assetId","TUNNEL").put("version","2");
@@ -149,8 +152,8 @@ class PointPlacementVerifierTest {
             {"asset":{"version":"2.0"},"nodes":[{"name":"Floor"}]}
             """);
         var now = clock.instant().atOffset(ZoneOffset.UTC);
-        when(jdbc.queryForObject(anyString(), eq(String.class), eq("DELTA"), eq("PROBE-42"), eq(now), eq(now)))
-            .thenReturn("PUMP-ROOM");
+        when(jdbc.query(anyString(), org.mockito.ArgumentMatchers.<org.springframework.jdbc.core.RowMapper<String>>any(),
+            eq("PROBE-42"), eq("PROBE-42"), eq("DELTA"), eq(now), eq(now))).thenReturn(List.of("PUMP-ZONE-NW", "PUMP-ROOM"));
         placement.put("layerId", "facility:PUMP-ROOM").putObject("asset").put("assetId", "TUNNEL").put("version", "2");
         coord.put("crs", "TUNNEL:v2/XYZ");
         assertThatThrownBy(() -> verifier.check(operator, "PROBE-42", saveInput("TUNNEL@2/node:0")))

@@ -29,8 +29,20 @@ const rows = computed(() => (dataset.value?.zones ?? []).map(zone => {
   const selection = selections.value[zone.id]
   return { ...zone, link, selection, pointId: selection?.pointId ?? link?.channel?.pointId ?? '',
     channelId: selection?.channelId ?? link?.channel?.channelId ?? '',
+    zoneObjectId: link?.zoneObjectId,
+    zoneName: link?.zoneName,
+    boundarySource: link?.boundarySource,
     depth: frame.value?.zones.find(item => item.zoneId === zone.id)?.depthM }
 }))
+function boundaryBadge(source?: string) {
+  switch (source) {
+    case 'simulation': return t('模拟划分', 'Simulation')
+    case 'survey': return t('测绘边界', 'Survey')
+    case 'model_feature': return t('模型要素', 'Model feature')
+    case 'manual': return t('人工绘制', 'Manual')
+    default: return ''
+  }
+}
 const ready = computed(() => !!state.value?.canWrite && status.value === 'ready' && !!rows.value.length && !loading.value
   && !saving.value && problem.value !== 'conflict' && problem.value !== 'denied'
   && rows.value.every(row => (!row.link || row.link.channel || row.selection) && (!row.pointId || row.channelId))
@@ -73,7 +85,10 @@ async function save() {
   try {
     const result = await execute<State>('/iot/facility-zone-bindings', 'PUT', {
       facilityId: initial.facilityId, source: initial.source, expectedRevision: initial.revision,
-      links: rows.value.flatMap(row => row.channelId ? [{ zoneId: row.id, pointId: row.pointId, channelId: row.channelId }] : []),
+      links: rows.value.flatMap(row => row.channelId ? [{
+        zoneId: row.id, pointId: row.pointId, channelId: row.channelId,
+        ...(row.zoneObjectId ? { zoneObjectId: row.zoneObjectId } : {}),
+      }] : []),
     })
     if (started !== scope.value) return
     state.value = result
@@ -100,7 +115,8 @@ async function save() {
     </header>
     <dl class="facility-source">
       <dt>{{ t('设施模型', 'Facility model') }}</dt>
-      <dd><code>{{ facility.model.assetId }} @ {{ facility.model.version }}</code></dd>
+      <dd><code>{{ facility.model.assetId }} @ {{ facility.model.version }}</code>
+        <ElTag size="small" type="success" effect="plain">{{ t('沿父子关系继承', 'Inherited via hierarchy') }}</ElTag></dd>
       <dt>{{ t('模拟来源', 'Simulation source') }}</dt>
       <dd v-if="facility.replay"><code>{{ facility.replay.assetId }} @ {{ facility.replay.version }}</code>
         <ElTag size="small" type="info">{{ t('情景模拟', 'Scenario simulation') }}</ElTag></dd>
@@ -134,8 +150,14 @@ async function save() {
             <th scope="col">{{ t('状态', 'Status') }}</th>
           </tr></thead>
           <tbody>
-            <tr v-for="row in rows" :key="row.id" :data-zone="row.id">
-              <th scope="row">{{ t(row.zh, row.en) }} <small>{{ row.id }}</small></th>
+            <tr v-for="row in rows" :key="row.id" :data-zone="row.id" :data-zone-object="row.zoneObjectId">
+              <th scope="row">
+                <template v-if="row.zoneObjectId">
+                  <code>{{ row.zoneObjectId }}</code><br>
+                  <small>{{ row.zoneName || t(row.zh, row.en) }} · {{ row.id }}<template v-if="boundaryBadge(row.boundarySource)"> · {{ boundaryBadge(row.boundarySource) }}</template></small>
+                </template>
+                <template v-else>{{ t(row.zh, row.en) }} <small>{{ row.id }}</small></template>
+              </th>
               <td v-if="state.canWrite">
                 <select :value="row.pointId" :aria-label="t(row.zh + '测点', row.en + ' point')" :disabled="saving"
                   @change="update(row.id, { pointId: ($event.target as HTMLSelectElement).value, channelId: '' })">

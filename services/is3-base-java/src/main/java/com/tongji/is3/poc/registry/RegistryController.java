@@ -9,11 +9,13 @@ import com.tongji.is3.poc.generated.api.ObjectsApi;
 import com.tongji.is3.poc.generated.api.RegistryTemplatesApi;
 import com.tongji.is3.poc.generated.model.CommitImport201Response;
 import com.tongji.is3.poc.generated.model.CommitImportRequest;
+import com.tongji.is3.poc.generated.model.FacilityZoneProfile;
 import com.tongji.is3.poc.generated.model.ListedObject;
 import com.tongji.is3.poc.generated.model.MetaDictionary;
 import com.tongji.is3.poc.generated.model.Preview;
 import com.tongji.is3.poc.generated.model.PublishDictionary201Response;
 import com.tongji.is3.poc.generated.model.RegistryTemplate;
+import com.tongji.is3.poc.generated.model.SaveFacilityZoneProfileRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -25,17 +27,31 @@ import java.util.List;
 public class RegistryController implements ObjectsApi, ImportsApi, RegistryTemplatesApi, DictionariesApi {
     private final HttpServletRequest request;
     private final RegistryService registry;
+    private final FacilityZoneService zones;
     private final HttpCommandExecutor commands;
 
-    public RegistryController(HttpServletRequest request, RegistryService registry, HttpCommandExecutor commands) {
+    public RegistryController(HttpServletRequest request, RegistryService registry,
+                              FacilityZoneService zones, HttpCommandExecutor commands) {
         this.request = request;
         this.registry = registry;
+        this.zones = zones;
         this.commands = commands;
     }
 
     @Override
     public ResponseEntity<List<ListedObject>> listObjects(String parentId) {
         return ResponseEntity.ok(registry.listObjects(identity(), parentId));
+    }
+
+    @Override
+    public ResponseEntity<List<FacilityZoneProfile>> listFacilityZones(String facilityId) {
+        return ResponseEntity.ok(zones.listZones(identity(), facilityId));
+    }
+
+    @Override
+    public ResponseEntity<FacilityZoneProfile> saveFacilityZoneProfile(String objectId,
+                                                                       SaveFacilityZoneProfileRequest body) {
+        return ResponseEntity.ok(zones.saveProfile(identity(), objectId, body));
     }
 
     @Override

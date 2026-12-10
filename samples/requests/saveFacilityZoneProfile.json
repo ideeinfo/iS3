@@ -1,0 +1,22 @@
+{
+  "crs": "facility-local-ENU",
+  "verticalDatum": "HKPD",
+  "boundarySource": "simulation",
+  "sourceAsset": {
+    "assetId": "SHATIN-NS23-REPLAY",
+    "version": "1"
+  },
+  "sourceFeatureId": "NW",
+  "areaM2": 70.712,
+  "geometry": {
+    "type": "Polygon",
+    "ring": [
+      [-15.94136, 10.7809],
+      [-16.04236, 10.8629],
+      [-12.26036, 14.9309],
+      [-2.91541, 6.4668],
+      [-6.67901, 2.28065]
+    ]
+  },
+  "expectedRevision": 0
+}

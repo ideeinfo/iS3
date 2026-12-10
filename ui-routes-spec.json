@@ -282,7 +282,9 @@
         "previewImport",
         "commitImport",
         "listObjects",
-        "readFile"
+        "readFile",
+        "listFacilityZones",
+        "saveFacilityZoneProfile"
       ],
       "allowedRoles": [
         "project_admin"
@@ -588,7 +590,9 @@
         "publishScene",
         "listSceneVersions",
         "listReadyResults",
-        "listRuns"
+        "listRuns",
+        "getFacilityZoneMappings",
+        "publishFacilityZoneMappings"
       ],
       "allowedRoles": [
         "operator",
@@ -622,7 +626,9 @@
         "listMeasurementPoints",
         "getFacilityZoneBindings",
         "listObjects",
-        "getObjectSpatialResult"
+        "getObjectSpatialResult",
+        "listFacilityZones",
+        "getFacilityZoneMappings"
       ],
       "allowedRoles": [
         "viewer",
@@ -926,7 +932,7 @@
       "pageId": "P05",
       "routePath": "/data/registry",
       "componentId": "476186984314974208",
-      "revisionId": "478475032427900928",
+      "revisionId": "481649285155393536",
       "previewUrl": "https://designs.magicpath.ai/v1/brightly-gulf-6809?fixture=portability",
       "spatialAnalysisDesign": {
         "componentId": "481362522008596480",
@@ -964,7 +970,7 @@
       "pageId": "P09",
       "routePath": "/iot/twin-unify",
       "componentId": "476275435282509824",
-      "revisionId": "481257434531377152",
+      "revisionId": "481649291912433664",
       "previewUrl": "https://designs.magicpath.ai/v1/brightly-rock-7583"
     },
     {
@@ -1019,14 +1025,14 @@
       "pageId": "P16",
       "routePath": "/scenes/studio",
       "componentId": "476187036034932736",
-      "revisionId": "478333920845381632",
+      "revisionId": "481649296345804800",
       "previewUrl": "https://designs.magicpath.ai/v1/purely-road-4276"
     },
     {
       "pageId": "P17",
       "routePath": "/scenes/cockpit",
       "componentId": "476278195646242816",
-      "revisionId": "481586984213680128",
+      "revisionId": "481649380298989568",
       "previewUrl": "https://designs.magicpath.ai/v1/joyfully-gulf-7836"
     },
     {

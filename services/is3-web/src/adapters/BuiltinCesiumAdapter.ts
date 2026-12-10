@@ -63,6 +63,7 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
   private onPick?: (picked: PickedTwinElement) => void
   private spatialOverlay?: SpatialSceneOverlay
   private onSpatialPick?: (key: string) => void
+  private onFacilityZonePick?: (zoneId: string) => void
   private focusDistance = 100
 
   constructor(private readonly origin: GeographicOrigin, private readonly loadFrame: SceneFrameSource) {
@@ -359,14 +360,18 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
     })
   }
 
-  setFacilityWater(site?: SurveyedFacility, frame?: FacilityFrame, markers: FacilityMarker[] = []): number {
+  setFacilityWater(site?: SurveyedFacility, frame?: FacilityFrame, markers: FacilityMarker[] = [],
+                   selectedZoneId?: string, onSelectZone?: (zoneId: string) => void): number {
     const scene = this.widget?.scene
     if (!scene) return 0
+    this.onFacilityZonePick = onSelectZone
     if (this.facilityWater) scene.primitives.remove(this.facilityWater)
     if (this.facilityLabels) scene.primitives.remove(this.facilityLabels)
     this.facilityWater = undefined
     this.facilityLabels = undefined
     delete scene.canvas.dataset.facilityPointIds
+    delete scene.canvas.dataset.facilityZoneIds
+    delete scene.canvas.dataset.selectedFacilityZone
     if (this.cutawayNode) this.cutawayNode.show = true
     this.cutawayNode = undefined
     scene.requestRender()
@@ -378,29 +383,39 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
       const labels = new LabelCollection()
       this.facilityLabels = scene.primitives.add(labels)
       for (const point of markers) {
+        const active = !!selectedZoneId && (point.zoneId === selectedZoneId || point.zoneObjectId === selectedZoneId)
         labels.add({
+          id: point.zoneId ? { facilityZoneId: point.zoneId } : undefined,
           text: point.label,
           position: Matrix4.multiplyByPoint(anchor, new Cartesian3(...point.position), new Cartesian3()),
-          font: '13px sans-serif', showBackground: true, backgroundColor: this.markerBackground,
+          font: active ? 'bold 13px sans-serif' : '13px sans-serif',
+          showBackground: true,
+          backgroundColor: active ? Color.fromCssColorString('#0d5c75').withAlpha(0.95) : this.markerBackground,
           pixelOffset: new Cartesian2(0, -24),
           verticalOrigin: VerticalOrigin.BOTTOM, disableDepthTestDistance: Number.POSITIVE_INFINITY,
         })
       }
       scene.canvas.dataset.facilityPointIds = markers.map(point => point.pointId).join(',')
+      scene.canvas.dataset.facilityZoneIds = markers.map(point => point.zoneObjectId || point.zoneId || point.pointId).join(',')
     }
+    if (selectedZoneId) scene.canvas.dataset.selectedFacilityZone = selectedZoneId
     const instances = frame.zones.filter(z => z.wetRing.length >= 3).map(z => {
       const positions = z.wetRing.map(([e, n]) => Matrix4.multiplyByPoint(anchor,
         new Cartesian3(e, n, z.depthM + .015), new Cartesian3()))
-      const color = Color.lerp(Color.fromCssColorString('#69ecf3'), Color.fromCssColorString('#1362d1'),
-        Math.min(1, z.depthM / .4), new Color()).withAlpha(.88)
+      const active = selectedZoneId === z.zoneId
+      const color = active
+        ? Color.fromCssColorString('#22d3ee').withAlpha(.95)
+        : Color.lerp(Color.fromCssColorString('#69ecf3'), Color.fromCssColorString('#1362d1'),
+          Math.min(1, z.depthM / .4), new Color()).withAlpha(.88)
       return new GeometryInstance({
+        id: { facilityZoneId: z.zoneId },
         geometry: new PolygonGeometry({ polygonHierarchy: new PolygonHierarchy(positions), perPositionHeight: true,
           vertexFormat: PerInstanceColorAppearance.FLAT_VERTEX_FORMAT }),
         attributes: { color: ColorGeometryInstanceAttribute.fromColor(color) },
       })
     })
     if (instances.length) this.facilityWater = scene.primitives.add(new Primitive({
-      geometryInstances: instances, asynchronous: false, allowPicking: false,
+      geometryInstances: instances, asynchronous: false, allowPicking: true,
       appearance: new PerInstanceColorAppearance({ flat: true, translucent: true,
         renderState: { depthTest: { enabled: false }, depthMask: false } }),
     }))
@@ -621,6 +636,7 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
     this.geography = undefined
     this.spatialOverlay = undefined
     this.onSpatialPick = undefined
+    this.onFacilityZonePick = undefined
     this.frame = undefined
     this.frameLayer = undefined
     this.input?.destroy()
@@ -647,6 +663,12 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
     const picked = scene.drillPick(position) as PickResult[]
     let spatialLabel: string | undefined
     for (const item of picked) {
+      if (item.id && typeof item.id === 'object' && 'facilityZoneId' in item.id) {
+        const zoneId = String((item.id as { facilityZoneId: string }).facilityZoneId)
+        scene.canvas.dataset.selectedFacilityZone = zoneId
+        this.onFacilityZonePick?.(zoneId)
+        return
+      }
       if (item.id && typeof item.id === 'object' && 'spatialKey' in item.id) {
         spatialLabel ??= item.id.spatialKey
         continue

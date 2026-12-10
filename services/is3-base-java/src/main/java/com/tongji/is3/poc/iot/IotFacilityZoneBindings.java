@@ -17,8 +17,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -37,13 +39,15 @@ class IotFacilityZoneBindings {
 
     private record Source(String facility, AssetRef model, AssetRef replay, Set<String> zones, JsonNode legacy) {}
     private record Saved(long revision, List<FacilityZoneBindingChoice> links) {}
+    private record ZoneMeta(String objectId, String name, FacilityZoneBinding.BoundarySourceEnum boundarySource) {}
 
     @Transactional(readOnly = true)
     public FacilityZoneBindingState read(SessionIdentity who) {
         Source source = source(who, setups.effectiveDocument(who.projectId()));
         var saved = stored(who.projectId(), source);
         var choices = choices(who, source);
-        var links = saved.revision() == 0 ? legacy(source, choices) : resolved(saved.links(), choices);
+        var zoneMeta = resolveZoneMetadata(who.projectId(), source);
+        var links = saved.revision() == 0 ? legacy(source, choices, zoneMeta) : resolved(saved.links(), choices, zoneMeta);
         return state(who, source, saved.revision(), choices, links);
     }
 
@@ -65,7 +69,17 @@ class IotFacilityZoneBindings {
             ORDER BY channel_id FOR SHARE
             """, UUID.class, project, channelIds);
         var choices = choices(who, source);
-        var links = resolved(input.links(), choices);
+        var facilityZones = facilityZoneObjects(project, source.facility());
+        var zoneMeta = resolveZoneMetadata(project, source);
+        var usedZoneObjects = new HashSet<String>();
+        for (var link : input.links()) {
+            if (link.zoneObjectId() != null && !link.zoneObjectId().isBlank()) {
+                if (!facilityZones.containsKey(link.zoneObjectId()) || !usedZoneObjects.add(link.zoneObjectId())) {
+                    throw new PlatformException(422, "INVALID_FACILITY_BINDING", "所选台账分区对象不属于该设施或存在重复");
+                }
+            }
+        }
+        var links = resolved(input.links(), choices, zoneMeta, facilityZones);
         var usedZones = new HashSet<String>();
         var usedPoints = new HashSet<String>();
         for (var link : links) {
@@ -122,27 +136,109 @@ class IotFacilityZoneBindings {
 
     private List<FacilityChannelOption> choices(SessionIdentity who, Source source) {
         return jdbc.query("""
-            SELECT b.channel_id,b.point_id,b.device_id,b.channel
+            WITH RECURSIVE descendants(object_id, parent_id, path) AS (
+              SELECT CAST(? AS text), CAST(NULL AS text), ARRAY[CAST(? AS text)]
+              UNION ALL
+              SELECT r.child_id, r.parent_id, d.path || r.child_id
+              FROM descendants d
+              JOIN object_relation r ON r.project_id=? AND r.parent_id=d.object_id AND r.valid_to IS NULL
+              WHERE NOT (r.child_id = ANY(d.path))
+            )
+            SELECT DISTINCT ON (b.point_id, b.device_id, b.channel)
+                   b.channel_id, b.point_id, b.device_id, b.channel, d.parent_id
             FROM channel_binding b
             JOIN iot_device_channel c ON (c.project_id,c.channel_id)=(b.project_id,b.channel_id)
-            JOIN object_relation r ON (r.project_id,r.child_id)=(b.project_id,b.point_id)
+            JOIN descendants d ON d.object_id=b.point_id AND d.parent_id IS NOT NULL
             JOIN config_version t ON (t.project_id,t.config_id,t.version)=(b.project_id,b.template_id,b.template_ver)
-            WHERE b.project_id=? AND r.parent_id=? AND b.valid_to IS NULL AND r.valid_to IS NULL
-                AND c.retired_at IS NULL AND t.config_json::jsonb->>'targetUnit'='m'
+            WHERE b.project_id=? AND b.valid_to IS NULL AND c.retired_at IS NULL
+                AND t.config_json::jsonb->>'targetUnit'='m'
             ORDER BY b.point_id,b.device_id,b.channel
             """, (row, index) -> new FacilityChannelOption(row.getObject(1, UUID.class), row.getString(2),
-            row.getString(3), row.getString(4)), who.projectId(), source.facility())
+            row.getString(3), row.getString(4), row.getString(5)),
+            source.facility(), source.facility(), who.projectId(), who.projectId())
             .stream().filter(option -> who.allObjects() || who.objectIds().contains(option.pointId())).toList();
     }
 
-    private static List<FacilityZoneBinding> resolved(List<FacilityZoneBindingChoice> links, List<FacilityChannelOption> choices) {
-        return links.stream().map(link -> new FacilityZoneBinding(link.zoneId(), choices.stream()
-            .filter(row -> row.channelId().equals(link.channelId()) && row.pointId().equals(link.pointId()))
-            .findFirst().orElse(null))).toList();
+    private Map<String, ZoneMeta> facilityZoneObjects(String project, String facilityId) {
+        var result = new HashMap<String, ZoneMeta>();
+        jdbc.query("""
+            WITH RECURSIVE descendants(object_id, path) AS (
+              SELECT CAST(? AS text), ARRAY[CAST(? AS text)]
+              UNION ALL
+              SELECT r.child_id, d.path || r.child_id
+              FROM descendants d
+              JOIN object_relation r ON r.project_id=? AND r.parent_id=d.object_id AND r.valid_to IS NULL
+              WHERE NOT (r.child_id = ANY(d.path))
+            )
+            SELECT f.object_id, f.label, p.boundary_source
+            FROM facility f
+            JOIN descendants d ON d.object_id = f.object_id
+            LEFT JOIN facility_zone_profile p ON p.project_id = f.project_id AND p.object_id = f.object_id
+            WHERE f.project_id=? AND f.kind='zone'
+            """, rs -> {
+            String bs = rs.getString(3);
+            result.put(rs.getString(1), new ZoneMeta(rs.getString(1), rs.getString(2),
+                bs == null ? null : FacilityZoneBinding.BoundarySourceEnum.fromValue(bs)));
+        }, facilityId, facilityId, project, project);
+        return result;
+    }
+
+    private Map<String, ZoneMeta> resolveZoneMetadata(String project, Source source) {
+        var byObject = facilityZoneObjects(project, source.facility());
+        var bySourceZone = new HashMap<String, ZoneMeta>();
+        // 1. Prefer published mapping in facility_zone_result_mapping
+        String mappedJson = jdbc.query("""
+            SELECT mappings_json::text FROM facility_zone_result_mapping
+            WHERE project_id=? AND facility_id=? AND asset_id=? AND asset_version=?
+            """, (rs, idx) -> rs.getString(1), project, source.facility(),
+            source.replay().assetId(), source.replay().version()).stream().findFirst().orElse(null);
+        if (mappedJson != null) {
+            try {
+                for (var node : json.readTree(mappedJson)) {
+                    String srcZone = node.path("sourceZoneId").asText();
+                    String objId = node.path("zoneObjectId").asText();
+                    ZoneMeta meta = byObject.get(objId);
+                    if (meta != null) bySourceZone.put(srcZone, meta);
+                }
+            } catch (JsonProcessingException ignored) {}
+        }
+        // 2. Fallback to facility_zone_profile matching the replay asset and source_feature_id
+        jdbc.query("""
+            SELECT p.source_feature_id, p.object_id
+            FROM facility_zone_profile p
+            WHERE p.project_id=? AND p.source_asset_id=? AND p.source_asset_version=? AND p.source_feature_id IS NOT NULL
+            """, rs -> {
+            String srcZone = rs.getString(1);
+            ZoneMeta meta = byObject.get(rs.getString(2));
+            if (meta != null) bySourceZone.putIfAbsent(srcZone, meta);
+        }, project, source.replay().assetId(), source.replay().version());
+        return bySourceZone;
+    }
+
+    private static List<FacilityZoneBinding> resolved(List<FacilityZoneBindingChoice> links, List<FacilityChannelOption> choices,
+                                                      Map<String, ZoneMeta> zoneMeta) {
+        return resolved(links, choices, zoneMeta, Map.of());
+    }
+
+    private static List<FacilityZoneBinding> resolved(List<FacilityZoneBindingChoice> links, List<FacilityChannelOption> choices,
+                                                      Map<String, ZoneMeta> zoneMeta, Map<String, ZoneMeta> byObject) {
+        return links.stream().map(link -> {
+            var ch = choices.stream()
+                .filter(row -> row.channelId().equals(link.channelId()) && row.pointId().equals(link.pointId()))
+                .findFirst().orElse(null);
+            ZoneMeta meta = link.zoneObjectId() != null && byObject.containsKey(link.zoneObjectId())
+                ? byObject.get(link.zoneObjectId())
+                : zoneMeta.get(link.zoneId());
+            return new FacilityZoneBinding(link.zoneId(), ch,
+                meta != null ? meta.objectId() : link.zoneObjectId(),
+                meta != null ? meta.name() : null,
+                meta != null ? meta.boundarySource() : null);
+        }).toList();
     }
 
     // The existing published links are the initial values until the first save from the binding page.
-    private static List<FacilityZoneBinding> legacy(Source source, List<FacilityChannelOption> choices) {
+    private static List<FacilityZoneBinding> legacy(Source source, List<FacilityChannelOption> choices,
+                                                    Map<String, ZoneMeta> zoneMeta) {
         var links = new ArrayList<FacilityZoneBinding>();
         for (var row : source.legacy()) {
             String zone = row.path("zoneId").asText();
@@ -150,7 +246,11 @@ class IotFacilityZoneBindings {
             var channel = choices.stream().filter(ch -> ch.pointId().equals(row.path("pointId").asText())
                 && ch.deviceId().equals(row.path("deviceId").asText()) && ch.wireChannel().equals(row.path("channelCode").asText()))
                 .findFirst().orElse(null);
-            links.add(new FacilityZoneBinding(zone, channel));
+            ZoneMeta meta = zoneMeta.get(zone);
+            links.add(new FacilityZoneBinding(zone, channel,
+                meta != null ? meta.objectId() : null,
+                meta != null ? meta.name() : null,
+                meta != null ? meta.boundarySource() : null));
         }
         return links;
     }

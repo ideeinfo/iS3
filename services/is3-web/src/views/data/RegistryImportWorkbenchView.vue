@@ -17,6 +17,19 @@ import {
 import { workbookSource } from './registryWorkbook'
 
 type ListedObject = components['schemas']['ListedObject']
+type FacilityZoneProfile = components['schemas']['FacilityZoneProfile']
+type BoundarySource = NonNullable<FacilityZoneProfile['boundarySource']>
+type ZoneDraft = {
+  crs: string
+  verticalDatum: string
+  boundarySource: BoundarySource
+  sourceAssetId: string
+  sourceAssetVersion: string
+  sourceFeatureId: string
+  areaM2: string
+  geometryText: string
+  expectedRevision: number
+}
 type Preview = components['schemas']['Preview']
 type PreviewItem = Preview['items'][number]
 type CommitBody = operations['commitImport']['requestBody']['content']['application/json']
@@ -29,6 +42,7 @@ const { api, auth, project, t, bearer } = useWorkbench()
 
 // 主界面：已入库工程对象台账管理状态
 const catalog = ref<ListedObject[]>([])
+const zoneProfiles = ref<Record<string, FacilityZoneProfile>>({})
 const catalogLoading = ref(false)
 const catalogReady = ref(false)
 const catalogFailure = ref<Message>()
@@ -37,8 +51,10 @@ const catalogKindFilter = ref('all')
 
 // 弹窗开关：批量导入弹窗 + 主界面单条新增/编辑弹窗 + 草稿行弹窗
 const batchImportOpen = ref(false)
-const directEditor = ref<{ row: EditableRow; isEdit: boolean }>()
+const directEditor = ref<{ row: EditableRow; isEdit: boolean; zone: ZoneDraft }>()
 const directError = ref<Message>()
+const replayZonesCache = ref<{ assetId: string; version: string; crs: string; verticalDatum: string; zones: { id: string; zh: string; en: string; areaM2: number; ring: [number, number][] }[] }>()
+const loadingReplayZones = ref(false)
 
 // 批量导入弹窗内部状态
 const sourceRows = ref<RegistrySourceRow[]>([])
@@ -223,6 +239,7 @@ function typeName(kind: string) {
   switch (canonicalRegistryKind(kind)) {
     case 'area': return t('片区', 'Area')
     case 'facility': return t('设施', 'Facility')
+    case 'zone': return t('设施分区', 'Facility zone')
     case 'entrance': return t('入口', 'Entrance')
     case 'point': return t('测点', 'Monitor')
     case 'component': return t('构件', 'Component')
@@ -231,9 +248,20 @@ function typeName(kind: string) {
   }
 }
 
+function boundarySourceLabel(source?: string) {
+  switch (source) {
+    case 'simulation': return t('模拟划分', 'Simulation boundary')
+    case 'survey': return t('测绘边界', 'Surveyed boundary')
+    case 'model_feature': return t('模型要素', 'Model feature')
+    case 'manual': return t('人工绘制', 'Manual boundary')
+    default: return t('待补范围', 'Boundary pending')
+  }
+}
+
 function kindTagType(kind: string): 'primary' | 'success' | 'info' | 'warning' {
   if (isMonitorPoint({ kind })) return 'success'
   if (kind === 'area') return 'info'
+  if (kind === 'zone') return 'warning'
   if (kind === 'entrance') return 'warning'
   return 'primary'
 }
@@ -339,6 +367,84 @@ function nextRowNumber() {
   return rows.value.reduce((top, row) => Math.max(top, row.rowNo), source) + 1
 }
 
+function emptyZoneDraft(profile?: FacilityZoneProfile): ZoneDraft {
+  return {
+    crs: profile?.crs ?? 'facility-local-ENU',
+    verticalDatum: profile?.verticalDatum ?? (project.setup?.profile?.surveyedFacility?.anchor?.verticalDatum || ''),
+    boundarySource: profile?.boundarySource ?? 'simulation',
+    sourceAssetId: profile?.sourceAsset?.assetId ?? '',
+    sourceAssetVersion: profile?.sourceAsset?.version ?? '',
+    sourceFeatureId: profile?.sourceFeatureId ?? '',
+    areaM2: profile?.areaM2 != null ? String(profile.areaM2) : '',
+    geometryText: profile?.geometry ? JSON.stringify(profile.geometry) : '',
+    expectedRevision: profile?.revision ?? 0,
+  }
+}
+
+async function loadZoneProfilesIfNeeded(items: ListedObject[], session: string) {
+  if (!items.some(item => item.kind === 'zone')) {
+    zoneProfiles.value = {}
+    return
+  }
+  try {
+    const profiles = await api.json<FacilityZoneProfile[]>('/objects/zones')
+    if (session !== bearer.value) return
+    zoneProfiles.value = Object.fromEntries(profiles.map(p => [String(p.objectId), p]))
+  } catch {
+    // 静默降级：仅影响空间元数据展示，不阻塞台账主列表
+  }
+}
+
+async function importReplayZoneBoundary(sourceZoneId?: string) {
+  const sf = project.setup?.profile?.surveyedFacility
+  if (!sf?.replay || !directEditor.value) return
+  loadingReplayZones.value = true
+  try {
+    let cache = replayZonesCache.value
+    if (!cache || cache.assetId !== sf.replay.assetId || cache.version !== sf.replay.version) {
+      const resp = await api.readFile(sf.replay)
+      const data = await resp.json() as {
+        coordinateSystem: string; verticalDatum: string
+        zones: { id: string; zh: string; en: string; areaM2: number; ring: [number, number][] }[]
+      }
+      cache = {
+        assetId: sf.replay.assetId, version: sf.replay.version,
+        crs: data.coordinateSystem || 'facility-local-ENU',
+        verticalDatum: data.verticalDatum || sf.anchor?.verticalDatum || '',
+        zones: data.zones ?? [],
+      }
+      replayZonesCache.value = cache
+    }
+    const targetId = sourceZoneId || directEditor.value.zone.sourceFeatureId.trim() || cache.zones[0]?.id
+    const picked = cache.zones.find(z => z.id === targetId) ?? cache.zones[0]
+    if (!picked) return
+    directEditor.value.zone = {
+      ...directEditor.value.zone,
+      crs: cache.crs,
+      verticalDatum: cache.verticalDatum,
+      boundarySource: 'simulation',
+      sourceAssetId: cache.assetId,
+      sourceAssetVersion: cache.version,
+      sourceFeatureId: picked.id,
+      areaM2: String(picked.areaM2),
+      geometryText: JSON.stringify({ type: 'Polygon', ring: picked.ring }),
+    }
+    if (!directEditor.value.row.name.trim()) {
+      directEditor.value.row.name = `${sf.id} ${picked.zh}分区`
+    }
+    if (!directEditor.value.row.objectId.trim()) {
+      directEditor.value.row.objectId = `${sf.id}-ZONE-${picked.id}`
+    }
+    if (!directEditor.value.row.parentId.trim()) {
+      directEditor.value.row.parentId = sf.id
+    }
+  } catch {
+    directError.value = ['读取模拟资产分区边界失败，请确认资产已登记。', 'Failed to read simulation zone boundary.']
+  } finally {
+    loadingReplayZones.value = false
+  }
+}
+
 // 主界面：单条新增 / 编辑对象（直接一步入库）
 function openDirectCreate() {
   if (!canEdit.value || busy.value) return
@@ -352,6 +458,7 @@ function openDirectCreate() {
       kind: 'point',
     },
     isEdit: false,
+    zone: emptyZoneDraft(),
   }
 }
 
@@ -367,6 +474,7 @@ function openDirectEdit(item: ListedObject) {
       kind: item.kind as EditableRow['kind'],
     },
     isEdit: true,
+    zone: emptyZoneDraft(zoneProfiles.value[String(item.objectId)]),
   }
 }
 
@@ -376,6 +484,19 @@ async function saveDirectObject() {
   busy.value = 'direct'
   const session = bearer.value
   const { objectId, parentId, kind, name } = directEditor.value.row
+  const zoneDraft = directEditor.value.zone
+  let parsedGeometry: Record<string, unknown> | undefined
+  if (kind === 'zone' && zoneDraft.geometryText.trim()) {
+    try {
+      const value = JSON.parse(zoneDraft.geometryText)
+      if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('bad')
+      parsedGeometry = value as Record<string, unknown>
+    } catch {
+      directError.value = ['分区空间范围 JSON 格式无效，请核对后重试。', 'Invalid zone boundary JSON.']
+      busy.value = null
+      return
+    }
+  }
   const rowPayload: RegistryObject = {
     rowNo: 2,
     objectId: objectId.trim(),
@@ -404,6 +525,25 @@ async function saveDirectObject() {
       idempotencyKey: registryCommandKey(),
     })
     if (session !== bearer.value) return
+    if (kind === 'zone' && parsedGeometry) {
+      const areaNum = zoneDraft.areaM2.trim() ? Number(zoneDraft.areaM2) : undefined
+      await api.json<FacilityZoneProfile>('/objects/zones/{objectId}', {
+        method: 'PUT',
+        params: { objectId: rowPayload.objectId },
+        body: {
+          crs: zoneDraft.crs.trim() || 'facility-local-ENU',
+          ...(zoneDraft.verticalDatum.trim() ? { verticalDatum: zoneDraft.verticalDatum.trim() } : {}),
+          boundarySource: zoneDraft.boundarySource,
+          ...(zoneDraft.sourceAssetId.trim() && zoneDraft.sourceAssetVersion.trim()
+            ? { sourceAsset: { assetId: zoneDraft.sourceAssetId.trim(), version: zoneDraft.sourceAssetVersion.trim() } } : {}),
+          ...(zoneDraft.sourceFeatureId.trim() ? { sourceFeatureId: zoneDraft.sourceFeatureId.trim() } : {}),
+          ...(areaNum !== undefined && Number.isFinite(areaNum) && areaNum >= 0 ? { areaM2: areaNum } : {}),
+          geometry: parsedGeometry,
+          expectedRevision: zoneDraft.expectedRevision,
+        },
+      })
+      if (session !== bearer.value) return
+    }
     directEditor.value = undefined
     await reloadCatalog()
     ElMessage.success(t(`工程对象 ${rowPayload.objectId} 已保存入库`, `Object ${rowPayload.objectId} saved`))
@@ -600,6 +740,7 @@ async function reloadCatalog() {
     if (session !== bearer.value) return
     catalog.value = result
     catalogReady.value = true
+    void loadZoneProfilesIfNeeded(result, session)
   } catch (error) {
     if (session === bearer.value) catalogFailure.value = feedback(error)
   } finally {
@@ -790,6 +931,7 @@ watch(bearer, () => {
               <ElOption value="all" :label="t('全部类别', 'All types')" />
               <ElOption value="area" :label="t('片区', 'Area')" />
               <ElOption value="facility" :label="t('设施', 'Facility')" />
+              <ElOption value="zone" :label="t('设施分区', 'Facility zone')" />
               <ElOption value="entrance" :label="t('入口', 'Entrance')" />
               <ElOption value="point" :label="t('测点', 'Monitor')" />
               <ElOption value="component" :label="t('构件', 'Component')" />
@@ -818,6 +960,20 @@ watch(bearer, () => {
           <ElTableColumn prop="parentId" sortable="custom" :label="t('上级编号', 'Parent ID')" min-width="120">
             <template #default="{ row }"><code>{{ row.parentId ?? '—' }}</code></template>
           </ElTableColumn>
+          <ElTableColumn :label="t('空间范围与来源', 'Boundary & provenance')" min-width="190">
+            <template #default="{ row }">
+              <template v-if="row.kind === 'zone'">
+                <ElTag size="small" :type="zoneProfiles[String(row.objectId)]?.boundarySource === 'simulation' ? 'warning' : 'success'" effect="plain">
+                  {{ boundarySourceLabel(zoneProfiles[String(row.objectId)]?.boundarySource) }}
+                </ElTag>
+                <span v-if="zoneProfiles[String(row.objectId)]?.sourceAsset" class="case-caption" style="margin-left: 6px;">
+                  <code>{{ zoneProfiles[String(row.objectId)].sourceAsset?.assetId }}@{{ zoneProfiles[String(row.objectId)].sourceAsset?.version }}</code>
+                  <template v-if="zoneProfiles[String(row.objectId)].sourceFeatureId"> · {{ zoneProfiles[String(row.objectId)].sourceFeatureId }}</template>
+                </span>
+              </template>
+              <span v-else class="case-caption">—</span>
+            </template>
+          </ElTableColumn>
           <ElTableColumn :label="t('操作', 'Actions')" width="205" fixed="right">
             <template #default="{ row }">
               <ElButton
@@ -829,7 +985,7 @@ watch(bearer, () => {
               >
                 {{ t('编辑资料', 'Edit') }}
               </ElButton>
-              <RouterLink v-if="['area','facility','entrance','component'].includes(row.kind)"
+              <RouterLink v-if="['area','facility','zone','entrance','component'].includes(row.kind)"
                 class="registry-result-link" :data-testid="'registry-spatial-result-' + row.objectId"
                 :to="{ name: 'P12', query: { view: 'spatial', objectId: row.objectId } }">
                 {{ t('查看空间成果', 'View spatial results') }}
@@ -885,6 +1041,45 @@ watch(bearer, () => {
             <ElOption v-for="kind in registryKinds" :key="kind" :value="kind" :label="typeName(kind)" />
           </ElSelect>
         </ElFormItem>
+        <template v-if="directEditor.row.kind === 'zone'">
+          <div class="full-span" style="border-top: 1px solid var(--line); padding-top: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <strong>{{ t('设施分区空间范围与边界来源', 'Zone boundary & provenance') }}</strong>
+            <ElButton v-if="project.setup?.profile?.surveyedFacility?.replay" size="small" :loading="loadingReplayZones"
+              data-testid="registry-zone-import-replay" @click="importReplayZoneBoundary()">
+              {{ t('引用当前模拟资产边界', 'Import simulation boundary') }}
+            </ElButton>
+          </div>
+          <ElFormItem :label="t('边界来源', 'Boundary source')">
+            <ElSelect v-model="directEditor.zone.boundarySource" data-testid="registry-zone-boundary-source">
+              <ElOption value="simulation" :label="t('模拟划分（引用模拟资产）', 'Simulation boundary')" />
+              <ElOption value="survey" :label="t('测绘边界', 'Surveyed boundary')" />
+              <ElOption value="model_feature" :label="t('模型要素', 'Model feature')" />
+              <ElOption value="manual" :label="t('人工绘制', 'Manual boundary')" />
+            </ElSelect>
+          </ElFormItem>
+          <ElFormItem :label="t('坐标参考（CRS）', 'Coordinate reference')">
+            <ElInput v-model.trim="directEditor.zone.crs" placeholder="facility-local-ENU" data-testid="registry-zone-crs" />
+          </ElFormItem>
+          <ElFormItem :label="t('高程基准', 'Vertical datum')">
+            <ElInput v-model.trim="directEditor.zone.verticalDatum" placeholder="HKPD" data-testid="registry-zone-datum" />
+          </ElFormItem>
+          <ElFormItem :label="t('源分区 / 要素编号', 'Source zone / feature ID')">
+            <ElInput v-model.trim="directEditor.zone.sourceFeatureId" placeholder="NW / MID / SE" data-testid="registry-zone-feature" />
+          </ElFormItem>
+          <ElFormItem :label="t('来源资产编号', 'Source asset ID')">
+            <ElInput v-model.trim="directEditor.zone.sourceAssetId" placeholder="SHATIN-NS23-REPLAY" data-testid="registry-zone-asset-id" />
+          </ElFormItem>
+          <ElFormItem :label="t('来源资产版本', 'Source asset version')">
+            <ElInput v-model.trim="directEditor.zone.sourceAssetVersion" placeholder="1" data-testid="registry-zone-asset-version" />
+          </ElFormItem>
+          <ElFormItem :label="t('面积（m²，可选）', 'Area (m², optional)')">
+            <ElInput v-model.trim="directEditor.zone.areaM2" placeholder="70.712" data-testid="registry-zone-area" />
+          </ElFormItem>
+          <ElFormItem class="full-span" :label="t('空间范围几何 JSON（含 ring 或 GeoJSON）', 'Spatial boundary JSON')">
+            <ElInput v-model="directEditor.zone.geometryText" type="textarea" :rows="3"
+              placeholder='{"type":"Polygon","ring":[[-15.9,10.7],[-2.9,6.4],[-6.6,2.2]]}' data-testid="registry-zone-geometry" />
+          </ElFormItem>
+        </template>
         <ElAlert v-if="directError" class="full-span" :title="t(...directError)" type="error" show-icon :closable="false" />
         <p class="case-caption full-span">
           {{ t('保存时自动执行服务端校验并幂等写入当前工程台账。', 'Validates on the server and commits idempotently to the current project registry.') }}

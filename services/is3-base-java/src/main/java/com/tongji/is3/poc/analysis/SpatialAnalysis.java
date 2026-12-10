@@ -37,7 +37,7 @@ public class SpatialAnalysis {
     static final String SERVICE = "SPATIAL-REGION-STATS";
     static final String SERVICE_VERSION = "1";
     private static final long MIB = 1024L * 1024;
-    private static final Set<String> LINKABLE_KINDS = Set.of("facility", "entrance", "component", "area");
+    private static final Set<String> LINKABLE_KINDS = Set.of("facility", "zone", "entrance", "component", "area");
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
     private final DataServiceAdapter assets;

@@ -264,15 +264,24 @@ public class ProjectSetupRegistry {
                 continue;
             }
             boolean active = Boolean.TRUE.equals(jdbc.queryForObject("""
+                WITH RECURSIVE descendants(object_id, path) AS (
+                  SELECT CAST(? AS text), ARRAY[CAST(? AS text)]
+                  UNION ALL
+                  SELECT r.child_id, d.path || r.child_id
+                  FROM descendants d
+                  JOIN object_relation r ON r.project_id=? AND r.parent_id=d.object_id AND r.valid_to IS NULL
+                  WHERE NOT (r.child_id = ANY(d.path))
+                )
                 SELECT EXISTS (
                   SELECT 1 FROM channel_binding b
-                  JOIN object_relation r ON (r.project_id,r.child_id)=(b.project_id,b.point_id)
+                  JOIN descendants d ON d.object_id=b.point_id
                   JOIN config_version t ON (t.project_id,t.config_id,t.version)=(b.project_id,b.template_id,b.template_ver)
                   WHERE b.project_id=? AND b.point_id=? AND b.device_id=? AND b.channel=?
-                    AND b.channel_id IS NOT NULL AND b.valid_to IS NULL AND r.valid_to IS NULL AND r.parent_id=?
+                    AND b.channel_id IS NOT NULL AND b.valid_to IS NULL AND d.object_id <> ?
                     AND t.config_json::jsonb->>'targetUnit'='m'
                 )
-                """, Boolean.class, identity.projectId(), point, device, wire, facility.path("id").asText()));
+                """, Boolean.class, facility.path("id").asText(), facility.path("id").asText(),
+                identity.projectId(), identity.projectId(), point, device, wire, facility.path("id").asText()));
             if (!active) issues.add(new SetupIssue(field, "所选测点须属于该设施，并与已启用的米制通道一致"));
         }
     }

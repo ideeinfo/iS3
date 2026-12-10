@@ -108,7 +108,9 @@ class IotUnifyTest {
             json.createObjectNode().set("template", json.readTree(SAMPLES.resolve("case.json").toFile()).path("bindingTemplate")).toString());
         new ResourceDatabasePopulator(new ClassPathResource("db/migration/V18__iot_product_template_reference.sql")).execute(source);
         new ResourceDatabasePopulator(new ClassPathResource("db/migration/V19_1__iot_device_channels.sql")).execute(source);
-        new ResourceDatabasePopulator(new ClassPathResource("db/migration/V19_2__iot_facility_zone_bindings.sql")).execute(source);
+        new ResourceDatabasePopulator(
+            new ClassPathResource("db/migration/V19_2__iot_facility_zone_bindings.sql"),
+            new ClassPathResource("db/migration/V20_2__facility_zone_objects.sql")).execute(source);
         new ResourceDatabasePopulator(new ClassPathResource("db/migration/V19_3__measurement_point_location.sql")).execute(source);
     }
 
@@ -491,9 +493,9 @@ class IotUnifyTest {
         var initial = bindings.read(engineer);
         assertThat(initial.revision()).isZero();
         assertThat(initial.links()).singleElement().satisfies(link -> assertThat(link.channel().channelId()).isEqualTo(channel));
-        var valid = new FacilityZoneBindingChoice("north", channel, "PT-01");
-        var invalid = new FacilityZoneBindingChoice("north", backup, "PT-01");
-        var duplicatePoint = new FacilityZoneBindingChoice("south", channel, "PT-01");
+        var valid = new FacilityZoneBindingChoice("north", channel, "PT-01", null);
+        var invalid = new FacilityZoneBindingChoice("north", backup, "PT-01", null);
+        var duplicatePoint = new FacilityZoneBindingChoice("south", channel, "PT-01", null);
         for (var wrong : List.of(List.of(invalid), List.of(valid, duplicatePoint))) {
             var bad = new SaveFacilityZoneBindings("TUNNEL", new AssetRef("REPLAY", "1"), 0L, wrong);
             assertThatThrownBy(() -> transaction(() -> bindings.save(engineer, bad)))

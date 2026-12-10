@@ -17,6 +17,7 @@ import CompositeSceneStudio from './CompositeSceneStudio.vue'
 import { projectSceneProfile } from './sceneProfiles'
 import { findSceneVersion } from './floodScene'
 import SceneLayerProvenance from './SceneLayerProvenance.vue'
+import FacilityZoneMappingPanel from './FacilityZoneMappingPanel.vue'
 
 type RunState = components['schemas']['RunState']
 type Scene = components['schemas']['Scene']
@@ -519,6 +520,7 @@ watch(layers, applyLayerVisibility)
           </ElButton>
           <ElButton type="primary" class="is3-control primary" native-type="button" data-testid="p16-publish" :disabled="busy || !canPublish" @click="perform(publish)">{{ t('发布场景', 'Publish scene') }}</ElButton>
         </div>
+        <FacilityZoneMappingPanel v-if="sceneProfile.surveyedFacility?.replay" :facility="sceneProfile.surveyedFacility" />
       </FloatingGlassWing>
     </div>
     <section v-if="resultsReady" class="is3-panel compare" data-testid="p16-comparison">

@@ -91,7 +91,8 @@ class RegistryImportTest {
             var interceptorRegistry = new ExposedInterceptors();
             new PlatformAuthMvcConfiguration(auth, new CasbinRoleGuard(JSON, "/poc/v1"))
                 .addInterceptors(interceptorRegistry);
-            var mvc = MockMvcBuilders.standaloneSetup(new RegistryController(request, registry, command))
+            var zones = org.mockito.Mockito.mock(FacilityZoneService.class);
+            var mvc = MockMvcBuilders.standaloneSetup(new RegistryController(request, registry, zones, command))
                 .addInterceptors(interceptorRegistry.handlers())
                 .setControllerAdvice(new OriginalCommandBody(request), new PlatformErrorAdvice())
                 .setMessageConverters(new MappingJackson2HttpMessageConverter(JSON))

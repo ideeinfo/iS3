@@ -9739,6 +9739,289 @@
           }
         ]
       }
+    },
+    "/objects/zones": {
+      "get": {
+        "operationId": "listFacilityZones",
+        "summary": "List registered facility zone objects and their spatial boundary profiles",
+        "tags": [
+          "Objects"
+        ],
+        "x-roles": [
+          "project_admin",
+          "iot_engineer",
+          "operator",
+          "authorizer",
+          "viewer",
+          "config_assistant"
+        ],
+        "parameters": [
+          {
+            "name": "facilityId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 96
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Facility zone objects in the current project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FacilityZoneProfile"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份没有操作权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/objects/zones/{objectId}": {
+      "put": {
+        "operationId": "saveFacilityZoneProfile",
+        "summary": "Save spatial boundary, CRS, and provenance metadata for a registered facility zone object",
+        "tags": [
+          "Objects"
+        ],
+        "x-roles": [
+          "project_admin"
+        ],
+        "parameters": [
+          {
+            "name": "objectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 96
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveFacilityZoneProfileRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved facility zone profile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacilityZoneProfile"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Zone profile revision conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份没有操作权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/scenes/facility-zone-mappings": {
+      "get": {
+        "operationId": "getFacilityZoneMappings",
+        "summary": "Read published mapping from facility simulation source zones to registered zone objects",
+        "tags": [
+          "Scenes"
+        ],
+        "x-roles": [
+          "project_admin",
+          "iot_engineer",
+          "operator",
+          "authorizer",
+          "viewer",
+          "config_assistant"
+        ],
+        "responses": {
+          "200": {
+            "description": "Current facility zone result mapping state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacilityZoneMappingState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份没有操作权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "publishFacilityZoneMappings",
+        "summary": "Publish mapping from facility simulation source zones to registered zone objects",
+        "tags": [
+          "Scenes"
+        ],
+        "x-roles": [
+          "project_admin"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishFacilityZoneMappingsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Published facility zone result mapping state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacilityZoneMappingState"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Mapping revision or source conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份没有操作权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -9859,6 +10142,7 @@
             "enum": [
               "area",
               "facility",
+              "zone",
               "entrance",
               "point",
               "component"
@@ -13938,6 +14222,12 @@
           },
           "channel": {
             "type": "string"
+          },
+          "facilityId": {
+            "type": "string"
+          },
+          "facilityName": {
+            "type": "string"
           }
         },
         "required": [
@@ -14723,6 +15013,11 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 96
+          },
+          "parentObjectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
           }
         },
         "required": [
@@ -14749,6 +15044,11 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 96
+          },
+          "zoneObjectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
           }
         },
         "required": [
@@ -14768,6 +15068,25 @@
           },
           "channel": {
             "$ref": "#/components/schemas/FacilityChannelOption"
+          },
+          "zoneObjectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "zoneName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "boundarySource": {
+            "type": "string",
+            "enum": [
+              "simulation",
+              "survey",
+              "manual",
+              "model_feature"
+            ]
           }
         },
         "required": [
@@ -14941,6 +15260,295 @@
             "type": "string"
           }
         }
+      },
+      "FacilityZoneProfile": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "objectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "parentId": {
+            "type": "string"
+          },
+          "facilityId": {
+            "type": "string"
+          },
+          "facilityName": {
+            "type": "string"
+          },
+          "crs": {
+            "type": "string"
+          },
+          "verticalDatum": {
+            "type": "string"
+          },
+          "boundarySource": {
+            "type": "string",
+            "enum": [
+              "simulation",
+              "survey",
+              "manual",
+              "model_feature"
+            ]
+          },
+          "sourceAsset": {
+            "$ref": "#/components/schemas/AssetRef"
+          },
+          "sourceFeatureId": {
+            "type": "string"
+          },
+          "areaM2": {
+            "type": "number",
+            "format": "double"
+          },
+          "geometry": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "objectId",
+          "name",
+          "revision"
+        ]
+      },
+      "SaveFacilityZoneProfileRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "crs": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "verticalDatum": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "boundarySource": {
+            "type": "string",
+            "enum": [
+              "simulation",
+              "survey",
+              "manual",
+              "model_feature"
+            ]
+          },
+          "sourceAsset": {
+            "$ref": "#/components/schemas/AssetRef"
+          },
+          "sourceFeatureId": {
+            "type": "string",
+            "maxLength": 96
+          },
+          "areaM2": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0
+          },
+          "geometry": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "crs",
+          "boundarySource",
+          "geometry",
+          "expectedRevision"
+        ]
+      },
+      "FacilityZoneMappingEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sourceZoneId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "zoneObjectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          }
+        },
+        "required": [
+          "sourceZoneId",
+          "zoneObjectId"
+        ]
+      },
+      "FacilityZoneMappingResolved": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sourceZoneId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "sourceNameZh": {
+            "type": "string"
+          },
+          "sourceNameEn": {
+            "type": "string"
+          },
+          "zoneObjectId": {
+            "type": "string"
+          },
+          "zoneName": {
+            "type": "string"
+          },
+          "boundarySource": {
+            "type": "string",
+            "enum": [
+              "simulation",
+              "survey",
+              "manual",
+              "model_feature"
+            ]
+          },
+          "pointId": {
+            "type": "string"
+          },
+          "deviceId": {
+            "type": "string"
+          },
+          "wireChannel": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sourceZoneId"
+        ]
+      },
+      "FacilityZoneMappingState": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "facilityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "model": {
+            "$ref": "#/components/schemas/AssetRef"
+          },
+          "source": {
+            "$ref": "#/components/schemas/AssetRef"
+          },
+          "sourceKind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "canPublish": {
+            "type": "boolean"
+          },
+          "migrationBasis": {
+            "type": "string"
+          },
+          "publishedBy": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "availableZones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FacilityZoneProfile"
+            }
+          },
+          "mappings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FacilityZoneMappingResolved"
+            },
+            "maxItems": 64
+          }
+        },
+        "required": [
+          "facilityId",
+          "model",
+          "source",
+          "sourceKind",
+          "unit",
+          "revision",
+          "canPublish",
+          "availableZones",
+          "mappings"
+        ]
+      },
+      "PublishFacilityZoneMappingsRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "facilityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "source": {
+            "$ref": "#/components/schemas/AssetRef"
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "migrationBasis": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "mappings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FacilityZoneMappingEntry"
+            },
+            "maxItems": 64
+          }
+        },
+        "required": [
+          "facilityId",
+          "source",
+          "expectedRevision",
+          "mappings"
+        ]
       }
     }
   }

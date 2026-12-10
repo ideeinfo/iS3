@@ -108,10 +108,10 @@ public class PointPlacementVerifier {
             facilityModels.put(link.path("facilityId").asText(), link.path("model"));
         }
         if (!facilityModels.isEmpty()) {
-            var parentId = pointParent(identity.projectId(), pointId);
-            var facilityModel = facilityModels.get(parentId);
+            var facilityAncestor = pointFacility(identity.projectId(), pointId, facilityModels.keySet());
+            var facilityModel = facilityAncestor == null ? null : facilityModels.get(facilityAncestor);
             if (facilityModel != null) {
-                if (!matches(facilityModel, ref) || layerId != null && !layerId.equals("facility:" + parentId))
+                if (!matches(facilityModel, ref) || layerId != null && !layerId.equals("facility:" + facilityAncestor))
                     throw invalid("请选择测点所属设施的已登记模型");
                 return;
             }
@@ -124,13 +124,24 @@ public class PointPlacementVerifier {
         throw invalid("所选模型或图层未在该工程修订中登记");
     }
 
-    private String pointParent(String project, String pointId) {
+    private String pointFacility(String project, String pointId, Set<String> registeredFacilities) {
         var now = clock.instant().atOffset(ZoneOffset.UTC);
-        return jdbc.queryForObject("""
-            SELECT (SELECT parent_id FROM object_relation WHERE project_id=? AND child_id=?
-                AND valid_from::timestamptz <= ? AND (valid_to IS NULL OR valid_to::timestamptz > ?)
-                ORDER BY valid_from::timestamptz DESC LIMIT 1)
-            """, String.class, project, pointId, now, now);
+        var ancestors = jdbc.query("""
+            WITH RECURSIVE lineage(current_id, depth, path) AS (
+              SELECT CAST(? AS text), 0, ARRAY[CAST(? AS text)]
+              UNION ALL
+              SELECT r.parent_id, l.depth + 1, l.path || r.parent_id
+              FROM lineage l
+              JOIN object_relation r ON r.project_id = ? AND r.child_id = l.current_id
+                AND r.valid_from::timestamptz <= ? AND (r.valid_to IS NULL OR r.valid_to::timestamptz > ?)
+              WHERE NOT (r.parent_id = ANY(l.path)) AND l.depth < 16
+            )
+            SELECT current_id FROM lineage WHERE depth > 0 ORDER BY depth ASC
+            """, (rs, idx) -> rs.getString(1), pointId, pointId, project, now, now);
+        for (String ancestor : ancestors) {
+            if (registeredFacilities.contains(ancestor)) return ancestor;
+        }
+        return null;
     }
 
     private void checkMap(SessionIdentity identity, JsonNode doc, PointPlacementSource source, String crs,

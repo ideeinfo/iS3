@@ -6,7 +6,7 @@ export type RegistryFieldMap = RegistryTemplate['fieldMap']
 export type RegistrySourceRow = { rowNo: number; values: Record<string, string> }
 export type EditableRow = Omit<RegistryObject, 'kind'> & { kind: RegistryObject['kind'] | '' }
 
-export const registryKinds = ['area', 'facility', 'entrance', 'point', 'component'] as const
+export const registryKinds = ['area', 'facility', 'zone', 'entrance', 'point', 'component'] as const
 export const defaultFieldMap: RegistryFieldMap = {
   objectId: '设备或对象编号',
   parentId: '上级编号',

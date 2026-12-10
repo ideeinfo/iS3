@@ -16,11 +16,12 @@ import FloodGridPreview from './FloodGridPreview.vue'
 import ShatinSceneControls from './ShatinSceneControls.vue'
 import type { SpatialTarget } from './spatialResultGeometry'
 
-const props = defineProps<{ scene: Scene; markers?: IotMarker[]; selectedPointId?: string; entranceName?: string; elevation?: Elevation; frame?: ShatinFloodReplayFrame; highlight: boolean; playing: boolean; pointId?: string; resultId?: string; facility?: SurveyedFacility; facilityFrame?: FacilityFrame; facilityMarkers?: FacilityMarker[]; spatialTargets?: SpatialTarget[]; spatialSelection?: string }>()
+const props = defineProps<{ scene: Scene; markers?: IotMarker[]; selectedPointId?: string; entranceName?: string; elevation?: Elevation; frame?: ShatinFloodReplayFrame; highlight: boolean; playing: boolean; pointId?: string; resultId?: string; facility?: SurveyedFacility; facilityFrame?: FacilityFrame; facilityMarkers?: FacilityMarker[]; selectedFacilityZone?: string; spatialTargets?: SpatialTarget[]; spatialSelection?: string }>()
 const emit = defineEmits<{
   selectPoint: [pointId: string]
   selectEntrance: []
   selectSpatial: [key: string]
+  selectFacilityZone: [zoneId: string]
   frameReady: [frame: ShatinFloodReplayFrame]
   frameError: [frame: ShatinFloodReplayFrame]
   cameraMotion: [moving: boolean]
@@ -214,8 +215,9 @@ async function changePerspective(next: Perspective) {
   }
 }
 
-watch([() => props.facilityFrame, () => props.facilityMarkers, facilityState, perspective], ([water, markers, state, view]) => {
-  wetZones.value = engine?.setFacilityWater(props.facility, view === 'facility' && state === 'ready' ? water : undefined, markers) ?? 0
+watch([() => props.facilityFrame, () => props.facilityMarkers, () => props.selectedFacilityZone, facilityState, perspective], ([water, markers, selectedZone, state, view]) => {
+  wetZones.value = engine?.setFacilityWater(props.facility, view === 'facility' && state === 'ready' ? water : undefined,
+    markers, selectedZone, zoneId => emit('selectFacilityZone', zoneId)) ?? 0
 })
 watch(flight, next => emit('cameraMotion', !!next))
 watch(perspective, next => emit('facilityView', next === 'facility'))
