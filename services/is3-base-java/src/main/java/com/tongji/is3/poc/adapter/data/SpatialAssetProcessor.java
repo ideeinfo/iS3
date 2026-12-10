@@ -176,7 +176,9 @@ public class SpatialAssetProcessor {
                 return partName + ".tif";
             }
         });
-        String endpoint = url.endsWith("/") ? url.substring(0, url.length() - 1) + path : url + path;
+        java.net.URI parsed = java.net.URI.create(url.strip());
+        String base = parsed.getScheme() + "://" + parsed.getAuthority();
+        String endpoint = base + path;
         try {
             String raw = client.post()
                 .uri(endpoint)
