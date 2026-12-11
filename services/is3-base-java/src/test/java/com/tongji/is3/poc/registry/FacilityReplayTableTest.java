@@ -81,6 +81,16 @@ class FacilityReplayTableTest {
         }
     }
 
+    @Test
+    void projectsSurveyBoundsToLocalMetresAtTheProjectOrigin() throws Exception {
+        var degrees = json.readTree("[114.1819671,22.3728456,114.2014382,22.3909536]");
+        double[] local = FloodSiteSetup.localBounds(degrees, 114.1917, 22.3819);
+        assertThat(local[0]).isBetween(-1010d, -990d);
+        assertThat(local[1]).isBetween(-1010d, -990d);
+        assertThat(local[2]).isBetween(990d, 1010d);
+        assertThat(local[3]).isBetween(990d, 1010d);
+    }
+
     private FloodFacilitySources facility(ObjectNode input) throws Exception {
         return json.treeToValue(input, FloodFacilitySources.class);
     }

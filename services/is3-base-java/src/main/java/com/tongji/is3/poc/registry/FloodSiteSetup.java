@@ -189,13 +189,10 @@ final class FloodSiteSetup {
 
     private ObjectNode planarScene(String projectId, Survey survey, BigDecimal lon, BigDecimal lat, String crs) {
         var grid = survey.grid();
-        var bounds = grid.path("bounds");
-        double latitude = (bounds.get(1).asDouble() + bounds.get(3).asDouble()) / 2;
-        double width = (bounds.get(2).asDouble() - bounds.get(0).asDouble()) * 111195 * Math.cos(Math.toRadians(latitude));
-        double height = (bounds.get(3).asDouble() - bounds.get(1).asDouble()) * 111195;
+        var bounds = localBounds(grid.path("bounds"), lon.doubleValue(), lat.doubleValue());
         var scene = json.createObjectNode().put("projectId", projectId).put("crs", crs)
-            .put("widthM", width).put("heightM", height);
-        scene.set("bounds", bounds);
+            .put("widthM", bounds[2] - bounds[0]).put("heightM", bounds[3] - bounds[1]);
+        scene.set("bounds", json.valueToTree(bounds));
         scene.putArray("origin").add(0).add(0);
         scene.putArray("originLonLat").add(lon).add(lat);
         scene.putArray("footprints");
@@ -211,6 +208,22 @@ final class FloodSiteSetup {
         scene.putObject("sources").put("image", survey.inputs().credit()).put("elevation", survey.inputs().credit())
             .put("footprints", survey.inputs().credit()).put("verticalDatum", grid.path("verticalDatum").asText());
         return scene;
+    }
+
+    static double[] localBounds(JsonNode bounds, double longitude, double latitude) {
+        // 以工程中心处的 WGS84 椭球曲率将局部场景的经纬南北边转换为东、北方向米数。
+        double sinLatitude = Math.sin(Math.toRadians(latitude));
+        double secondPower = .00669437999014;
+        double latitudeTerm = Math.sqrt(1 - secondPower * sinLatitude * sinLatitude);
+        double primeVerticalRadius = 6378137 / latitudeTerm;
+        double eastPerDegree = Math.toRadians(1) * primeVerticalRadius * Math.cos(Math.toRadians(latitude));
+        double northPerDegree = Math.toRadians(1) * primeVerticalRadius * (1 - secondPower) / (latitudeTerm * latitudeTerm);
+        return new double[]{
+            (bounds.get(0).asDouble() - longitude) * eastPerDegree,
+            (bounds.get(1).asDouble() - latitude) * northPerDegree,
+            (bounds.get(2).asDouble() - longitude) * eastPerDegree,
+            (bounds.get(3).asDouble() - latitude) * northPerDegree
+        };
     }
 
     private JsonNode terrainGrid(SessionIdentity identity, AssetRef ref, String field) {

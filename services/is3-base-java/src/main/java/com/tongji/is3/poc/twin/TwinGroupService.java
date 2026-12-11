@@ -25,9 +25,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -260,10 +264,7 @@ public class TwinGroupService {
 
     private Map<String, String> readGltfComponents(DataServiceAdapter.Asset asset) {
         try (var verified = assets.verify(asset)) {
-            JsonNode document;
-            try (var file = Files.newInputStream(verified.path())) {
-                document = json.readTree(file);
-            }
+            JsonNode document = readGltfDocument(json, verified.path());
             if (document == null || !"2.0".equals(document.path("asset").path("version").asText())) {
                 throw invalid("原模型不是有效的 glTF 2.0 文件");
             }
@@ -278,6 +279,28 @@ public class TwinGroupService {
             return mappings;
         } catch (IOException e) {
             throw invalid("不能读取 glTF 模型结构");
+        }
+    }
+
+    static JsonNode readGltfDocument(ObjectMapper json, Path path) throws IOException {
+        try (var input = new BufferedInputStream(Files.newInputStream(path))) {
+            input.mark(20);
+            byte[] header = input.readNBytes(20);
+            if (header.length < 4 || header[0] != 'g' || header[1] != 'l' || header[2] != 'T' || header[3] != 'F') {
+                input.reset();
+                return json.readTree(input);
+            }
+            if (header.length != 20) throw new IOException("GLB 文件头不完整");
+            var fields = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN);
+            int chunkSize = fields.getInt(12);
+            long bytes = Integer.toUnsignedLong(fields.getInt(8));
+            if (fields.getInt(4) != 2 || bytes != Files.size(path) || fields.getInt(16) != 0x4e4f534a
+                || chunkSize <= 0 || chunkSize % 4 != 0 || chunkSize > bytes - 20) {
+                throw new IOException("GLB 版本或 JSON 块无效");
+            }
+            byte[] document = input.readNBytes(chunkSize);
+            if (document.length != chunkSize) throw new IOException("GLB JSON 块不完整");
+            return json.readTree(document);
         }
     }
 
