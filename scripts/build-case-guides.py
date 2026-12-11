@@ -192,7 +192,7 @@ def case_page(key, archive_dir, download_item, offline=False):
         model_photos.append(("08-converted-model", "原始 FBX 转换后的真实网格、输入摘要及输出摘要"))
     add("发布工程模型", [
         f"保持「工程与数据管理员」，在「时空基座 → 底图与模型」中读取 {code(twin['model'])}。左键旋转、右键平移、滚轮缩放。",
-        f"在「模型转换发布作业」选「内置 glTF / FBX」。在「已登记原件」选择 {code(twin['model'])}，原件格式 glTF、原件版本 1。填写模型编号 {code(twin['model'])}、发布版本 1 和新作业编号，点「提交模型作业」。",
+        f"在「模型转换发布作业」选「内置 glTF / FBX」。在「已登记原件」选择 {code(twin['model'])}，原件格式 glTF、原件版本 1。展开「高级选项（自定义作业/模型编号与版本）」，填写模型编号 {code(twin['model'])}、发布版本 1 和新作业编号，点「提交模型作业」。",
         {
             "water": "北入口构件用于核值。到驾驶舱查看真实地形和周边建筑。",
             "bridge": f"{code(twin['model'])} 用于中跨节点复演和孪生组登记。发布后点「合模预览」，加载 {code('MODEL-BRIDGE-ORIGINAL')} 和 {code('MODEL-GAUGES')} 两份原始 FBX。",
@@ -228,7 +228,7 @@ def case_page(key, archive_dir, download_item, offline=False):
     device_table = table(["报文文件", "台账测点", "构件", "首帧原值", "首帧换算"], rows)
     sampling_photos = []
     add("试采并激活通道", [
-        "选择已导入台账的案例工程，在顶部岗位栏的「物联接入」组选择「物联接入工程师」。进入左侧「物联基座 → 物联任务」，点页头右侧「+ 新增试采与报文导入」。侧栏收起时，点左上角「展开导航」。",
+        "选择已导入台账的案例工程，在顶部岗位栏切换到「物联接入工程师」。进入左侧「物联基座 → 物联任务」，点页头右侧「+ 新增试采与报文导入」。侧栏收起时，点左上角「展开导航」。",
         f"{code('telemetry/')} 是 {code(download_item['filename'])} 解压后的设备报文文件夹，和 {code('02-assets.zip')} 同级。若下载的是四套案例总包，先从 {code('packages/')} 找到该案例 ZIP，再解压。每个 {code('.ndjson')} 文件按行保存采样记录，包含设备、通道、采集时间、序号和读数。",
         f"<strong>选报文文件。</strong>点「选择 NDJSON / CSV 报文文件」，按下表一次选一个文件。看到「已读取」和报文条数后，核对设备编号、通道 {code(setup['iot']['channel'])} 和原始载荷。",
         "<strong>选择测点并核对换算。</strong>工程配置提供设备通道与测点的对应关系。若能匹配唯一的测点和已登记产品版本，弹窗会显示「工程匹配」。"
@@ -318,7 +318,7 @@ def case_page(key, archive_dir, download_item, offline=False):
         MODEL_SOURCES[key],
         *subway_steps,
         "在三维模型视图展开「图层来源」，核对工程高程基准、模型文件及版本、原始成果时次和单位。沙田切换到 08:30 以后还可核对外推标识。原件摘要可用工程与数据管理员账号在同一面板查看。",
-        "切换到「正射地图」和「地形」，观察实际影像、建筑轮廓和三维高程。若无图层，先回第 2 步核对空间清单和工程坐标。",
+        "点击右上角的视图下拉菜单，分别选择「正射影像」和「地形」，核对实际影像、建筑轮廓和三维高程。若无图层，先回第 2 步核对资料清单和工程坐标。",
     ], "三维模型可操作，正射与地形加载成功，已收成果与所选工程一致。",
         final + [("22-layer-provenance", "本工程图层和成果来源"), ("20-orthophoto", "本工程正射影像和矢量轮廓"), ("21-terrain", "本工程公开地形")])
     if setup.get("workflows", {}).get("offline"):
@@ -342,7 +342,7 @@ def case_page(key, archive_dir, download_item, offline=False):
             f"业务运行员进入「应急协同 → 风险研判」，点「核对入口断面」。核对 {code(duty['triage']['resultId'])} 的两帧原始结果。08:15 净水深 0.140 m，入口外水位 3.340 m；08:30 净水深 0.310 m，入口外水位 3.510 m，超过算例门槛 3.400 m 共 0.110 m。门槛高程和水位须使用同一基准。这两帧与驾驶舱外推帧分开显示。",
             f"进入「应急协同 → 预案与疏散」，点「匹配候选预案」，核对 {code(duty['referencePlans'][0]['planId'])} 的条款和有效期，切换甲、乙两条路线查看覆盖范围。填写人工研判意见，勾选「已核对所选条款和路线限制」，点击「生成模拟草稿」。记下草稿号 {code(duty['publication']['publicationId'])} 和版本。",
             f"独立签发人用自己的账号在「应急协同 → 预警签发」读取同一编号，复核目标 {code(duty['publication']['target'])} 后点「批准此版本」。调度器使用服务凭据分发已批准版本，终端适配端提交送达与实显凭证。",
-            f"业务运行员重新读取该版本，展开回执记录并核对证明 {code(duty['displayed']['evidenceRef']['assetId'])} 及其版本。此练习在内网或独立演练沙箱完成，回执来自模拟终端。",
+            f"业务运行员重新读取该版本，展开回执记录并核对证明 {code(duty['displayed']['evidenceRef']['assetId'])} 及其版本。此练习在独立演练沙箱完成，回执来自模拟终端。正式生产环境可核对已发布的场景与成果。",
         ], "状态为「沙箱终端已实显」，时间线同时列出分发、送达与有证明的实显。", [
             ("25-duty-triage", "同一入口两帧源值、断面高程与越槛判断"),
             ("26-duty-draft", "已核对条款和路线并生成的草稿"),
