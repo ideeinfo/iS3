@@ -14,6 +14,8 @@ python3 scripts/check-deploy-guardrails.py --production
 
 首次登录进入初始工作区。固定端网关默认绑定该工作区，接入现场 MQTT 时在环境文件中登记真实的 `IS3_IOT_PROJECT_ID`、`IS3_GATEWAY_ID` 和授权的 broker。已有三个官方工程的固定端升级，额外使用 `legacy-installation.yml` 指向指定的老卷和只读资料。先停用旧实例，再挂载这些卷。
 
+从旧编排接管时，保留已经使用的外部数据源与模型环境变量。Cloudflare 使用 `CF_ACCOUNT_ID`、`CF_API_TOKEN`、`CF_AI_MODEL`，其他渠道沿用平台识别的供应商变量。已存到工作台的数据源和模型设置随数据库迁移。
+
 ## 构建和发布
 
 GitHub Actions 对分支及 PR 做契约、编译、端到端与隔离恢复测试。分支发布包包含同一提交的镜像、源码、镜像标识和校验清单。源码验证继续检查随仓库交付的文件，外部官方模型和案例 ZIP 由资料齐备的环境执行全量校验。发布使用已验收的镜像包，运行变量由所在主机单独提供。

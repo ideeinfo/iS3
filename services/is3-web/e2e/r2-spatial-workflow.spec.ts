@@ -7,7 +7,9 @@ function input(page: Page, testId: string) {
 }
 
 test('R2 空白工程上传 GLB 后通过界面配准、发布并在驾驶舱加载场景', async ({ page, baseURL }) => {
-  test.setTimeout(135_000)
+  const publicEdge = Boolean(process.env.IS3_R1_CLOUDFLARE_IP)
+  const modelTimeout = publicEdge ? 90_000 : 30_000
+  test.setTimeout(publicEdge ? 300_000 : 135_000)
   const tag = randomUUID().slice(0, 8).toUpperCase()
   const projectId = 'PRJ-R2-MAP-' + tag
   const filename = 'building-' + tag + '.glb'
@@ -41,7 +43,7 @@ test('R2 空白工程上传 GLB 后通过界面配准、发布并在驾驶舱加
     await page.goto('/space/models')
     await page.getByTestId('p02-spatial-registration-open').click()
     const dialog = page.getByTestId('p02-spatial-registration')
-    await expect(dialog.getByTestId('spatial-layer-viewport')).toHaveAttribute('data-loaded-layers', '1', { timeout: 30_000 })
+    await expect(dialog.getByTestId('spatial-layer-viewport')).toHaveAttribute('data-loaded-layers', '1', { timeout: modelTimeout })
     const heading = input(page, 'p02-registration-headingDeg')
     await heading.fill('22')
     await heading.press('Tab')
@@ -59,7 +61,7 @@ test('R2 空白工程上传 GLB 后通过界面配准、发布并在驾驶舱加
     await studio.getByTestId('p16-spatial-asset-select').click()
     await page.getByRole('option').filter({ hasText: filename }).click()
     await studio.getByTestId('p16-spatial-add-layer').click()
-    await expect(studio.getByTestId('spatial-layer-viewport')).toHaveAttribute('data-loaded-layers', '1', { timeout: 30_000 })
+    await expect(studio.getByTestId('spatial-layer-viewport')).toHaveAttribute('data-loaded-layers', '1', { timeout: modelTimeout })
     await input(page, 'p16-spatial-scene-id').fill(sceneId)
     await studio.getByTestId('p16-spatial-save-draft').click()
     await studio.getByTestId('p16-spatial-publish').click()
@@ -73,7 +75,7 @@ test('R2 空白工程上传 GLB 后通过界面配准、发布并在驾驶舱加
     await page.goto('/scenes/cockpit')
     const cockpit = page.getByTestId('p17-spatial-cockpit')
     await expect(cockpit.getByTestId('p17-spatial-scene-tag')).toContainText(sceneId)
-    await expect(cockpit.getByTestId('spatial-layer-viewport')).toHaveAttribute('data-loaded-layers', '1', { timeout: 30_000 })
+    await expect(cockpit.getByTestId('spatial-layer-viewport')).toHaveAttribute('data-loaded-layers', '1', { timeout: modelTimeout })
   } finally {
     if (created) expect((await page.request.post('/poc/v1/projects/' + projectId + '/archive', { timeout: 7_000 })).status()).toBe(200)
   }

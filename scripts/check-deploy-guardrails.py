@@ -128,6 +128,9 @@ def check_production(binary):
             and "IS3_SEED_ENABLED" not in api and api["IS3_ASSETS_BUCKET"] == "is3-assets"
             and services["analysis-worker"]["environment"]["IS3_ANALYSIS_COMPATIBILITY"] == "false",
             "新装生产栈应采用正式认证和 S3，默认关闭历史样板加载。")
+    require({"CF_ACCOUNT_ID", "CF_API_TOKEN", "CF_AI_MODEL", "CDSE_CLIENT_ID",
+             "CDSE_CLIENT_SECRET", "TIANDITU_TK"} <= api.keys(),
+            "生产编排缺少外部数据源或模型的环境变量接入。")
     for service in services.values():
         require(service.get("network_mode") != "host" and service.get("privileged") is not True,
                 "生产服务使用了主机网络或特权模式。")
