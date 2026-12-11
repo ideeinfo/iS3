@@ -105,6 +105,8 @@ test('R3 时序补录、实时告警、空间标绘与双岗正式投递', async
     await engineer.getByText('告警规则',{exact:true}).first().click()
     await engineer.getByTestId('r3-add-rule').click()
     await field(engineer,'r3-rule-name').fill('水位超限 ' + suffix)
+    await engineer.getByTestId('r3-rule-point').click()
+    await engineer.getByRole('option').filter({ hasText: pointId }).click()
     await field(engineer,'r3-rule-limit').fill('0.50')
     await field(engineer,'r3-rule-unit').fill(unit)
     await engineer.getByTestId('r3-rule-save').click()
