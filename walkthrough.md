@@ -937,3 +937,61 @@ flock /var/lock/is3-r1-20261211.lock bash -ec '
     up -d --no-deps --no-build --force-recreate --wait --wait-timeout 80 web
 '
 ```
+
+## 沙田防洪零 JSON 上传整改验收（2026-12-11）
+
+在公网 443 从空白工程 `PRJ-SHATIN-FORM-20261211` 依次完成台账导入、防洪表单、原始水深栅格分析、成果接收及场景发布。初始配置代次为 0，文件数为 0，台账只有工程根区域。证据记录的用户 JSON 文件选取数为 **0**。该工程及已发布场景已保留供复核。 [整改计划](</Volumes/DATA/项目2026/iS3/todo/iS3防洪工程零JSON上传整改_20261211/implementation_plan.md>) · [验收证据](</Volumes/DATA/项目2026/iS3/todo/iS3防洪工程零JSON上传整改_20261211/验收证据>)
+
+### 工程配置与栅格分析
+
+- 在时空基座填报防洪参数，选择本工程的区域、入口、水尺和模型。登记中心 `114.1917° E / 22.3819° N`、坐标基准 `DEMO-ENU / DEMO-Z`。本次局部坐标为 E 270 米、N −295 米，地坪高程为 3.20 米，入口槛高为 3.40 米，深水阈值为 0.30 米，显示时区为 `Asia/Shanghai`。
+- 从工程对象导入台账 CSV 新增 `AREA-01`、`FAC-001`、`ENT-01`、`PT-01`。实测分别导入了水深时次 CSV 和 Excel 以验证两种格式，正常配置任选一种。浏览器共观察到 6 次文件选取，实际提交了 3 件原件，即北入口 GLB 和一次批选的两份 ASC。
+- 两份 5 米水深 ASC 来自原资料包 `5-321e8b3d48d1`，逐字节核对一致。北入口对应自左上起算的第 284 行、第 381 列。分析服务扫描原始栅格，计算水深、面积、体积和最大水深。工作台生成工程修订 `flood.1`、运行 `FLOOD-RUN-1`、任务 `GRID-FLOOD-RUN-1`、分析汇总 CSV 及成果清单 `FLOOD-DEPTH-1`。
+
+| 北京时间 | 服务端北入口水深 | 只读驾驶舱水深 | 淹没面积 | 深水面积 | 积水体积 | 最大水深 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 08:15 | 0.140 m | 0.140 m | 641,550 m² | 350 m² | 57,549.1 m³ | 0.335 m |
+| 08:30 | 0.310 m | 0.310 m | 926,400 m² | 61,675 m² | 134,793.5 m³ | 0.484 m |
+
+从原资料包独立解析两份 ASC，所得点位水深、湿格、面积、体积及最大水深均与工作台结果一致。场景配置按 `0.300 m` 试填 08:30 时，核值拒绝并拦截发布。复核两帧原值后成功发布 `FLOOD-SCENE/flood.1`。只读巡检员回读两帧均一致，尝试提交工程配置返回 403。三个示范工程在应用切换前后的对象数、资产版本数、运行数及保护状态一致。更新手册时为 `PRJ-SHATIN` 单独登记了 1 个资料下载版本。
+
+### 设计、检查与运行版本
+
+- P01 防洪配置登记于 `ui-routes-spec.json`。MagicPath 组件为 `482080604997955584`，修订为 `482081793802121216`，已检查中英文、双主题、移动端、预检及受限岗位。 [设计预览](https://designs.magicpath.ai/v1/wildly-house-3957)
+- 前端类型检查及 Vite 生产构建、`python3 scripts/verify.py` 和手册专项 7 项均通过，核对了 28 页和 208 项接口操作。153 隔离源码构建的 `GridNodeSamplerTest` 3 项通过，失败和跳过均为 0。公网与内网的匿名预检均返回 401，公网 `/ops/audit-and-shells` 返回 404。
+- 隔离 PostgreSQL、AGE、SeaweedFS 及物联测试环境执行 Java 全量回归，166 项通过，失败、错误和跳过均为 0。新增两条 Spring 映射后的总数为 200，路径与断言同步提交 `4a45bf0cded9baeec2335a5d9dbd79cf677878df`。
+
+| 项目 | 运行版本 | Git 提交及镜像摘要 |
+| --- | --- | --- |
+| API | `is3-r5-flood-grid-api:20261211` | `1b1d23b47bd01d745558949c73a073bb62468ea2` · `sha256:5559aa7352da77dc605f0e5fc25bc2df070edec8fd653358d8fa842fdbb35d04` |
+| Web（含新版手册） | `is3-r5-flood-grid-web:20261211-2` | `bb3b702fae3f6fa9b0652124647fa544fb0ec90c` · `sha256:fe64cfbd26c101f96dc71a23acbb35578bd2dba4f94d124984b4d447feaa48af` |
+| PostgreSQL `is3_poc` | Flyway `30` | 应用切换后核对最近成功迁移 |
+
+### 手册及资料
+
+- 沙田章以表格、原生模型和原始水深栅格替代旧复建步骤。内网与公网 443 的沙田章均与 Git 文件一致，SHA-256 为 `34eb2e7ebb1ba33fa516254132e152995127c0f929a151f79769e06e03a96d08`。浏览器验证目录、功能速查、4 张界面图、窄屏、深色主题及未登录提示。 [沙田在线手册](https://is3.ontobase.ai/help/01-%E9%A6%99%E6%B8%AF%E6%B2%99%E7%94%B0%E9%98%B2%E6%B4%AA.html#step-02)
+- 沙田下载版本为 `CASE-GUIDE-WATER-INPUTS / 1-9fbb7a6c60ff`，149954 字节。浏览器登录后从公网下载以及打开离线阅读件下载，两次 SHA-256 均为 `9fbb7a6c60ff1fe79102bf94585b3ce6b8af52b7bae162fe1391550274d754d2`。
+- 离线手册包含 5 个页面、4 份案例包及 265 个 ZIP 项。归档文件为 122230505 字节，SHA-256 为 `d07119279d635a52e73e0b5b307f239baa8aba5b59e996affb5f1597122f5872`。解压后打开 `help/index.html`。 [沙田修订离线手册](</Volumes/DATA/项目2026/iS3/todo/iS3防洪工程零JSON上传整改_20261211/iS3工作台离线操作手册_20261211_沙田零JSON修订.zip>)
+
+### 备份与回退
+
+153 发布目录为 `/opt/is3-production/releases/.flood-grid.bHOmRj`。应用切换前通过 PostgreSQL 容器内环境变量导出 `pre-flood-grid.dump`，已核对可读的备份目录与表清单。备份 SHA-256 为 `c0182b58a79678d52d60b6a265122893f5bc2b23544bafcafee203643873ad6f`。
+
+在 153 以具备部署权限的账号执行下列应用回退命令，恢复 `is3-r5-production-api:20261211-2`、`is3-r5-production-web:20261211-5` 和发布前 13B 网关。
+
+```bash
+sudo bash /opt/is3-production/releases/.flood-grid.bHOmRj/rollback-web-api.sh
+```
+
+手册单独回退时，在 153 的部署账号执行下列命令，切回已通过应用验收的 Web 镜像 `is3-r5-flood-grid-web:20261211`。
+
+```bash
+flock /var/lock/is3-r1-20261211.lock bash -ec '
+  runtime=/etc/is3/production/runtime.env
+  grep -qx "IS3_WEB_IMAGE=is3-r5-flood-grid-web:20261211-2" "$runtime"
+  sed -i "s/^IS3_WEB_IMAGE=is3-r5-flood-grid-web:20261211-2$/IS3_WEB_IMAGE=is3-r5-flood-grid-web:20261211/" "$runtime"
+  docker compose -p is3-production --env-file "$runtime" \
+    -f /etc/is3/production/current/docker-compose.prod.yml -f /etc/is3/production/runtime.yml \
+    up -d --no-deps --no-build --force-recreate --wait --wait-timeout 80 web
+'
+```
