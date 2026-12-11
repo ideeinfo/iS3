@@ -3290,6 +3290,7 @@
     "/publications": {
       "post": {
         "operationId": "draftPublication",
+        "x-r1-public": true,
         "summary": "保存模拟消息草稿",
         "x-roles": [
           "operator"
@@ -3402,6 +3403,7 @@
     "/publications/{publicationId}/approve": {
       "post": {
         "operationId": "approvePublication",
+        "x-r1-public": true,
         "summary": "授权岗核准指定内容与终端",
         "x-roles": [
           "authorizer"
@@ -3767,6 +3769,7 @@
     "/publications/{publicationId}": {
       "get": {
         "operationId": "getPublication",
+        "x-r1-public": true,
         "summary": "查授权与终端反馈",
         "x-roles": [
           "operator",
@@ -3850,6 +3853,7 @@
     "/publications/{publicationId}/versions/{version}/details": {
       "get": {
         "operationId": "getPublicationDetails",
+        "x-r1-public": true,
         "summary": "查指定版本的签发正文、复核记录和终端回执",
         "description": "内网只读。项目与对象范围内，仅原草拟人和授权岗可查看。按指定版本读取留存正文与真实回执。",
         "x-roles": [
@@ -4989,6 +4993,7 @@
     "/publications/{publicationId}/revoke": {
       "post": {
         "operationId": "revokePublication",
+        "x-r1-public": true,
         "summary": "撤回或暂停已编制/已签发的预警指令",
         "x-roles": [
           "authorizer",
@@ -15879,6 +15884,2182 @@
           }
         ]
       }
+    },
+    "/monitoring/alert-rules": {
+      "get": {
+        "operationId": "listMonitoringRules",
+        "summary": "查看授权范围的测点或测量项告警规则",
+        "x-r1-public": true,
+        "x-roles": [
+          "project_admin",
+          "iot_engineer",
+          "operator",
+          "authorizer",
+          "viewer"
+        ],
+        "tags": [
+          "Monitoring"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "查看授权范围的测点或测量项告警规则",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MonitoringRule"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数或内容校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位或范围不允许",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "createMonitoringRule",
+        "summary": "新增阈值、变化速率或断线规则",
+        "x-r1-public": true,
+        "x-roles": [
+          "project_admin",
+          "iot_engineer"
+        ],
+        "tags": [
+          "Monitoring"
+        ],
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "新增阈值、变化速率或断线规则",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonitoringRule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数或内容校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位或范围不允许",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "测点或测量项版本不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MonitoringRuleChange"
+              },
+              "example": {"name": "水位上线", "pointId": "PT-01", "kind": "threshold", "severity": "warning", "direction": "above", "limit": 0.25, "unit": "m", "enabled": true}
+            }
+          }
+        }
+      }
+    },
+    "/monitoring/alert-rules/{ruleId}": {
+      "put": {
+        "operationId": "updateMonitoringRule",
+        "summary": "按修订号更新或停用告警规则",
+        "x-r1-public": true,
+        "x-roles": [
+          "project_admin",
+          "iot_engineer"
+        ],
+        "tags": [
+          "Monitoring"
+        ],
+        "parameters": [
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "按修订号更新或停用告警规则",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonitoringRule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数或内容校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位或范围不允许",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "规则或来源不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "已存在新的规则修订",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MonitoringRuleChange"
+              },
+              "example": {"expectedRevision": 1, "name": "水位上线", "pointId": "PT-01", "kind": "threshold", "severity": "warning", "direction": "above", "limit": 0.25, "unit": "m", "enabled": false}
+            }
+          }
+        }
+      }
+    },
+    "/monitoring/alerts": {
+      "get": {
+        "operationId": "listMonitoringAlerts",
+        "summary": "查看当前工程活动告警或告警历史",
+        "x-r1-public": true,
+        "x-roles": [
+          "project_admin",
+          "iot_engineer",
+          "operator",
+          "authorizer",
+          "viewer"
+        ],
+        "tags": [
+          "Monitoring"
+        ],
+        "parameters": [
+          {
+            "name": "activeOnly",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "查看当前工程活动告警或告警历史",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MonitoringAlert"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数或内容校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位或范围不允许",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/monitoring/alerts/stream": {
+      "get": {
+        "operationId": "streamMonitoringAlerts",
+        "summary": "订阅授权测点的告警变动信号",
+        "x-r1-public": true,
+        "x-roles": [
+          "project_admin",
+          "iot_engineer",
+          "operator",
+          "authorizer",
+          "viewer"
+        ],
+        "tags": [
+          "Monitoring"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "订阅授权测点的告警变动信号",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数或内容校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位或范围不允许",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "告警连接暂时达到上限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/monitoring/series": {
+      "get": {
+        "operationId": "queryMonitoringSeries",
+        "summary": "查询原始观测或分、时、日的均值和极值",
+        "x-r1-public": true,
+        "x-roles": [
+          "project_admin",
+          "iot_engineer",
+          "operator",
+          "authorizer",
+          "viewer"
+        ],
+        "tags": [
+          "Monitoring"
+        ],
+        "parameters": [
+          {
+            "name": "pointId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "resolution",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "raw",
+                "minute",
+                "hour",
+                "day"
+              ],
+              "default": "auto"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 1000
+            }
+          },
+          {
+            "name": "includeExcluded",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "查询原始观测或分、时、日的均值和极值",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonitoringSeriesPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数或内容校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位或范围不允许",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/monitoring/series/quality": {
+      "put": {
+        "operationId": "correctMonitoringSample",
+        "summary": "记录质量原因并剔除或恢复原始观测",
+        "x-r1-public": true,
+        "x-roles": [
+          "project_admin",
+          "iot_engineer",
+          "operator"
+        ],
+        "tags": [
+          "Monitoring"
+        ],
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "记录质量原因并剔除或恢复原始观测"
+          },
+          "400": {
+            "description": "参数或内容校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位或范围不允许",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "观测不可用或质量修订已变化",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MonitoringCorrection"
+              },
+              "example": {"pointId": "PT-01", "deviceId": "DEV-01", "channel": "water_depth", "sampledAt": "2026-12-11T05:10:00+00:00", "sequence": 1, "expectedRevision": 0, "excluded": true, "reason": "人工比对确认异常"}
+            }
+          }
+        }
+      }
+    },
+    "/monitoring/series/imports": {
+      "post": {
+        "operationId": "importMonitoringHistory",
+        "summary": "预检或原子补录历史 UTF-8 CSV",
+        "x-r1-public": true,
+        "x-roles": [
+          "project_admin",
+          "iot_engineer"
+        ],
+        "tags": [
+          "Monitoring"
+        ],
+        "parameters": [
+          {
+            "name": "pointId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dryRun",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          },
+          {
+            "name": "expectedSha256",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "预检或原子补录历史 UTF-8 CSV",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonitoringHistoryResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数或内容校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位或范围不允许",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "上传文件摘要与预检不一致",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "CSV 超过 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/monitoring/series/export": {
+      "get": {
+        "operationId": "exportMonitoringSeries",
+        "summary": "导出指定时段的 CSV 或 Excel",
+        "x-r1-public": true,
+        "x-roles": [
+          "project_admin",
+          "iot_engineer",
+          "operator",
+          "authorizer",
+          "viewer"
+        ],
+        "tags": [
+          "Monitoring"
+        ],
+        "parameters": [
+          {
+            "name": "pointId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "resolution",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "raw",
+                "minute",
+                "hour",
+                "day"
+              ],
+              "default": "auto"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "csv",
+                "xlsx"
+              ],
+              "default": "csv"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "导出指定时段的 CSV 或 Excel",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数或内容校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位或范围不允许",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "结果超过五万行",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/emergency/events": {
+      "get": {
+        "operationId": "listEmergencyEvents",
+        "summary": "列出当前工程指定模式的授权研判事件",
+        "x-r1-public": true,
+        "x-roles": [
+          "project_admin",
+          "iot_engineer",
+          "operator",
+          "authorizer",
+          "viewer"
+        ],
+        "tags": [
+          "Emergency"
+        ],
+        "parameters": [
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "operational",
+                "sandbox"
+              ],
+              "default": "operational"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "列出当前工程指定模式的授权研判事件",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EmergencyEvent"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "输入校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位、对象范围或运行模式不允许",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "工程内没有对应资源",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "已存在新的签发状态或发送渠道不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "预警已过期或无法签发",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "createEmergencyEvent",
+        "summary": "从告警或已接收的分析成果建立研判事件",
+        "x-r1-public": true,
+        "x-roles": [
+          "operator"
+        ],
+        "tags": [
+          "Emergency"
+        ],
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "从告警或已接收的分析成果建立研判事件",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmergencyEvent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "输入校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位、对象范围或运行模式不允许",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "工程内没有对应资源",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "已存在新的签发状态或发送渠道不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "预警已过期或无法签发",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewEmergencyEvent"
+              },
+              "example": {
+                "mode": "operational",
+                "alertId": "bd9dc547-5bb5-46ab-9b16-553846274d31",
+                "summary": "水位超限研判"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/emergency/analysis-sources": {
+      "get": {
+        "operationId": "listEmergencyAnalysisSources",
+        "summary": "列出可转为事件的已接收分析成果",
+        "x-r1-public": true,
+        "x-roles": [
+          "project_admin",
+          "iot_engineer",
+          "operator",
+          "authorizer",
+          "viewer"
+        ],
+        "tags": [
+          "Emergency"
+        ],
+        "parameters": [
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "operational",
+                "sandbox"
+              ],
+              "default": "operational"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "列出可转为事件的已接收分析成果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EmergencyAnalysisSource"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "输入校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位、对象范围或运行模式不允许",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "工程内没有对应资源",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "已存在新的签发状态或发送渠道不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "预警已过期或无法签发",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/emergency/events/{eventId}/plots": {
+      "get": {
+        "operationId": "listEmergencyPlots",
+        "summary": "查看事件的风险区与疏散路线",
+        "x-r1-public": true,
+        "x-roles": [
+          "project_admin",
+          "iot_engineer",
+          "operator",
+          "authorizer",
+          "viewer"
+        ],
+        "tags": [
+          "Emergency"
+        ],
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "operational",
+                "sandbox"
+              ],
+              "default": "operational"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "查看事件的风险区与疏散路线",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EmergencyPlot"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "输入校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位、对象范围或运行模式不允许",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "工程内没有对应资源",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "已存在新的签发状态或发送渠道不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "预警已过期或无法签发",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "createEmergencyPlot",
+        "summary": "在事件地图保存风险区或疏散路线",
+        "x-r1-public": true,
+        "x-roles": [
+          "operator"
+        ],
+        "tags": [
+          "Emergency"
+        ],
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "在事件地图保存风险区或疏散路线",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmergencyPlot"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "输入校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位、对象范围或运行模式不允许",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "工程内没有对应资源",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "已存在新的签发状态或发送渠道不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "预警已过期或无法签发",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmergencyPlotInput"
+              },
+              "example": {
+                "mode": "operational",
+                "kind": "route",
+                "label": "北侧疏散线",
+                "vertices": [
+                  [
+                    114.19,
+                    22.36
+                  ],
+                  [
+                    114.192,
+                    22.361
+                  ],
+                  [
+                    114.194,
+                    22.365
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/emergency/events/{eventId}/publications": {
+      "get": {
+        "operationId": "listEmergencyPublications",
+        "summary": "查看事件的通知指令与审批状态",
+        "x-r1-public": true,
+        "x-roles": [
+          "project_admin",
+          "iot_engineer",
+          "operator",
+          "authorizer",
+          "viewer"
+        ],
+        "tags": [
+          "Emergency"
+        ],
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "operational",
+                "sandbox"
+              ],
+              "default": "operational"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "查看事件的通知指令与审批状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PubState"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "输入校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位、对象范围或运行模式不允许",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "工程内没有对应资源",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "已存在新的签发状态或发送渠道不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "预警已过期或无法签发",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/emergency/channels": {
+      "get": {
+        "operationId": "listEmergencyChannels",
+        "summary": "查看工程的正式渠道名称与类型",
+        "x-r1-public": true,
+        "x-roles": [
+          "operator",
+          "authorizer"
+        ],
+        "tags": [
+          "Emergency"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "查看工程的正式渠道名称与类型",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EmergencyChannel"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "输入校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位、对象范围或运行模式不允许",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "工程内没有对应资源",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "已存在新的签发状态或发送渠道不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "预警已过期或无法签发",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/emergency/publications/{publicationId}/versions/{version}/dispatch": {
+      "post": {
+        "operationId": "dispatchEmergencyNotification",
+        "summary": "将独立签发的正式版本加入发送队列",
+        "x-r1-public": true,
+        "x-roles": [
+          "operator"
+        ],
+        "tags": [
+          "Emergency"
+        ],
+        "parameters": [
+          {
+            "name": "publicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "将独立签发的正式版本加入发送队列",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmergencyDelivery"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "输入校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位、对象范围或运行模式不允许",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "工程内没有对应资源",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "已存在新的签发状态或发送渠道不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "预警已过期或无法签发",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/emergency/publications/{publicationId}/versions/{version}/exercise": {
+      "post": {
+        "operationId": "dispatchEmergencyExercise",
+        "summary": "对已签发的演练事件下发模拟通知",
+        "x-r1-public": true,
+        "x-roles": [
+          "operator"
+        ],
+        "tags": [
+          "Emergency"
+        ],
+        "parameters": [
+          {
+            "name": "publicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "对已签发的演练事件下发模拟通知",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PubState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "输入校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位、对象范围或运行模式不允许",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "工程内没有对应资源",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "已存在新的签发状态或发送渠道不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "预警已过期或无法签发",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/emergency/publications/{publicationId}/versions/{version}/delivery": {
+      "get": {
+        "operationId": "getEmergencyNotificationDelivery",
+        "summary": "查看正式渠道接受、失败、尝试次数和确认记录",
+        "x-r1-public": true,
+        "x-roles": [
+          "operator",
+          "authorizer"
+        ],
+        "tags": [
+          "Emergency"
+        ],
+        "parameters": [
+          {
+            "name": "publicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "查看正式渠道接受、失败、尝试次数和确认记录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmergencyDeliveryReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "输入校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位、对象范围或运行模式不允许",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "工程内没有对应资源",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "已存在新的签发状态或发送渠道不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "预警已过期或无法签发",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/emergency/publications/{publicationId}/versions/{version}/confirmation": {
+      "put": {
+        "operationId": "confirmEmergencyNotification",
+        "summary": "保存接收方提供的确认凭证",
+        "x-r1-public": true,
+        "x-roles": [
+          "operator"
+        ],
+        "tags": [
+          "Emergency"
+        ],
+        "parameters": [
+          {
+            "name": "publicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "保存接收方提供的确认凭证",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmergencyDelivery"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "输入校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位、对象范围或运行模式不允许",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "工程内没有对应资源",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "已存在新的签发状态或发送渠道不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "预警已过期或无法签发",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmergencyDeliveryConfirmation"
+              },
+              "example": {
+                "reference": "RCPT-20261211-01"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -17229,8 +19410,12 @@
             "type": "string",
             "enum": [
               "display",
-              "broadcast"
-            ]
+              "broadcast",
+              "smtp",
+              "webhook",
+              "sms"
+            ],
+            "description": "显示、播报供演练。SMTP、Webhook、短信渠道须在正式工程登记。"
           },
           "expiresAt": {
             "type": "string",
@@ -23866,6 +26051,778 @@
           "validRows",
           "issues",
           "importedRows"
+        ]
+      },
+      "MonitoringRuleChange": {
+        "type": "object",
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "pointId": {
+            "type": "string",
+            "nullable": true
+          },
+          "measurementCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "measurementVersion": {
+            "type": "string",
+            "nullable": true
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "threshold",
+              "rate",
+              "offline"
+            ]
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "notice",
+              "warning",
+              "alarm",
+              "critical"
+            ]
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "above",
+              "below"
+            ],
+            "nullable": true
+          },
+          "limit": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true
+          },
+          "windowSeconds": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 604800,
+            "nullable": true
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "severity",
+          "enabled"
+        ]
+      },
+      "MonitoringRule": {
+        "type": "object",
+        "properties": {
+          "ruleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "pointId": {
+            "type": "string",
+            "nullable": true
+          },
+          "measurementCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "measurementVersion": {
+            "type": "string",
+            "nullable": true
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "threshold",
+              "rate",
+              "offline"
+            ]
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "notice",
+              "warning",
+              "alarm",
+              "critical"
+            ]
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "above",
+              "below"
+            ],
+            "nullable": true
+          },
+          "limit": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true
+          },
+          "windowSeconds": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 604800,
+            "nullable": true
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "activatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "ruleId",
+          "revision",
+          "name",
+          "kind",
+          "severity",
+          "enabled",
+          "activatedAt"
+        ]
+      },
+      "MonitoringAlert": {
+        "type": "object",
+        "properties": {
+          "alertId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ruleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ruleName": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "threshold",
+              "rate",
+              "offline"
+            ]
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "notice",
+              "warning",
+              "alarm",
+              "critical"
+            ]
+          },
+          "pointId": {
+            "type": "string"
+          },
+          "deviceId": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "openedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resolvedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "sampledAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "sampleSequence": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "value": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "alertId",
+          "ruleId",
+          "ruleName",
+          "kind",
+          "severity",
+          "pointId",
+          "deviceId",
+          "channel",
+          "openedAt"
+        ]
+      },
+      "MonitoringSeriesRow": {
+        "type": "object",
+        "properties": {
+          "sampledAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deviceId": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "value": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "mean": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "min": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "max": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "sequence": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "quality": {
+            "type": "string",
+            "enum": [
+              "good",
+              "late",
+              "missing"
+            ],
+            "nullable": true
+          },
+          "manuallyExcluded": {
+            "type": "boolean"
+          },
+          "correctionRevision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "correctionReason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "sampledAt",
+          "deviceId",
+          "channel",
+          "unit",
+          "count",
+          "manuallyExcluded",
+          "correctionRevision"
+        ]
+      },
+      "MonitoringSeriesPage": {
+        "type": "object",
+        "properties": {
+          "resolution": {
+            "type": "string",
+            "enum": [
+              "raw",
+              "minute",
+              "hour",
+              "day"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonitoringSeriesRow"
+            }
+          }
+        },
+        "required": [
+          "resolution",
+          "items"
+        ]
+      },
+      "MonitoringCorrection": {
+        "type": "object",
+        "properties": {
+          "pointId": {
+            "type": "string"
+          },
+          "deviceId": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "sampledAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sequence": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "excluded": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "pointId",
+          "deviceId",
+          "channel",
+          "sampledAt",
+          "sequence",
+          "expectedRevision",
+          "excluded",
+          "reason"
+        ]
+      },
+      "MonitoringHistoryIssue": {
+        "type": "object",
+        "properties": {
+          "line": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "line",
+          "message"
+        ]
+      },
+      "MonitoringHistoryResult": {
+        "type": "object",
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "dryRun": {
+            "type": "boolean"
+          },
+          "accepted": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "duplicates": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonitoringHistoryIssue"
+            }
+          }
+        },
+        "required": [
+          "sha256",
+          "dryRun",
+          "accepted",
+          "duplicates",
+          "issues"
+        ]
+      },
+      "EmergencyEvent": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "operational",
+              "sandbox"
+            ]
+          },
+          "objectId": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "sourceTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "alertId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "runId": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "eventId",
+          "mode",
+          "objectId",
+          "summary",
+          "sourceTime",
+          "createdAt",
+          "createdBy"
+        ]
+      },
+      "NewEmergencyEvent": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "operational",
+              "sandbox"
+            ]
+          },
+          "alertId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "runId": {
+            "type": "string",
+            "nullable": true
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 1000,
+            "nullable": true
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "EmergencyPlotInput": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "operational",
+              "sandbox"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "risk",
+              "route"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "vertices": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "minItems": 2,
+            "maxItems": 300
+          }
+        },
+        "required": [
+          "mode",
+          "kind",
+          "label",
+          "vertices"
+        ]
+      },
+      "EmergencyPlot": {
+        "type": "object",
+        "properties": {
+          "plotId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "risk",
+              "route"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "geometry": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "plotId",
+          "kind",
+          "label",
+          "geometry",
+          "createdAt",
+          "createdBy"
+        ]
+      },
+      "EmergencyAnalysisSource": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string"
+          },
+          "objectId": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "serviceId": {
+            "type": "string"
+          },
+          "sourceTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "runId",
+          "objectId",
+          "summary",
+          "serviceId",
+          "sourceTime"
+        ]
+      },
+      "EmergencyChannel": {
+        "type": "object",
+        "properties": {
+          "channelId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "smtp",
+              "webhook",
+              "sms"
+            ]
+          }
+        },
+        "required": [
+          "channelId",
+          "label",
+          "kind"
+        ]
+      },
+      "EmergencyDelivery": {
+        "type": "object",
+        "properties": {
+          "deliveryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "sending",
+              "accepted",
+              "confirmed",
+              "failed",
+              "indeterminate",
+              "cancelled"
+            ]
+          },
+          "attempt": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resultCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "confirmedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "confirmationReference": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "deliveryId",
+          "state",
+          "attempt",
+          "requestedAt",
+          "updatedAt"
+        ]
+      },
+      "EmergencyDeliveryAttempt": {
+        "type": "object",
+        "properties": {
+          "attempt": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "failed",
+              "indeterminate"
+            ],
+            "nullable": true
+          },
+          "resultCode": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "attempt",
+          "startedAt"
+        ]
+      },
+      "EmergencyDeliveryReceipt": {
+        "type": "object",
+        "properties": {
+          "delivery": {
+            "$ref": "#/components/schemas/EmergencyDelivery",
+            "nullable": true
+          },
+          "attempts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmergencyDeliveryAttempt"
+            }
+          }
+        },
+        "required": [
+          "attempts"
+        ]
+      },
+      "EmergencyDeliveryConfirmation": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reference"
         ]
       }
     }

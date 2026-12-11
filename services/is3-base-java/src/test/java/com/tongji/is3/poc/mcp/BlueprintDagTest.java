@@ -249,7 +249,10 @@ class BlueprintDagTest {
         var twins = new TwinGroupService(db.jdbc, JSON, data, registry,
             new WorkQueueLeaseWorker(db.jdbc, db.manager, CLOCK, 3), audit);
         return new BlueprintCompiler(db.jdbc, JSON, new BlueprintEvidence(db.jdbc, JSON, data), registry, twins,
-            new TwinIotUnifyService(db.jdbc, JSON, new IotPythonClient("http://127.0.0.1:28382"), CLOCK, org.mockito.Mockito.mock(com.tongji.is3.poc.iot.PointPlacementVerifier.class), new com.tongji.is3.poc.common.AuditEventStore(db.jdbc, CLOCK)),
+            new TwinIotUnifyService(db.jdbc, JSON, new IotPythonClient("http://127.0.0.1:28382"), CLOCK,
+                org.mockito.Mockito.mock(com.tongji.is3.poc.iot.PointPlacementVerifier.class),
+                new com.tongji.is3.poc.common.AuditEventStore(db.jdbc, CLOCK),
+                org.mockito.Mockito.mock(com.tongji.is3.poc.iot.MonitoringAlerts.class)),
             new SceneConfigurationStore(db.jdbc, JSON, data), audit);
     }
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmergencyWorkbench from './EmergencyWorkbench.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import RoleActionGuard from '../../components/RoleActionGuard.vue'
@@ -159,6 +160,7 @@ const receiptSteps = computed(() => {
 
 <template>
   <section class="view">
+    <EmergencyWorkbench step="issuance">
     <RoleActionGuard
       :required-roles="['authorizer']"
       action-label-zh="批准预警单"
@@ -279,6 +281,7 @@ const receiptSteps = computed(() => {
           @click="revokeConfirmed">{{ t('确认撤回', 'Revoke this version') }}</ElButton>
       </template>
     </ElDialog>
+    </EmergencyWorkbench>
   </section>
 </template>
 

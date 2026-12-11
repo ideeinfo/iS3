@@ -10,6 +10,7 @@ import { PlatformError } from '../../api/platformClient'
 import type { components } from '../../generated/platform.openapi'
 import { platformRasterSource } from '../../adapters/platformRasterSource'
 import type { ListedObject } from '../projects/projectCatalog'
+import { useWorkbench } from '../../workbench/context'
 import { observed, useAnalysisWorkflow, type Manifest, type Observation, type Sample, type Scene } from '../tasks/analysisWorkflow'
 import GeographicProjectView from './GeographicProjectView.vue'
 import SpatialObjectDetails from './SpatialObjectDetails.vue'
@@ -26,6 +27,16 @@ import { findSceneVersion, hasReadyResult, levelAt, metre, readElevation, readFl
 import { buildFloodReplay, type ShatinFloodReplayFrame } from './shatinFloodReplay'
 
 const { api, auth, t, signal, project, sessionKey, busy, error, perform, explain, manifest, observation } = useAnalysisWorkflow()
+const { monitoring } = useWorkbench()
+const { alerts } = monitoring
+const alertPoint = ref('')
+const flashing = ref(true)
+const alarmPointIds = computed(() => new Set(alerts.value.map(item => String(item.pointId))))
+watch(() => alerts.value.length > 0, (visiblyActive, _, cleanup) => {
+  if (!visiblyActive || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { flashing.value = true; return }
+  const timer = setInterval(() => { flashing.value = !flashing.value }, 520)
+  cleanup(() => clearInterval(timer))
+}, { immediate: true })
 const { enabled: spatialEnabled, targets: spatialTargets, targetState: spatialTargetState, selectedTarget: spatialSelection,
   select: selectSpatialTarget, result: spatialResult, resultState: spatialResultState, timeZone: spatialTimeZone,
   retryResult: retrySpatialResult, retryTargets: retrySpatialTargets } = useSpatialResults()
@@ -135,7 +146,8 @@ const markers = computed<IotMarker[]>(() => spatialPoints.value.flatMap(point =>
   }
   return [{ markerId: point.id, pointId: point.id, bimElementId: point.element, coord,
     label: (point.id === selectedPoint.value ? '◎ ' : '') + point.id + ' · ' + point.name,
-    color: point.id === selectedPoint.value ? '#fff59d' : '#cdeaff' }]
+    color: alarmPointIds.value.has(String(point.id)) ? (flashing.value ? '#ff6375' : '#ffe0db')
+      : point.id === selectedPoint.value ? '#fff59d' : '#cdeaff' }]
 }))
 const markerLocationStatus = computed(() => {
   const point = activePoint.value
@@ -586,12 +598,31 @@ watch([activeView, () => project.setupLoading, sceneProfile, sessionKey, busy], 
   void perform(loadResults)
 }, { immediate: true })
 
+watch([() => route.query.pointId, () => alerts.value[0]?.pointId], ([requested, active]) => {
+  alertPoint.value = typeof requested === 'string' ? requested : String(active ?? '')
+}, { immediate: true })
+watch([alertPoint, spatialPoints, isSpatialLayers], ([id, candidates, spatial]) => {
+  if (!spatial && id && String(selectedPoint.value) !== String(id) && candidates.some(item => String(item.id) === String(id))) {
+    selectPoint(id)
+  }
+}, { immediate: true })
 
 </script>
 
 <template>
   <section class="suite-page cockpit-page" data-testid="page-P17">
-    <SpatialLayersCockpit v-if="isSpatialLayers" :key="'sp-cockpit-' + project.currentProjectId" />
+    <div v-if="alerts.length" class="cockpit-alerts" data-testid="p17-live-alerts">
+      <strong>{{ t('活动告警', 'Active alerts') }}</strong>
+      <ElButton v-for="alert in alerts.slice(0, 12)" :key="alert.alertId" size="small" type="danger" plain
+        :aria-pressed="alertPoint === alert.pointId" @click="alertPoint = String(alert.pointId)">
+        {{ alert.pointId }} · {{ alert.ruleName }}
+      </ElButton>
+      <RouterLink v-if="auth.session?.role === 'operator'" :to="{ name: 'P19', query: { mode: 'operational', alertId: alerts[0]!.alertId } }">
+        {{ t('应急研判', 'Emergency triage') }}
+      </RouterLink>
+    </div>
+    <SpatialLayersCockpit v-if="isSpatialLayers" :key="'sp-cockpit-' + project.currentProjectId"
+      :focus-point="alertPoint" :point-locations="pointLocations" :bindings="bindings" />
     <template v-else>
     <div v-if="(error || metricError) && activeView === 'model' && !microActive" class="suite-error cockpit-error" role="alert">
       <span>{{ error || metricError }}</span>
@@ -719,7 +750,8 @@ watch([activeView, () => project.setupLoading, sceneProfile, sessionKey, busy], 
       </span>
     </section>
     <div class="cockpit-stage">
-      <GeographicProjectView v-if="geographicMode" immersive :mode="geographicMode" :marker="activePoint?.coord" :point-label="selectedPoint" />
+      <GeographicProjectView v-if="geographicMode" immersive :mode="geographicMode" :marker="activePoint?.coord" :point-label="selectedPoint"
+        :marker-alert="alarmPointIds.has(String(selectedPoint)) && flashing" />
       <div v-if="modelOpened" v-show="!geographicMode" class="cockpit" :class="{ 'flood-cockpit': isFlood }">
       <section class="is3-panel visual" :data-view-angle="viewAngle" data-testid="p17-view">
         <template v-if="isFlood">
@@ -754,6 +786,7 @@ watch([activeView, () => project.setupLoading, sceneProfile, sessionKey, busy], 
             :gis-placement="sceneProfile.gisPlacement"
             :layers="sceneProfile.modelLayers" :allowed-ids="activeObjectIds" :optional-object-ids="resultObjectIds" :colors="activeColors"
             :selected="selectedObject" :marker-position="activePoint?.position" :marker-label="selectedPoint || selected" :view-angle="viewAngle" :camera-direction="sceneProfile.cameraDirection"
+            :marker-alert="alarmPointIds.has(String(selectedPoint)) && flashing"
             @pick="pickPart" />
         </template>
       </section>
@@ -908,6 +941,7 @@ watch([activeView, () => project.setupLoading, sceneProfile, sessionKey, busy], 
 </template>
 
 <style scoped>
+.cockpit-alerts { display:flex; align-items:center; flex-wrap:wrap; gap:.35rem; padding:.42rem .6rem; }
 .cockpit-page { display: flex; flex-direction: column; height: 100%; min-height: 380px; }
 .cockpit-stage { position: relative; isolation: isolate; display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 342px; }
 .cockpit { position: relative; isolation: isolate; display: flex; flex: 1; min-height: 0; }

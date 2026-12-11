@@ -79,6 +79,7 @@ class IotUnifyTest {
     private final SessionIdentity viewer = new SessionIdentity(PROJECT, "reviewer", Set.of("viewer"), Set.of("PT-01", "PT-02"), false);
     private JdbcTemplate admin;
     private JdbcTemplate jdbc;
+    private DriverManagerDataSource source;
     private TransactionTemplate transactions;
     private String schema;
     private TwinIotUnifyService service;
@@ -88,7 +89,7 @@ class IotUnifyTest {
         admin = new JdbcTemplate(dataSource());
         schema = "iot_test_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
-        var source = dataSource();
+        source = dataSource();
         source.setSchema(schema);
         new ResourceDatabasePopulator(new ClassPathResource("db/migration/V1__core_schema.sql")).execute(source);
         new ResourceDatabasePopulator(new ClassPathResource("db/migration/V15__mqtt_listener_feedback.sql")).execute(source);
@@ -112,6 +113,99 @@ class IotUnifyTest {
             new ClassPathResource("db/migration/V19_2__iot_facility_zone_bindings.sql"),
             new ClassPathResource("db/migration/V20_2__facility_zone_objects.sql")).execute(source);
         new ResourceDatabasePopulator(new ClassPathResource("db/migration/V19_3__measurement_point_location.sql")).execute(source);
+        new ResourceDatabasePopulator(new ClassPathResource("db/migration/V27__monitoring_alerts_and_series_quality.sql")).execute(source);
+    }
+
+    @Test
+    void assessesLiveThresholdRateAndDisconnectWithScopedAlertHistory() throws Exception {
+        enableGovernance();
+        var audit = new AuditEventStore(jdbc, SERVER_CLOCK);
+        var monitoring = new MonitoringAlerts(jdbc, ignored -> {}, audit, json, SERVER_CLOCK);
+        service = new TwinIotUnifyService(jdbc, json, new IotPythonClient(System.getenv("IS3_TEST_IOT_PY_URL")),
+            SERVER_CLOCK, mock(PointPlacementVerifier.class), audit, monitoring);
+        var request = sample("previewTelemetry", PreviewTelemetryRequest.class);
+        var proposal = transaction(() -> service.preview(iot, request));
+        transaction(() -> service.activate(iot, proposal.previewId()));
+        var wire = request.bindings().getFirst();
+        var origin = SERVER_CLOCK.instant().atOffset(ZoneOffset.UTC).minusSeconds(50);
+        var threshold = transaction(() -> monitoring.save(iot, null, new MonitoringAlerts.RuleChange(null, "水位预警",
+            wire.pointId(), null, null, "threshold", "warning", "above", .2, "m", null, true)));
+        transaction(() -> monitoring.save(iot, null, new MonitoringAlerts.RuleChange(null, "短时变化",
+            wire.pointId(), null, null, "rate", "notice", "above", .1, "m", 10, true)));
+        transaction(() -> monitoring.save(iot, null, new MonitoringAlerts.RuleChange(null, "检测断线",
+            wire.pointId(), null, null, "offline", "alarm", null, null, null, 2, true)));
+
+        ingest(new Raw(wire.deviceId(), wire.channel(), 1, origin, Map.of("depth_mm", 100)));
+        var triggering = new Raw(wire.deviceId(), wire.channel(), 2, origin.plusSeconds(10), Map.of("depth_mm", 320));
+        ingest(triggering);
+        ingest(triggering);
+        assertThat(monitoring.list(viewer, true)).extracting(MonitoringAlerts.Alert::kind)
+            .containsExactlyInAnyOrder("threshold", "rate");
+        assertThat(monitoring.list(new SessionIdentity(PROJECT, "separate", Set.of("viewer"), Set.of(), false), true)).isEmpty();
+
+        var offline = new MonitoringAlerts(jdbc, ignored -> {}, audit, json, Clock.offset(SERVER_CLOCK, Duration.ofSeconds(3)));
+        transaction(() -> { offline.evaluateOffline(); offline.evaluateOffline(); return null; });
+        assertThat(monitoring.list(viewer, true)).extracting(MonitoringAlerts.Alert::kind)
+            .containsExactlyInAnyOrder("threshold", "rate", "offline");
+        ingest(new Raw(wire.deviceId(), wire.channel(), 3, origin.plusSeconds(20), Map.of("depth_mm", 100)));
+        assertThat(monitoring.list(viewer, true)).isEmpty();
+        assertThat(monitoring.list(viewer, false)).hasSize(3).allMatch(item -> item.resolvedAt() != null);
+        assertThatThrownBy(() -> transaction(() -> monitoring.save(iot, threshold.ruleId(),
+            new MonitoringAlerts.RuleChange(2L, "旧版本", wire.pointId(), null, null, "threshold", "warning",
+                "above", .2, "m", null, true)))).isInstanceOfSatisfying(PlatformException.class,
+            error -> assertThat(error.code()).isEqualTo("ALERT_RULE_CHANGED"));
+    }
+
+    @Test
+    void importsHistoryIdempotentlyAndExposesCorrectedRowsAndTimescaleStatistics() throws Exception {
+        var request = sample("previewTelemetry", PreviewTelemetryRequest.class);
+        var proposal = transaction(() -> service.preview(iot, request));
+        transaction(() -> service.activate(iot, proposal.previewId()));
+        var wire = request.bindings().getFirst();
+        var time = SERVER_CLOCK.instant().atOffset(ZoneOffset.UTC).minusMinutes(10);
+        var series = new MonitoringSeries(jdbc, service, new AuditEventStore(jdbc, SERVER_CLOCK), json, SERVER_CLOCK);
+        var csv = ("""
+            sampledAt,deviceId,channel,seq,payload
+            %s,%s,%s,1,"{""depth_mm"":100}"
+            %s,%s,%s,2,"{""depth_mm"":500}"
+            """.formatted(time, wire.deviceId(), wire.channel(), time.plusSeconds(1), wire.deviceId(), wire.channel()))
+            .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        var check = transaction(() -> series.importData(iot, wire.pointId(), true, null, csv));
+        assertThat(check.issues()).isEmpty();
+        assertThat(check.accepted()).isEqualTo(2);
+        assertThat(count("observation")).isZero();
+        assertThat(transaction(() -> series.importData(iot, wire.pointId(), false, check.sha256(), csv)).accepted()).isEqualTo(2);
+        assertThat(transaction(() -> series.importData(iot, wire.pointId(), false, check.sha256(), csv)).duplicates()).isEqualTo(2);
+        var correction = new MonitoringSeries.Correction(wire.pointId(), wire.deviceId(), wire.channel(),
+            time.plusSeconds(1), 2, 0L, true, "现场复核毛刺");
+        transaction(() -> { series.correct(iot, correction); return null; });
+        var bucket = series.page(viewer, wire.pointId(), time, time.plusMinutes(1), "minute", 0, 10, false);
+        assertThat(bucket.items()).singleElement().satisfies(row -> {
+            assertThat(row.count()).isEqualTo(1);
+            assertThat(row.mean()).isEqualTo(.1);
+            assertThat(row.max()).isEqualTo(.1);
+        });
+        assertThat(series.page(viewer, wire.pointId(), time, time.plusMinutes(1), "raw", 0, 10, true).items())
+            .extracting(MonitoringSeries.SeriesRow::manuallyExcluded).containsExactly(false, true);
+        assertThat(service.query(viewer, wire.pointId(), time, time.plusMinutes(1))).hasSize(1);
+        assertThat(new String(series.export(viewer, wire.pointId(), time, time.plusMinutes(1), "minute", "csv"),
+            java.nio.charset.StandardCharsets.UTF_8)).contains("0.1").doesNotContain("0.5");
+        try (var workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(
+            series.export(viewer, wire.pointId(), time, time.plusMinutes(1), "minute", "xlsx")))) {
+            assertThat(workbook.getSheetAt(0).getRow(1).getCell(6).getNumericCellValue()).isEqualTo(.1);
+        }
+    }
+
+    private void enableGovernance() throws Exception {
+        new ResourceDatabasePopulator(new ClassPathResource("db/migration/V7__account_auth.sql")).execute(source);
+        try (var connection = source.getConnection()) {
+            connection.setAutoCommit(false);
+            var governance = new ResourceDatabasePopulator(
+                new ClassPathResource("db/migration/V19__consolidate_platform_roles.sql"),
+                new ClassPathResource("db/migration/V23__rbac_lifecycle_crud_and_s3_storage.sql"));
+            governance.populate(connection);
+            connection.commit();
+        }
     }
 
     @Test
@@ -366,7 +460,9 @@ class IotUnifyTest {
     }
 
     private TwinIotUnifyService newService(String pythonUrl) {
-        return new TwinIotUnifyService(jdbc, json, new IotPythonClient(pythonUrl), SERVER_CLOCK, org.mockito.Mockito.mock(PointPlacementVerifier.class), new com.tongji.is3.poc.common.AuditEventStore(jdbc, SERVER_CLOCK));
+        return new TwinIotUnifyService(jdbc, json, new IotPythonClient(pythonUrl), SERVER_CLOCK,
+            org.mockito.Mockito.mock(PointPlacementVerifier.class), new com.tongji.is3.poc.common.AuditEventStore(jdbc, SERVER_CLOCK),
+            org.mockito.Mockito.mock(MonitoringAlerts.class));
     }
 
     @Test

@@ -45,7 +45,10 @@ class GeneratedPlatformContractTest {
                 }
             })
         );
-        assertThat(expected).hasSize(159)
+        assertThat(expected).hasSize(179)
+            .containsEntry("streamMonitoringAlerts", "GET /poc/v1/monitoring/alerts/stream")
+            .containsEntry("createEmergencyPlot", "POST /poc/v1/emergency/events/{eventId}/plots")
+            .containsEntry("dispatchEmergencyNotification", "POST /poc/v1/emergency/publications/{publicationId}/versions/{version}/dispatch")
             .containsEntry("getProjectConfigurationRevision", "GET /poc/v1/project-setup/revisions/{version}")
             .containsEntry("importBusinessData", "POST /poc/v1/business-datasets/{datasetId}/imports")
             .containsEntry("getObjectDictionaryAttributes", "GET /poc/v1/objects/{objectId}/attributes")

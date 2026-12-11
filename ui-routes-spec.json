@@ -467,7 +467,16 @@
       "layoutZones": "顶部按设备(device)/按测点对象(point)双视角检索栏 + 左栏多通道选择树 + 右上 ECharts 多通道时域滚动曲线（缺测自动断线留空） + 右下时域统计/FFT频谱与桥梁裂缝超限明细表",
       "boundOperations": [
         "queryObservations",
-        "listObjects"
+        "listObjects",
+        "listMonitoringRules",
+        "createMonitoringRule",
+        "updateMonitoringRule",
+        "listMonitoringAlerts",
+        "streamMonitoringAlerts",
+        "queryMonitoringSeries",
+        "correctMonitoringSample",
+        "importMonitoringHistory",
+        "exportMonitoringSeries"
       ],
       "allowedRoles": [
         "viewer",
@@ -676,7 +685,9 @@
         "listFacilityZones",
         "getFacilityZoneMappings",
         "readAssetBundleEntry",
-        "getProjectConfigurationRevision"
+        "getProjectConfigurationRevision",
+        "listMonitoringAlerts",
+        "streamMonitoringAlerts"
       ],
       "allowedRoles": [
         "viewer",
@@ -731,7 +742,10 @@
         "sampleResult",
         "createRun",
         "getRun",
-        "queryObservations"
+        "queryObservations",
+        "listEmergencyEvents",
+        "listEmergencyAnalysisSources",
+        "createEmergencyEvent"
       ],
       "allowedRoles": [
         "operator",
@@ -755,7 +769,10 @@
       "layoutZones": "左栏候选预案列表与适用边界核对 + 中栏积水禁行区与示例步行疏散路线（evacuation-route.geojson）叠加视口 + 右栏条款依据勾选、人工研判意见填写与生成预警发布草稿（draftPublication）面板",
       "boundOperations": [
         "searchPlans",
-        "draftPublication"
+        "draftPublication",
+        "listEmergencyEvents",
+        "listEmergencyPlots",
+        "createEmergencyPlot"
       ],
       "allowedRoles": [
         "operator",
@@ -783,7 +800,13 @@
         "dispatchSimulated",
         "recordReceipt",
         "getPublication",
-        "getPublicationDetails"
+        "getPublicationDetails",
+        "listEmergencyPublications",
+        "listEmergencyChannels",
+        "dispatchEmergencyNotification",
+        "dispatchEmergencyExercise",
+        "getEmergencyNotificationDelivery",
+        "confirmEmergencyNotification"
       ],
       "allowedRoles": [
         "operator",
@@ -1150,7 +1173,13 @@
       "routePath": "/iot/signal-lab",
       "componentId": "476275439673950208",
       "revisionId": "478517732770451456",
-      "previewUrl": "https://designs.magicpath.ai/v1/wondrously-stream-7088"
+      "previewUrl": "https://designs.magicpath.ai/v1/wondrously-stream-7088",
+      "r3InteractionDesign": {
+        "componentId": "481968043120005120",
+        "revisionId": "481968043120005121",
+        "previewUrl": "https://designs.magicpath.ai/v1/brightly-house-6251",
+        "section": "时序质量标记、聚合、导入导出、告警规则及顶栏通知"
+      }
     },
     {
       "pageId": "P11",
@@ -1217,6 +1246,12 @@
         "revisionId": "481956254940536832",
         "previewUrl": "https://designs.magicpath.ai/v1/fiercely-cliff-6324",
         "section": "已发布场景"
+      },
+      "r3InteractionDesign": {
+        "componentId": "481968043120005120",
+        "revisionId": "481968043120005121",
+        "previewUrl": "https://designs.magicpath.ai/v1/brightly-house-6251",
+        "section": "活动告警、场景测点定位与研判跳转"
       }
     },
     {
@@ -1231,21 +1266,39 @@
       "routePath": "/duty/triage",
       "componentId": "476280180458000384",
       "revisionId": "478113802014040064",
-      "previewUrl": "https://designs.magicpath.ai/v1/fair-cloud-7390"
+      "previewUrl": "https://designs.magicpath.ai/v1/fair-cloud-7390",
+      "r3InteractionDesign": {
+        "componentId": "481968015936741376",
+        "revisionId": "481968015936741377",
+        "previewUrl": "https://designs.magicpath.ai/v1/readily-door-9909",
+        "section": "告警和成果转事件、正式与演练隔离"
+      }
     },
     {
       "pageId": "P20",
       "routePath": "/duty/plans",
       "componentId": "476280178000138240",
       "revisionId": "478113799111577600",
-      "previewUrl": "https://designs.magicpath.ai/v1/zealously-sky-3135"
+      "previewUrl": "https://designs.magicpath.ai/v1/zealously-sky-3135",
+      "r3InteractionDesign": {
+        "componentId": "481968015936741376",
+        "revisionId": "481968015936741377",
+        "previewUrl": "https://designs.magicpath.ai/v1/readily-door-9909",
+        "section": "WGS 84 底图、风险区与疏散路线标绘"
+      }
     },
     {
       "pageId": "P21",
       "routePath": "/duty/issuance",
       "componentId": "476187079924133888",
       "revisionId": "480881401953136640",
-      "previewUrl": "https://designs.magicpath.ai/v1/clear-cliff-1714"
+      "previewUrl": "https://designs.magicpath.ai/v1/clear-cliff-1714",
+      "r3InteractionDesign": {
+        "componentId": "481968015936741376",
+        "revisionId": "481968015936741377",
+        "previewUrl": "https://designs.magicpath.ai/v1/readily-door-9909",
+        "section": "双岗审批、渠道投递、独立记录接收确认"
+      }
     },
     {
       "pageId": "P22",

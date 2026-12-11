@@ -25,6 +25,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -41,25 +42,44 @@ public class PublicationService {
     private final ObjectMapper json;
     private final DataServiceAdapter data;
     private final AuditEventStore audit;
+    private final Clock clock;
+    private final EmergencyCases cases;
+    private final NotificationChannels channels;
+    private final NotificationOutbox outbox;
     private final boolean sandbox;
 
     public PublicationService(JdbcTemplate jdbc, ObjectMapper json, DataServiceAdapter data,
-                              AuditEventStore audit, ProjectSetupRegistry setups, @Value("${is3.mode:local}") String mode) {
+                              AuditEventStore audit, ProjectSetupRegistry setups, Clock clock, EmergencyCases cases,
+                              NotificationChannels channels, NotificationOutbox outbox, @Value("${is3.mode:local}") String mode) {
         this.setups = setups;
         this.jdbc = jdbc;
         this.json = json;
         this.data = data;
         this.audit = audit;
+        this.clock = clock;
+        this.cases = cases;
+        this.channels = channels;
+        this.outbox = outbox;
         this.sandbox = "sandbox".equals(mode);
     }
 
     @Transactional
     public PubState draft(SessionIdentity session, Publication input, Instant now) {
-        requireSandbox();
         String project = session.projectId();
         session.requireObject(project, input.objectId());
-        requireRoute(project, input);
+        now = businessTime(input, now);
         requireUnexpired(input, now);
+        String fingerprint = null;
+        if (input.mode() == Publication.ModeEnum.SANDBOX) {
+            requireSandbox();
+            requireRoute(project, input);
+        } else {
+            var event = cases.requireEvent(session,input.eventId(),"operational");
+            if (!event.objectId().equals(input.objectId())) throw invalid("正式通知须关联同一对象的正式事件");
+            if (input.content().isBlank() || input.content().length() > 6000 || !identifier(input.publicationId())
+                || !identifier(input.version())) throw invalid("请填写有效的指令编号、版本和正文，正文最多六千字");
+            fingerprint = channels.fingerprint(project,input.target(),input.channel().getValue());
+        }
         Boolean event = jdbc.queryForObject("""
             WITH RECURSIVE scope(object_id) AS (
                 SELECT CAST(? AS TEXT)
@@ -70,9 +90,12 @@ public class PublicationService {
             )
             SELECT EXISTS (
                 SELECT 1 FROM event_record event JOIN scope USING (object_id)
-                WHERE event.project_id=? AND event.event_id=?
+                WHERE event.project_id=? AND event.event_id=? AND NOT EXISTS (
+                    SELECT 1 FROM emergency_event e WHERE e.project_id=event.project_id AND e.event_id=event.event_id
+                         AND e.mode<>'sandbox' AND ?='sandbox'
+                )
             )
-            """, Boolean.class, input.objectId(), project, project, input.eventId());
+            """, Boolean.class, input.objectId(), project, project, input.eventId(),input.mode().getValue());
         if (!Boolean.TRUE.equals(event)) {
             throw invalid("预警指令的事件与设施不一致");
         }
@@ -80,10 +103,10 @@ public class PublicationService {
         try {
             jdbc.update("""
                 INSERT INTO publication (project_id, publication_id, version, event_id, draft_by, target, channel,
-                  expires_at, body_json, mode, approval)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'sandbox', 'draft')
+                  expires_at, body_json, mode, approval, channel_fingerprint)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)
                 """, project, input.publicationId(), input.version(), input.eventId(), session.principal(), input.target(),
-                input.channel().getValue(), input.expiresAt().toInstant().toString(), encode(input));
+                input.channel().getValue(), input.expiresAt().toInstant().toString(), encode(input), input.mode().getValue(), fingerprint);
         } catch (DuplicateKeyException exception) {
             throw conflict("预警指令版本已存在，请创建新版本");
         }
@@ -92,9 +115,11 @@ public class PublicationService {
 
     @Transactional
     public PubState approve(SessionIdentity session, String id, String version, Instant now) {
-        requireSandbox();
         lock(session.projectId(), id);
         PublicationRow row = find(session, id, version);
+        now = businessTime(row.body(), now);
+        if (row.body().mode() == Publication.ModeEnum.SANDBOX) requireSandbox();
+        else requireChannel(session.projectId(), row);
         if (session.principal().equals(row.drafter())) {
             throw new PlatformException(403, "FORBIDDEN_SCOPE", "草拟人不能批准自己的预警指令");
         }
@@ -102,13 +127,14 @@ public class PublicationService {
         if (!"draft".equals(row.approval())) {
             throw conflict("只有待审版本可以批准");
         }
-        String digest = hash(row.originalJson());
+        String digest = approvalDigest(row.originalJson(), row.channelFingerprint());
         jdbc.update("""
             UPDATE publication SET approval='approved', approved_by=?, approved_at=?, approved_hash=?
             WHERE project_id=? AND publication_id=? AND version=?
             """, session.principal(), now.toString(), digest, session.projectId(), id, version);
         audit.append(session.projectId(), id, session.principal(), "publicationApproved",
-            json.createObjectNode().put("version", version).put("approvedHash", digest).put("exerciseTime", now.toString()));
+            json.createObjectNode().put("version", version).put("approvedHash", digest)
+                .put("mode", row.body().mode().getValue()).put("businessTime", now.toString()));
         return state(session.projectId(), find(session, id, version), now);
     }
 
@@ -118,6 +144,7 @@ public class PublicationService {
         String project = session.projectId();
         lock(project, id);
         PublicationRow row = find(session, id, version);
+        requireMode(row, Publication.ModeEnum.SANDBOX);
         if ("revoked".equals(row.approval())) {
             throw conflict("预警指令已撤回，无法分发");
         }
@@ -139,6 +166,7 @@ public class PublicationService {
         String project = session.projectId();
         lock(project, id);
         PublicationRow row = find(session, id, null);
+        requireMode(row, Publication.ModeEnum.SANDBOX);
         requireApproved(row);
         if (SYNTHETIC_RECEIPT.equals(receipt.receiptId()) || receiptFor(project, row, SYNTHETIC_RECEIPT) == null) {
             throw invalid("请先在沙箱终端分发该版本");
@@ -170,20 +198,24 @@ public class PublicationService {
 
     @Transactional
     public PubState revoke(SessionIdentity session, String id, String version, String reason, Instant now) {
-        requireSandbox();
         if (reason.isBlank()) {
             throw invalid("请填写撤回原因");
         }
         String project = session.projectId();
         lock(project, id);
         PublicationRow row = find(session, id, version);
+        now = businessTime(row.body(), now);
+        if (row.body().mode() == Publication.ModeEnum.SANDBOX) requireSandbox();
+        else requireDrafterOrAuthorizer(session, row);
         if (!"revoked".equals(row.approval())) {
             jdbc.update("""
                 UPDATE publication SET approval='revoked', revoked_by=?, revoked_at=?
                 WHERE project_id=? AND publication_id=? AND version=?
                 """, session.principal(), now.toString(), project, id, version);
+            if (row.body().mode() == Publication.ModeEnum.OPERATIONAL) outbox.cancel(project, id, version);
             audit.append(project, id, session.principal(), "publicationRevoked",
-                json.createObjectNode().put("version", version).put("reason", reason).put("exerciseTime", now.toString()));
+                json.createObjectNode().put("version", version).put("reason", reason)
+                    .put("mode", row.body().mode().getValue()).put("businessTime", now.toString()));
         }
         return state(project, find(session, id, version), now);
     }
@@ -215,9 +247,61 @@ public class PublicationService {
         find(session, id, version);
     }
 
+    List<PubState> forEvent(SessionIdentity session, String eventId, String mode, Instant now) {
+        cases.requireEvent(session, eventId, mode);
+        return jdbc.query("""
+            SELECT publication_id,version FROM publication WHERE project_id=? AND event_id=? AND mode=?
+            ORDER BY expires_at::timestamptz DESC,publication_id,version LIMIT 100
+            """, (result, index) -> new PublicationRef(result.getString(1),result.getString(2)),
+            session.projectId(),eventId,mode).stream().map(ref -> state(session.projectId(),
+            find(session,ref.id(),ref.version()),now)).toList();
+    }
+
+    @Transactional
+    public NotificationOutbox.Delivery dispatchOperational(SessionIdentity session, String id, String version) {
+        String project = session.projectId();
+        lock(project,id);
+        var row = find(session,id,version);
+        requireMode(row, Publication.ModeEnum.OPERATIONAL);
+        requireDrafterOrAuthorizer(session, row);
+        requireApproved(row);
+        requireUnexpired(row.body(),clock.instant());
+        requireChannel(project,row);
+        return outbox.enqueue(session,row.body(),row.channelFingerprint());
+    }
+
+    @Transactional
+    public PubState dispatchExercise(SessionIdentity session, String id, String version, Instant now) {
+        var row = find(session,id,version);
+        requireMode(row, Publication.ModeEnum.SANDBOX);
+        requireDrafterOrAuthorizer(session, row);
+        cases.requireEvent(session,row.body().eventId(),"sandbox");
+        return dispatch(session,id,version,now);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public OperationalReceipt operationalReceipt(SessionIdentity session, String id, String version) {
+        var row = find(session,id,version);
+        requireMode(row, Publication.ModeEnum.OPERATIONAL);
+        requireDrafterOrAuthorizer(session,row);
+        verifyStoredApproval(row);
+        return new OperationalReceipt(outbox.delivery(session.projectId(),id,version),
+            outbox.attempts(session.projectId(),id,version));
+    }
+
+    @Transactional
+    public NotificationOutbox.Delivery confirmOperational(SessionIdentity session, String id, String version, String reference) {
+        lock(session.projectId(),id);
+        var row = find(session,id,version);
+        requireMode(row, Publication.ModeEnum.OPERATIONAL);
+        requireDrafterOrAuthorizer(session,row);
+        verifyStoredApproval(row);
+        return outbox.confirm(session,id,version,reference);
+    }
+
     private PublicationRow find(SessionIdentity session, String id, String version) {
         String sql = """
-            SELECT draft_by, approved_by, approved_at, approved_hash, body_json, approval,
+            SELECT draft_by, approved_by, approved_at, approved_hash, body_json, approval, channel_fingerprint,
                 CASE WHEN body_json::jsonb->>'mode' IS DISTINCT FROM mode
                      THEN jsonb_set(body_json::jsonb, '{mode}', to_jsonb(mode))::text
                      ELSE body_json END AS current_body_json
@@ -231,7 +315,8 @@ public class PublicationService {
         Object[] args = version == null ? new Object[]{session.projectId(), id} : new Object[]{session.projectId(), id, version};
         var found = jdbc.query(sql, (result, index) -> new PublicationRow(decode(result.getString("current_body_json"), Publication.class),
             result.getString("body_json"), result.getString("draft_by"), result.getString("approved_by"),
-            instant(result.getString("approved_at")), result.getString("approved_hash"), result.getString("approval")), args);
+            instant(result.getString("approved_at")), result.getString("approved_hash"), result.getString("approval"),
+            result.getString("channel_fingerprint")), args);
         if (found.isEmpty()) {
             throw new PlatformException(404, "NOT_FOUND", "找不到本项目中该预警指令版本");
         }
@@ -242,11 +327,13 @@ public class PublicationService {
 
     private PubState state(String project, PublicationRow row, Instant now) {
         var input = row.body();
+        now = businessTime(input, now);
         String status = row.approval();
         if (("approved".equals(status) || "draft".equals(status)) && !input.expiresAt().toInstant().isAfter(now)) {
             status = "expired";
         }
-        String delivery = jdbc.query("""
+        String delivery = input.mode() == Publication.ModeEnum.OPERATIONAL
+            ? operationalState(project,input) : jdbc.query("""
             SELECT stage FROM terminal_receipt WHERE project_id=? AND publication_id=? AND pub_ver=? AND target=?
             ORDER BY CASE WHEN stage IN ('displayed','broadcast') THEN 0 ELSE 1 END, occurred_at::timestamptz DESC
             LIMIT 1
@@ -258,6 +345,17 @@ public class PublicationService {
             }).findFirst().orElse("pending");
         return new PubState(input.publicationId(), input.version(), PubState.ApprovalEnum.fromValue(status),
             PubState.DeliveryEnum.fromValue(delivery), PubState.ModeEnum.fromValue(input.mode().getValue()));
+    }
+
+    private String operationalState(String project, Publication publication) {
+        var delivery = outbox.delivery(project,publication.publicationId(),publication.version());
+        if (delivery == null) return "pending";
+        return switch (delivery.state()) {
+            case "confirmed" -> "evidenced";
+            case "accepted", "indeterminate", "sending" -> "awaitingEvidence";
+            case "failed", "cancelled" -> "failed";
+            default -> "pending";
+        };
     }
 
     private ReceiptRow receiptFor(String project, PublicationRow row, String id) {
@@ -335,12 +433,38 @@ public class PublicationService {
     }
 
     private void requireRoute(String project, Publication input) {
+        if ("IS3-EXERCISE".equals(input.target()) && input.channel() == Publication.ChannelEnum.DISPLAY
+            && Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM emergency_event WHERE project_id=? AND event_id=? AND mode='sandbox')
+                """, Boolean.class, project, input.eventId()))) return;
         JsonNode doc = setups.effectiveDocument(project);
         JsonNode route = doc.path("workflows").path("duty").path("publication");
         if (!doc.path("capabilities").path("duty").asBoolean(true) || input.mode() != Publication.ModeEnum.SANDBOX
             || !"sandbox".equals(route.path("mode").asText()) || !input.target().equals(route.path("target").asText())
             || !input.channel().getValue().equals(route.path("channel").asText())) {
             throw new PlatformException(403, "FORBIDDEN_SCOPE", "目标或渠道未经模拟授权");
+        }
+    }
+
+    private void requireChannel(String project, PublicationRow row) {
+        String current = channels.fingerprint(project,row.body().target(),row.body().channel().getValue());
+        if (!current.equals(row.channelFingerprint())) throw new PlatformException(409, "CHANNEL_CHANGED",
+            "正式渠道配置已变更，请按当前渠道创建新的审批版本");
+    }
+
+    private Instant businessTime(Publication input, Instant sandboxTime) {
+        return input.mode() == Publication.ModeEnum.OPERATIONAL ? clock.instant() : sandboxTime;
+    }
+
+    private static boolean identifier(String id) { return id != null && id.matches("[A-Za-z0-9][A-Za-z0-9._~-]{0,127}"); }
+
+    private static void requireMode(PublicationRow row, Publication.ModeEnum mode) {
+        if (row.body().mode() != mode) throw new PlatformException(403,"PUBLICATION_MODE_MISMATCH","发布模式与操作不一致");
+    }
+
+    private static void requireDrafterOrAuthorizer(SessionIdentity session, PublicationRow row) {
+        if (!session.roles().contains("authorizer") && !row.drafter().equals(session.principal())) {
+            throw new PlatformException(403,"FORBIDDEN_SCOPE","只有原草拟人或授权岗可访问该版本");
         }
     }
 
@@ -372,7 +496,7 @@ public class PublicationService {
     private static void requireApprovalHash(PublicationRow row) {
         String digest;
         try {
-            digest = hash(row.originalJson());
+            digest = approvalDigest(row.originalJson(), row.channelFingerprint());
         } catch (PlatformException error) {
             throw conflict("预警指令与批准摘要不一致");
         }
@@ -405,6 +529,11 @@ public class PublicationService {
         return IdempotencyAspect.canonicalBodySha256(body.getBytes(StandardCharsets.UTF_8));
     }
 
+    static String approvalDigest(String body, String fingerprint) {
+        return fingerprint == null ? hash(body) :
+            hash("{\"publication\":" + body + ",\"channelFingerprint\":\"" + fingerprint + "\"}");
+    }
+
     private static PlatformException invalid(String message) {
         return new PlatformException(422, "INVALID_PUBLICATION", message);
     }
@@ -414,6 +543,8 @@ public class PublicationService {
     }
 
     private record PublicationRow(Publication body, String originalJson, String drafter, String approvedBy,
-                                  Instant approvedAt, String approvedHash, String approval) {}
+                                  Instant approvedAt, String approvedHash, String approval, String channelFingerprint) {}
+    private record PublicationRef(String id, String version) {}
     private record ReceiptRow(String stage, Instant occurred, AssetRef evidence) {}
+    record OperationalReceipt(NotificationOutbox.Delivery delivery, List<NotificationOutbox.Attempt> attempts) {}
 }

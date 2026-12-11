@@ -4,6 +4,8 @@ import {
   Cartesian2, Cartesian3, Cartographic, Cesium3DTileset, CesiumWidget, Credit, EllipsoidTerrainProvider,
   HeadingPitchRange, HeadingPitchRoll, ImageryLayer, Math as CesiumMath, Matrix4, Model, Rectangle,
   Resource, ScreenSpaceEventHandler, ScreenSpaceEventType, SingleTileImageryProvider, Transforms,
+  Color, ColorGeometryInstanceAttribute, GeometryInstance, GroundPrimitive, Material, PerInstanceColorAppearance,
+  PointPrimitiveCollection, PolygonGeometry, PolygonHierarchy, PolylineCollection,
   type TerrainProvider,
 } from 'cesium'
 import type { components } from '../../generated/platform.openapi'
@@ -12,12 +14,19 @@ import { addGlobeImagery, createGlobeTerrain, decodeHeightGrid } from '../../ada
 
 export type SpatialLayerSpec = components['schemas']['SpatialLayerSpec']
 export type SceneViewpoint = components['schemas']['SceneViewpoint']
+export type GeoVertex = [longitude: number, latitude: number]
+export type GeoPlot = { kind: 'risk' | 'route'; vertices: GeoVertex[]; draft?: boolean }
+export type GeoMarker = { id: string; longitude: number; latitude: number; height?: number }
 
 const props = defineProps<{
   layers: SpatialLayerSpec[]
   extentBounds?: [number, number, number, number]
   initialViewpoint?: SceneViewpoint
   editableLayerId?: string
+  plots?: GeoPlot[]
+  plotting?: boolean
+  alertMarkers?: GeoMarker[]
+  focusedMarkerId?: string
 }>()
 
 const emit = defineEmits<{
@@ -25,6 +34,7 @@ const emit = defineEmits<{
   loaded: [count: number]
   layerError: [message: string]
   anchorMove: [longitude: number, latitude: number]
+  mapPoint: [longitude: number, latitude: number]
 }>()
 
 const { api, t } = useWorkbench()
@@ -38,6 +48,10 @@ let loadController: AbortController | undefined
 let initialLoad: AbortController | undefined
 let mouse: ScreenSpaceEventHandler | undefined
 let dragging = false
+let alertPoints: PointPrimitiveCollection | undefined
+let annotationLines: PolylineCollection | undefined
+let annotationAreas: GroundPrimitive[] = []
+let pulse: ReturnType<typeof setInterval> | undefined
 const blobUrls: string[] = []
 const imageryMap = new Map<string, ImageryLayer>()
 const primitiveMap = new Map<string, Model | Cesium3DTileset>()
@@ -89,6 +103,7 @@ function flyToViewpoint(vp: SceneViewpoint) {
 
 function flyToExtent() {
   if (!widget || widget.isDestroyed()) return
+  if (flyToAlert()) return
   if (props.initialViewpoint) {
     flyToViewpoint(props.initialViewpoint)
     return
@@ -108,6 +123,16 @@ function flyToExtent() {
     widget.camera.lookAt(target, new HeadingPitchRange(0, CesiumMath.toRadians(-45), Math.max(30, (radius ?? 30) * 3.8)))
     widget.camera.lookAtTransform(Matrix4.IDENTITY)
   }
+}
+
+function flyToAlert() {
+  if (!widget || widget.isDestroyed() || !props.focusedMarkerId) return false
+  const marker = props.alertMarkers?.find(item => String(item.id) === String(props.focusedMarkerId))
+  if (!marker) return false
+  const height = marker.height ?? groundHeight(marker.longitude, marker.latitude) ?? 0
+  flyToViewpoint({ id: marker.id, name: marker.id, longitude: marker.longitude, latitude: marker.latitude,
+    heightM: height + 160, headingDeg: 0, pitchDeg: -72 })
+  return true
 }
 
 function groundHeight(longitude: number, latitude: number) {
@@ -177,6 +202,68 @@ function configureDrag() {
     emit('anchorMove', Number(CesiumMath.toDegrees(target.longitude).toFixed(8)), Number(CesiumMath.toDegrees(target.latitude).toFixed(8)))
   }, ScreenSpaceEventType.MOUSE_MOVE)
   mouse.setInputAction(stopDrag, ScreenSpaceEventType.LEFT_UP)
+  mouse.setInputAction(({ position }: { position: Cartesian2 }) => {
+    if (!props.plotting) return
+    const ray = scene.camera.getPickRay(position)
+    const point = ray && scene.globe.pick(ray, scene)
+    if (!point) return
+    const coord = Cartographic.fromCartesian(point)
+    emit('mapPoint', Number(CesiumMath.toDegrees(coord.longitude).toFixed(8)),
+      Number(CesiumMath.toDegrees(coord.latitude).toFixed(8)))
+  }, ScreenSpaceEventType.LEFT_CLICK)
+}
+
+function drawAnnotations() {
+  if (!widget || widget.isDestroyed()) return
+  const scene = widget.scene
+  if (!annotationLines) {
+    annotationLines = new PolylineCollection()
+    scene.primitives.add(annotationLines)
+  }
+  if (!alertPoints) {
+    alertPoints = new PointPrimitiveCollection()
+    scene.primitives.add(alertPoints)
+  }
+  annotationLines.removeAll()
+  alertPoints.removeAll()
+  for (const area of annotationAreas) scene.groundPrimitives.remove(area)
+  annotationAreas = []
+  if (pulse) { clearInterval(pulse); pulse = undefined }
+  for (const plot of props.plots ?? []) {
+    const stroke = plot.kind === 'risk' ? Color.SALMON : Color.AQUAMARINE
+    const view = plot.vertices.map(([lon, lat]) => Cartesian3.fromDegrees(lon, lat, (groundHeight(lon, lat) ?? 0) + 8))
+    if (view.length > 1) annotationLines.add({
+      positions: plot.kind === 'risk' && view.length >= 3 ? [...view, view[0]!] : view,
+      material: Material.fromType('Color', { color: stroke }), width: 3,
+    })
+    if (!plot.draft && plot.kind === 'risk' && view.length >= 3) {
+      const polygon = new PolygonGeometry({ polygonHierarchy: new PolygonHierarchy(view),
+        vertexFormat: PerInstanceColorAppearance.VERTEX_FORMAT })
+      annotationAreas.push(scene.groundPrimitives.add(new GroundPrimitive({
+        geometryInstances: new GeometryInstance({ geometry: polygon,
+          attributes: { color: ColorGeometryInstanceAttribute.fromColor(stroke.withAlpha(.32)) } }),
+        appearance: new PerInstanceColorAppearance({ translucent: true, closed: false }),
+      })))
+    }
+    if (plot.draft) for (const position of view) {
+      alertPoints.add({ position, pixelSize: 7, color: stroke, outlineColor: Color.WHITE, outlineWidth: 1 })
+    }
+  }
+  const pulsing = (props.alertMarkers ?? []).map(marker => alertPoints!.add({
+    id: marker.id,
+    position: Cartesian3.fromDegrees(marker.longitude, marker.latitude,
+      marker.height ?? (groundHeight(marker.longitude, marker.latitude) ?? 0) + 3),
+    color: Color.SALMON, pixelSize: 13, outlineColor: Color.WHITE, outlineWidth: 2, disableDepthTestDistance: Number.POSITIVE_INFINITY,
+  }))
+  if (pulsing.length && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    let enlarged = false
+    pulse = setInterval(() => {
+      enlarged = !enlarged
+      for (const point of pulsing) point.pixelSize = enlarged ? 19 : 13
+      scene.requestRender()
+    }, 450)
+  }
+  scene.requestRender()
 }
 
 async function syncLayers() {
@@ -322,6 +409,7 @@ onMounted(async () => {
     })
     widget.scene.globe.depthTestAgainstTerrain = false
     configureDrag()
+    drawAnnotations()
     initialLoad = new AbortController()
     await addGlobeImagery(widget.scene, api, initialLoad.signal)
     if (initialLoad.signal.aborted) return
@@ -344,19 +432,24 @@ watch(() => props.layers.map(l => [l.layerId, l.visible, l.opacity]), () => {
 }, { deep: true })
 watch(() => props.layers.map(l => [l.anchor, l.geoidOffsetM]), applyTransforms, { deep: true })
 watch(() => props.editableLayerId, stopDrag)
+watch(() => [props.plots, props.alertMarkers], drawAnnotations, { deep: true })
+watch(() => [props.focusedMarkerId, props.alertMarkers], flyToAlert)
+watch(() => props.initialViewpoint, view => { if (view) flyToViewpoint(view) })
 
 onBeforeUnmount(() => {
   initialLoad?.abort()
   loadController?.abort()
   stopDrag()
   mouse?.destroy()
+  if (pulse) clearInterval(pulse)
   clearDynamicLayers()
   if (widget && !widget.isDestroyed()) widget.destroy()
 })
 </script>
 
 <template>
-  <div class="spatial-viewport" data-testid="spatial-layer-viewport" :data-state="status" :data-loaded-layers="loadedCount">
+  <div class="spatial-viewport" data-testid="spatial-layer-viewport" :data-state="status" :data-loaded-layers="loadedCount"
+    :data-alert-markers="alertMarkers?.map(item => item.id).join(',')">
     <div ref="host" class="spatial-canvas" />
     <div v-if="status === 'loading'" class="spatial-overlay" role="status">
       {{ t('正在加载纯空间多图层…', 'Loading spatial layers…') }}

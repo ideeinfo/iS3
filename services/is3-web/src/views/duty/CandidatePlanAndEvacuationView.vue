@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmergencyWorkbench from './EmergencyWorkbench.vue'
 import FloatingGlassWing from '../../components/FloatingGlassWing.vue'
 import RoleActionGuard from '../../components/RoleActionGuard.vue'
 import { computed, ref, shallowRef, watch } from 'vue'
@@ -107,6 +108,7 @@ function createDraft() {
 
 <template>
   <section class="view map-page map-page-plans">
+    <EmergencyWorkbench step="plans">
     <RoleActionGuard
       :required-roles="['operator']"
       action-label-zh="生成模拟预警发布草稿"
@@ -161,6 +163,7 @@ function createDraft() {
     </div>
     </template>
     <ElEmpty v-else :description="t('当前工程项目暂无此功能所需的资料。', 'This project has no inputs for this view.')" />
+    </EmergencyWorkbench>
   </section>
 </template>
 

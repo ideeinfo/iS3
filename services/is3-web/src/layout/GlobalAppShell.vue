@@ -10,6 +10,7 @@ import { zhCN } from '../locales/zh-CN'
 import { enUS } from '../locales/en-US'
 import PageCompactHeader from '../components/PageCompactHeader.vue'
 import UserPreferences from './UserPreferences.vue'
+import MonitoringBell from './MonitoringBell.vue'
 import { r1Error } from '../api/r1Errors'
 
 const { api, auth, locale, project, t } = useWorkbench()
@@ -125,6 +126,7 @@ async function signOut() {
       <ElTag round type="success" effect="plain" class="site-status" :title="siteLabel" data-testid="site-status">
         <span class="status-dot" aria-hidden="true"></span><span class="site-label">{{ siteLabel }}</span>
       </ElTag>
+      <MonitoringBell />
       <ElDropdown trigger="click" :hide-on-click="false" placement="bottom-end" class="user-dropdown">
         <ElButton round size="small" class="user-trigger" :aria-label="copy.profile" data-testid="user-menu">
           <ElAvatar :size="24">{{ Array.from(auth.session?.displayName ?? '').at(0) }}</ElAvatar>

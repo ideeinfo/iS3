@@ -66,7 +66,13 @@ class PublicationAuthTest {
         new ResourceDatabasePopulator(new ClassPathResource("db/migration/V1__core_schema.sql"),
             new ClassPathResource("db/migration/V3__command_replay_and_utc_leases.sql"),
             new ClassPathResource("db/migration/V4__analysis_offer_and_event_source.sql"),
-            new ClassPathResource("db/migration/V8__sandbox_publication_channel.sql")).execute(sourceData);
+            new ClassPathResource("db/migration/V8__sandbox_publication_channel.sql"),
+            new ClassPathResource("db/migration/V15__mqtt_listener_feedback.sql"),
+            new ClassPathResource("db/migration/V17__binding_revisions_and_directory.sql"),
+            new ClassPathResource("db/migration/V18__iot_product_template_reference.sql"),
+            new ClassPathResource("db/migration/V19_1__iot_device_channels.sql"),
+            new ClassPathResource("db/migration/V27__monitoring_alerts_and_series_quality.sql"),
+            new ClassPathResource("db/migration/V28__emergency_cases_and_notification_outbox.sql")).execute(sourceData);
         jdbc = new JdbcTemplate(sourceData);
         tx = new TransactionTemplate(new DataSourceTransactionManager(sourceData));
         com.tongji.is3.poc.registry.StepTwoDatabase.applyR1Lifecycle(jdbc);
@@ -93,6 +99,91 @@ class PublicationAuthTest {
         }
         if (schema != null) {
             admin.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
+        }
+    }
+
+    @Test
+    void linksAlertPlotsAndDeliversOnlyAfterIndependentApproval() throws Exception {
+        var receiving = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1",0),0);
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        var bodies = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        var keys = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        receiving.createContext("/receipt", exchange -> {
+            try (exchange) {
+                bodies.add(new String(exchange.getRequestBody().readAllBytes(),StandardCharsets.UTF_8));
+                keys.add(exchange.getRequestHeaders().getFirst("Idempotency-Key"));
+                exchange.sendResponseHeaders(calls.incrementAndGet() == 1 ? 429 : 202,-1);
+            }
+        });
+        receiving.start();
+        var audit = new AuditEventStore(jdbc, SERVER);
+        var cases = new EmergencyCases(jdbc,audit,json,SERVER,"sandbox");
+        var channel = new NotificationChannels(json, """
+            [{"projectId":"TJ-DEMO","channelId":"QA-WEBHOOK","label":"验收接收端","kind":"webhook",
+              "endpoint":"http://127.0.0.1:%d/receipt","allowHttp":true}]
+            """.formatted(receiving.getAddress().getPort()));
+        var outbox = new NotificationOutbox(jdbc, tx.getTransactionManager(), channel, audit, json, SERVER);
+        try {
+            var live = new PublicationService(jdbc,json,data,audit,org.mockito.Mockito.mock(
+                com.tongji.is3.poc.registry.ProjectSetupRegistry.class),SERVER,cases,channel,outbox,"sandbox");
+            var rule = jdbc.queryForObject("""
+                INSERT INTO monitoring_alert_rule(project_id,name,point_id,kind,severity,direction,limit_value,unit,
+                    enabled,activated_at,updated_by)
+                VALUES ('TJ-DEMO','越限','ENT-01','threshold','warning','above',0.2,'m',true,now(),'test') RETURNING rule_id
+                """, java.util.UUID.class);
+            var alert = jdbc.queryForObject("""
+                INSERT INTO monitoring_alert(project_id,rule_id,rule_revision,rule_name,kind,severity,point_id,device_id,
+                    channel,opened_at,value,unit)
+                VALUES ('TJ-DEMO',?,1,'越限','threshold','warning','ENT-01','DEV','WATER',now(),0.5,'m') RETURNING alert_id
+                """, java.util.UUID.class, rule);
+            var request = new EmergencyCases.NewEvent("operational",alert,null,"水位超过告警阈值");
+            var event = action(() -> cases.create(duty,request));
+            assertThat(action(() -> cases.create(duty, request)).eventId()).isEqualTo(event.eventId());
+            assertThat(cases.list(duty,"sandbox")).isEmpty();
+            var training = action(() -> cases.create(duty,new EmergencyCases.NewEvent("sandbox",alert,null,"演练事件")));
+            assertThat(training.eventId()).isNotEqualTo(event.eventId());
+            var route = new EmergencyCases.NewPlot("operational","route","北侧疏散线",
+                java.util.List.of(java.util.List.of(114.19,22.36),java.util.List.of(114.192,22.361)));
+            assertThat(action(() -> cases.addPlot(duty,event.eventId(),route)).geometry().path("type").asText()).isEqualTo("LineString");
+            var area = new EmergencyCases.NewPlot("operational","risk","风险影响区",
+                java.util.List.of(java.util.List.of(114.19,22.36),java.util.List.of(114.192,22.361),java.util.List.of(114.191,22.358)));
+            action(() -> cases.addPlot(duty,event.eventId(),area));
+            assertThat(cases.plots(duty,event.eventId(),"operational")).hasSize(2);
+            assertThatThrownBy(() -> cases.plots(duty,event.eventId(),"sandbox")).isInstanceOf(PlatformException.class);
+
+            var input = new Publication("PUB-REAL",event.eventId(),"ENT-01","1","验收闭环消息","QA-WEBHOOK",
+                Publication.ChannelEnum.WEBHOOK,SERVER.instant().plusSeconds(1800).atOffset(ZoneOffset.UTC),
+                Publication.ModeEnum.OPERATIONAL);
+            action(() -> live.draft(duty,input,REVIEW));
+            assertThatThrownBy(() -> action(() -> live.dispatchOperational(duty,"PUB-REAL","1"))).isInstanceOf(PlatformException.class);
+            assertThatThrownBy(() -> action(() -> live.approve(actor("duty","authorizer"),"PUB-REAL","1",REVIEW)))
+                .isInstanceOfSatisfying(PlatformException.class, error -> assertThat(error.status().value()).isEqualTo(403));
+            action(() -> live.approve(approver,"PUB-REAL","1",REVIEW));
+            assertThat(live.details(approver,"PUB-REAL","1",REVIEW).approvedAt().toInstant()).isEqualTo(SERVER.instant());
+            assertThatThrownBy(() -> action(() -> live.dispatch(worker,"PUB-REAL","1",REVIEW)))
+                .isInstanceOfSatisfying(PlatformException.class, error -> assertThat(error.code()).isEqualTo("PUBLICATION_MODE_MISMATCH"));
+            assertThat(calls.get()).isZero();
+            var queued = action(() -> live.dispatchOperational(duty,"PUB-REAL","1"));
+            assertThat(queued.state()).isEqualTo("queued");
+            outbox.processQueue();
+            assertThat(live.operationalReceipt(duty,"PUB-REAL","1").delivery().state()).isEqualTo("failed");
+            action(() -> live.dispatchOperational(duty,"PUB-REAL","1"));
+            outbox.processQueue();
+            var sent = live.operationalReceipt(approver,"PUB-REAL","1");
+            assertThat(sent.delivery().state()).isEqualTo("accepted");
+            assertThat(sent.attempts()).extracting(NotificationOutbox.Attempt::resultCode).containsExactly("HTTP_429","HTTP_202");
+            action(() -> live.dispatchOperational(duty,"PUB-REAL","1"));
+            outbox.processQueue();
+            assertThat(calls.get()).isEqualTo(2);
+            assertThat(bodies).allMatch(body -> body.contains("验收闭环消息"));
+            assertThat(keys).containsOnly(queued.deliveryId().toString());
+            var confirmed = action(() -> live.confirmOperational(duty,"PUB-REAL","1","验收接收记录-01"));
+            assertThat(confirmed.state()).isEqualTo("confirmed");
+            assertThat(confirmed.confirmedBy()).isEqualTo("duty");
+            assertThat(live.details(duty,"PUB-REAL","1",REVIEW).receipts()).isEmpty();
+        } finally {
+            receiving.stop(0);
+            outbox.close();
         }
     }
 
@@ -268,7 +359,9 @@ class PublicationAuthTest {
         configured.putObject("workflows").putObject("duty").putObject("publication")
             .put("target", "SIM-DISPLAY-01").put("channel", "display").put("mode", "sandbox");
         org.mockito.Mockito.when(setups.effectiveDocument(org.mockito.ArgumentMatchers.anyString())).thenReturn(configured);
-        return new PublicationService(jdbc, json, data, new AuditEventStore(jdbc, SERVER), setups, mode);
+        return new PublicationService(jdbc, json, data, new AuditEventStore(jdbc, SERVER), setups, SERVER,
+            org.mockito.Mockito.mock(EmergencyCases.class), new NotificationChannels(json, "[]"),
+            org.mockito.Mockito.mock(NotificationOutbox.class), mode);
     }
 
     private <T> T action(Supplier<T> operation) {

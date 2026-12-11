@@ -5,6 +5,7 @@ import type { components, operations } from '../generated/platform.openapi'
 import { useAuthStore } from '../stores/auth'
 import { useWorkspaceStore } from '../stores/workspace'
 import type { TrialReceipt } from '../views/iot/telemetryTrial'
+import { createMonitoringFeed } from './monitoring'
 
 export function createWorkbench() {
   const auth = useAuthStore()
@@ -50,6 +51,7 @@ export function createWorkbench() {
   const api = new PlatformClient(() => ({ demoClock: demoClock.value, context: sessionKey.value }), entry => {
     trace.value = [entry, ...trace.value].slice(0, 80)
   }, auth.refreshSession)
+  const monitoring = createMonitoringFeed(api, sessionKey)
 
   sessionStorage.removeItem('is3.session.r3')
   watch(sessionKey, () => { trace.value = [] }, { flush: 'sync' })
@@ -61,7 +63,7 @@ export function createWorkbench() {
     north.runId = null
   }, { flush: 'sync' })
 
-  return { auth, project, locale, theme, sessionKey, bearer: sessionKey, demoClock, north, sampling, api, trace, t: project.t }
+  return { auth, project, locale, theme, sessionKey, bearer: sessionKey, demoClock, north, sampling, api, trace, monitoring, t: project.t }
 }
 
 export type Workbench = ReturnType<typeof createWorkbench>

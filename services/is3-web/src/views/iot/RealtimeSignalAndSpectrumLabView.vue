@@ -12,6 +12,8 @@ import { useClientList } from '../../workbench/useClientList'
 import type { ListedObject } from '../projects/projectCatalog'
 import { latestSample, rollingWindow } from './monitoringWindow'
 import { spectrum } from './signalSpectrum'
+import MonitoringRulesPanel from './MonitoringRulesPanel.vue'
+import MonitoringSeriesPanel from './MonitoringSeriesPanel.vue'
 
 type Observation = components['schemas']['Observation']
 type IotWorkspace = components['schemas']['IotTwinWorkspace']
@@ -20,6 +22,7 @@ type Perspective = 'point' | 'device'
 const { api, auth, bearer, project, locale, theme, t } = useWorkbench()
 const iot = computed(() => project.setup?.iot)
 const signalConfig = computed(() => iot.value?.signal)
+const selectedTool = ref<'spectrum' | 'series' | 'rules'>(signalConfig.value ? 'spectrum' : 'series')
 const defaultWindow = computed(() => {
   if (signalConfig.value) return [signalConfig.value.from, signalConfig.value.to]
   return ['', '']
@@ -102,7 +105,7 @@ watch(bearer, async (session, _, onCleanup) => {
   appliedRange.value = []
   point.value = ''
   bindings.value = []
-  if (!session || !canRead.value) return
+  if (!session) return
   pointsLoading.value = true
   try {
     points.value = await api.json<ListedObject[]>('/objects', { signal: controller.signal })
@@ -335,7 +338,15 @@ const frequencyChart = computed<EChartsOption>(() => ({
 
 <template>
   <article class="case-page" data-testid="p10-page">
-    <ElEmpty v-if="!canRead" :description="t('当前账号没有查看监测时序的权限。', 'This account cannot read monitoring time series.')" />
+    <ElRadioGroup v-model="selectedTool" class="monitoring-tools" :aria-label="t('监测工具', 'Monitoring tools')">
+      <ElRadioButton value="series">{{ t('时序数据', 'Time series') }}</ElRadioButton>
+      <ElRadioButton value="rules">{{ t('告警规则', 'Alert rules') }}</ElRadioButton>
+      <ElRadioButton value="spectrum" :disabled="!canRead">{{ t('频谱诊断', 'Spectrum diagnostics') }}</ElRadioButton>
+    </ElRadioGroup>
+    <MonitoringSeriesPanel v-if="selectedTool === 'series'" :points="supportedPoints"
+      :initial-point="point" :initial-from="from" :initial-to="to" @changed="refresh" />
+    <MonitoringRulesPanel v-else-if="selectedTool === 'rules'" :points="supportedPoints" />
+    <ElEmpty v-else-if="!canRead" :description="t('当前账号没有查看监测时序的权限。', 'This account cannot read monitoring time series.')" />
     <div v-else class="case-split signal-grid">
       <ElCard shadow="never">
         <template #header><h2 class="card-title">{{ t('监测测点与时间窗', 'Monitoring points and time window') }}</h2></template>
@@ -467,6 +478,7 @@ const frequencyChart = computed<EChartsOption>(() => ({
 </template>
 
 <style scoped>
+.monitoring-tools { margin-bottom:.65rem; }
 .card-title { margin: 0; font-size: 14px; font-weight: 600; }
 .case-page .signal-grid { grid-template-columns: minmax(195px, .7fr) minmax(0, 2fr); }
 .signal-table-search { margin-bottom: 8px; }

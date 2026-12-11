@@ -70,6 +70,30 @@ export class PlatformClient {
     return data
   }
 
+  async subscribe(route: PlatformPath, signal: AbortSignal, onEvent: (name: string) => void): Promise<void> {
+    const { response, trace, context } = await this.send(route, { headers: { Accept: 'text/event-stream' }, signal })
+    this.onTrace?.(trace)
+    const reader = response.body?.pipeThrough(new TextDecoderStream()).getReader()
+    if (!reader) throw new Error('流式接口没有返回数据通道。')
+    let pending = ''
+    try {
+      while (!signal.aborted) {
+        const { done, value } = await reader.read()
+        if (done) return
+        this.checkContext(context)
+        const frames = (pending + value).split(/\r?\n\r?\n/)
+        pending = frames.pop() ?? ''
+        for (const frame of frames) {
+          const event = frame.split(/\r?\n/).find(line => line.startsWith('event:'))
+          if (event) onEvent(event.slice(6).trim())
+        }
+      }
+    } finally {
+      await reader.cancel().catch(() => {})
+      reader.releaseLock()
+    }
+  }
+
   assetUrl(file: Pick<components['schemas']['FileMeta'], 'assetId' | 'version'>): string {
     return this.path('/assets/{assetId}/versions/{version}/content', { assetId: file.assetId, version: file.version })
   }

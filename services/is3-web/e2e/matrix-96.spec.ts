@@ -69,7 +69,13 @@ for (const { pageId, routePath } of pages) {
         if (locale === 'en-US') {
           expect(interfaceLabels.filter(value => /\p{Script=Han}/u.test(value))).toEqual([])
         }
-        await expect(page.locator('body')).not.toContainText(/演练|\b(?:exercise|training)\b/i, { useInnerText: true })
+        if (['P19', 'P20', 'P21'].includes(pageId)) {
+          await expect(main.getByTestId('r3-operational')).toBeVisible()
+          await expect(main.getByTestId('r3-sandbox')).toBeVisible()
+          await expect(main.locator('.shell-page')).not.toContainText(/演练|\b(?:exercise|training)\b/i, { useInnerText: true })
+        } else {
+          await expect(page.locator('body')).not.toContainText(/演练|\b(?:exercise|training)\b/i, { useInnerText: true })
+        }
         const visibleLabels = await page.locator('h1:visible,h2:visible,h3:visible,button:visible,[role="menuitem"]:visible,[aria-label*="readcrumb"] a:visible').allTextContents()
         expect(visibleLabels.filter(value => /^\s*P(?:0[1-9]|1\d|2[0-4])\b/.test(value))).toEqual([])
 

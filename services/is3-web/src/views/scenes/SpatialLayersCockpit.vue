@@ -1,17 +1,20 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { ElAlert, ElButton, ElCheckbox, ElSlider, ElTag } from 'element-plus'
+import { Cartesian3, Cartographic, HeadingPitchRoll, Math as Angles, Matrix4, Transforms } from 'cesium'
 import FloatingGlassWing from '../../components/FloatingGlassWing.vue'
 import { PlatformError } from '../../api/platformClient'
 import type { components } from '../../generated/platform.openapi'
 import { useWorkbench } from '../../workbench/context'
-import SpatialLayerViewport, { type SceneViewpoint, type SpatialLayerSpec } from './SpatialLayerViewport.vue'
+import SpatialLayerViewport, { type GeoMarker, type SceneViewpoint, type SpatialLayerSpec } from './SpatialLayerViewport.vue'
 import { activeSpatialScene, type SpatialSceneRef } from './spatialSceneSelection'
+import type { LiveBinding, MarkerCoordinate } from '../iot/pointCatalog'
 
 type Scene = components['schemas']['Scene']
 type SceneVersionEntry = components['schemas']['SceneVersionEntry']
 
-const { api, project, sessionKey, t } = useWorkbench()
+const props = defineProps<{ focusPoint?: string; pointLocations: components['schemas']['PointLocation'][]; bindings: LiveBinding[] }>()
+const { api, project, sessionKey, monitoring, t } = useWorkbench()
 const viewportRef = ref<InstanceType<typeof SpatialLayerViewport>>()
 
 const scene = ref<Scene>()
@@ -19,6 +22,8 @@ const layers = ref<SpatialLayerSpec[]>([])
 const viewpoints = ref<SceneViewpoint[]>([])
 const loading = ref(false)
 const errorMsg = ref('')
+const focusedMarker = ref('')
+watch(() => props.focusPoint, id => { focusedMarker.value = String(id ?? '') }, { immediate: true })
 
 const activeSetupVersion = computed(() => project.setupState?.currentVersion ?? '—')
 const extentBounds = computed<[number, number, number, number] | undefined>(() => {
@@ -28,6 +33,50 @@ const extentBounds = computed<[number, number, number, number] | undefined>(() =
   const b = ext?.bounds
   return Array.isArray(b) && b.length === 4 && b.every(v => typeof v === 'number') ? b as [number, number, number, number] : undefined
 })
+
+function locate(pointId: string, coordinate?: MarkerCoordinate): GeoMarker | undefined {
+  if (!coordinate) return
+  const { e, n, u, crs, placement } = coordinate
+  if (['EPSG:4326', 'WGS84', 'OGC:CRS84'].includes(crs) && Math.abs(e) <= 180 && Math.abs(n) <= 90) {
+    return { id: pointId, longitude: e, latitude: n, height: u }
+  }
+  const spatial = project.activeProject?.spatial
+  let position: Cartesian3 | undefined
+  if (spatial && crs === spatial.localCrs && /^ENU(?:$|[-:/])/i.test(crs)) {
+    const origin = Cartesian3.fromDegrees(spatial.originLon, spatial.originLat, spatial.originAlt ?? 0)
+    position = Matrix4.multiplyByPoint(Transforms.eastNorthUpToFixedFrame(origin), new Cartesian3(e, n, u), new Cartesian3())
+  } else if (placement?.method === 'model-surface') {
+    const layer = layers.value.find(item => item.anchor && String(item.asset.assetId) === String(placement.asset.assetId)
+      && String(item.asset.version) === String(placement.asset.version))
+    const anchor = layer?.anchor
+    if (!anchor || crs !== layer?.asset.assetId + ':v' + layer?.asset.version + '/XYZ') return
+    const origin = Cartesian3.fromDegrees(anchor.longitude, anchor.latitude, anchor.heightM + (anchor.geoidOffsetM ?? layer?.geoidOffsetM ?? 0))
+    const transform = Transforms.headingPitchRollToFixedFrame(origin, new HeadingPitchRoll(
+      Angles.toRadians(anchor.headingDeg ?? 0), Angles.toRadians(anchor.pitchDeg ?? 0), Angles.toRadians(anchor.rollDeg ?? 0)))
+    const scale = anchor.scale ?? 1
+    position = Matrix4.multiplyByPoint(transform, new Cartesian3(e * scale, -u * scale, n * scale), new Cartesian3())
+  }
+  if (position) {
+    const cartographic = Cartographic.fromCartesian(position)
+    return { id: pointId, longitude: Angles.toDegrees(cartographic.longitude), latitude: Angles.toDegrees(cartographic.latitude),
+      height: cartographic.height }
+  }
+}
+
+const markers = computed(() => {
+  const ids = new Set(monitoring.alerts.value.map(item => String(item.pointId)))
+  const coordinates = new Map<string, MarkerCoordinate>()
+  for (const binding of props.bindings) coordinates.set(String(binding.pointId), binding.markerCoord)
+  for (const point of props.pointLocations) coordinates.set(String(point.pointId), point.coordinate)
+  return [...ids].flatMap(id => {
+    const vertex = locate(id, coordinates.get(id) ?? project.setup?.iot?.points[id]?.anchor)
+    return vertex ? [vertex] : []
+  })
+})
+function resetExtent() {
+  focusedMarker.value = ''
+  void nextTick(() => viewportRef.value?.flyToExtent())
+}
 
 async function loadActiveSpatialScene(signal: AbortSignal) {
   loading.value = true
@@ -78,16 +127,19 @@ watch([sessionKey, activeSetupVersion], ([session], _, cleanup) => {
         <ElButton v-for="vp in viewpoints" :key="vp.id" size="small" plain @click="viewportRef?.flyToViewpoint(vp)">
           {{ vp.name }}
         </ElButton>
-        <ElButton size="small" plain @click="viewportRef?.flyToExtent()">{{ t('复位全图', 'Reset extent') }}</ElButton>
+        <ElButton size="small" plain @click="resetExtent">{{ t('复位全图', 'Reset extent') }}</ElButton>
       </div>
     </div>
 
     <ElAlert v-if="errorMsg" type="error" :title="errorMsg" :closable="false" show-icon style="margin-bottom: 8px;" />
     <ElAlert v-else-if="!loading && !scene" type="info" :closable="false" show-icon style="margin-bottom: 8px;"
       :title="t('当前工程尚未发布纯空间场景，请由工程与数据管理员在 P16 场景装配发布。', 'No published spatial scene yet. Publish one in P16 Scene Studio.')" />
+    <ElAlert v-if="focusedMarker && !markers.some(item => String(item.id) === String(focusedMarker))"
+      type="warning" :closable="false" :title="t('该告警测点尚无可定位的空间坐标。', 'No usable spatial coordinates are available for this alert point.')" />
 
     <div class="spatial-cockpit-stage">
-      <SpatialLayerViewport ref="viewportRef" :layers="layers" :extent-bounds="extentBounds" :initial-viewpoint="viewpoints[0]" />
+      <SpatialLayerViewport ref="viewportRef" :layers="layers" :extent-bounds="extentBounds" :initial-viewpoint="viewpoints[0]"
+        :alert-markers="markers" :focused-marker-id="focusedMarker" />
 
       <FloatingGlassWing :title="t('空间图层控制', 'Spatial layers')">
         <ul class="cockpit-layer-list" data-testid="p17-spatial-layer-list">

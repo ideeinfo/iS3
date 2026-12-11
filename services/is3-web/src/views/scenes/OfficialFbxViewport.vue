@@ -39,6 +39,7 @@ const props = withDefaults(defineProps<{
   initialCameraState?: ViewportCameraState
   immersive?: boolean
   markerLabel?: string
+  markerAlert?: boolean
   markerPosition?: ModelXYZ
   catalogParts?: boolean
   placing?: boolean
@@ -679,7 +680,7 @@ watch(() => props.viewAngle, (next, previous) => rotate?.(next - previous))
           <span>{{ selected === item.id && markerLabel ? markerLabel : item.id }}</span>
         </button>
       </div>
-      <span v-if="status === 'ready' && highlight" class="fbx-focus" data-testid="model-focus"
+      <span v-if="status === 'ready' && highlight" class="fbx-focus" :class="{ 'fbx-alarm': markerAlert }" data-testid="model-focus"
         :data-object="selected" :style="highlight" aria-hidden="true">
         <b v-if="!immersive || !showBeacons || !projectedMarkers.some(item => item.id === selected)">{{ markerLabel || selected }}</b>
       </span>
@@ -753,6 +754,7 @@ watch(() => props.viewAngle, (next, previous) => rotate?.(next - previous))
 .fbx-marker.active .fbx-marker-dot { background: var(--accent-contrast); }
 .fbx-focus { position: absolute; z-index: 2; pointer-events: none; transform: translate(-50%,-50%); width: 24px; height: 24px;
   border: 3px solid #fff; outline: 3px solid #0874c4; border-radius: 50%; box-shadow: 0 0 0 6px #132d4780; }
+.fbx-focus.fbx-alarm { border-color: #ff6375; box-shadow: 0 0 0 6px #ff637570; }
 .fbx-focus b { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); white-space: nowrap;
   font-size: 12px; padding: 2px 6px; border-radius: 3px; color: white; background: #084f86; }
 .fbx-controls { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 3; display: flex; flex-direction: column;

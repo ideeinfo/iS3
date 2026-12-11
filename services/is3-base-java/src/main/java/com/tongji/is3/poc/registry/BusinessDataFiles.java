@@ -3,6 +3,7 @@ package com.tongji.is3.poc.registry;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.tongji.is3.poc.common.CsvRecords;
 import com.tongji.is3.poc.common.PlatformException;
 import com.tongji.is3.poc.generated.model.MetaDictionary;
 import com.tongji.is3.poc.generated.model.MetaDictionaryFieldsInner;
@@ -14,8 +15,6 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.nio.ByteBuffer;
-import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -42,7 +41,7 @@ final class BusinessDataFiles {
     Report inspect(MetaDictionary dictionary, String format, byte[] source) {
         if (source.length > MAX_BYTES) throw new PlatformException(413, "DATA_IMPORT_LIMIT", "每次最多导入 2 MiB");
         List<List<String>> rows = switch (format) {
-            case "csv" -> readCsv(source);
+            case "csv" -> CsvRecords.read(source, MAX_ROWS, MAX_COLUMNS, BusinessDataFiles::invalidFile);
             case "xlsx" -> readWorkbook(source);
             default -> throw invalidFile("仅支持 UTF-8 CSV 或 XLSX 文件");
         };
@@ -134,64 +133,6 @@ final class BusinessDataFiles {
                 : NumberToTextConverter.toText(cell.getNumericCellValue());
             case FORMULA, ERROR -> throw invalidFile("请将公式或错误单元格替换为实际值");
         };
-    }
-
-    private static List<List<String>> readCsv(byte[] source) {
-        String text;
-        try {
-            text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(source)).toString();
-        } catch (CharacterCodingException failure) {
-            throw invalidFile("CSV 文件须采用 UTF-8 编码");
-        }
-        var rows = new ArrayList<List<String>>();
-        var row = new ArrayList<String>();
-        var field = new StringBuilder();
-        boolean quoted = false;
-        boolean closed = false;
-        int start = text.startsWith("\uFEFF") ? 1 : 0;
-        for (int index = start; index < text.length(); index++) {
-            char c = text.charAt(index);
-            if (quoted) {
-                if (c != '"') field.append(c);
-                else if (index + 1 < text.length() && text.charAt(index + 1) == '"') {
-                    field.append(c);
-                    index++;
-                } else {
-                    quoted = false;
-                    closed = true;
-                }
-            } else if (c == ',' || c == '\n' || c == '\r') {
-                addField(row, field);
-                closed = false;
-                if (c != ',') {
-                    addRow(rows, row);
-                    row = new ArrayList<>();
-                    if (c == '\r' && index + 1 < text.length() && text.charAt(index + 1) == '\n') index++;
-                }
-            } else if (c == '"' && field.isEmpty() && !closed) {
-                quoted = true;
-            } else {
-                if (c == '"' || closed) throw invalidFile("CSV 引号位置无效");
-                field.append(c);
-            }
-        }
-        if (quoted) throw invalidFile("CSV 含未闭合的引号");
-        if (!row.isEmpty() || !field.isEmpty() || closed) {
-            addField(row, field);
-            addRow(rows, row);
-        }
-        return rows;
-    }
-
-    private static void addField(List<String> row, StringBuilder field) {
-        if (row.size() >= MAX_COLUMNS) throw invalidFile("文件列数超过上限");
-        row.add(field.toString());
-        field.setLength(0);
-    }
-
-    private static void addRow(List<List<String>> rows, List<String> row) {
-        if (rows.size() > MAX_ROWS) throw invalidFile("每次最多导入一千条记录");
-        rows.add(row);
     }
 
     byte[] csv(MetaDictionary dictionary, List<JsonNode> rows) {

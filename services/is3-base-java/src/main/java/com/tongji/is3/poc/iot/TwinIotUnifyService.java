@@ -60,14 +60,17 @@ public class TwinIotUnifyService {
     private final PointPlacementVerifier placements;
     private final Clock clock;
     private final AuditEventStore audit;
+    private final MonitoringAlerts monitoring;
 
-    public TwinIotUnifyService(JdbcTemplate jdbc, ObjectMapper json, IotPythonClient python, Clock clock, PointPlacementVerifier placements, AuditEventStore audit) {
+    public TwinIotUnifyService(JdbcTemplate jdbc, ObjectMapper json, IotPythonClient python, Clock clock,
+                              PointPlacementVerifier placements, AuditEventStore audit, MonitoringAlerts monitoring) {
         this.jdbc = jdbc;
         this.json = json;
         this.python = python;
         this.placements = placements;
         this.clock = clock;
         this.audit = audit;
+        this.monitoring = monitoring;
     }
 
     @Transactional
@@ -158,6 +161,15 @@ public class TwinIotUnifyService {
 
     @Transactional
     public IngestObservation200Response ingest(SessionIdentity identity, Raw message, OffsetDateTime receivedAt) {
+        return ingest(identity, message, receivedAt, null, false);
+    }
+
+    IngestObservation200Response importHistory(SessionIdentity identity, Raw message, String expectedPoint, boolean preview) {
+        return ingest(identity, message, null, expectedPoint, preview);
+    }
+
+    private IngestObservation200Response ingest(SessionIdentity identity, Raw message, OffsetDateTime receivedAt,
+                                                 String expectedPoint, boolean preview) {
         JsonNode payload = requirePayload(message);
         String original = encode(payload);
         String fingerprint = sha(original);
@@ -179,27 +191,38 @@ public class TwinIotUnifyService {
         if (previous.isPresent()) {
             var existing = previous.get();
             identity.requireObject(project, existing.pointId());
+            requireImportPoint(expectedPoint, existing.pointId());
             if (!existing.hash().equals(fingerprint)) {
                 throw conflict("同一设备、通道、采集时间和序号已收到不同的原始报文");
             }
             return new IngestObservation200Response(existing.pointId(), IngestObservation200Response.OutcomeEnum.DUPLICATE);
         }
         var binding = jdbc.query("""
-            SELECT b.point_id, c.config_json, b.channel_id, b.binding_revision FROM channel_binding b
+            SELECT b.point_id, c.config_json, b.channel_id, b.binding_revision, b.valid_from, b.valid_to,
+                   s.measurement_code, s.measurement_ver FROM channel_binding b
             JOIN config_version c ON c.project_id=b.project_id AND c.config_id=b.template_id AND c.version=b.template_ver
+            LEFT JOIN iot_channel_revision r ON r.project_id=b.project_id AND r.channel_id=b.channel_id
+                AND r.revision=b.binding_revision
+            LEFT JOIN iot_standard_channel s ON s.project_id=r.project_id AND s.product_id=r.product_id
+                AND s.product_ver=r.product_ver AND s.standard_code=r.standard_code
             WHERE b.project_id=? AND b.device_id=? AND b.channel=? AND b.valid_from::timestamptz<=?::timestamptz
               AND (b.valid_to IS NULL OR b.valid_to::timestamptz>?::timestamptz)
             ORDER BY b.valid_from DESC LIMIT 1
             """, (result, index) -> new ActiveBinding(result.getString(1), decode(result.getString(2), Template.class),
-                result.getObject(3, UUID.class), result.getObject(4, Long.class)),
+                result.getObject(3, UUID.class), result.getObject(4, Long.class), result.getString(5),
+                result.getString(6) == null, result.getString(7), result.getString(8)),
             project, device, channel, sampledAt, sampledAt).stream().findFirst()
             .orElseThrow(() -> invalid("该时刻的设备通道没有已激活的测点绑定"));
         identity.requireObject(project, binding.pointId());
+        requireImportPoint(expectedPoint, binding.pointId());
 
         OffsetDateTime latest = jdbc.queryForObject("""
             SELECT max(sampled_at::timestamptz) FROM observation WHERE project_id=? AND device_id=? AND channel=?
             """, OffsetDateTime.class, project, device, channel);
         var conversion = convert(binding.template(), payload, sampledAt, latest);
+        var response = new IngestObservation200Response(binding.pointId(),
+            IngestObservation200Response.OutcomeEnum.fromValue(conversion.outcome()));
+        if (preview) return response;
         // Only the gateway ingestion controller accepts a supplied receipt timestamp.
         OffsetDateTime received = utc(receivedAt == null ? clock.instant() : receivedAt.toInstant());
         Observation result = observation(binding.pointId(), binding.template(), sampledAt, received, conversion);
@@ -210,8 +233,18 @@ public class TwinIotUnifyService {
             """, project, device, channel, sampledAt, message.seq(), result.pointId(), result.receivedAt(), fingerprint, original,
             result.rawValue(), result.rawUnit(), result.value(), result.unit(), result.quality().getValue(),
             binding.template().templateId(), binding.template().version(), binding.channelId(), binding.revision());
-        return new IngestObservation200Response(binding.pointId(),
-            IngestObservation200Response.OutcomeEnum.fromValue(conversion.outcome()));
+        if (expectedPoint == null && binding.current()) {
+            monitoring.observe(new MonitoringAlerts.Sample(project, result.pointId(), device, channel, binding.from(),
+                binding.measurementCode(), binding.measurementVersion(), sampledAt, message.seq(),
+                result.value() == null ? null : result.value().doubleValue(), result.unit(), result.quality().getValue()));
+        }
+        return response;
+    }
+
+    private static void requireImportPoint(String expectedPoint, String actualPoint) {
+        if (expectedPoint != null && !expectedPoint.equals(actualPoint)) {
+            throw invalid("该时刻的通道未绑定到选中的补录测点");
+        }
     }
 
     public List<Observation> query(SessionIdentity identity, String pointId, OffsetDateTime from, OffsetDateTime to) {
@@ -221,6 +254,7 @@ public class TwinIotUnifyService {
                    raw_value, raw_unit, value_si, unit_si, quality, template_ver
             FROM observation
             WHERE project_id=? AND point_id=? AND sampled_at::timestamptz BETWEEN ?::timestamptz AND ?::timestamptz
+              AND NOT manually_excluded
             ORDER BY sampled_at::timestamptz, device_id, channel, seq
             """, (result, index) -> new Observation(result.getString("point_id"),
             result.getObject("sampled", OffsetDateTime.class), result.getObject("received", OffsetDateTime.class),
@@ -634,7 +668,8 @@ public class TwinIotUnifyService {
     }
 
     private JsonNode requirePayload(Raw raw) {
-        if (raw == null || raw.seq() < 0 || raw.deviceId().isBlank() || raw.channel().isBlank()) {
+        if (raw == null || raw.seq() == null || raw.seq() < 0 || raw.deviceId() == null || raw.deviceId().isBlank()
+            || raw.channel() == null || raw.channel().isBlank() || raw.sampledAt() == null) {
             throw invalid("报文必须包含有效的设备、通道和序号");
         }
         JsonNode value = json.valueToTree(raw.payload());
@@ -707,7 +742,8 @@ public class TwinIotUnifyService {
     private record PreviewDefinition(Template template, List<Binding> bindings, IotProductVersionRef product) {}
     private record PreviewRow(PreviewDefinition definition, String state) {}
     private record KnownFrame(String pointId, String hash) {}
-    private record ActiveBinding(String pointId, Template template, UUID channelId, Long revision) {}
+    private record ActiveBinding(String pointId, Template template, UUID channelId, Long revision, String from,
+                                 boolean current, String measurementCode, String measurementVersion) {}
     private record CurrentChannel(String pointId, String templateId, String templateVersion, String validFrom,
                                   String productId, String productVersion) {}
     private record Product(String dictionary, String templateJson) {}

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmergencyWorkbench from './EmergencyWorkbench.vue'
 import FloatingGlassWing from '../../components/FloatingGlassWing.vue'
 import RoleActionGuard from '../../components/RoleActionGuard.vue'
 import { computed, ref, shallowRef, watch } from 'vue'
@@ -151,6 +152,7 @@ function status(state: Model<'RunState'>['compute']) {
 
 <template>
   <section class="view map-page map-page-triage">
+    <EmergencyWorkbench step="triage">
     <RoleActionGuard
       :required-roles="['operator']"
       action-label-zh="执行区域预警研判与发起室内进水精细推演"
@@ -217,6 +219,7 @@ function status(state: Model<'RunState'>['compute']) {
       </dl></section>
     </template>
     <ElEmpty v-else :description="t('当前工程项目暂无此功能所需的资料。', 'This project has no inputs for this view.')" />
+    </EmergencyWorkbench>
   </section>
 </template>
 

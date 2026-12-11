@@ -9,7 +9,7 @@ import { geographicAssets, checkGeographicScene, geographicOutlinePaths, type Ge
 
 type PlacementCoordinate = components['schemas']['PointLocationCoordinate']
 const props = defineProps<{ mode: 'map' | 'terrain'; interactive?: boolean; placing?: boolean; marker?: MarkerCoordinate;
-  pointLabel?: string; immersive?: boolean }>()
+  pointLabel?: string; immersive?: boolean; markerAlert?: boolean }>()
 const emit = defineEmits<{ place: [coordinate: PlacementCoordinate]; miss: []; ready: [available: boolean] }>()
 const { api, project, sessionKey, t } = useWorkbench()
 const scene = ref<GeographicScene>()
@@ -112,7 +112,7 @@ watch([sessionKey, () => props.mode, refs, reload], async ([session, mode], _, o
           <g :transform="`translate(${w / 2} ${h / 2}) scale(${zoom}) translate(${-focus[0]} ${-focus[1]})`">
             <image :href="photo" :width="w" :height="h" preserveAspectRatio="none" />
             <path :d="paths" class="footprint" fill-rule="evenodd" data-testid="p17-geographic-footprints" />
-            <g v-if="mark" :transform="`translate(${mark[0]} ${mark[1]})`" data-testid="gis-focus"><circle r="9" fill="none" stroke="white" stroke-width="4"/><circle r="7" fill="#1262be" stroke="#ffffff" stroke-width="2"/><title>{{ pointLabel }}</title></g>
+            <g v-if="mark" :transform="`translate(${mark[0]} ${mark[1]})`" data-testid="gis-focus"><circle r="9" fill="none" stroke="white" stroke-width="4"/><circle r="7" :fill="markerAlert ? '#e84c5e' : '#1262be'" stroke="#ffffff" stroke-width="2"/><title>{{ pointLabel }}</title></g>
             <circle :cx="scene.origin[0] * w" :cy="scene.origin[1] * h" r="5" class="origin" />
           </g>
         </svg>
