@@ -995,3 +995,80 @@ flock /var/lock/is3-r1-20261211.lock bash -ec '
     up -d --no-deps --no-build --force-recreate --wait --wait-timeout 80 web
 '
 ```
+
+## 完整沙田零 JSON 复建验收（2026-12-11）
+
+在 153 新建验收工程 `PRJ-SHATIN-FULL-20261211`，初始为 1 个根区域、0 个资产、0 个配置代次。从公网 443 完成工程配置、区域底图拉取、文件与台账登记、物联试采、原始栅格分析、模型及场景发布，回读已发布的 `FLOOD-SCENE/flood.3`。4 条历史报文由 153 内网物联回放入口写入，随后从公网查看。工程和已发布场景保留供核查。 [验收证据](</Volumes/DATA/项目2026/iS3/todo/iS3防洪工程零JSON上传整改_20261211/完整沙田复建验收_20261211/验收证据>)
+
+### 配置与场景
+
+| 验收环节 | 实测结果 |
+| --- | --- |
+| 在线拉取 | 工程中心 `114.1917° E / 22.3819° N` 预填查询范围。确认范围后查询并拉取，分别返回 200 和 201。Copernicus DEM GLO-30（EGM2008）与 Sentinel-2 RGB 登记为 `COPERNICUS-DEM/1` 和 `SENTINEL2-RGB/1`，区域试跑 `FLOOD-RUN-1`，两份在线资产实际加载至 P16。 |
+| 沙田测绘与正射 | P06 批选或单件上传原生资料。原始 5 米测绘 GeoTIFF 为 401×401，源坐标 EPSG:2326，垂直基准 HKPD。系统生成重投影后的 415×386 地形网格。`flood.3` 在 GIS 内加载此地形、原香港地政总署正射影像及 715 栋周边建筑的 GLB，区域仍可查看在线 Sentinel-2 背景。P16 与 P17 均实测加载，P17 逐一验证图层开关。 |
+| 台账、模型与孪生组 | CSV 导入 `AREA-01`、`FAC-001`、`ENT-01`、`PT-01`、`PT-02`、`NS23`。对象与时序字典通过表单建立。P02 上传原生 `北入口.glb` 并发布 `SHATIN-ENTRANCE-NORMALIZED`。P03 从表单保存并回读孪生组 `GUIDE-WATER-TWINS` 及入口实例 `ENT-01`。 |
+| 物联测点 | P07 通过表单配置设备产品、`mm → m` 转换和主备水尺绑定，公网试采及激活 `GAUGE-A/h → PT-01`、`GAUGE-B/h → PT-02`。两份 CSV 各导入 2 条原案例样本报文。P10 回读主尺 `0.120 m` 与缺测，备尺 `0.100 m` 与 `0.130 m`。P09 从 `FLOOD-MAP/flood.3` GIS 图上保存原案例点位，`DEMO-ENU` 东北坐标分别为（270，−295）米和（272，−295）米，回读误差小于 0.0001 米。地表拾取高为 7 米 HKPD，分析表单仍使用案例地坪 3.20 米和入口槛高 3.40 米 DEMO-Z。 |
+| NS23 隧道复演 | 登记原生 `NS23-隧道.glb`，表单填写 `114.1940571268748° E / 22.38065489118855° N / 3.214 m HKPD`。使用 CSV 导入 3 个分区、10 个时次。系统生成 `FLOOD-FACILITY-REPLAY/flood.3`，独立比对原资料包的时刻、分区几何、全部 30 条分区读数及各帧进排水量，逐项吻合。P17 验证 WebGL 隧道和分区积水随时间切换。 |
+| 零 JSON 文件上传 | 实测必需输入共 12 件，含 5 份 CSV 及 7 件原生 GeoTIFF、WebP、GLB 和 ASC 文件。业务参数在表单填写，工程修订、场景配置和成果清单由系统生成。浏览器文件选择与上传请求审计均记录 JSON 文件数 **0**。 |
+
+### 水深与发布门禁
+
+工程导入水深时次表，将两份原始 5 米 ASC 交给栅格分析。按左上起算第 284 行、第 381 列独立读取原始水深，结果与 `FLOOD-DEPTH-3` 及只读驾驶舱一致。下表使用案例时间 2026-11-16，北京时间。
+
+| 时刻 | 原始栅格及北入口模拟水深 | 主尺观测 | 备尺观测 | 淹没面积 | 积水体积 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 08:15 | 0.140 m | 0.120 m | 0.100 m | 641,550 m² | 57,549.1 m³ |
+| 08:30 | 0.310 m | 缺测 | 0.130 m | 926,400 m² | 134,793.5 m³ |
+
+NS23 使用独立情景复演时钟，原资料包与 P17 的复核点如下。
+
+| 时刻 | 西北段水深 | 隧道积水体积 | 有积水的分区 |
+| --- | ---: | ---: | ---: |
+| 08:15 | 0.000 m | 0.00 m³ | 0 |
+| 08:50 | 0.376 m | 31.79 m³ | 3 |
+| 09:00 | 0.275 m | 19.65 m³ | 3 |
+
+把 08:30 核对值填成 `0.300 m` 时发布门禁拦截。恢复 `0.310 m` 后，`FLOOD-RUN-3` 经任务 `GRID-FLOOD-RUN-3` 生成结果并发布。只读巡检员可查看区域与测绘图层、北入口水深和 NS23，尝试提交分析预检时返回 403。手册上线后再次通过公网复验只读驾驶舱。公网匿名资料下载和配置预检分别返回 401，运维页面返回 404。
+
+### 设计、检查与发布版本
+
+- P01 补充设计已登记至 `ui-routes-spec.json` 的 `floodSiteDesign`。MagicPath 组件 `482093162853187584`，修订 `482095626755129344`。验证了中英文、亮暗主题、窄屏、只读岗位、测绘资料缺失、预检与发布状态。 [设计预览](https://designs.magicpath.ai/v1/brightly-minute-5538)
+- 隔离 PostgreSQL、AGE、SeaweedFS 和物联测试环境的 Java 全量回归通过 171 项，失败、错误、跳过均为 0。空间处理服务 7 项、Web 类型检查和 Vite 构建、手册专项 7 项通过。`python3 scripts/verify.py` 核对了 28 页、208 项接口操作。应用和手册分别复验了实际公网入口。
+
+| 服务 | 153 运行版本 | 构建提交与镜像摘要 |
+| --- | --- | --- |
+| API | `is3-shatin-full-api:20261211-3` | `fca72ea328d2710c049f3398683891b01aafac77` · `sha256:eb7e83f75cd58f56bc4a0401248b8ed9a0f0d64f79cba0050fb8bb7665fb8dd8` |
+| Web 与手册 | `is3-shatin-full-web:20261211-2` | `40ec734ce5b2f46c47b0f50a2e843acb7375e94a` · `sha256:137f5aef8d0d3c3c0a8dc3cb39263123a69f3004ebccbca08f8d39b57e38b20a` |
+| 空间处理 | `is3-shatin-full-spatial:20261211` | `78b1f577fe889eed2435e1b0ecfb6decfef19ac2` · `sha256:6daaa37becfc7d3cfa87251f8186ee6ab5007a16088721b39dbc35a60d05be70` |
+| PostgreSQL `is3_poc` | Flyway `30` | 153 应用切换后核对最近成功迁移 |
+
+应用切换前后，`PRJ-SHATIN`、`PRJ-BRIDGE`、`PRJ-SIPING` 的保护状态、对象数、资产版本数及运行数一致。发布手册时，另在 `PRJ-SHATIN` 登记 1 个资料下载版本。
+
+### 手册与资料包
+
+- 功能验收通过后更新沙田章节、目录和功能速查。内网与公网 443 的手册目录、沙田章均与 Git 文件逐字节一致。沙田章 SHA-256 为 `ef574402feb6d55c430ac31340dc8e7582385f59499d52706f3627c53f2a600a`。浏览器复验了 10 张界面实测图、深色主题、窄屏、资料下载的登录提示及登录后的文件下载。 [在线手册](https://is3.ontobase.ai/help/01-%E9%A6%99%E6%B8%AF%E6%B2%99%E7%94%B0%E9%98%B2%E6%B4%AA.html#step-02)
+- 新版资料包 `CASE-GUIDE-WATER-INPUTS / 2-babbfa7198ec` 为 1,028,329 字节。公网登录和离线手册分别下载后，SHA-256 均为 `babbfa7198ec5fe94c4b8554bc7eb6c8c8dfc6f8d323007bb6514e7328bba10b`。
+- 离线手册含 5 个页面、4 份案例包、275 个 ZIP 项，379 处文件引用已核对。归档文件 126,064,430 字节，SHA-256 为 `045518ff62b41f8707ef04783c18b360127cf1ee7e2d143b37daee10a20bdb54`。解压后打开 `help/index.html`。 [离线手册](</Volumes/DATA/项目2026/iS3/todo/iS3防洪工程零JSON上传整改_20261211/完整沙田复建验收_20261211/iS3工作台离线操作手册_20261211_完整沙田零JSON.zip>)
+
+### 备份与回退
+
+153 发布目录为 `/opt/is3-production/releases/.shatin-full.i3QkzO`。切换前通过数据库容器的用户和库名环境变量导出 `pre-shatin-full.dump`。`pg_restore --list` 及文件摘要复核通过。备份 SHA-256 为 `03bef6783a53746316e7bfb733c7c08bdd8c7d77855805ea8ea775b11077c375`。
+
+在 153 以部署权限执行应用回退，恢复 `is3-r5-flood-grid-api:20261211`、`is3-r5-flood-grid-web:20261211-2` 和 `is3-r5-production-spatial:20261211`。
+
+```bash
+sudo bash /opt/is3-production/releases/.shatin-full.i3QkzO/rollback.sh
+```
+
+仅回退手册时，恢复已通过应用验收的 Web 镜像 `is3-shatin-full-web:20261211`。
+
+```bash
+sudo flock /var/lock/is3-r1-20261211.lock bash -ec '
+  runtime=/etc/is3/production/runtime.env
+  grep -qx "IS3_WEB_IMAGE=is3-shatin-full-web:20261211-2" "$runtime"
+  sed -i "s/^IS3_WEB_IMAGE=is3-shatin-full-web:20261211-2$/IS3_WEB_IMAGE=is3-shatin-full-web:20261211/" "$runtime"
+  docker compose -p is3-production --env-file "$runtime" \
+    -f /etc/is3/production/current/docker-compose.prod.yml -f /etc/is3/production/runtime.yml \
+    up -d --no-deps --no-build --force-recreate --wait --wait-timeout 80 web
+'
+```
