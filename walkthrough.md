@@ -787,3 +787,71 @@ ssh -o BatchMode=yes root@192.168.2.153 \
 ssh -o BatchMode=yes root@192.168.2.153 \
   'flock /var/lock/is3-r1-20261211.lock /opt/is3-poc-platform/.r4-release.KVQ4iq/rollback.sh'
 ```
+
+## 正式版 R5 发布与 R1–R5 交付记录（2026-12-11）
+
+### 生产版本
+
+| 项目 | 验收记录 |
+| --- | --- |
+| 分支 | `upgrade/overall-implementation` |
+| 生产运行与 13B 网关 | `1b3be7acce8e06d1357bd2ef4cd726b9d20d5929`。Compose、安装、流水线、备份、隔离恢复和双 API 前缀随同交付。 |
+| 存量管理员迁移及 API 镜像源码 | `52c8c801d9417c86ddfddba11c81f0ad6c60f581` |
+| 153 在用生产编排 | `96c548e4f3a35ec46531ca5959772139586e1569`，位于 `/etc/is3/production/current`。保留既有 Cloudflare、CDSE、天地图配置的环境来源。 |
+| API | `is3-r5-production-api:20261211-2` · `sha256:5579f51b615feae2f8065f4e3d60e13233c25cbc1d4a04790a17498c722f68a5` |
+| Web | `is3-r5-production-web:20261211-2` · `sha256:e7254d095545387beb599b9b82281d87a8de272e6c681b36b4d008782aba99c0`。在线手册源码 `e9296ff03e4c95ec560be36535da30f3a4e6c547`。 |
+| 计算节点 | `is3-r5-production-analysis:20261211` · `sha256:1c44694755fd10c0afd243e82f566595936f770718d8567fac76a9f18e46b355` |
+| 备份与恢复镜像 | `is3-r5-production-backup:20261211` · `sha256:bb7753a371dd9b78eaa12bf57f979701e99a6e647431ddba9d8288d53816a976` |
+| PostgreSQL | `is3-r5-production-postgres:20261211` · `sha256:80df9718970e0304ce1c0d7e7476d3a5989bec580a000997feb22ee688a2bd97`。库 `is3_poc` 的最后一条成功迁移为 Flyway `30`。 |
+
+153 的独立生产 Compose 运行 10 个服务，服务上限合计 3 CPU 和 7936 MiB。维护容器按任务启动。全新环境从空库建立正式账号和工作工程，加载通用分析算子。存量安装通过独立覆盖配置接管 PostgreSQL、S3、历史上传及物联等原卷，保留三个示范工程。首次切换因登录别名与原试用管理员匹配而自动回退。修正后在已有账号上更新正式口令并撤销旧会话，保留账号标识、别名和工程权限。
+
+### 自动化与公网 443
+
+- 基于 PostgreSQL、AGE 与 S3 的 Java 完整回归 165 项，失败和跳过均为 0。Python 生产计算 25 项、历史适配 17 项通过。前端类型检查、生产构建与 `python3 scripts/verify.py` 通过，覆盖 28 页和 206 项接口操作。Playwright 空库实跑 28 页的中英文及浅深色共 112 项，两轮均通过。新建工程业务数据、三维配准、真实算子与正式账号四项业务闭环通过。
+- 443 实测正式账号登录、P28、旧共享口令拒绝、两种前缀会话及退出，P04/P05/P06 新工程业务记录导出及回读，P02/P16/P17 可视化配准后发布，P11–P14 计算、S3 成果回读及重试。配准场景曾在一个公网边缘节点等待超时，更换边缘节点后核对配准版本、朝向及驾驶舱加载通过。 [公网工作台](https://is3.ontobase.ai)
+- P23/P27 复验已配置的 Cloudflare 实机，查得水位 `0.415 m`，打开工程预案原文及 PDF 第 1 页引用，并完成独立审批和场景版本回读。连续问答重跑时模型上游间歇返回 429，拆分复验通过。R4 同一套实机闭环已整套通过。OpenAI、Gemini、DeepSeek、Qwen 继续按已约定的受控协议验收。
+- `/api/v1` 与 `/poc/v1` 共用 189 项精确准入，覆盖 82 项公网读取和 9 项拒绝核验。443 的两套会话入口在未登录时返回 401，原始上报返回 403，`/ops/audit-and-shells` 与 `/mock/pro/v1/algorithms` 返回 404。审计、诊断和设备适配端继续按各自的内网授权访问。
+- 最终应用源码的生产流水线从干净检出通过构建、空库启动、业务冒烟及备份恢复，生成可加载的镜像与源码包。GitHub 产物 `is3-production-96c548e4f3a35ec46531ca5959772139586e1569` 为 820130098 字节，SHA-256 `2ddf73299208d05a9cc48066ea7fa8094a324d7e8980082dc13cb95b20cfd9e4`。 [生产流水线与镜像包](https://github.com/ideeinfo/iS3/actions/runs/48725864096)
+
+独立正式只读账号通过公网逐一进入三个示范工程，读取活动配置及其资产内容并加载驾驶舱。发布前后如下对照完全一致，三个项目均为 `active` 且启用保护锁。临时验收项目已归档，临时验收账号已停用。
+
+| 工程 | 对象 | 资产版本 | 业务运行 | 签发记录 | 当前配置版本 | 配置代次 |
+| --- | ---: | ---: | ---: | ---: | --- | ---: |
+| `PRJ-BRIDGE` | 7 | 22 | 4 | 0 | `explicit.2` | 4 |
+| `PRJ-SHATIN` | 9 | 48 | 3 | 4 | `facility-model-edaa9f69-71ac-4900-8847-37d66c85ff1a` | 10 |
+| `PRJ-SIPING` | 10 | 21 | 1 | 0 | `explicit.2` | 4 |
+
+### 备份、恢复和回退
+
+- R5 发布前数据库备份位于 153 的 `/opt/is3-production/releases/52c8c801d9417c86ddfddba11c81f0ad6c60f581/pre-r5.dump`，462989 字节，权限 `0600`，SHA-256 `87016263a2c09aef7fedb0b834d2b5434511a77257eb25b80c6cfc9e30097cba`。发布前后的官方工程对照保存在同目录的 `official.before` 和 `official.after`。
+- 正式备份快照 `/var/backups/is3/20261211T055815Z` 已用独立 Compose 项目 `is3-restore-r5-live-20261211` 完整恢复并校验。清单为 21 个工程、71 个对象、263 个资产版本、44 个 S3 对象和 107 份历史上传文件。核对 PostgreSQL 扩展、Flyway、表记录、S3 摘要与元数据及历史上传摘要。演练容器已停止。
+- 历史只读资料单独归档至 `/var/backups/is3/legacy-r5-20261211/official-library.tar.gz`，449067509 字节，SHA-256 `274c3adb7d9d14680a3fa1f4b2990bbe2db5e9c5018cd4ab2dcf850d5d837748`，共 220 个归档项。每日备份定时器已启用，北京时间 02:00 起最多顺延 10 分钟。首次计划为 2026-12-12 02:08:39。 [生产部署与隔离恢复](deploy/production/README.md)
+- 已实机演练 R5 应用回退。命令停用 R5 定时器、停止 R5 容器并恢复 R4 原容器与 13B 网关，继续使用共享数据库和 S3 卷。正式账号迁移后的数据库状态继续生效。整库恢复应从需要的快照执行，应用回退脚本保留快照后的数据写入。
+- 在线手册单独更新了 Web 镜像。Web 回退点为 `is3-r5-production-web:20261211`，SHA-256 `ac1bfd61d4e67518f16483691c2ef9a64da8209a219bed506600af35ecf48224`。手册发布在 `/opt/is3-production/releases/.r5-manual.x06o1h` 留存镜像校验与私有运行环境备份。
+
+在 153 核对发布前备份或执行应用回退时使用以下命令。
+
+```bash
+cd /opt/is3-production/releases/52c8c801d9417c86ddfddba11c81f0ad6c60f581
+sha256sum -c pre-r5.sha256
+flock /var/lock/is3-r1-20261211.lock ./rollback-r4.sh
+```
+
+只恢复前一版 Web 镜像时，在 153 执行以下命令。
+
+```bash
+flock /var/lock/is3-r1-20261211.lock bash -ec '
+  runtime=/etc/is3/production/runtime.env
+  grep -qx "IS3_WEB_IMAGE=is3-r5-production-web:20261211-2" "$runtime"
+  sed -i "s/^IS3_WEB_IMAGE=is3-r5-production-web:20261211-2$/IS3_WEB_IMAGE=is3-r5-production-web:20261211/" "$runtime"
+  docker compose -p is3-production --env-file "$runtime" \
+    -f /etc/is3/production/current/docker-compose.prod.yml -f /etc/is3/production/runtime.yml \
+    up -d --no-deps --no-build --force-recreate --wait --wait-timeout 80 web
+'
+```
+
+### 在线与离线操作手册
+
+- R1–R5 应用验收后，从同一生成器发布正式版手册，覆盖岗位、工程生命周期、业务台账、三维配准、监测和应急、生产分析与助手复核。在线验收核对 6 个功能入口、3 个案例、深色主题、未登录下载拦截和正式账号经 `/api/v1` 下载沙田配置包，确认文件 SHA-256 一致。 [在线手册](https://is3.ontobase.ai/help/index.html)
+- 离线手册有 258 项内容，含 5 个页面、4 份案例资料包。核对了 387 个页面引用、ZIP 完整性及浏览器离线下载。ZIP 为 129854010 字节，SHA-256 `ec4c1e57618f5becd35ac35d9df17a0e3b3f833ce9dca7e7ec61b9225ceb1106`。解压后打开 `help/index.html`。 [离线手册](</Volumes/DATA/项目2026/iS3/todo/iS3迈向正式生产系统全局评审与升级路线图_20261211/iS3正式版R1-R5离线操作手册_20261211.zip>)
