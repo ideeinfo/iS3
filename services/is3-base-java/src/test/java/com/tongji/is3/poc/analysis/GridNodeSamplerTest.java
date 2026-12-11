@@ -66,6 +66,31 @@ class GridNodeSamplerTest {
             .isInstanceOf(IOException.class).hasMessageContaining("column count");
     }
 
+    @Test
+    void floodSummarySeparatesDryAndMaskedCellsAndBoundsAllocation() throws IOException {
+        String source = """
+            ncols 3
+            nrows 2
+            xllcorner 0
+            yllcorner 0
+            cellsize 5
+            NODATA_value -9999
+            0.0 -9999 0.1
+            0.2 0.4 0
+            """;
+        var raster = GridNodeSampler.readAsc(new StringReader(source), 6);
+        var summary = raster.depthSummary(d("0.3"));
+        assertThat(summary.wetCells()).isEqualTo(3);
+        assertThat(summary.inundatedAreaM2()).isEqualTo(75);
+        assertThat(summary.deepAreaM2()).isEqualTo(25);
+        assertThat(summary.volumeM3()).isCloseTo(17.5, org.assertj.core.data.Offset.offset(1e-9));
+        assertThat(summary.maxDepthM()).isEqualTo(0.4);
+        assertThatThrownBy(() -> GridNodeSampler.readAsc(new StringReader(source), 5))
+            .isInstanceOf(IOException.class).hasMessageContaining("cell count");
+        var negative = GridNodeSampler.readAsc(new StringReader(source.replace("0.4", "-0.4")), 6);
+        assertThatThrownBy(() -> negative.depthSummary(d("0.3"))).isInstanceOf(IllegalArgumentException.class);
+    }
+
     private static void assertCell(GridNodeSampler sampler, String easting, String northing, int row, int col,
                                    String expected) {
         var cell = sampler.sampleAt(d(easting), d(northing)).orElseThrow();

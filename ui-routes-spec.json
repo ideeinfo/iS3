@@ -158,6 +158,11 @@
   "totalRoutes": 24,
   "pages": [
     {
+      "floodGridDesign": {
+        "componentId": "482080604997955584",
+        "revisionId": "482081793802121216",
+        "coverageZh": "工程与数据管理员填写坐标与高程，导入 CSV 或 Excel 时次表，批量登记 ASC 原件。支持缺失提示、配置预检与发布，保护工程和只读岗位可查看。覆盖中英文和浅深色。"
+      },
       "pageId": "P01",
       "domain": "项目与空间",
       "routePath": "/projects/list",
@@ -181,6 +186,8 @@
         "fetchOnlineGis",
         "updateProject",
         "archiveProject",
+        "previewFloodGridSetup",
+        "publishFloodGridSetup",
         "restoreProject",
         "getProjectConfigurationRevision"
       ],

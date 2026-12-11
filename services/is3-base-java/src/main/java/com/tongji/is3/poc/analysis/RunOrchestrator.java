@@ -54,11 +54,12 @@ public class RunOrchestrator {
     private final ProfessionalAdapter professional;
     private final ProjectSetupRegistry setups;
     private final SpatialAnalysis spatial;
+    private final FloodGridAnalysis flood;
     private final String site;
 
     public RunOrchestrator(JdbcTemplate jdbc, ObjectMapper json, WorkQueueLeaseWorker queue, AuditEventStore audit,
                            AnalysisResultStore results, ProfessionalAdapter professional, ProjectSetupRegistry setups,
-                           @Value("${is3.site:fixed}") String site, SpatialAnalysis spatial) {
+                           @Value("${is3.site:fixed}") String site, SpatialAnalysis spatial, FloodGridAnalysis flood) {
         this.jdbc = jdbc;
         this.json = json;
         this.queue = queue;
@@ -68,6 +69,7 @@ public class RunOrchestrator {
         this.site = site;
         this.setups = setups;
         this.spatial = spatial;
+        this.flood = flood;
     }
 
     public List<Service> listServices(String project) {
@@ -151,7 +153,11 @@ public class RunOrchestrator {
             ? spatial.prepare(identity, revision.document(), revision.version(), run) : null;
         if (spatialInputs != null && (!eventObject.equals(run.objectId()) || run.parentRunId() != null))
             throw new PlatformException(422, "INVALID_SPATIAL_INPUT", "区域计算必须以同一区域为事件和独立运行对象");
-        var context = spatialInputs != null || AnalysisCatalog.REPLAY.equals(run.serviceId()) ? null : admission(project, run, revision);
+        var floodPlan = FloodGridAnalysis.SERVICE.equals(run.serviceId()) ? flood.admit(identity, revision.document(), run) : null;
+        if (floodPlan != null && !eventObject.equals(run.objectId()))
+            throw new PlatformException(422, "INVALID_FLOOD_GRID", "栅格分析必须以同一区域为事件和运行对象");
+        var context = spatialInputs != null || floodPlan != null || AnalysisCatalog.REPLAY.equals(run.serviceId())
+            ? null : admission(project, run, revision);
         List<String> required = spatialInputs == null ? service.requiredInputs() : List.of();
         if (context != null && !context.inputRoles().isEmpty()) {
             required = required.stream().map(role -> context.inputRoles().stream()
@@ -161,7 +167,7 @@ public class RunOrchestrator {
         List<String> missing = results.missingInputs(required, run.inputs(), available);
         String professionalKey = IdempotencyAspect.canonicalBodySha256(encode(List.of(project, identity.principal(), requestKey))
             .getBytes(StandardCharsets.UTF_8));
-        var snapshot = new Snapshot(professionalKey, run, available, missing, context, revision.version(), spatialInputs);
+        var snapshot = new Snapshot(professionalKey, run, available, missing, context, revision.version(), spatialInputs, floodPlan);
         Manifest replay = missing.isEmpty() && AnalysisCatalog.REPLAY.equals(run.serviceId())
             ? results.registeredReplay(identity, run, available) : null;
         String compute = !missing.isEmpty() ? "needsInput" : replay == null ? "submitting" : "succeeded";
@@ -298,6 +304,10 @@ public class RunOrchestrator {
             queue.complete(lease);
             return;
         }
+        if (snapshot.floodPlan() != null) {
+            calculateFlood(lease, run);
+            return;
+        }
         if (snapshot.spatialInputs() != null) {
             calculateRegion(lease, run);
             return;
@@ -315,6 +325,27 @@ public class RunOrchestrator {
                 queue.retry(lease, Duration.ofSeconds(lease.attempt() == 1 ? 1 : 15));
             } else {
                 queue.complete(lease, () -> advanceCompute(run, run.taskId(), "failed", null));
+            }
+        }
+    }
+
+    private void calculateFlood(WorkQueueLeaseWorker.Lease lease, RunRow run) {
+        var snapshot = run.snapshot();
+        try {
+            var outcome = flood.calculate(run.project(), snapshot.run(), snapshot.floodPlan(), snapshot.inputFiles());
+            queue.complete(lease, () -> {
+                flood.saveSummary(run.project(), run.runId(), outcome);
+                advanceCompute(run, FloodGridAnalysis.taskId(snapshot.run()), "succeeded", List.of(outcome.manifest()));
+            });
+        } catch (PlatformException failure) {
+            if (failure.status().is5xxServerError() && !queue.isLastAttempt(lease)) {
+                queue.retry(lease, Duration.ofSeconds(3));
+            } else {
+                queue.complete(lease, () -> {
+                    audit.append(run.project(), run.runId(), "analysis-worker", "analysis.floodInputFailed",
+                        json.createObjectNode().put("code", failure.code()).put("reason", failure.getMessage()));
+                    advanceCompute(run, null, "failed", null);
+                });
             }
         }
     }
@@ -515,7 +546,7 @@ public class RunOrchestrator {
 
     record Snapshot(String requestKey, RunRequest run, List<FileMeta> inputFiles, List<String> missing,
                     ProfessionalAdapter.ExecutionContext executionContext, String configurationVersion,
-                    SpatialAnalysis.Inputs spatialInputs) {}
+                    SpatialAnalysis.Inputs spatialInputs, FloodGridAnalysis.Plan floodPlan) {}
 
     record PollClaim(RunRow run, OffsetDateTime until) {}
 

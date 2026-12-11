@@ -115,7 +115,7 @@ class SceneVerifyTest {
         when(pro.results(PROJECT, "W01")).thenReturn(List.of(manifest));
         var queue = new WorkQueueLeaseWorker(jdbc, transactionManager, clock, 3);
         var audit = new AuditEventStore(jdbc, clock);
-        var runs = new RunOrchestrator(jdbc, json, queue, audit, results, pro, registry, "fixed", null);
+        var runs = new RunOrchestrator(jdbc, json, queue, audit, results, pro, registry, "fixed", null, null);
         var event = input("createEvent", Event.class);
         var run = input("createRun", RunRequest.class);
         tx.executeWithoutResult(ignored -> {

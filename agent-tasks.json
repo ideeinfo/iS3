@@ -108,6 +108,8 @@
         "getProjectSetup",
         "getProjectConfigurationRevision",
         "previewProjectSetup",
+        "previewFloodGridSetup",
+        "publishFloodGridSetup",
         "publishProjectSetup",
         "getProjectSetupDraft",
         "saveProjectSetupDraft",

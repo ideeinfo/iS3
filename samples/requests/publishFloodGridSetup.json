@@ -1,0 +1,32 @@
+{
+  "expectedGeneration": 0,
+  "areaId": "AREA-01",
+  "objectId": "ENT-01",
+  "pointId": "PT-01",
+  "model": {
+    "assetId": "MODEL-ENTRANCE",
+    "version": "1"
+  },
+  "eastingM": 270,
+  "northingM": -295,
+  "groundM": 3.2,
+  "sillM": 3.4,
+  "thresholdM": 0.3,
+  "timeZone": "Asia/Shanghai",
+  "frames": [
+    {
+      "simulationTime": "2026-11-16T08:15:00+08:00",
+      "asset": {
+        "assetId": "DEPTH-0815",
+        "version": "1"
+      }
+    },
+    {
+      "simulationTime": "2026-11-16T08:30:00+08:00",
+      "asset": {
+        "assetId": "DEPTH-0830",
+        "version": "1"
+      }
+    }
+  ]
+}

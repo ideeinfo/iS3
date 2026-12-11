@@ -106,6 +106,22 @@
     }
   },
   {
+    "serviceId": "FLOOD-GRID-ANALYSIS",
+    "serviceVersion": "1",
+    "mode": "plugin",
+    "kind": "regional",
+    "requiredInputs": [],
+    "offline": true,
+    "nameZh": "防洪栅格分析",
+    "nameEn": "Flood depth raster analysis",
+    "runtimeStatus": "ready",
+    "outputTargetTable": "analysis_result_grid",
+    "pluginContract": {
+      "inputParam": "pluginDataConfig",
+      "outputParam": "records"
+    }
+  },
+  {
     "serviceId": "SPATIAL-REGION-STATS",
     "serviceVersion": "1",
     "mode": "plugin",

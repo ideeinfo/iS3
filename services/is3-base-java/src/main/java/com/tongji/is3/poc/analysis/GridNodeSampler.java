@@ -25,6 +25,10 @@ public final class GridNodeSampler {
     }
 
     public static GridNodeSampler readAsc(Reader source) throws IOException {
+        return readAsc(source, Long.MAX_VALUE);
+    }
+
+    static GridNodeSampler readAsc(Reader source, long maximumCells) throws IOException {
         var reader = new BufferedReader(source);
         Map<String, BigDecimal> header = new HashMap<>();
         try {
@@ -37,6 +41,7 @@ public final class GridNodeSampler {
             }
             int rows = required(header, "nrows").intValueExact();
             int cols = required(header, "ncols").intValueExact();
+            if ((long) rows * cols > maximumCells) throw new IOException("ASC exceeds the cell count limit");
             BigDecimal cell = required(header, "cellsize");
             BigDecimal xLeft = required(header, "xllcorner");
             BigDecimal yBottom = required(header, "yllcorner");
@@ -64,6 +69,32 @@ public final class GridNodeSampler {
     public Geometry geometry() {
         return geometry;
     }
+
+    BigDecimal noData() {
+        return noData;
+    }
+
+    DepthSummary depthSummary(BigDecimal threshold) {
+        long wet = 0;
+        long aboveThreshold = 0;
+        double sum = 0;
+        double max = 0;
+        for (var row : values) {
+            for (var raw : row) {
+                if (raw.compareTo(noData) == 0 || raw.signum() == 0) continue;
+                double depth = raw.doubleValue();
+                if (!(depth > 0 && depth <= 12000)) throw new IllegalArgumentException("Invalid flood depth");
+                wet++;
+                if (raw.compareTo(threshold) >= 0) aboveThreshold++;
+                sum += depth;
+                max = Math.max(max, depth);
+            }
+        }
+        double cellArea = Math.pow(geometry.cellSize().doubleValue(), 2);
+        return new DepthSummary(wet, wet * cellArea, aboveThreshold * cellArea, sum * cellArea, max);
+    }
+
+    record DepthSummary(long wetCells, double inundatedAreaM2, double deepAreaM2, double volumeM3, double maxDepthM) {}
 
     public Optional<Cell> sampleAt(BigDecimal easting, BigDecimal northing) {
         return geometry.locate(easting, northing).map(i -> sampleCell(i.row(), i.col()));

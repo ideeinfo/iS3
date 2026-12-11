@@ -50,6 +50,7 @@ export type ProjectFloodSetup = {
   engineeringMap?: boolean
   outlines?: number[][][]
   sourceFrames?: AssetRef[]
+  gridAnalysis?: components['schemas']['FloodGridSetupRequest']
   secondaryExamples?: { missing: string; complete: string }
   probes?: { e: number; n: number; inTile: boolean }[]
 }
