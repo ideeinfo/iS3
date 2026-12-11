@@ -53,7 +53,7 @@ def shell(title, key, intro, body):
     return f"""<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}｜iS3 配置手册</title>
-<link rel="stylesheet" href="manual.css?v=guide-3b"><script src="manual.js?v=guide-3" defer></script></head>
+<link rel="stylesheet" href="manual.css?v=guide-3b"><script src="manual.js?v=guide-r5" defer></script></head>
 <body class="{key}">
 <header class="guide-header"><div class="guide-header-inner">
 <a class="brand" href="index.html"><i>iS3</i>工作台帮助</a>
@@ -364,9 +364,19 @@ def index(inventory, packages, offline=False):
                        f'<h2>{name}</h2><p>{summary}</p><p><a href="{path}">打开完整步骤</a></p></article>'
                        for key, (path, name, summary, image) in CASES.items())
     login = "https://is3.ontobase.ai/login" if offline else "/login"
+    workflows = """<section class="step" id="production-workflows">
+<h2>正式版 R1–R5 操作指南</h2>
+<ul>
+<li><a href="功能与列表操作.html#r1-access-lifecycle">用户权限与工程、对象、文件生命周期</a></li>
+<li><a href="功能与列表操作.html#r2-project-workflow">从空白工程建立业务台账并发布三维场景</a></li>
+<li><a href="功能与列表操作.html#r3-monitoring-emergency">时序数据处理、风险标绘与独立签发</a></li>
+<li><a href="功能与列表操作.html#r4-production-analysis">提交分析任务、读取成果与管理算力</a></li>
+<li><a href="功能与列表操作.html#r4-engineering-assistant">工程助手、原文引用与蓝图审批</a></li>
+<li><a href="功能与列表操作.html#r5-production-access">正式账号登录与公网访问</a></li>
+</ul></section>"""
     start = f"""<section class="step"><h2>开始前</h2>
-<p>使用已开通的工程与数据管理员账号登录 <a href="{login}">iS3 工作台</a>。查看已有工程时，打开对应案例的「打开原始工程并核对配置」。复建案例时，从「创建工程」开始，每个案例建一个工程。人工上报报文请使用内网或已有沙箱。</p>
-<p>按步骤在顶部岗位栏选择已授予的岗位。建工程、管理台账、登记产品、试采激活、报文上报和时序回读分别见<a href="功能与列表操作.html#workspace-roles">岗位职责与交接</a>。</p>
+<p>用已开通的个人账号登录 <a href="{login}">iS3 工作台</a>，在顶部选工程和已授予的岗位。复建案例使用「工程与数据管理员」岗位，每个案例建一个工程。查看已有工程时，打开对应案例的「打开原始工程并核对配置」。人工上报报文请使用内网或已有沙箱。</p>
+<p>建工程、管理台账、登记产品、试采激活、报文上报和时序回读见<a href="功能与列表操作.html#workspace-roles">岗位职责与交接</a>。</p>
 <section class="step" id="zero-json-quickstart"><h2>真实新建项目快速上手（零 JSON 主路径）</h2>
 <p>创建自己的真实工程项目时，<strong>全程无需手工编写或上传任何 JSON 文件</strong>，只需按以下 4 步通过界面完成：</p>
 <ol>
@@ -375,9 +385,9 @@ def index(inventory, packages, offline=False):
 <li><strong>建台账与接物联</strong>：在「数据基座 → 工程对象」直接新增对象或导入 Excel/CSV 台账；依次在「物联基座 → 物联产品」「物联基座 → 设备管理」「物联基座 → 测点绑定」「物联基座 → 物联任务」按向导配置设备与实时采集。</li>
 <li><strong>装配场景与配置外部资源</strong>：依次在「数字孪生 → 孪生体配置」「数字孪生 → 场景视图配置」「数字孪生 → 综合态势」装配并发布场景；外部数据源（CDSE / 天地图）与五大 AI 模型（OpenAI / Gemini / DeepSeek / Qwen / Cloudflare）均在「系统管理」独立菜单可视化配置。详见<a href="功能与列表操作.html#v22-unified-upload-and-settings">统一文件上传、在线 GIS、OSGB 转换与外部数据源 / 五大 AI 配置</a>。</li>
 </ol>
-<p><em>说明</em>：下方三套教学案例包因需在无重型商业求解器环境下复演历史仿真结果，额外封装了预计算成果 JSON 于 <code>02-assets.zip</code> 中；顶层 <code>models/</code> 与 <code>gis/</code> 目录则仅保留原始三维模型与底图，方便体验单文件独立上传。</p></section>"""
-    return shell("三案例配置手册", "", "从创建工程开始，登记资料、接入测点并核验三维场景。",
-                 '<div class="guide-preview-grid">' + previews + "</div>" + start
+<p>按<a href="功能与列表操作.html#r2-project-workflow">业务台账和三维发布步骤</a>可核对字段、配准值和发布后的场景。下方三套教学案例的 <code>02-assets.zip</code> 提供历史复演成果和配置。<code>models/</code> 与 <code>gis/</code> 提供可单独上传的模型和底图。</p></section></section>"""
+    return shell("正式版操作手册", "", "新建工程、管理权限和数据、发布三维场景，并按岗位完成监测、分析与应急协同。",
+                 workflows + '<div class="guide-preview-grid">' + previews + "</div>" + start
                  + "".join(download(CASES[key][1], item, key, offline) for key, item in inventory.items())
                  + '<p><a href="#portable-configuration">第四业务练习 · 泵站双指标与跨日回放</a></p>'
                  + dag_chapter(CASES, packages, inventory) + portability_chapter(figure, offline))

@@ -35,7 +35,7 @@ for (const link of document.querySelectorAll('[data-download-asset]')) {
     link.setAttribute('aria-busy', 'true')
     status.textContent = '正在准备下载…'
     try {
-      const session = await fetch('/poc/v1/auth/me', { cache: 'no-store', credentials: 'same-origin' })
+      const session = await fetch('/api/v1/auth/me', { cache: 'no-store', credentials: 'same-origin' })
       if (session.status === 401) {
         status.textContent = '请先登录工作台，再返回本页下载。'
         return
@@ -48,7 +48,7 @@ for (const link of document.querySelectorAll('[data-download-asset]')) {
       }
       const asset = encodeURIComponent(link.dataset.downloadAsset)
       const version = encodeURIComponent(link.dataset.downloadVersion)
-      const file = await fetch(`/poc/v1/assets/${asset}/versions/${version}/content`, {
+      const file = await fetch(`/api/v1/assets/${asset}/versions/${version}/content`, {
         cache: 'no-store',
         credentials: 'same-origin',
         headers: { 'X-IS3-Session-Context': [accountId, projectId, role].join(':') },
