@@ -900,3 +900,40 @@ flock /var/lock/is3-r1-20261211.lock bash -ec '
     up -d --no-deps --no-build --force-recreate --wait --wait-timeout 80 web
 '
 ```
+
+## 沙田在线底图与逐件资料验收（2026-12-11）
+
+### 新工程实测
+
+使用 443 下载的沙田资料包版本 `5-321e8b3d48d1`，大小 8965219 字节，SHA-256 为 `321e8b3d48d1552978d66e8ead55e95e9c9eb8fa413f46955b85eecec7a24f36`。新建验证工程 `PRJ-SHATIN-ONLINE-20261211`，中心为 114.1917° E、22.3819° N，保留 5 米算例网格。工程已激活并保留供查看。 [沙田手册新流程](https://is3.ontobase.ai/help/01-%E9%A6%99%E6%B8%AF%E6%B2%99%E7%94%B0%E9%98%B2%E6%B4%AA.html#step-02)
+
+| 环节 | 实测结果 |
+| --- | --- |
+| 在线拉取 | 创建时系统预填范围，在线下载请求为 0。按西、南、东、北置为 `114.1819670989 / 22.3728456255 / 114.2014381706 / 22.3909536166` 后，候选检索返回 200，拉取返回 201。Sentinel‑2 PNG 登记为 `GIS-AERIAL v1`，GLO‑30 EGM2008 高程 JSON 登记为 `COPERNICUS-DEM v1`。两件文件从 SeaweedFS 公网回读，SHA-256 与登记结果一致。 |
+| 逐件上传 | 从内层 `02-assets.zip` 本地准备 27 件资料。两份空间配置绑定新工程，核值栅格、局部正射、测绘模型和防洪成果沿用原件。19 件经公网工作台登记。第一份 ASC 的公网上传等待超时，剩余 8 件经 153 内网工作台登记。两份 ASC 随后经公网返回 200，原件 SHA-256 与准备清单一致。 |
+| 工程配置 | 在项目管理导入准备目录的 `project-setup.json`，预检及发布均返回 200。首轮预检与草稿恢复重叠，验证工程保存了初始空间修订 `spatial.1`。复测待草稿恢复并确认「洪水核值场景」后发布版本 `1`，活动代次为 2。公网回读核对地理、洪水、物联、孪生、运行和台账引用。工程现有 31 个 S3 资产版本，含 2 件在线资料、27 件逐件登记资料和 2 个配置修订。 |
+| 台账至场景 | 字典、台账、模型、物联产品、试采、时序回读、测点绑定、孪生组和分析成果通过。报文回放使用授权内网入口。场景通过 6 个网格抽检，且核值不一致时阻止发布。 |
+| 公网驾驶舱 | 实测请求 `GIS-AERIAL v1` 内容返回 200，160910 字节，SHA-256 为 `6285cc7f8f1f3cf7c2accab6ee6aec73938ac84b3edfad688457dbffb84e43e1`，与在线拉取结果相同。区域显示 715 栋建筑，北入口 08:15 为 0.140 m，08:30 为 0.310 m。局部正射和 5 米地形可加载，NS23 的 08:50 西北段为 0.376 m，积水 31.79 m³。 |
+| 蓝图预检 | 工程草案 `BP-GUIDE-WATER` 返回 `dryRunPassed`，4 个依赖节点。独立签发和模拟终端回执见前一节的隔离沙箱实测。 |
+
+[验收证据](</Volumes/DATA/项目2026/iS3/todo/iS3迈向正式生产系统全局评审与升级路线图_20261211/沙田在线与逐件复建验收_20261211>)
+
+### 手册发布与回退
+
+- 更新了沙田第 2 步、驾驶舱图层说明、手册索引和功能速查。第 2 步包含在线范围和文件编号、本地准备脚本、27 项文件清单及工程配置预检。专项测试 7 项与 `python3 scripts/verify.py` 均通过。准备脚本重跑同一资料包，27 件上传清单和摘要与实测一致。
+- 153 Web 镜像为 `is3-r5-production-web:20261211-5`，镜像摘要 `sha256:2d5ff0767328ed0613edf05a6ec273b4332ad1bc02bb440d31480913189b0dfb`，源码提交 `dc79e707a7f13422a37d731e401c24b02e3aa87b`，发布目录为 `/opt/is3-production/releases/.help-shatin-mixed.7ysMZ5`。API `is3-r5-production-api:20261211-2` 健康，Flyway 为 `30`。三个官方示范工程的保护状态与对象、资产、运行数量对照一致。
+- 内网和公网 443 返回的沙田章 SHA-256 均为 `36faddb617f2fd25836f246fbb70c729bbd793906e2396070d90a50eab3361a6`。Playwright 打开目录和功能速查的沙田入口，核对清单、深色主题、窄屏及 3 张实测图。正式账号下载资料包的摘要一致。未登录会话返回 401，`/ops/audit-and-shells` 返回 404。
+- 离线包包含 5 个页面、4 份案例包和 261 个 ZIP 项，复核 438 个页面引用，并通过浏览器解压件阅读和原配置包下载。离线包为 130431878 字节，SHA-256 为 `53cc99edc1c8346537069da59b698d21c128c393fe23dd1aded53a9ddce08eff`。 [离线手册](</Volumes/DATA/项目2026/iS3/todo/iS3迈向正式生产系统全局评审与升级路线图_20261211/iS3工作台离线操作手册_20261211_沙田混合资料修订.zip>)
+
+Web 回退点为 `is3-r5-production-web:20261211-4`，SHA-256 为 `891124da302eb2612c784c3ccebd812c321e9c5af8e04e9aee338824b8a47a10`。本次回退在 153 切回前一版 Web 镜像。
+
+```bash
+flock /var/lock/is3-r1-20261211.lock bash -ec '
+  runtime=/etc/is3/production/runtime.env
+  grep -qx "IS3_WEB_IMAGE=is3-r5-production-web:20261211-5" "$runtime"
+  sed -i "s/^IS3_WEB_IMAGE=is3-r5-production-web:20261211-5$/IS3_WEB_IMAGE=is3-r5-production-web:20261211-4/" "$runtime"
+  docker compose -p is3-production --env-file "$runtime" \
+    -f /etc/is3/production/current/docker-compose.prod.yml -f /etc/is3/production/runtime.yml \
+    up -d --no-deps --no-build --force-recreate --wait --wait-timeout 80 web
+'
+```
