@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import FloatingGlassWing from '../../components/FloatingGlassWing.vue'
 import RoleActionGuard from '../../components/RoleActionGuard.vue'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue'
 import { ChevronDown } from 'lucide-vue-next'
 import { PlatformError } from '../../api/platformClient'
 import type { components, operations } from '../../generated/platform.openapi'
@@ -22,6 +22,7 @@ type ModelOutcome = operations['createModelJob']['responses'][202]['content']['a
 type ModelJob = components['schemas']['ModelJobSummary']
 type ModelInput = components['schemas']['ModelJobRequest']
 const { api, auth, bearer, project, t } = useWorkbench()
+const SpatialModelRegistrationDialog = defineAsyncComponent(() => import('./SpatialModelRegistrationDialog.vue'))
 const sceneProfile = computed(() => projectSceneProfile(project))
 const engine = ref<'builtin' | 'suitgp'>('builtin')
 const externalId = ref('')
@@ -46,6 +47,7 @@ type LinkPurpose = 'placement' | 'analysis'
 const modelLink = ref<{ model: SelectedModel; purpose: LinkPurpose }>()
 const osgbDrawerOpen = ref(false)
 const spatialUploadOpen = ref(false)
+const registrationOpen = ref(false)
 const jobAdvancedOpen = ref<string[]>([])
 const registeredFiles = ref<FileMeta[]>([])
 const filesLoading = ref(false)
@@ -77,6 +79,11 @@ const visibleModels = computed(() => {
 const inspectedModel = computed(() => catalog.value.find(model => model.id === selectedModel.value)
   ?? catalog.value.find(model => model.assetId === sourceAsset.value && model.version === sourceVersion.value)
   ?? catalog.value[0])
+const registrationCandidates = computed(() => {
+  if (!canSubmit.value) return inspectedModel.value ? [inspectedModel.value] : []
+  return registeredFiles.value.filter(file => ['model/gltf-binary', 'model/gltf+json', 'application/vnd.is3.spatial-bundle+json']
+    .includes(file.mediaType ?? '') || /\.(gltf|glb)$/i.test(file.fileName ?? ''))
+})
 const canProject = computed(() => projectSupportsModel.value && inspectedModel.value?.assetId === sourceAsset.value
   && inspectedModel.value?.version === sourceVersion.value)
 function modelUse(model: DirectoryModel) {
@@ -337,10 +344,14 @@ async function operate(create: boolean, retry?: ModelInput) {
         :aria-pressed="immersiveTab === 'check'" data-testid="p02-compare" @click="immersiveTab = 'check'">
         {{ t('配准核查', 'Registration check') }}
       </ElButton>
+      <ElButton v-if="canSubmit || registrationCandidates.length" size="small" data-testid="p02-spatial-registration-open"
+        :disabled="filesLoading" @click="registrationOpen = true">{{ t('三维配准', '3D registration') }}</ElButton>
     </Teleport>
     <FacilityModelLink v-if="modelLink?.purpose === 'placement'" :model="modelLink.model" @close="modelLink = undefined" />
     <RegionModelLink v-else-if="modelLink?.purpose === 'analysis'" :model="modelLink.model" :files="registeredFiles" @close="modelLink = undefined" />
     <OsgbConvertDrawer v-model="osgbDrawerOpen" :files="registeredFiles" @converted="refreshJobs" />
+    <SpatialModelRegistrationDialog v-if="registrationOpen" :files="registrationCandidates" :initial="inspectedModel"
+      :editable="canSubmit" @close="registrationOpen = false" />
     <RoleActionGuard
       :required-roles="['project_admin']"
       action-label-zh="提交模型转换与发布作业"

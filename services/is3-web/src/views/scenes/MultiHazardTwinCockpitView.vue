@@ -34,7 +34,8 @@ const fallbackModelLayers = computed(() => registrationLayers(sceneProfile.value
 const facilityView = ref(false)
 const flood = computed(() => project.setup?.flood)
 const isFlood = computed(() => sceneProfile.value.studioMode === 'cesium-flood-gate')
-const isSpatialLayers = computed(() => sceneProfile.value.studioMode === 'cesium-layer-studio')
+const isSpatialLayers = computed(() =>
+  sceneProfile.value.studioMode === 'cesium-layer-studio' || project.setupState?.generation === 0)
 const entranceId = computed(() => flood.value?.scene.objectId ?? '')
 const entranceText = computed(() => twinLabel.value || entranceId.value)
 const compositeViewport = ref<InstanceType<typeof OfficialFbxViewport>>()

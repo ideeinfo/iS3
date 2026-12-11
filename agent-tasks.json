@@ -130,7 +130,18 @@
         "testIntegration",
         "searchOnlineGis",
         "fetchOnlineGis",
-        "convertOsgbAsset"
+        "convertOsgbAsset",
+        "getObjectDictionaryAttributes",
+        "listBusinessDatasets",
+        "createBusinessDataset",
+        "listBusinessDataRows",
+        "createBusinessDataRow",
+        "updateBusinessDataRow",
+        "deleteBusinessDataRow",
+        "importBusinessData",
+        "exportBusinessData",
+        "getSpatialModelRegistration",
+        "saveSpatialModelRegistration"
       ],
       "sampleFiles": [
         "samples/registry.csv",
@@ -672,7 +683,18 @@
       "DELETE /poc/v1/assets/{assetId}/versions/{version}",
       "POST /poc/v1/assets/{assetId}/versions/{version}/restore",
       "GET /poc/v1/assets/storage-status",
-      "POST /poc/v1/admin/storage/migrate-to-s3"
+      "POST /poc/v1/admin/storage/migrate-to-s3",
+      "GET /poc/v1/objects/{objectId}/attributes",
+      "GET /poc/v1/business-datasets",
+      "POST /poc/v1/business-datasets",
+      "GET /poc/v1/business-datasets/{datasetId}/rows",
+      "POST /poc/v1/business-datasets/{datasetId}/rows",
+      "PUT /poc/v1/business-datasets/{datasetId}/rows/{rowId}",
+      "DELETE /poc/v1/business-datasets/{datasetId}/rows/{rowId}",
+      "POST /poc/v1/business-datasets/{datasetId}/imports",
+      "GET /poc/v1/business-datasets/{datasetId}/export",
+      "GET /poc/v1/assets/{assetId}/versions/{version}/spatial-registration",
+      "PUT /poc/v1/assets/{assetId}/versions/{version}/spatial-registration"
     ],
     "mustDenyPlatformOps13B": [
       "POST /poc/v1/publications/{publicationId}/dispatch",

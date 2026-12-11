@@ -45,8 +45,11 @@ class GeneratedPlatformContractTest {
                 }
             })
         );
-        assertThat(expected).hasSize(148)
+        assertThat(expected).hasSize(159)
             .containsEntry("getProjectConfigurationRevision", "GET /poc/v1/project-setup/revisions/{version}")
+            .containsEntry("importBusinessData", "POST /poc/v1/business-datasets/{datasetId}/imports")
+            .containsEntry("getObjectDictionaryAttributes", "GET /poc/v1/objects/{objectId}/attributes")
+            .containsEntry("saveSpatialModelRegistration", "PUT /poc/v1/assets/{assetId}/versions/{version}/spatial-registration")
             .containsEntry("listAccessUsers", "GET /poc/v1/admin/users")
             .containsEntry("updateProjectMemberRoles", "PUT /poc/v1/project-members/{accountId}/roles")
             .containsEntry("archiveRegistryObject", "DELETE /poc/v1/objects/{objectId}")

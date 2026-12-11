@@ -9,6 +9,7 @@ import ReferenceBlockDialog from '../../components/common/ReferenceBlockDialog.v
 import type { components } from '../../generated/platform.openapi'
 import RoleActionGuard from '../../components/RoleActionGuard.vue'
 import AssetBundleDrawer from './AssetBundleDrawer.vue'
+import BusinessDataPanel from './BusinessDataPanel.vue'
 import UnifiedProjectFileDrawer from './UnifiedProjectFileDrawer.vue'
 import { classifyAssetRow, type ProjectFileCategory } from '../../utils/fileTypeDetector'
 import type { ObjectDataset } from '../../stores/projectSetup'
@@ -17,12 +18,13 @@ import { useClientList } from '../../workbench/useClientList'
 import { assetCatalog, assetLabel, type FileMeta, type ListedObject } from '../projects/projectCatalog'
 
 type AssetRow = Pick<FileMeta, 'assetId' | 'version'> & Partial<Omit<FileMeta, 'assetId' | 'version'>>
-type Mode = 'assets' | 'objects'
+type Mode = 'assets' | 'objects' | 'business'
 type RecordRow = Record<string, unknown>
 const { api, bearer, auth, project, locale, t } = useWorkbench()
 const mode = ref<Mode>('assets')
 watch(() => project.currentProjectId, id => {
-  mode.value = sessionStorage.getItem('is3.data-explorer-mode.' + id) === 'objects' ? 'objects' : 'assets'
+  const saved = sessionStorage.getItem('is3.data-explorer-mode.' + id)
+  mode.value = saved === 'objects' || saved === 'business' ? saved : 'assets'
 }, { immediate: true })
 
 function setMode(value: Mode) {
@@ -378,8 +380,9 @@ async function addFile(meta: FileMeta) {
       </ElDropdown>
       <ElButton size="small" :type="mode === 'assets' ? 'primary' : 'default'" data-testid="p06-assets" :aria-pressed="mode === 'assets'" @click="setMode('assets')">{{ t('项目文件库', 'Project files') }}</ElButton>
       <ElButton size="small" :type="mode === 'objects' ? 'primary' : 'default'" data-testid="p06-objects" :aria-pressed="mode === 'objects'" @click="setMode('objects')">{{ t('对象数据', 'Object data') }}</ElButton>
+      <ElButton size="small" :type="mode === 'business' ? 'primary' : 'default'" data-testid="p06-business" :aria-pressed="mode === 'business'" @click="setMode('business')">{{ t('业务数据', 'Business data') }}</ElButton>
     </Teleport>
-    <RoleActionGuard
+    <RoleActionGuard v-if="mode === 'assets'"
       :required-roles="['project_admin']"
       action-label-zh="上传并登记受控文件资产"
       action-label-en="uploading controlled assets"
@@ -498,6 +501,7 @@ async function addFile(meta: FileMeta) {
         </ElTableColumn>
       </ElTable>
     </ElCard>
+    <BusinessDataPanel v-else-if="mode === 'business'" :key="auth.sessionContext" :objects="objects" />
     <div v-else class="case-split">
       <section class="is3-panel case-panel">
         <h2>{{ t('授权对象', 'Authorized objects') }}</h2>

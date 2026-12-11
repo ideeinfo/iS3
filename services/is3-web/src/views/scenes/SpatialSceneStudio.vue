@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   ElAlert, ElButton, ElCheckbox, ElForm, ElFormItem, ElInput, ElInputNumber,
   ElMessage, ElOption, ElSelect, ElSlider, ElTag,
@@ -9,20 +9,25 @@ import RoleActionGuard from '../../components/RoleActionGuard.vue'
 import { PlatformError } from '../../api/platformClient'
 import type { components } from '../../generated/platform.openapi'
 import { useWorkbench } from '../../workbench/context'
-import { assetCatalog, type FileMeta } from '../projects/projectCatalog'
+import { assetCatalog, type FileMeta, type ListedObject } from '../projects/projectCatalog'
 import SpatialLayerViewport, { type SceneViewpoint, type SpatialLayerSpec } from './SpatialLayerViewport.vue'
+import { activeSpatialScene, type SpatialSceneRef } from './spatialSceneSelection'
 
 type Scene = components['schemas']['Scene']
 type SceneVersionEntry = components['schemas']['SceneVersionEntry']
 
-const { api, auth, project, t } = useWorkbench()
+const { api, auth, project, sessionKey, t } = useWorkbench()
 const viewportRef = ref<InstanceType<typeof SpatialLayerViewport>>()
 
 const canEdit = computed(() => auth.session?.role === 'project_admin')
+const objects = ref<ListedObject[]>([])
 const rootObjectId = computed(() => {
   const doc = project.setupDocument as Record<string, unknown> | undefined
   const reg = doc?.registry as Record<string, unknown> | undefined
-  return String(reg?.rootObjectId ?? 'AREA-01')
+  const root = reg?.rootObjectId ?? 'AREA-' + project.currentProjectId
+  return objects.value.find(object => String(object.objectId) === String(root))?.objectId
+    ?? objects.value.find(object => !object.parentId && object.kind === 'area')?.objectId
+    ?? objects.value.find(object => !object.parentId)?.objectId ?? ''
 })
 const extentBounds = computed<[number, number, number, number] | undefined>(() => {
   const doc = project.setupDocument as Record<string, unknown> | undefined
@@ -38,6 +43,7 @@ const versions = ref<SceneVersionEntry[]>([])
 const assets = ref<FileMeta[]>([])
 const layers = ref<SpatialLayerSpec[]>([])
 const viewpoints = ref<SceneViewpoint[]>([])
+const loadedLayers = ref(0)
 const selectedAssetKey = ref('')
 const addKind = ref<SpatialLayerSpec['kind']>('imagery')
 const addName = ref('')
@@ -49,43 +55,59 @@ const alertMsg = ref('')
 
 // Viewpoint editor
 const vpName = ref('')
-const vpLon = ref(extentBounds.value ? Number(((extentBounds.value[0] + extentBounds.value[2]) / 2).toFixed(6)) : 120.2)
-const vpLat = ref(extentBounds.value ? Number(((extentBounds.value[1] + extentBounds.value[3]) / 2).toFixed(6)) : 30.2)
+const projectLocation = computed(() => {
+  const bounds = extentBounds.value
+  const spatial = project.activeProject?.spatial
+  return { longitude: bounds ? (bounds[0] + bounds[2]) / 2 : spatial?.originLon,
+    latitude: bounds ? (bounds[1] + bounds[3]) / 2 : spatial?.originLat, heightM: spatial?.originAlt ?? 0 }
+})
+const vpLon = ref<number>()
+const vpLat = ref<number>()
 const vpHeight = ref(650)
 
-async function loadWorkspace() {
+async function loadWorkspace(signal: AbortSignal) {
   busy.value = true
   alertMsg.value = ''
   try {
-    const [catalog, sceneList] = await Promise.all([
-      canEdit.value ? assetCatalog(api, new AbortController().signal).catch(() => []) : Promise.resolve([]),
-      api.json<SceneVersionEntry[]>('/scenes').catch(() => []),
+    const [catalog, sceneList, projectObjects] = await Promise.all([
+      canEdit.value ? assetCatalog(api, signal) : Promise.resolve([]),
+      api.json<SceneVersionEntry[]>('/scenes', { signal }),
+      api.json<ListedObject[]>('/objects', { signal }),
     ])
+    if (signal.aborted) return
     assets.value = catalog
     versions.value = sceneList
-    const spatialRef = (project.setupDocument as Record<string, unknown> | undefined)?.spatialScene as { sceneId?: string; version?: string } | undefined
-    const targetEntry = (spatialRef?.sceneId && spatialRef?.version
-      ? sceneList.find(s => s.sceneId === spatialRef.sceneId && s.version === spatialRef.version)
-      : undefined) ?? sceneList.find(s => s.state === 'published') ?? sceneList[0]
+    objects.value = projectObjects
+    const spatialRef = (project.setupDocument as Record<string, unknown> | undefined)?.spatialScene as SpatialSceneRef | undefined
+    const targetEntry = activeSpatialScene(sceneList, spatialRef)
+      ?? sceneList.find(s => s.sceneMode === 'spatial-layers' && s.state === 'draft')
     if (targetEntry) {
       sceneId.value = targetEntry.sceneId
       sceneVersion.value = targetEntry.version
       statusState.value = targetEntry.state === 'published' ? 'published' : 'draft'
       const loaded = await api.json<Scene>('/scenes/{sceneId}/versions/{version}', {
-        params: { sceneId: targetEntry.sceneId, version: targetEntry.version },
+        params: { sceneId: targetEntry.sceneId, version: targetEntry.version }, signal,
       })
+      if (signal.aborted) return
       layers.value = loaded.spatialLayers ? loaded.spatialLayers.map(l => ({ ...l })) : []
       viewpoints.value = loaded.viewpoints ? loaded.viewpoints.map(v => ({ ...v })) : []
     }
   } catch (err) {
-    alertMsg.value = err instanceof PlatformError ? err.message : t('读取场景与资产失败', 'Failed to load scene and assets')
+    if (!signal.aborted) alertMsg.value = err instanceof PlatformError ? err.message : t('读取场景与资产失败', 'Failed to load scene and assets')
   } finally {
-    busy.value = false
+    if (!signal.aborted) busy.value = false
   }
 }
 
-watch(() => project.currentProjectId, () => { void loadWorkspace() }, { immediate: true })
-onMounted(() => { void loadWorkspace() })
+watch(sessionKey, (session, _, cleanup) => {
+  const controller = new AbortController()
+  cleanup(() => controller.abort())
+  if (session) void loadWorkspace(controller.signal)
+}, { immediate: true })
+watch(projectLocation, origin => {
+  vpLon.value ??= origin.longitude
+  vpLat.value ??= origin.latitude
+}, { immediate: true })
 
 async function addSelectedAssetAsLayer() {
   if (!selectedAssetKey.value) return
@@ -99,6 +121,7 @@ async function addSelectedAssetAsLayer() {
   let verticalDatum: string | undefined
   let geoidOffsetM: number | undefined
   let credit: string | undefined
+  let anchor: SpatialLayerSpec['anchor']
 
   try {
     if (meta.mediaType === 'application/vnd.is3.spatial-bundle+json') {
@@ -107,6 +130,8 @@ async function addSelectedAssetAsLayer() {
       entryFileKey = manifest.entryFileKey
       if (manifest.kind === 'tileset_3d') kind = 'tileset3d'
       else if (manifest.kind === 'gltf_bundle') kind = 'model'
+    } else if (meta.mediaType?.startsWith('model/gltf') || /\.(gltf|glb)$/i.test(meta.fileName ?? '')) {
+      kind = 'model'
     } else if (meta.mediaType === 'application/json' && (kind === 'terrain' || meta.fileName?.includes('terrain'))) {
       const res = await api.readFile({ assetId: meta.assetId, version: meta.version })
       const doc = await res.json() as { kind?: string; bounds?: number[]; verticalDatum?: string; geoidOffsetM?: number; credit?: string }
@@ -118,12 +143,28 @@ async function addSelectedAssetAsLayer() {
         credit = doc.credit
       }
     }
-  } catch {
-    // fallback to selected kind
+    if (kind === 'model' || kind === 'tileset3d') {
+      try {
+        const pose = await api.json<components['schemas']['R2SpatialModelRegistration']>(
+          '/assets/{assetId}/versions/{version}/spatial-registration', { params: { assetId: aId, version: aVer } })
+        anchor = pose.anchor
+      } catch (failure) {
+        if (!(failure instanceof PlatformError && failure.status === 404)) throw failure
+        const origin = projectLocation.value
+        if (kind === 'model' && origin.longitude != null && origin.latitude != null) {
+          anchor = { longitude: origin.longitude, latitude: origin.latitude, heightM: origin.heightM,
+            verticalDatum: project.activeProject?.spatial?.verticalDatum, headingDeg: 0, scale: 1 }
+        }
+      }
+    }
+    if (kind === 'tileset3d' && !entryFileKey)
+      throw new Error(t('3D Tiles 资料包缺少入口文件。', 'The 3D Tiles bundle has no entry file.'))
+    if (kind === 'imagery' && !bounds)
+      throw new Error(t('请先登记影像的地理范围。', 'Register the imagery extent first.'))
+  } catch (failure) {
+    alertMsg.value = failure instanceof Error ? failure.message : t('无法读取图层资产。', 'Layer asset unavailable.')
+    return
   }
-
-  const centerLon = bounds ? Number(((bounds[0] + bounds[2]) / 2).toFixed(6)) : vpLon.value
-  const centerLat = bounds ? Number(((bounds[1] + bounds[3]) / 2).toFixed(6)) : vpLat.value
 
   const spec: SpatialLayerSpec = {
     layerId: `${kind}-${meta.assetId}-${layers.value.length + 1}`,
@@ -134,9 +175,7 @@ async function addSelectedAssetAsLayer() {
     visible: true,
     opacity: 1,
     bounds: (kind === 'imagery' || kind === 'terrain') ? bounds : undefined,
-    anchor: (kind === 'model' || kind === 'tileset3d')
-      ? { longitude: centerLon, latitude: centerLat, heightM: 0, headingDeg: 0, scale: 1, verticalDatum: 'EGM2008', geoidOffsetM: 0 }
-      : undefined,
+    anchor,
     verticalDatum,
     geoidOffsetM,
     credit: credit || `${meta.assetId} v${meta.version}`,
@@ -152,7 +191,7 @@ function removeLayer(idx: number) {
 }
 
 function addViewpoint() {
-  if (!vpName.value.trim()) return
+  if (!vpName.value.trim() || vpLon.value == null || vpLat.value == null) return
   viewpoints.value = [...viewpoints.value, {
     id: 'vp-' + (viewpoints.value.length + 1),
     name: vpName.value.trim(),
@@ -167,10 +206,10 @@ function addViewpoint() {
 }
 
 function buildScenePayload(): Scene {
-  const primary = layers.value[0]?.asset ?? { assetId: assets.value[0]?.assetId ?? 'PROJECT-SETUP', version: assets.value[0]?.version ?? '1' }
-  const b = extentBounds.value
-  const lon = b ? (b[0] + b[2]) / 2 : 120.2
-  const lat = b ? (b[1] + b[3]) / 2 : 30.2
+  const primary = layers.value.find(layer => layer.kind === 'model' || layer.kind === 'tileset3d')?.asset ?? layers.value[0]!.asset
+  const { longitude, latitude } = projectLocation.value
+  if (longitude == null || latitude == null || !rootObjectId.value)
+    throw new Error(t('请先保存工程坐标基准与范围对象。', 'Save the project coordinate reference and scope object first.'))
   return {
     sceneId: sceneId.value.trim(),
     version: sceneVersion.value.trim(),
@@ -184,7 +223,7 @@ function buildScenePayload(): Scene {
     rawUnit: 'm',
     timeField: 'simulationTime',
     objectId: rootObjectId.value,
-    view: { crs: 'EPSG:4326', eye: [lon, lat, 800], target: [lon, lat, 0], fovDeg: 45 },
+    view: { crs: 'EPSG:4326', eye: [longitude, latitude, 800], target: [longitude, latitude, 0], fovDeg: 45 },
     scopeObjectIds: [rootObjectId.value],
     layerBindings: [],
     spatialLayers: layers.value,
@@ -194,7 +233,7 @@ function buildScenePayload(): Scene {
 }
 
 async function saveDraft() {
-  if (!canEdit.value || !layers.value.length) return
+  if (!canEdit.value || !layers.value.length || layers.value.length !== loadedLayers.value) return
   saving.value = true
   alertMsg.value = ''
   try {
@@ -202,14 +241,14 @@ async function saveDraft() {
     await api.json('/scenes/{sceneId}/versions', {
       method: 'POST',
       params: { sceneId: payload.sceneId },
-      idempotencyKey: `spatial-save-${payload.sceneId}-${payload.version}-${Date.now()}`,
+      idempotencyKey: crypto.randomUUID(),
       body: payload,
     })
     statusState.value = 'draft'
     ElMessage.success(t(`纯空间场景草稿 ${payload.sceneId} v${payload.version} 已保存`, 'Spatial scene draft saved'))
     versions.value = await api.json<SceneVersionEntry[]>('/scenes').catch(() => versions.value)
   } catch (err) {
-    alertMsg.value = err instanceof PlatformError ? err.message : t('保存纯空间场景草稿失败', 'Failed to save spatial scene draft')
+    alertMsg.value = err instanceof Error ? err.message : t('保存纯空间场景草稿失败', 'Failed to save spatial scene draft')
   } finally {
     saving.value = false
   }
@@ -223,7 +262,7 @@ async function publishSpatialScene() {
     await api.json('/scenes/{sceneId}/versions/{version}/publish', {
       method: 'POST',
       params: { sceneId: sceneId.value.trim(), version: sceneVersion.value.trim() },
-      idempotencyKey: `spatial-pub-${sceneId.value}-${sceneVersion.value}-${Date.now()}`,
+      idempotencyKey: crypto.randomUUID(),
       body: { checkObjectId: rootObjectId.value },
     })
     statusState.value = 'published'
@@ -236,36 +275,8 @@ async function publishSpatialScene() {
   }
 }
 
-async function bindToProjectSetupAndPublish() {
-  if (!canEdit.value || statusState.value !== 'published') return
-  publishing.value = true
-  alertMsg.value = ''
-  try {
-    const base = structuredClone((project.setupDocument ?? {}) as Record<string, unknown>)
-    base.spatialScene = { sceneId: sceneId.value.trim(), version: sceneVersion.value.trim() }
-    const refs = Array.isArray(base.referencedAssets) ? [...(base.referencedAssets as { assetId: string; version: string }[])] : []
-    for (const l of layers.value) {
-      if (!refs.some(r => r.assetId === l.asset.assetId && r.version === l.asset.version)) {
-        refs.push({ assetId: l.asset.assetId, version: l.asset.version })
-      }
-    }
-    base.referencedAssets = refs
-    const ver = `spatial-${sceneId.value.trim()}-v${sceneVersion.value.trim()}-${Date.now().toString(36)}`
-    await api.json('/project-setup/publications', {
-      method: 'POST',
-      body: {
-        version: ver,
-        expectedGeneration: project.setupState?.generation ?? 1,
-        configuration: base,
-      },
-    })
-    await project.reloadSetup()
-    ElMessage.success(t(`工程配置修订 ${ver} 已发布并生效，可在 P17 驾驶舱查看。`, `Project setup ${ver} published.`))
-  } catch (err) {
-    alertMsg.value = err instanceof PlatformError ? err.message : t('绑定工程修订失败', 'Failed to publish project setup')
-  } finally {
-    publishing.value = false
-  }
+function markDirty() {
+  statusState.value = 'unsaved'
 }
 </script>
 
@@ -275,7 +286,8 @@ async function bindToProjectSetupAndPublish() {
     <ElAlert v-if="alertMsg" type="error" :title="alertMsg" :closable="false" show-icon style="margin-bottom: 8px;" />
 
     <div class="spatial-stage">
-      <SpatialLayerViewport ref="viewportRef" :layers="layers" :extent-bounds="extentBounds" :initial-viewpoint="viewpoints[0]" />
+      <SpatialLayerViewport ref="viewportRef" :layers="layers" :extent-bounds="extentBounds" :initial-viewpoint="viewpoints[0]"
+        @loaded="loadedLayers = $event" @status="(state: string) => { if (state !== 'ready') loadedLayers = 0 }" />
 
       <FloatingGlassWing :title="t('纯空间图层装配 (cesium-layer-studio)', 'Spatial layers')">
         <div class="wing-stack">
@@ -301,7 +313,7 @@ async function bindToProjectSetupAndPublish() {
           <ul class="layer-cards" data-testid="p16-spatial-layer-list">
             <li v-for="(layer, idx) in layers" :key="layer.layerId" class="layer-card">
               <div class="layer-card-head">
-                <ElCheckbox v-model="layer.visible">{{ layer.name }}</ElCheckbox>
+                <ElCheckbox v-model="layer.visible" :disabled="!canEdit" @change="markDirty">{{ layer.name }}</ElCheckbox>
                 <ElTag size="small" effect="plain">{{ layer.kind }}</ElTag>
               </div>
               <small class="suite-muted"><code>{{ layer.asset.assetId }} v{{ layer.asset.version }}</code><template v-if="layer.geoidOffsetM != null"> · geoid {{ layer.geoidOffsetM }}m</template></small>
@@ -324,20 +336,17 @@ async function bindToProjectSetupAndPublish() {
           </ElTag>
           <ElForm label-position="top" size="small">
             <div class="row-2">
-              <ElFormItem :label="t('场景编号', 'Scene ID')"><ElInput v-model.trim="sceneId" data-testid="p16-spatial-scene-id" /></ElFormItem>
-              <ElFormItem :label="t('版本号', 'Version')"><ElInput v-model.trim="sceneVersion" data-testid="p16-spatial-scene-ver" /></ElFormItem>
+              <ElFormItem :label="t('场景编号', 'Scene ID')"><ElInput v-model.trim="sceneId" :disabled="!canEdit" data-testid="p16-spatial-scene-id" @input="markDirty" /></ElFormItem>
+              <ElFormItem :label="t('版本号', 'Version')"><ElInput v-model.trim="sceneVersion" :disabled="!canEdit" data-testid="p16-spatial-scene-ver" @input="markDirty" /></ElFormItem>
             </div>
           </ElForm>
 
           <div class="publish-actions">
-            <ElButton size="small" :loading="saving" :disabled="!canEdit || !layers.length" data-testid="p16-spatial-save-draft" @click="saveDraft">
-              {{ t('保存场景草稿', 'Save scene draft') }}
+            <ElButton size="small" :loading="saving" :disabled="!canEdit || busy || !layers.length || loadedLayers !== layers.length || !rootObjectId" data-testid="p16-spatial-save-draft" @click="saveDraft">
+              {{ t('核验并保存草稿', 'Verify and save draft') }}
             </ElButton>
             <ElButton size="small" type="primary" :loading="publishing" :disabled="!canEdit || statusState !== 'draft'" data-testid="p16-spatial-publish" @click="publishSpatialScene">
               {{ t('直接发布纯空间场景', 'Publish spatial scene') }}
-            </ElButton>
-            <ElButton size="small" type="success" plain :loading="publishing" :disabled="!canEdit || statusState !== 'published'" data-testid="p16-spatial-bind-setup" @click="bindToProjectSetupAndPublish">
-              {{ t('发布为当前工程生效场景', 'Activate on project setup') }}
             </ElButton>
           </div>
 

@@ -175,7 +175,17 @@
           "worker",
           "config_assistant"
         ],
-        "parameters": [{"name": "includeArchived", "in": "query", "required": false, "schema": {"type": "boolean"}, "description": "为 true 时包含已归档工程。"}],
+        "parameters": [
+          {
+            "name": "includeArchived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "为 true 时包含已归档工程。"
+          }
+        ],
         "responses": {
           "200": {
             "description": "当前身份可访问的工程列表",
@@ -14668,6 +14678,1207 @@
         },
         "x-platform-admin": "required"
       }
+    },
+    "/objects/{objectId}/attributes": {
+      "get": {
+        "operationId": "getObjectDictionaryAttributes",
+        "summary": "读取对象的扩展属性与字典版本",
+        "x-r1-public": true,
+        "x-roles": [
+          "project_admin",
+          "viewer",
+          "operator",
+          "worker"
+        ],
+        "tags": [
+          "R2-business-data"
+        ],
+        "parameters": [
+          {
+            "name": "objectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "读取对象的扩展属性与字典版本",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/R2ObjectAttributes"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "对象尚未登记扩展属性"
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/assets/{assetId}/versions/{version}/spatial-registration": {
+      "get": {
+        "operationId": "getSpatialModelRegistration",
+        "summary": "读取模型资产版本的保存配准",
+        "x-r1-public": true,
+        "x-roles": [
+          "project_admin",
+          "viewer",
+          "operator",
+          "worker"
+        ],
+        "parameters": [
+          {
+            "name": "assetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._~-]*$"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._~-]*$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "配准姿态与列主序 ECEF 变换矩阵",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/R2SpatialModelRegistration"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "tags": [
+          "R2-spatial"
+        ]
+      },
+      "put": {
+        "operationId": "saveSpatialModelRegistration",
+        "summary": "校验并保存模型姿态与变换矩阵",
+        "x-r1-public": true,
+        "x-roles": [
+          "project_admin"
+        ],
+        "parameters": [
+          {
+            "name": "assetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._~-]*$"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._~-]*$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "配准姿态与列主序 ECEF 变换矩阵",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/R2SpatialModelRegistration"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "tags": [
+          "R2-spatial"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/R2SpatialModelChange"
+              },
+              "example": {
+                "expectedRevision": 0,
+                "anchor": {
+                  "longitude": 121.5,
+                  "latitude": 31.2,
+                  "heightM": 0,
+                  "scale": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-datasets": {
+      "get": {
+        "operationId": "listBusinessDatasets",
+        "summary": "列出工程业务数据集",
+        "x-r1-public": true,
+        "x-roles": [
+          "project_admin",
+          "viewer",
+          "operator",
+          "worker"
+        ],
+        "tags": [
+          "R2-business-data"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "列出工程业务数据集",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/R2BusinessDataset"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "createBusinessDataset",
+        "summary": "按字典版本登记数据集",
+        "x-r1-public": true,
+        "x-roles": [
+          "project_admin"
+        ],
+        "tags": [
+          "R2-business-data"
+        ],
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "按字典版本登记数据集",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/R2BusinessDataset"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/R2BusinessDataset"
+              },
+              "example": {
+                "datasetId": "inspection",
+                "label": "结构巡检",
+                "dictCode": "STRUCT-CHECK",
+                "dictVersion": "1"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-datasets/{datasetId}/rows": {
+      "get": {
+        "operationId": "listBusinessDataRows",
+        "summary": "按授权对象筛选分页记录",
+        "x-r1-public": true,
+        "x-roles": [
+          "project_admin",
+          "viewer",
+          "operator",
+          "worker"
+        ],
+        "tags": [
+          "R2-business-data"
+        ],
+        "parameters": [
+          {
+            "name": "datasetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._~-]*$",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "objectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 160
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "minimum": 1,
+              "maximum": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "按授权对象筛选分页记录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/R2BusinessDataPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "createBusinessDataRow",
+        "summary": "新建对象业务记录",
+        "x-r1-public": true,
+        "x-roles": [
+          "project_admin"
+        ],
+        "tags": [
+          "R2-business-data"
+        ],
+        "parameters": [
+          {
+            "name": "datasetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._~-]*$",
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "新建对象业务记录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/R2BusinessDataRow"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/R2BusinessDataChange"
+              },
+              "example": {
+                "objectId": "LAB-01",
+                "values": {
+                  "inspection_point": "A-01",
+                  "settlement_mm": 2.1,
+                  "rechecked": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-datasets/{datasetId}/rows/{rowId}": {
+      "put": {
+        "operationId": "updateBusinessDataRow",
+        "summary": "编辑对象业务记录",
+        "x-r1-public": true,
+        "x-roles": [
+          "project_admin"
+        ],
+        "tags": [
+          "R2-business-data"
+        ],
+        "parameters": [
+          {
+            "name": "datasetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._~-]*$",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "rowId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "编辑对象业务记录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/R2BusinessDataRow"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/R2BusinessDataChange"
+              },
+              "example": {
+                "objectId": "LAB-01",
+                "expectedRevision": 1,
+                "values": {
+                  "inspection_point": "A-01",
+                  "settlement_mm": 2.3,
+                  "rechecked": true
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteBusinessDataRow",
+        "summary": "删除对象业务记录",
+        "x-r1-public": true,
+        "x-roles": [
+          "project_admin"
+        ],
+        "tags": [
+          "R2-business-data"
+        ],
+        "parameters": [
+          {
+            "name": "datasetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._~-]*$",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "rowId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "objectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "expectedRevision",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "删除对象业务记录"
+          },
+          "401": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/business-datasets/{datasetId}/imports": {
+      "post": {
+        "operationId": "importBusinessData",
+        "summary": "预检或原子导入 CSV 与 XLSX",
+        "x-r1-public": true,
+        "x-roles": [
+          "project_admin"
+        ],
+        "tags": [
+          "R2-business-data"
+        ],
+        "parameters": [
+          {
+            "name": "datasetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._~-]*$",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "objectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "csv",
+                "xlsx"
+              ]
+            }
+          },
+          {
+            "name": "dryRun",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          },
+          {
+            "name": "expectedSha256",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "预检或原子导入 CSV 与 XLSX",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/R2BusinessDataImport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/business-datasets/{datasetId}/export": {
+      "get": {
+        "operationId": "exportBusinessData",
+        "summary": "导出筛选记录为 CSV",
+        "x-r1-public": true,
+        "x-roles": [
+          "project_admin",
+          "viewer",
+          "operator",
+          "worker"
+        ],
+        "tags": [
+          "R2-business-data"
+        ],
+        "parameters": [
+          {
+            "name": "datasetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._~-]*$",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "objectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 160
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "导出筛选记录为 CSV",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "请求未完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -16426,7 +17637,8 @@
                     "string",
                     "double",
                     "integer",
-                    "timestamp"
+                    "timestamp",
+                    "boolean"
                   ]
                 },
                 "tag": {
@@ -16440,6 +17652,13 @@
                 },
                 "unit": {
                   "type": "string"
+                },
+                "nameEn": {
+                  "type": "string",
+                  "maxLength": 160
+                },
+                "required": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -18157,6 +19376,13 @@
           "state": {
             "type": "string",
             "minLength": 1
+          },
+          "sceneMode": {
+            "type": "string"
+          },
+          "publicationSequence": {
+            "type": "integer",
+            "format": "int64"
           }
         },
         "required": [
@@ -22018,6 +23244,14 @@
           "metadataJson": {
             "type": "object",
             "additionalProperties": true
+          },
+          "attributes": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/R2ObjectAttributes"
+              }
+            ]
           }
         },
         "required": [
@@ -22050,6 +23284,14 @@
           "metadataJson": {
             "type": "object",
             "additionalProperties": true
+          },
+          "attributes": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/R2ObjectAttributes"
+              }
+            ]
           }
         },
         "required": [
@@ -22387,6 +23629,244 @@
           "details"
         ],
         "additionalProperties": false
+      },
+      "R2ObjectAttributes": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "dictCode": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "dictVersion": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "dictCode",
+          "dictVersion",
+          "values"
+        ]
+      },
+      "R2BusinessDataset": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "datasetId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._~-]*$",
+            "maxLength": 64
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "labelEn": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "dictCode": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "dictVersion": {
+            "type": "string",
+            "maxLength": 160
+          }
+        },
+        "required": [
+          "datasetId",
+          "label",
+          "dictCode",
+          "dictVersion"
+        ]
+      },
+      "R2SpatialModelRegistration": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revision",
+          "anchor",
+          "matrix"
+        ],
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "anchor": {
+            "$ref": "#/components/schemas/SpatialAnchor"
+          },
+          "matrix": {
+            "type": "array",
+            "minItems": 16,
+            "maxItems": 16,
+            "items": {
+              "type": "number"
+            }
+          }
+        }
+      },
+      "R2SpatialModelChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedRevision",
+          "anchor"
+        ],
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "anchor": {
+            "$ref": "#/components/schemas/SpatialAnchor"
+          }
+        }
+      },
+      "R2BusinessDataRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "rowId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "objectId": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "rowId",
+          "objectId",
+          "revision",
+          "values",
+          "updatedAt"
+        ]
+      },
+      "R2BusinessDataChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "objectId": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "objectId",
+          "values"
+        ]
+      },
+      "R2BusinessDataPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "dataset": {
+            "$ref": "#/components/schemas/R2BusinessDataset"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/R2BusinessDataRow"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "dictionary": {
+            "$ref": "#/components/schemas/MetaDictionary"
+          }
+        },
+        "required": [
+          "dataset",
+          "items",
+          "total",
+          "dictionary"
+        ]
+      },
+      "R2BusinessDataImport": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "validRows": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "importedRows": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "rowNumber": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "fields": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "rowNumber",
+                "fields",
+                "message"
+              ]
+            }
+          }
+        },
+        "required": [
+          "sha256",
+          "validRows",
+          "issues",
+          "importedRows"
+        ]
       }
     }
   }

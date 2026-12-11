@@ -11,6 +11,7 @@ import { useWorkbench } from '../../workbench/context'
 import { useClientList } from '../../workbench/useClientList'
 import RoleActionGuard from '../../components/RoleActionGuard.vue'
 import DataTemplateBar from '../../components/DataTemplateBar.vue'
+import DictionaryValueFields from '../../components/data/DictionaryValueFields.vue'
 import { objectTree } from '../projects/projectCatalog'
 import {
   csvSource, defaultFieldMap, editRows, encodeSource, inferMap, isMonitorPoint, registryCommandKey, registryKinds,
@@ -19,6 +20,9 @@ import {
 import { workbookSource } from './registryWorkbook'
 
 type ListedObject = components['schemas']['ListedObject']
+type Dictionary = components['schemas']['MetaDictionary']
+type Attributes = components['schemas']['R2ObjectAttributes']
+type AttributeScalar = string | number | boolean | null
 type FacilityZoneProfile = components['schemas']['FacilityZoneProfile']
 type BoundarySource = NonNullable<FacilityZoneProfile['boundarySource']>
 type ZoneDraft = {
@@ -40,7 +44,7 @@ type Submission = { previewId: string; key: string; body: CommitBody }
 type Job = 'file' | 'preview' | 'commit' | 'template' | 'direct' | null
 type Message = [zh: string, en: string]
 
-const { api, auth, project, t, bearer } = useWorkbench()
+const { api, auth, project, locale, t, bearer } = useWorkbench()
 
 // 主界面：已入库工程对象台账管理状态
 const catalog = ref<ListedObject[]>([])
@@ -55,6 +59,58 @@ const catalogKindFilter = ref('all')
 const batchImportOpen = ref(false)
 const directEditor = ref<{ row: EditableRow; isEdit: boolean; zone: ZoneDraft; description: string }>()
 const directError = ref<Message>()
+const dictionaries = ref<Dictionary[]>([])
+const attributeKey = ref('')
+const attributeValues = ref<Record<string, AttributeScalar>>({})
+const attributesDirty = ref(false)
+const attributesLoading = ref(false)
+const attributesUnavailable = ref(false)
+const dictionaryKey = (code: string, version: string) => JSON.stringify([String(code), String(version)])
+const attributeDictionary = computed(() => dictionaries.value.find(dictionary =>
+  dictionaryKey(dictionary.dictCode, dictionary.version) === attributeKey.value))
+
+watch(directEditor, async (editor, _, cleanup) => {
+  const controller = new AbortController()
+  cleanup(() => controller.abort())
+  attributeKey.value = ''
+  attributeValues.value = {}
+  dictionaries.value = []
+  attributesDirty.value = false
+  attributesUnavailable.value = false
+  attributesLoading.value = Boolean(editor)
+  if (!editor) return
+  try {
+    const [published, attached] = await Promise.all([
+      api.json<Dictionary[]>('/dictionaries', { signal: controller.signal }),
+      editor.isEdit
+        ? api.json<Attributes | undefined>('/objects/{objectId}/attributes', {
+            params: { objectId: String(editor.row.objectId) }, signal: controller.signal,
+          })
+        : Promise.resolve(undefined),
+    ])
+    if (controller.signal.aborted) return
+    dictionaries.value = published.filter(dictionary => dictionary.kind === 'general')
+    if (attached) {
+      attributeKey.value = dictionaryKey(attached.dictCode, attached.dictVersion)
+      attributeValues.value = attached.values as Record<string, AttributeScalar>
+    }
+  } catch {
+    if (!controller.signal.aborted) attributesUnavailable.value = true
+  } finally {
+    if (!controller.signal.aborted) attributesLoading.value = false
+  }
+})
+
+function selectAttributeDictionary(value: string) {
+  attributeKey.value = value || ''
+  attributeValues.value = {}
+  attributesDirty.value = true
+}
+
+function setAttributeValues(values: Record<string, AttributeScalar>) {
+  attributeValues.value = values
+  attributesDirty.value = true
+}
 const replayZonesCache = ref<{ assetId: string; version: string; crs: string; verticalDatum: string; zones: { id: string; zh: string; en: string; areaM2: number; ring: [number, number][] }[] }>()
 const loadingReplayZones = ref(false)
 
@@ -500,7 +556,12 @@ async function saveDirectObject() {
     }
   }
   const editor = directEditor.value
-  const body = { name: name.trim(), kind, parentId: parentId?.trim() || null, description: editor.description.trim() || null }
+  const dictionary = attributeDictionary.value
+  const body = { name: name.trim(), kind, parentId: parentId?.trim() || null, description: editor.description.trim() || null,
+    ...(attributesDirty.value ? {
+      attributes: dictionary ? { dictCode: dictionary.dictCode, dictVersion: dictionary.version, values: attributeValues.value } : null,
+    } : {}),
+  }
   const headers = { 'X-Project-Id': String(project.currentProjectId) }
   try {
     const stored = editor.isEdit
@@ -1110,6 +1171,21 @@ watch(bearer, () => {
         <ElFormItem :label="t('对象简介', 'Description')" class="full-span">
           <ElInput v-model.trim="directEditor.description" type="textarea" data-testid="registry-direct-description" />
         </ElFormItem>
+        <div class="full-span">
+          <ElFormItem :label="t('扩展属性字典', 'Attribute dictionary')">
+            <ElSelect :model-value="attributeKey" :disabled="attributesUnavailable" :loading="attributesLoading"
+              clearable data-testid="registry-attribute-dictionary" :placeholder="t('选择已发布的通用字典版本', 'Select a published general dictionary version')"
+              @update:model-value="selectAttributeDictionary">
+              <ElOption v-for="dictionary in dictionaries" :key="dictionaryKey(dictionary.dictCode, dictionary.version)"
+                :value="dictionaryKey(dictionary.dictCode, dictionary.version)"
+                :label="dictionary.label + ' · ' + dictionary.dictCode + ' · v' + dictionary.version" />
+            </ElSelect>
+          </ElFormItem>
+          <ElAlert v-if="attributesUnavailable" :closable="false" type="warning"
+            :title="t('扩展属性暂不可读，可继续修改对象基本信息。', 'Attributes are unavailable. You can still edit the object’s basic information.')" />
+          <DictionaryValueFields v-if="attributeDictionary" :fields="attributeDictionary.fields" :model-value="attributeValues"
+            :locale="locale" :disabled="!!busy" @update:model-value="setAttributeValues" />
+        </div>
         <template v-if="directEditor.row.kind === 'zone'">
           <div class="full-span" style="border-top: 1px solid var(--line); padding-top: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
             <strong>{{ t('设施分区空间范围与边界来源', 'Zone boundary & provenance') }}</strong>

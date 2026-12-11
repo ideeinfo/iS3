@@ -228,6 +228,14 @@ public class RegistryService {
             """, (row, index) -> readDictionary(row.getString(1)), identity.projectId());
     }
 
+    MetaDictionary requirePublishedDictionary(String projectId, String code, String version) {
+        return jdbc.query("""
+            SELECT schema_json FROM meta_dict
+            WHERE project_id=? AND dict_code=? AND version=? AND state='published'
+            """, (row, index) -> readDictionary(row.getString(1)), projectId, code, version).stream().findFirst()
+            .orElseThrow(() -> new PlatformException(404, "DICTIONARY_NOT_FOUND", "当前工程不存在此已发布字典版本"));
+    }
+
     private MetaDictionary readDictionary(String storedSchema) {
         JsonNode schema = decode(storedSchema, JsonNode.class);
         // 早期通用字典的样本字段省略了标签，沿用普通属性语义。

@@ -15,10 +15,10 @@ type DraftDictionary = Omit<Dictionary, 'fields'> & { fields: (Field & { id: num
 type Published = operations['publishDictionary']['responses'][201]['content']['application/json']
 type SortOrder = 'ascending' | 'descending'
 
-const { api, auth, bearer, t } = useWorkbench()
+const { api, auth, bearer, locale, t } = useWorkbench()
 const importInput = ref<HTMLInputElement>()
 const labels = ['ts_identity', 'ts_time', 'ts_field'] as const
-const dataTypes = ['string', 'timestamp', 'integer', 'double'] as const
+const dataTypes = ['string', 'timestamp', 'integer', 'double', 'boolean'] as const
 
 const published = ref<Dictionary[]>([])
 const catalogLoading = ref(false)
@@ -86,8 +86,9 @@ const payload = computed<Dictionary>(() => ({
   version: draft.value.version.trim(),
   kind: draft.value.kind,
   label: draft.value.label.trim(),
-  fields: draft.value.fields.map(({ code, name, unit, id: _id, ...field }) => ({
-    ...field, code: code.trim(), name: name.trim(), ...(unit?.trim() ? { unit: unit.trim() } : {}),
+  fields: draft.value.fields.map(({ code, name, nameEn, unit, id: _id, ...field }) => ({
+    ...field, code: code.trim(), name: name.trim(), ...(nameEn?.trim() ? { nameEn: nameEn.trim() } : {}),
+    ...(unit?.trim() ? { unit: unit.trim() } : {}),
   })),
 }))
 const serialized = computed(() => JSON.stringify(payload.value))
@@ -123,6 +124,7 @@ function buildSchema(dict: Dictionary) {
   return {
     title: dict.label,
     type: 'object',
+    required: dict.fields.filter(field => field.required).map(field => field.code),
     properties: Object.fromEntries(dict.fields.filter(field => field.code).map(field => [field.code, {
       title: field.name,
       type: field.dataType === 'double' ? 'number' : field.dataType === 'timestamp' ? 'string' : field.dataType,
@@ -424,10 +426,13 @@ async function publish() {
               <template #default="{ row }"><code>{{ row.code }}</code></template>
             </ElTableColumn>
             <ElTableColumn prop="name" :label="t('名称', 'Name')" min-width="74">
-              <template #default="{ row }">{{ row.name }}{{ row.unit ? ` (${row.unit})` : '' }}</template>
+              <template #default="{ row }">{{ locale === 'en-US' ? row.nameEn || row.name : row.name }}{{ row.unit ? ` (${row.unit})` : '' }}</template>
             </ElTableColumn>
             <ElTableColumn prop="dataType" :label="t('类型', 'Type')" min-width="65">
               <template #default="{ row }"><code>{{ row.dataType }}</code></template>
+            </ElTableColumn>
+            <ElTableColumn :label="t('约束', 'Constraint')" min-width="72">
+              <template #default="{ row }">{{ row.required ? t('必填', 'Required') : t('选填', 'Optional') }}</template>
             </ElTableColumn>
             <ElTableColumn prop="tag" :label="t('用途', 'Role')" min-width="83">
               <template #default="{ row }">
@@ -498,6 +503,19 @@ async function publish() {
                 :aria-invalid="checked && timeTypeInvalid && row.tag === 'ts_time'">
                 <ElOption v-for="type in dataTypes" :key="type" :value="type" :label="type" />
               </ElSelect>
+            </template>
+          </ElTableColumn>
+          <ElTableColumn :label="t('英文名称', 'English name')" min-width="120">
+            <template #default="{ row, $index }">
+              <ElInput v-model.trim="row.nameEn" :disabled="busy || !canPublish"
+                :aria-label="`${t('英文名称', 'English name')} ${$index + 1}`" maxlength="160" />
+            </template>
+          </ElTableColumn>
+          <ElTableColumn :label="t('约束', 'Constraint')" min-width="82">
+            <template #default="{ row, $index }">
+              <ElCheckbox v-model="row.required" :disabled="busy || !canPublish" :data-testid="`p04-required-${$index}`">
+                {{ t('必填', 'Required') }}
+              </ElCheckbox>
             </template>
           </ElTableColumn>
           <ElTableColumn :label="t('字段用途', 'Operations Operator role')" min-width="165">

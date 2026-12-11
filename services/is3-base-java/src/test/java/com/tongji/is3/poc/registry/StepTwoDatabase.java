@@ -41,7 +41,9 @@ public final class StepTwoDatabase implements AutoCloseable {
                 new ClassPathResource("db/migration/V19_2__iot_facility_zone_bindings.sql"),
                 new ClassPathResource("db/migration/V20_1__project_setup_draft.sql"),
                 new ClassPathResource("db/migration/V20_2__facility_zone_objects.sql"),
-                new ClassPathResource("db/migration/V24__project_configuration_domains.sql"));
+                new ClassPathResource("db/migration/V24__project_configuration_domains.sql"),
+                new ClassPathResource("db/migration/V25__dictionary_business_data.sql"),
+                new ClassPathResource("db/migration/V26__spatial_model_registration.sql"));
             migrations.execute(dataSource);
             jdbc = new JdbcTemplate(dataSource);
             applyPublicationMigration(jdbc);

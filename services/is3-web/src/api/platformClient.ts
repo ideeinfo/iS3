@@ -62,6 +62,14 @@ export class PlatformClient {
     return response
   }
 
+  async blob(route: PlatformPath, options: RequestOptions = {}): Promise<Blob> {
+    const { response, trace, context } = await this.send(route, options)
+    const data = await response.blob()
+    this.checkContext(context)
+    this.onTrace?.(trace)
+    return data
+  }
+
   assetUrl(file: Pick<components['schemas']['FileMeta'], 'assetId' | 'version'>): string {
     return this.path('/assets/{assetId}/versions/{version}/content', { assetId: file.assetId, version: file.version })
   }

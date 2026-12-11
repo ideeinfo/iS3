@@ -216,7 +216,9 @@
         "createUploadSession",
         "readAssetBundleEntry",
         "convertOsgbAsset",
-        "getProjectConfigurationRevision"
+        "getProjectConfigurationRevision",
+        "getSpatialModelRegistration",
+        "saveSpatialModelRegistration"
       ],
       "allowedRoles": [
         "project_admin"
@@ -299,7 +301,8 @@
         "createRegistryObject",
         "updateRegistryObject",
         "archiveRegistryObject",
-        "restoreRegistryObject"
+        "restoreRegistryObject",
+        "getObjectDictionaryAttributes"
       ],
       "allowedRoles": [
         "project_admin"
@@ -341,7 +344,15 @@
         "recycleAssetVersion",
         "restoreAssetVersion",
         "getAssetStorageStatus",
-        "getProjectConfigurationRevision"
+        "getProjectConfigurationRevision",
+        "listBusinessDatasets",
+        "createBusinessDataset",
+        "listBusinessDataRows",
+        "createBusinessDataRow",
+        "updateBusinessDataRow",
+        "deleteBusinessDataRow",
+        "importBusinessData",
+        "exportBusinessData"
       ],
       "allowedRoles": [
         "viewer",
@@ -626,7 +637,8 @@
         "getFacilityZoneMappings",
         "publishFacilityZoneMappings",
         "readAssetBundleEntry",
-        "getProjectConfigurationRevision"
+        "getProjectConfigurationRevision",
+        "getSpatialModelRegistration"
       ],
       "allowedRoles": [
         "operator",

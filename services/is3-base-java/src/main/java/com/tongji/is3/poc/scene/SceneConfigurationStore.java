@@ -35,7 +35,7 @@ public class SceneConfigurationStore {
         if (!pathSceneId.equals(scene.sceneId())) {
             throw invalid("路径与场景编号不一致", "sceneId");
         }
-        validate(scene, session);
+        validateReferences(scene, session);
         try {
             jdbc.update("""
                 INSERT INTO config_version (project_id, config_id, version, kind, state, config_json)
@@ -48,15 +48,17 @@ public class SceneConfigurationStore {
     }
 
     public List<SceneVersionEntry> listVersions(SessionIdentity identity, String sceneId) {
+        record Version(String state, Scene scene, Long publicationSequence) {}
         var rows = jdbc.query("""
-            SELECT state,config_json FROM config_version WHERE project_id=? AND kind='scene'
+            SELECT state,config_json,publication_seq FROM config_version WHERE project_id=? AND kind='scene'
               AND (state='published' OR (state='draft' AND ?))
               AND (?::text IS NULL OR config_id=?) ORDER BY config_id,version
-            """, (row, ignored) -> new Stored(row.getString(1), decode(row.getString(2))),
+            """, (row, ignored) -> new Version(row.getString(1), decode(row.getString(2)), row.getObject(3, Long.class)),
             identity.projectId(), identity.roles().contains("project_admin"), sceneId, sceneId);
         return rows.stream().filter(row -> identity.allObjects()
                 || referencedObjects(row.scene()).stream().allMatch(identity.objectIds()::contains))
-            .map(row -> new SceneVersionEntry(row.scene().sceneId(), row.scene().version(), row.state())).toList();
+            .map(row -> new SceneVersionEntry(row.scene().sceneId(), row.scene().version(), row.state(),
+                row.scene().sceneMode() == null ? null : row.scene().sceneMode().getValue(), row.publicationSequence())).toList();
     }
 
     public Scene loadPublishedOrEditDraft(SessionIdentity session, String sceneId, String version) {
@@ -91,6 +93,12 @@ public class SceneConfigurationStore {
             """, session.projectId(), scene.sceneId(), scene.version()) != 1) {
             throw new PlatformException(409, "VERSION_CONFLICT", "该版本已发布或已停用");
         }
+        if (scene.sceneMode() == Scene.SceneModeEnum.SPATIAL_LAYERS) {
+            jdbc.update("""
+                UPDATE config_version SET publication_seq=nextval('spatial_scene_publication_seq')
+                WHERE project_id=? AND config_id=? AND version=? AND kind='scene'
+                """, session.projectId(), scene.sceneId(), scene.version());
+        }
     }
 
     public void requireSceneScope(SessionIdentity identity, Scene scene) {
@@ -112,7 +120,7 @@ public class SceneConfigurationStore {
         return scene.engineMode() == null ? "builtin" : scene.engineMode().getValue();
     }
 
-    private void validate(Scene scene, SessionIdentity identity) {
+    void validateReferences(Scene scene, SessionIdentity identity) {
         if (!exists(identity.projectId(), scene.objectId())
             || scene.scopeObjectIds().stream().anyMatch(object -> !exists(identity.projectId(), object))) {
             throw invalid("场景范围须包含主对象，且对象须已登记", "scopeObjectIds");

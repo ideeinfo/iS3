@@ -33,7 +33,8 @@ type LayerNode = { id: string; label: string; layer?: LayerName; children?: Laye
 const { api, auth, north, project, locale, t } = useWorkbench()
 const sceneProfile = computed(() => projectSceneProfile(project))
 const isFloodGate = computed(() => sceneProfile.value.studioMode === 'cesium-flood-gate')
-const isSpatialLayers = computed(() => sceneProfile.value.studioMode === 'cesium-layer-studio')
+const isSpatialLayers = computed(() =>
+  sceneProfile.value.studioMode === 'cesium-layer-studio' || project.setupState?.generation === 0)
 const flood = computed(() => project.setup?.flood)
 const standingScene = computed<Scene>(() => flood.value!.scene)
 const sourcePlan = computed(() => project.setup?.runs.find(item => item.body.runId === flood.value?.runId))

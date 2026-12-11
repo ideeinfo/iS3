@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tongji.is3.poc.auth.SessionIdentity;
 import com.tongji.is3.poc.common.AuditEventStore;
 import com.tongji.is3.poc.common.PlatformException;
+import com.tongji.is3.poc.generated.model.MetaDictionary;
 import com.tongji.is3.poc.generated.model.ObjectRow;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -18,6 +19,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -60,6 +62,7 @@ class ObjectLifecycle {
             throw new PlatformException(409, "OBJECT_ID_CONFLICT", "工程中已存在同编号对象");
         }
         if (parent != null) move(identity, id, parent);
+        if (input.has("attributes")) saveAttributes(project, id, input.get("attributes"));
         record(identity, id, "createRegistryObject");
         return new Result(id, parent, kind, name, description, metadata, null);
     }
@@ -80,6 +83,7 @@ class ObjectLifecycle {
             UPDATE facility SET kind=?,label=?,description=?,metadata_json=CAST(? AS jsonb)
             WHERE project_id=? AND object_id=?
             """, kind, name, description, metadata.toString(), project, id);
+        if (input.has("attributes")) saveAttributes(project, id, input.get("attributes"));
         record(identity, id, "updateRegistryObject");
         return new Result(id, parent, kind, name, description, metadata, null);
     }
@@ -112,6 +116,9 @@ class ObjectLifecycle {
             SELECT 'publication',p.publication_id,p.publication_id FROM publication p JOIN event_record e USING(project_id,event_id)
                 JOIN target t ON (e.project_id,e.object_id)=(t.project_id,t.object_id)
             UNION
+            SELECT 'businessData',d.dataset_id,d.label FROM business_dataset d JOIN business_data_row r USING(project_id,dataset_id)
+                JOIN target t ON (r.project_id,r.object_id)=(t.project_id,t.object_id) WHERE r.deleted_at IS NULL
+            UNION
             SELECT 'scene',c.config_id || '/' || c.version,c.config_id FROM config_version c JOIN target t USING(project_id)
                 WHERE c.kind='scene' AND c.state='published'
                 AND (c.config_json::jsonb->>'objectId'=t.object_id
@@ -142,6 +149,44 @@ class ObjectLifecycle {
             record(identity, id, "restoreRegistryObject");
         }
         return read(identity, id);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<AttributeSet> attributes(SessionIdentity identity, String objectId) {
+        read(identity, objectId);
+        return jdbc.query("""
+            SELECT dict_code,dict_version,values_json::text FROM object_dictionary_attributes
+            WHERE project_id=? AND object_id=?
+            """, (row, index) -> new AttributeSet(row.getString(1), row.getString(2), attributeValues(row.getString(3))),
+            identity.projectId(), objectId).stream().findFirst();
+    }
+
+    private void saveAttributes(String project, String objectId, JsonNode input) {
+        if (input.isNull()) {
+            jdbc.update("DELETE FROM object_dictionary_attributes WHERE project_id=? AND object_id=?", project, objectId);
+            return;
+        }
+        if (!input.isObject()) throw invalid("attributes");
+        String code = input.path("dictCode").textValue();
+        String version = input.path("dictVersion").textValue();
+        if (code == null || code.isBlank() || version == null || version.isBlank()) throw invalid("attributes");
+        var dictionary = registry.requirePublishedDictionary(project, code, version);
+        if (dictionary.kind() != MetaDictionary.KindEnum.GENERAL) throw invalid("attributes.dictCode");
+        JsonNode values = input.get("values");
+        DictionaryValues.requireValid(dictionary, values);
+        jdbc.update("""
+            INSERT INTO object_dictionary_attributes(project_id,object_id,dict_code,dict_version,values_json)
+            VALUES (?,?,?,?,?::jsonb) ON CONFLICT (project_id,object_id) DO UPDATE
+            SET dict_code=excluded.dict_code, dict_version=excluded.dict_version, values_json=excluded.values_json
+            """, project, objectId, code, version, values.toString());
+    }
+
+    private JsonNode attributeValues(String stored) {
+        try {
+            return json.readTree(stored);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException malformed) {
+            throw new IllegalStateException("已登记的对象属性无法读取", malformed);
+        }
     }
 
     private void move(SessionIdentity identity, String id, String parent) {
@@ -233,4 +278,5 @@ class ObjectLifecycle {
     record Result(String objectId, String parentId, String kind, String name, String description,
                   JsonNode metadataJson, OffsetDateTime archivedAt) {}
     record Reference(String type, String id, String label) {}
+    record AttributeSet(String dictCode, String dictVersion, JsonNode values) {}
 }

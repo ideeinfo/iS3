@@ -157,6 +157,7 @@ public class SceneDisplayVerification {
     }
 
     public PublishScene200Response publish(SessionIdentity session, String sceneId, String version, PublishSceneRequest request) {
+        jdbc.queryForObject("SELECT project_id FROM project WHERE project_id=? FOR UPDATE", String.class, session.projectId());
         Scene scene = configs.require(session, sceneId, version, true).scene();
         if (!scene.objectId().equals(request.checkObjectId())) {
             throw invalid("提交对象须与场景的核验对象一致", "checkObjectId");
@@ -168,6 +169,7 @@ public class SceneDisplayVerification {
             if (scene.spatialLayers() == null || scene.spatialLayers().isEmpty()) {
                 throw invalid("纯空间场景至少需要配置一个有效空间图层", "spatialLayers");
             }
+            configs.validateReferences(scene, session);
             configs.markPublished(session, scene);
             audit.append(session.projectId(), sceneId + ":" + version, session.principal(), "scene.publishSpatial",
                 json.createObjectNode().put("sceneId", sceneId).put("version", version)

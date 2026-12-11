@@ -6,11 +6,12 @@ import { PlatformError } from '../../api/platformClient'
 import type { components } from '../../generated/platform.openapi'
 import { useWorkbench } from '../../workbench/context'
 import SpatialLayerViewport, { type SceneViewpoint, type SpatialLayerSpec } from './SpatialLayerViewport.vue'
+import { activeSpatialScene, type SpatialSceneRef } from './spatialSceneSelection'
 
 type Scene = components['schemas']['Scene']
 type SceneVersionEntry = components['schemas']['SceneVersionEntry']
 
-const { api, project, t } = useWorkbench()
+const { api, project, sessionKey, t } = useWorkbench()
 const viewportRef = ref<InstanceType<typeof SpatialLayerViewport>>()
 
 const scene = ref<Scene>()
@@ -28,7 +29,7 @@ const extentBounds = computed<[number, number, number, number] | undefined>(() =
   return Array.isArray(b) && b.length === 4 && b.every(v => typeof v === 'number') ? b as [number, number, number, number] : undefined
 })
 
-async function loadActiveSpatialScene() {
+async function loadActiveSpatialScene(signal: AbortSignal) {
   loading.value = true
   errorMsg.value = ''
   scene.value = undefined
@@ -36,33 +37,28 @@ async function loadActiveSpatialScene() {
   viewpoints.value = []
   try {
     const doc = project.setupDocument as Record<string, unknown> | undefined
-    const refSpec = doc?.spatialScene as { sceneId?: string; version?: string } | undefined
-    let targetId = refSpec?.sceneId
-    let targetVer = refSpec?.version
-    if (!targetId || !targetVer) {
-      const list = await api.json<SceneVersionEntry[]>('/scenes')
-      const pub = list.filter(s => s.state === 'published').at(-1)
-      targetId = pub?.sceneId
-      targetVer = pub?.version
-    }
-    if (!targetId || !targetVer) {
-      return
-    }
+    const refSpec = doc?.spatialScene as SpatialSceneRef | undefined
+    const list = await api.json<SceneVersionEntry[]>('/scenes', { signal })
+    const active = activeSpatialScene(list, refSpec)
+    if (!active) return
     const loaded = await api.json<Scene>('/scenes/{sceneId}/versions/{version}', {
-      params: { sceneId: targetId, version: targetVer },
+      params: { sceneId: active.sceneId, version: active.version }, signal,
     })
+    if (signal.aborted) return
     scene.value = loaded
     layers.value = (loaded.spatialLayers ?? []).map(l => ({ ...l }))
     viewpoints.value = (loaded.viewpoints ?? []).map(v => ({ ...v }))
   } catch (err) {
-    errorMsg.value = err instanceof PlatformError ? err.message : t('读取已发布纯空间场景失败', 'Failed to load published spatial scene')
+    if (!signal.aborted) errorMsg.value = err instanceof PlatformError ? err.message : t('读取已发布纯空间场景失败', 'Failed to load published spatial scene')
   } finally {
-    loading.value = false
+    if (!signal.aborted) loading.value = false
   }
 }
 
-watch([() => project.currentProjectId, activeSetupVersion], () => {
-  void loadActiveSpatialScene()
+watch([sessionKey, activeSetupVersion], ([session], _, cleanup) => {
+  const controller = new AbortController()
+  cleanup(() => controller.abort())
+  if (session) void loadActiveSpatialScene(controller.signal)
 }, { immediate: true })
 </script>
 

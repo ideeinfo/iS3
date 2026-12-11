@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
-  Cartesian3, Cesium3DTileset, CesiumWidget, Credit, EllipsoidTerrainProvider,
-  HeadingPitchRoll, ImageryLayer, Math as CesiumMath, Matrix4, Model, Rectangle,
-  Resource, SingleTileImageryProvider, Transforms,
+  Cartesian2, Cartesian3, Cartographic, Cesium3DTileset, CesiumWidget, Credit, EllipsoidTerrainProvider,
+  HeadingPitchRange, HeadingPitchRoll, ImageryLayer, Math as CesiumMath, Matrix4, Model, Rectangle,
+  Resource, ScreenSpaceEventHandler, ScreenSpaceEventType, SingleTileImageryProvider, Transforms,
+  type TerrainProvider,
 } from 'cesium'
 import type { components } from '../../generated/platform.openapi'
 import { useWorkbench } from '../../workbench/context'
@@ -16,12 +17,14 @@ const props = defineProps<{
   layers: SpatialLayerSpec[]
   extentBounds?: [number, number, number, number]
   initialViewpoint?: SceneViewpoint
+  editableLayerId?: string
 }>()
 
 const emit = defineEmits<{
   status: [state: 'loading' | 'ready' | 'unavailable']
   loaded: [count: number]
   layerError: [message: string]
+  anchorMove: [longitude: number, latitude: number]
 }>()
 
 const { api, t } = useWorkbench()
@@ -32,9 +35,15 @@ const layerErrors = ref<string[]>([])
 
 let widget: CesiumWidget | undefined
 let loadController: AbortController | undefined
+let initialLoad: AbortController | undefined
+let mouse: ScreenSpaceEventHandler | undefined
+let dragging = false
 const blobUrls: string[] = []
 const imageryMap = new Map<string, ImageryLayer>()
 const primitiveMap = new Map<string, Model | Cesium3DTileset>()
+const tilesetOrigins = new Map<string, Matrix4>()
+const terrainProviders = new Map<string, TerrainProvider>()
+const ellipsoid = new EllipsoidTerrainProvider()
 
 function authHeaders(): Record<string, string> {
   const headers: Record<string, string> = {}
@@ -56,11 +65,13 @@ function clearDynamicLayers() {
     scene.primitives.remove(prim)
   }
   primitiveMap.clear()
+  tilesetOrigins.clear()
+  terrainProviders.clear()
   while (blobUrls.length) {
     const u = blobUrls.pop()
     if (u) URL.revokeObjectURL(u)
   }
-  scene.terrainProvider = new EllipsoidTerrainProvider()
+  scene.terrainProvider = ellipsoid
 }
 
 function flyToViewpoint(vp: SceneViewpoint) {
@@ -91,14 +102,82 @@ function flyToExtent() {
   }
   const anchored = props.layers.find(l => l.anchor)
   if (anchored?.anchor) {
-    widget.camera.setView({
-      destination: Cartesian3.fromDegrees(anchored.anchor.longitude, anchored.anchor.latitude, Math.max(450, (anchored.anchor.heightM || 0) + 400)),
-      orientation: { heading: 0, pitch: CesiumMath.toRadians(-40), roll: 0 },
-    })
+    const target = anchorPosition(anchored.anchor)
+    const primitive = primitiveMap.get(anchored.layerId)
+    const radius = primitive instanceof Cesium3DTileset || primitive?.ready ? primitive.boundingSphere.radius : undefined
+    widget.camera.lookAt(target, new HeadingPitchRange(0, CesiumMath.toRadians(-45), Math.max(30, (radius ?? 30) * 3.8)))
+    widget.camera.lookAtTransform(Matrix4.IDENTITY)
   }
 }
 
-defineExpose({ flyToViewpoint, flyToExtent })
+function groundHeight(longitude: number, latitude: number) {
+  const scene = widget?.scene
+  if (!scene) return undefined
+  return scene.globe.getHeight(Cartographic.fromDegrees(longitude, latitude))
+    ?? (scene.terrainProvider instanceof EllipsoidTerrainProvider ? 0 : undefined)
+}
+
+defineExpose({ flyToViewpoint, flyToExtent, groundHeight })
+
+function anchorPosition(anchor: NonNullable<SpatialLayerSpec['anchor']>, defaultOffset = 0) {
+  return Cartesian3.fromDegrees(anchor.longitude, anchor.latitude, anchor.heightM + (anchor.geoidOffsetM ?? defaultOffset))
+}
+
+function modelTransform(layer: SpatialLayerSpec) {
+  const anchor = layer.anchor
+  if (!anchor) return undefined
+  const hpr = new HeadingPitchRoll(
+    CesiumMath.toRadians(anchor.headingDeg ?? 0), CesiumMath.toRadians(anchor.pitchDeg ?? 0),
+    CesiumMath.toRadians(anchor.rollDeg ?? 0),
+  )
+  return Transforms.headingPitchRollToFixedFrame(anchorPosition(anchor, layer.geoidOffsetM), hpr)
+}
+
+function applyTransforms() {
+  if (!widget || widget.isDestroyed()) return
+  for (const layer of props.layers) {
+    const primitive = primitiveMap.get(layer.layerId)
+    const matrix = modelTransform(layer)
+    if (!primitive || !matrix) continue
+    const scale = layer.anchor?.scale ?? 1
+    if (primitive instanceof Model) {
+      primitive.modelMatrix = matrix
+      primitive.scale = scale
+    } else {
+      Matrix4.multiplyByUniformScale(matrix, scale, matrix)
+      primitive.modelMatrix = Matrix4.multiply(matrix, tilesetOrigins.get(layer.layerId) ?? Matrix4.IDENTITY, matrix)
+    }
+  }
+  widget.scene.requestRender()
+}
+
+function stopDrag() {
+  if (widget && !widget.isDestroyed() && dragging) widget.scene.screenSpaceCameraController.enableInputs = true
+  dragging = false
+}
+
+function configureDrag() {
+  if (!widget) return
+  const scene = widget.scene
+  mouse = new ScreenSpaceEventHandler(scene.canvas)
+  mouse.setInputAction(({ position }: { position: Cartesian2 }) => {
+    const primitive = props.editableLayerId && primitiveMap.get(props.editableLayerId)
+    if (!primitive) return
+    const pick = scene.pick(position) as { primitive?: unknown; tileset?: unknown } | undefined
+    if (pick?.primitive !== primitive && pick?.tileset !== primitive) return
+    dragging = true
+    scene.screenSpaceCameraController.enableInputs = false
+  }, ScreenSpaceEventType.LEFT_DOWN)
+  mouse.setInputAction(({ endPosition }: { endPosition: Cartesian2 }) => {
+    if (!dragging) return
+    const ray = scene.camera.getPickRay(endPosition)
+    const point = ray && scene.globe.pick(ray, scene)
+    if (!point) return
+    const target = Cartographic.fromCartesian(point)
+    emit('anchorMove', Number(CesiumMath.toDegrees(target.longitude).toFixed(8)), Number(CesiumMath.toDegrees(target.latitude).toFixed(8)))
+  }, ScreenSpaceEventType.MOUSE_MOVE)
+  mouse.setInputAction(stopDrag, ScreenSpaceEventType.LEFT_UP)
+}
 
 async function syncLayers() {
   if (!widget || widget.isDestroyed()) return
@@ -135,9 +214,8 @@ async function syncLayers() {
           : doc.heightsM
             ? decodeHeightGrid(doc, doc.heightsM, 1)
             : undefined
-        if (grid && layer.visible) {
-          scene.terrainProvider = createGlobeTerrain(grid, undefined, new Credit(layer.credit || doc.credit || 'Owned DEM'))
-        }
+        if (!grid) throw new Error(t('地形资产缺少高程数据', 'Terrain asset has no elevation data'))
+        terrainProviders.set(layer.layerId, createGlobeTerrain(grid, undefined, new Credit(layer.credit || doc.credit || 'Owned DEM')))
         ready++
       } else if (layer.kind === 'imagery') {
         const bounds = (layer.bounds?.length === 4 ? layer.bounds : props.extentBounds) as [number, number, number, number] | undefined
@@ -165,21 +243,14 @@ async function syncLayers() {
         const anchor = layer.anchor
         const lon = anchor?.longitude ?? (props.extentBounds ? (props.extentBounds[0] + props.extentBounds[2]) / 2 : 120.2)
         const lat = anchor?.latitude ?? (props.extentBounds ? (props.extentBounds[1] + props.extentBounds[3]) / 2 : 30.2)
-        const h = (anchor?.heightM ?? 0) + (anchor?.geoidOffsetM ?? layer.geoidOffsetM ?? 0)
-        const origin = Cartesian3.fromDegrees(lon, lat, h)
-        const hpr = new HeadingPitchRoll(
-          CesiumMath.toRadians(anchor?.headingDeg ?? 0),
-          CesiumMath.toRadians(anchor?.pitchDeg ?? 0),
-          CesiumMath.toRadians(anchor?.rollDeg ?? 0),
-        )
-        const modelMatrix = Transforms.headingPitchRollToFixedFrame(origin, hpr)
+        const modelMatrix = modelTransform(layer) ?? Transforms.eastNorthUpToFixedFrame(Cartesian3.fromDegrees(lon, lat))
         const model = await Model.fromGltfAsync({
           url: resource,
           modelMatrix,
           scale: anchor?.scale ?? 1,
           show: layer.visible,
         })
-        if (signal.aborted) return
+        if (signal.aborted) { model.destroy(); return }
         scene.primitives.add(model)
         primitiveMap.set(layer.layerId, model)
         ready++
@@ -191,17 +262,11 @@ async function syncLayers() {
         const tileset = await Cesium3DTileset.fromUrl(resource, {
           show: layer.visible,
         })
-        if (signal.aborted) return
-        if (layer.anchor) {
-          const h = (layer.anchor.heightM ?? 0) + (layer.anchor.geoidOffsetM ?? layer.geoidOffsetM ?? 0)
-          const target = Cartesian3.fromDegrees(layer.anchor.longitude, layer.anchor.latitude, h)
-          const center = tileset.boundingSphere.center
-          if (Cartesian3.magnitude(center) > 1000) {
-            const translation = Cartesian3.subtract(target, center, new Cartesian3())
-            tileset.modelMatrix = Matrix4.fromTranslation(translation)
-          } else {
-            tileset.modelMatrix = Transforms.eastNorthUpToFixedFrame(target)
-          }
+        if (signal.aborted) { tileset.destroy(); return }
+        const center = tileset.boundingSphere.center
+        if (Cartesian3.magnitude(center) > 6_000_000) {
+          const original = Transforms.eastNorthUpToFixedFrame(center)
+          tilesetOrigins.set(layer.layerId, Matrix4.inverseTransformation(original, new Matrix4()))
         }
         scene.primitives.add(tileset)
         primitiveMap.set(layer.layerId, tileset)
@@ -216,6 +281,8 @@ async function syncLayers() {
   }
 
   if (signal.aborted) return
+  applyTransforms()
+  applyVisibilityAndOpacity()
   loadedCount.value = ready
   status.value = 'ready'
   emit('loaded', ready)
@@ -226,6 +293,9 @@ async function syncLayers() {
 
 function applyVisibilityAndOpacity() {
   if (!widget || widget.isDestroyed()) return
+  const terrain = [...props.layers].reverse().find(layer => layer.visible && terrainProviders.has(layer.layerId))
+  const provider = terrain ? terrainProviders.get(terrain.layerId) : ellipsoid
+  if (provider && widget.scene.terrainProvider !== provider) widget.scene.terrainProvider = provider
   for (const layer of props.layers) {
     const img = imageryMap.get(layer.layerId)
     if (img) {
@@ -251,8 +321,10 @@ onMounted(async () => {
       useBrowserRecommendedResolution: true,
     })
     widget.scene.globe.depthTestAgainstTerrain = false
-    const initSignal = new AbortController().signal
-    await addGlobeImagery(widget.scene, api, initSignal)
+    configureDrag()
+    initialLoad = new AbortController()
+    await addGlobeImagery(widget.scene, api, initialLoad.signal)
+    if (initialLoad.signal.aborted) return
     await syncLayers()
   } catch (err) {
     status.value = 'unavailable'
@@ -261,7 +333,7 @@ onMounted(async () => {
   }
 })
 
-const layerStructureKey = () => JSON.stringify(props.layers.map(l => [l.layerId, l.kind, l.asset, l.entryFileKey, l.bounds, l.anchor, l.geoidOffsetM]))
+const layerStructureKey = () => JSON.stringify(props.layers.map(l => [l.layerId, l.kind, l.asset, l.entryFileKey, l.bounds]))
 
 watch(layerStructureKey, () => {
   if (widget && !widget.isDestroyed()) void syncLayers()
@@ -270,9 +342,14 @@ watch(layerStructureKey, () => {
 watch(() => props.layers.map(l => [l.layerId, l.visible, l.opacity]), () => {
   applyVisibilityAndOpacity()
 }, { deep: true })
+watch(() => props.layers.map(l => [l.anchor, l.geoidOffsetM]), applyTransforms, { deep: true })
+watch(() => props.editableLayerId, stopDrag)
 
 onBeforeUnmount(() => {
+  initialLoad?.abort()
   loadController?.abort()
+  stopDrag()
+  mouse?.destroy()
   clearDynamicLayers()
   if (widget && !widget.isDestroyed()) widget.destroy()
 })
