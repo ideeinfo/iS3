@@ -15,6 +15,6 @@ public final class PlatformErrorAdvice {
             response.header(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
         }
         return response.body(new Error(error.code(), error.getMessage(), error.fields(),
-            error.status().value() == 503, null));
+            error.status().value() == 503, error.details()));
     }
 }

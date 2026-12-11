@@ -44,6 +44,7 @@ public final class StepTwoDatabase implements AutoCloseable {
             migrations.execute(dataSource);
             jdbc = new JdbcTemplate(dataSource);
             applyPublicationMigration(jdbc);
+            applyR1Lifecycle(jdbc);
             manager = new DataSourceTransactionManager(dataSource);
         } catch (RuntimeException exception) {
             close();
@@ -57,6 +58,25 @@ public final class StepTwoDatabase implements AutoCloseable {
             jdbc.execute(source.getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
         } catch (java.io.IOException failure) {
             throw new IllegalStateException("无法读取模型发布序号迁移", failure);
+        }
+    }
+
+    public static void applyR1Lifecycle(JdbcTemplate jdbc) {
+        // 局部单元测试仅加载文件与台账部分。账号集成测试会执行完整迁移。
+        String sql = r1Migration();
+        jdbc.execute(sql.substring(sql.indexOf("-- 6. project"), sql.indexOf("CREATE UNIQUE INDEX IF NOT EXISTS idx_org_sibling_name")));
+    }
+
+    public static void applyR1Access(JdbcTemplate jdbc) {
+        jdbc.execute(r1Migration());
+    }
+
+    private static String r1Migration() {
+        try {
+            return new ClassPathResource("db/migration/V23__rbac_lifecycle_crud_and_s3_storage.sql")
+                .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException failure) {
+            throw new IllegalStateException("无法读取 R1 迁移", failure);
         }
     }
 

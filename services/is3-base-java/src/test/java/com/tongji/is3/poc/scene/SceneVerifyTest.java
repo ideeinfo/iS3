@@ -101,6 +101,7 @@ class SceneVerifyTest {
                 file.get("version").asText(), file.get("mediaType").asText(), file.get("byteSize").asLong(),
                 file.get("sha256").asText(), "sample:" + file.get("file").asText());
         }
+        com.tongji.is3.poc.registry.StepTwoDatabase.applyR1Lifecycle(jdbc);
         var data = new DataServiceAdapter(jdbc, samples.resolve("files").toString(), "sandbox", "", "", "us-east-1");
         SetupFixtures.install(jdbc,data,json,PROJECT,"shatin");
         results = new AnalysisResultStore(jdbc, json, data);

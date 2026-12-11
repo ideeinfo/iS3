@@ -1,0 +1,3415 @@
+openapi: 3.1.0
+info:
+  title: 同济 iS3 正式版 R1 公网契约
+  version: 1.0.0
+  description: R1 生命周期、访问控制与 S3 接口；岗位及工程范围由平台校验。
+servers:
+- url: /api/v1
+paths:
+  /auth/login:
+    post:
+      operationId: authLogin
+      summary: 登录或切换授权工程及岗位
+      x-roles:
+      - project_admin
+      - iot_engineer
+      - operator
+      - authorizer
+      - viewer
+      parameters: []
+      responses:
+        '200':
+          description: 会话已建立
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+        '401':
+          description: 登录态或凭据无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前身份没有操作权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          description: 输入无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthLoginRequest'
+      x-r1-public: true
+      tags:
+      - auth
+  /auth/logout:
+    post:
+      operationId: authLogout
+      summary: 退出登录并撤销会话
+      x-roles:
+      - project_admin
+      - iot_engineer
+      - operator
+      - authorizer
+      - viewer
+      parameters: []
+      responses:
+        '204':
+          description: 会话已撤销
+          content: {}
+        '403':
+          description: 当前身份没有操作权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security: []
+      x-r1-public: true
+      tags:
+      - auth
+  /auth/me:
+    get:
+      operationId: getAuthSession
+      summary: 查询当前登录会话及节点状态
+      x-roles:
+      - project_admin
+      - iot_engineer
+      - operator
+      - authorizer
+      - viewer
+      parameters: []
+      responses:
+        '200':
+          description: 当前登录会话
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+        '401':
+          description: 未登录，开发环境可提供账号提示
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - sessionCookie: []
+      x-r1-public: true
+      tags:
+      - auth
+  /projects:
+    get:
+      operationId: listProjects
+      summary: 查询已授权的工程项目及空间基准
+      x-roles:
+      - project_admin
+      - iot_engineer
+      - operator
+      - authorizer
+      - viewer
+      - worker
+      - config_assistant
+      parameters:
+      - name: includeArchived
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: 为 true 时包含已归档工程。
+      responses:
+        '200':
+          description: 当前身份可访问的工程列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectList'
+        '401':
+          description: 登录态或凭据无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前身份没有操作权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - sessionBearer: []
+      - sessionCookie: []
+      x-r1-public: true
+      tags:
+      - projects
+    post:
+      operationId: createProject
+      summary: 新建工程项目与空间基准并初始化根设施
+      x-roles:
+      - project_admin
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProjectRequest'
+            example:
+              projectId: PRJ-CUSTOM-01
+              name: 城市综合管廊示范工程
+              nameEn: Urban Utility Tunnel Demo
+              caseId: utility-tunnel
+              originLon: 121.5012
+              originLat: 31.2816
+              localCrs: ENU-CUSTOM-01
+              verticalDatum: LOCAL-Z
+              cellSizeM: null
+              defaultView:
+                center:
+                - 0
+                - 0
+                - 20
+                zoom: 16
+      responses:
+        '201':
+          description: 工程项目创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectSummary'
+              example:
+                projectId: PRJ-CUSTOM-01
+                name: 城市综合管廊示范工程
+                nameEn: Urban Utility Tunnel Demo
+                caseId: utility-tunnel
+                spatial:
+                  originLon: 121.5012
+                  originLat: 31.2816
+                  localCrs: ENU-CUSTOM-01
+                  verticalDatum: LOCAL-Z
+                  cellSizeM: null
+                  defaultView:
+                    center:
+                    - 0
+                    - 0
+                    - 20
+                    zoom: 16
+        '401':
+          description: 登录态或凭据无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前身份没有操作权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 项目编号已存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: 项目空间参数无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - sessionBearer: []
+      - sessionCookie: []
+      x-r1-public: true
+      tags:
+      - projects
+  /objects:
+    get:
+      operationId: listObjects
+      summary: 查设施及测点
+      x-roles:
+      - project_admin
+      - iot_engineer
+      - operator
+      - authorizer
+      - viewer
+      parameters:
+      - name: parentId
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+      - name: includeArchived
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: 为 true 时包含已停用对象。
+      responses:
+        '200':
+          description: 查设施及测点成功
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ListedObject'
+              example:
+              - objectId: ENT-01
+                parentId: FAC-001
+                kind: entrance
+                name: 北入口-01
+        '401':
+          description: 凭据无效或已过期
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前身份或项目范围无权访问
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - sessionBearer: []
+      - sessionCookie: []
+      x-r1-public: true
+      tags:
+      - objects
+    post:
+      operationId: createRegistryObject
+      tags:
+      - R1
+      summary: 直接新增工程对象
+      x-roles:
+      - project_admin
+      x-r1-public: true
+      parameters:
+      - name: X-Project-Id
+        in: header
+        required: false
+        schema:
+          type: string
+      responses:
+        '201':
+          description: 直接新增工程对象
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListedObject'
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 业务状态冲突或资源仍被引用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/R1ObjectCreate'
+            example:
+              name: 示例对象
+              kind: facility
+              parentId: AREA-01
+  /assets/{assetId}/versions/{version}/content:
+    get:
+      operationId: readFile
+      summary: 凭权限领取指定版本文件
+      x-roles:
+      - viewer
+      - worker
+      - operator
+      parameters:
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+      - name: Range
+        in: header
+        required: false
+        schema:
+          type: string
+        description: 可选，HTTP 字节范围请求（断点续传）。
+      responses:
+        '200':
+          description: 凭权限领取指定版本文件成功
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: 凭据无效或已过期
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前身份或项目范围无权访问
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 获准资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '206':
+          description: 按字节范围分段读取文件成功
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+      security:
+      - sessionBearer: []
+      - sessionCookie: []
+      x-r1-public: true
+      tags:
+      - assets
+  /assets/{assetId}/versions/{version}:
+    put:
+      operationId: uploadAsset
+      summary: 上传并登记受控文件资产版本（自动计算字节数与 SHA-256）
+      x-roles:
+      - project_admin
+      parameters:
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+      - name: mediaType
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+      - name: scope
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - shared
+          - project
+          - private
+      - name: fileName
+        in: query
+        required: false
+        description: 当前版本的原文件名，使用文件基本名。
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 255
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '201':
+          description: 受控资产上传并登记成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogAsset'
+              example:
+                assetId: GIS-SCENE
+                version: '1'
+                byteSize: 256
+                sha256: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+                mediaType: application/json
+        '401':
+          description: 登录态或凭据无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前身份没有操作权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 同名资产版本已存在且内容不一致
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: 资产参数或文件内容无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - sessionBearer: []
+      - sessionCookie: []
+      x-r1-public: true
+      tags:
+      - assets
+    patch:
+      operationId: updateAssetMetadata
+      tags:
+      - R1
+      summary: 移动、重命名文件或修改标签
+      x-roles:
+      - project_admin
+      x-r1-public: true
+      parameters:
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 移动、重命名文件或修改标签
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogAsset'
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 业务状态冲突或资源仍被引用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/R1AssetEdit'
+            example:
+              filename: survey.geojson
+              folderPath: /gis
+              tags:
+              - 示例
+    delete:
+      operationId: recycleAssetVersion
+      tags:
+      - R1
+      summary: 预检或移入回收站
+      x-roles:
+      - project_admin
+      x-r1-public: true
+      parameters:
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: dryRun
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: 为 true 时进行预检并跳过写入。
+      responses:
+        '204':
+          description: 预检或移入回收站
+          content: {}
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 业务状态冲突或资源仍被引用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/R1ReferenceError'
+  /project-members:
+    get:
+      operationId: listProjectMembers
+      summary: 读取当前工程成员与最近变更
+      x-roles:
+      - project_admin
+      parameters: []
+      responses:
+        '200':
+          description: 读取当前工程成员与最近变更
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectMemberList'
+        '401':
+          description: 登录态或凭据无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前身份没有操作权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 账号不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 工程生效版本或不可变内容冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: 配置预检失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - sessionBearer: []
+      - sessionCookie: []
+      x-platform-admin: allowed
+      x-r1-public: true
+      tags:
+      - project-members
+    post:
+      operationId: grantProjectMember
+      summary: 授予指定账号当前工程访问权限
+      x-roles:
+      - project_admin
+      parameters: []
+      responses:
+        '200':
+          description: 授予指定账号当前工程访问权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectMemberList'
+        '401':
+          description: 登录态或凭据无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前身份没有操作权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 账号不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 工程生效版本或不可变内容冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: 配置预检失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - sessionBearer: []
+      - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GrantMemberRequest'
+      x-r1-public: true
+      tags:
+      - project-members
+  /project-members/{accountId}:
+    delete:
+      operationId: revokeProjectMember
+      summary: 撤销指定账号的当前工程权限
+      x-roles:
+      - project_admin
+      parameters:
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+      responses:
+        '200':
+          description: 撤销指定账号的当前工程权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectMemberList'
+        '401':
+          description: 登录态或凭据无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前身份没有操作权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 账号不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 工程生效版本或不可变内容冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: 配置预检失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - sessionBearer: []
+      - sessionCookie: []
+      x-r1-public: true
+      tags:
+      - project-members
+  /admin/orgs:
+    get:
+      operationId: listOrganizations
+      tags:
+      - R1
+      summary: 读取组织树
+      x-roles:
+      - project_admin
+      x-r1-public: true
+      parameters: []
+      responses:
+        '200':
+          description: 读取组织树
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/R1Organization'
+                required:
+                - items
+                additionalProperties: false
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-platform-admin: allowed
+    post:
+      operationId: createOrganization
+      tags:
+      - R1
+      summary: 新建组织
+      x-roles:
+      - project_admin
+      x-r1-public: true
+      parameters: []
+      responses:
+        '201':
+          description: 新建组织
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/R1Organization'
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 业务状态冲突或资源仍被引用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-platform-admin: required
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/R1OrganizationInput'
+            example:
+              parentOrgId: ORG-ROOT
+              name: 验收部门
+  /admin/orgs/{orgId}:
+    put:
+      operationId: updateOrganization
+      tags:
+      - R1
+      summary: 更新组织
+      x-roles:
+      - project_admin
+      x-r1-public: true
+      parameters:
+      - name: orgId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 更新组织
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/R1Organization'
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      description: 上级为自身或下属组织时返回 CYCLE_DETECTED。
+      x-platform-admin: required
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/R1OrganizationUpdate'
+            example:
+              name: 验收组
+              parentOrgId: ORG-ROOT
+    delete:
+      operationId: deleteOrganization
+      tags:
+      - R1
+      summary: 删除空组织
+      x-roles:
+      - project_admin
+      x-r1-public: true
+      parameters:
+      - name: orgId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: 删除空组织
+          content: {}
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 业务状态冲突或资源仍被引用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      description: 仍有下级组织或成员时返回 ORG_NOT_EMPTY。
+      x-platform-admin: required
+  /admin/users:
+    get:
+      operationId: listAccessUsers
+      tags:
+      - R1
+      summary: 查询用户目录
+      x-roles:
+      - project_admin
+      x-r1-public: true
+      parameters:
+      - name: orgId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 查询用户目录
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/R1AccessUser'
+                required:
+                - items
+                additionalProperties: false
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-platform-admin: required
+    post:
+      operationId: createAccessUser
+      tags:
+      - R1
+      summary: 创建账号
+      x-roles:
+      - project_admin
+      x-r1-public: true
+      parameters: []
+      responses:
+        '201':
+          description: 创建账号
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/R1AccessUser'
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 业务状态冲突或资源仍被引用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      description: 人类账号需要初始密码。运行岗和签发岗同时出现时返回 SOD_VIOLATION。
+      x-platform-admin: required
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/R1UserCreate'
+            example:
+              username: example-agent
+              displayName: 示例智能体
+              principalType: agent
+              defaultRole: config_assistant
+              allowedRoles:
+              - config_assistant
+              projectIds:
+              - PRJ-DEMO
+  /admin/users/{accountId}:
+    put:
+      operationId: updateAccessUser
+      tags:
+      - R1
+      summary: 编辑账号
+      x-roles:
+      - project_admin
+      x-r1-public: true
+      parameters:
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: 编辑账号
+          content: {}
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      description: 撤销最后一个活跃平台管理员时返回 LAST_PLATFORM_ADMIN。
+      x-platform-admin: required
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/R1UserUpdate'
+            example:
+              displayName: 示例用户
+              defaultRole: viewer
+              allowedRoles:
+              - viewer
+  /admin/users/{accountId}/status:
+    post:
+      operationId: setAccessUserStatus
+      tags:
+      - R1
+      summary: 启停账号
+      x-roles:
+      - project_admin
+      x-r1-public: true
+      parameters:
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: 启停账号
+          content: {}
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-platform-admin: required
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/R1UserStatus'
+            example:
+              status: disabled
+  /admin/users/{accountId}/reset-password:
+    post:
+      operationId: resetAccessUserPassword
+      tags:
+      - R1
+      summary: 重置用户密码
+      x-roles:
+      - project_admin
+      x-r1-public: true
+      parameters:
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: 重置用户密码
+          content: {}
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-platform-admin: required
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/R1ResetPassword'
+            example:
+              newPassword: <新的密码>
+  /auth/password:
+    post:
+      operationId: changeOwnPassword
+      tags:
+      - R1
+      summary: 修改个人密码
+      x-roles:
+      - project_admin
+      - iot_engineer
+      - operator
+      - authorizer
+      - viewer
+      x-r1-public: true
+      parameters: []
+      responses:
+        '204':
+          description: 修改个人密码
+          content: {}
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-browser-only: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/R1ChangePassword'
+            example:
+              currentPassword: <当前密码>
+              newPassword: <新的密码>
+  /project-members/{accountId}/roles:
+    put:
+      operationId: updateProjectMemberRoles
+      tags:
+      - R1
+      summary: 更新工程成员的岗位授权
+      x-roles:
+      - project_admin
+      x-r1-public: true
+      parameters:
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Project-Id
+        in: header
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: 更新工程成员的岗位授权
+          content: {}
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      description: null 恢复继承账号岗位。显式岗位必须属于账号可用岗位并满足 SoD。
+      x-platform-admin: allowed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/R1ProjectRoles'
+            example:
+              projectRoles: null
+  /admin/service-tokens:
+    get:
+      operationId: listServiceAccessTokens
+      tags:
+      - R1
+      summary: 查询服务令牌
+      x-roles:
+      - project_admin
+      x-r1-public: true
+      parameters: []
+      responses:
+        '200':
+          description: 查询服务令牌
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/R1Token'
+                required:
+                - items
+                additionalProperties: false
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-platform-admin: required
+    post:
+      operationId: issueServiceAccessToken
+      tags:
+      - R1
+      summary: 签发服务令牌
+      x-roles:
+      - project_admin
+      x-r1-public: true
+      parameters: []
+      responses:
+        '201':
+          description: 签发服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/R1IssuedToken'
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      description: 令牌原文只随签发响应返回。
+      x-platform-admin: required
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/R1TokenIssue'
+            example:
+              name: 示例文件查看
+              accountId: USR-DEMO
+              roleName: viewer
+              projectScope:
+              - PRJ-DEMO
+  /admin/service-tokens/{tokenId}/revoke:
+    post:
+      operationId: revokeServiceAccessToken
+      tags:
+      - R1
+      summary: 吊销服务令牌
+      x-roles:
+      - project_admin
+      x-r1-public: true
+      parameters:
+      - name: tokenId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: 吊销服务令牌
+          content: {}
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-platform-admin: required
+  /admin/sso/oidc:
+    get:
+      operationId: getOidcConfiguration
+      tags:
+      - R1
+      summary: 读取脱敏 OIDC 配置
+      x-roles:
+      - project_admin
+      x-r1-public: true
+      parameters: []
+      responses:
+        '200':
+          description: 读取脱敏 OIDC 配置
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/R1Oidc'
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-platform-admin: required
+    put:
+      operationId: updateOidcConfiguration
+      tags:
+      - R1
+      summary: 保存 OIDC 配置
+      x-roles:
+      - project_admin
+      x-r1-public: true
+      parameters: []
+      responses:
+        '200':
+          description: 保存 OIDC 配置
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/R1Oidc'
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      description: Issuer 须为 HTTPS。留空的客户端密钥字段保留原密钥。
+      x-platform-admin: required
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/R1OidcInput'
+            example:
+              enabled: false
+              providerName: 示例身份提供方
+              scopes: openid profile email
+              roleClaimPath: groups
+              defaultRole: viewer
+              autoProvision: false
+  /admin/sso/oidc/test:
+    post:
+      operationId: testOidcDiscovery
+      tags:
+      - R1
+      summary: 验证 OIDC Discovery
+      x-roles:
+      - project_admin
+      x-r1-public: true
+      parameters: []
+      responses:
+        '200':
+          description: 验证 OIDC Discovery
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/R1OidcDiscovery'
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-platform-admin: required
+  /projects/{projectId}:
+    put:
+      operationId: updateProject
+      tags:
+      - R1
+      summary: 保存工程与空间基准
+      x-roles:
+      - project_admin
+      x-r1-public: true
+      parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 保存工程与空间基准
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectSummary'
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/R1ProjectEdit'
+            example:
+              name: 示例工程
+              crsCode: EPSG:4326
+              originLon: 121.5
+              originLat: 31.2
+  /projects/{projectId}/archive:
+    post:
+      operationId: archiveProject
+      tags:
+      - R1
+      summary: 归档工程
+      x-roles:
+      - project_admin
+      x-r1-public: true
+      parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 归档工程
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectSummary'
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      description: 官方示范工程受保护，返回 403 PROTECTED_PROJECT。
+  /projects/{projectId}/restore:
+    post:
+      operationId: restoreProject
+      tags:
+      - R1
+      summary: 恢复工程
+      x-roles:
+      - project_admin
+      x-r1-public: true
+      parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 恢复工程
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectSummary'
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /objects/{objectId}:
+    put:
+      operationId: updateRegistryObject
+      tags:
+      - R1
+      summary: 直接编辑工程对象
+      x-roles:
+      - project_admin
+      x-r1-public: true
+      parameters:
+      - name: objectId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Project-Id
+        in: header
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 直接编辑工程对象
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListedObject'
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 业务状态冲突或资源仍被引用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      description: 设置自身或后代为上级时返回 400 CYCLE_DETECTED。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/R1ObjectEdit'
+            example:
+              name: 示例对象
+              parentId: null
+    delete:
+      operationId: archiveRegistryObject
+      tags:
+      - R1
+      summary: 预检或停用工程对象
+      x-roles:
+      - project_admin
+      x-r1-public: true
+      parameters:
+      - name: objectId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Project-Id
+        in: header
+        required: false
+        schema:
+          type: string
+      - name: dryRun
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: 为 true 时进行预检并跳过写入。
+      responses:
+        '204':
+          description: 预检或停用工程对象
+          content: {}
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 业务状态冲突或资源仍被引用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/R1ReferenceError'
+  /objects/{objectId}/restore:
+    post:
+      operationId: restoreRegistryObject
+      tags:
+      - R1
+      summary: 恢复工程对象
+      x-roles:
+      - project_admin
+      x-r1-public: true
+      parameters:
+      - name: objectId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Project-Id
+        in: header
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 恢复工程对象
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListedObject'
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 业务状态冲突或资源仍被引用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /assets:
+    get:
+      operationId: listProjectAssets
+      tags:
+      - R1
+      summary: 列出工程文件或回收站
+      x-roles:
+      - project_admin
+      x-r1-public: true
+      parameters:
+      - name: deletedOnly
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: 为 true 时仅列出回收站版本，需工程管理员岗位。
+      responses:
+        '200':
+          description: 列出工程文件或回收站
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CatalogAsset'
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createAsset
+      tags:
+      - R1
+      summary: 直传工程文件
+      x-roles:
+      - project_admin
+      x-r1-public: true
+      parameters:
+      - name: X-Asset-Id
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: X-Asset-Version
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: X-Asset-Media-Type
+        in: header
+        required: false
+        schema:
+          type: string
+      - name: X-Asset-Scope
+        in: header
+        required: false
+        schema:
+          type: string
+      - name: X-Asset-Filename
+        in: header
+        required: false
+        schema:
+          type: string
+      responses:
+        '201':
+          description: 直传工程文件
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogAsset'
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 业务状态冲突或资源仍被引用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+  /assets/folders:
+    get:
+      operationId: listAssetFolders
+      tags:
+      - R1
+      summary: 读取工程文件目录
+      x-roles:
+      - project_admin
+      - iot_engineer
+      - operator
+      - authorizer
+      - viewer
+      x-r1-public: true
+      parameters: []
+      responses:
+        '200':
+          description: 读取工程文件目录
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/R1AssetFolder'
+                required:
+                - items
+                additionalProperties: false
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createAssetFolder
+      tags:
+      - R1
+      summary: 新建工程目录
+      x-roles:
+      - project_admin
+      - iot_engineer
+      x-r1-public: true
+      parameters: []
+      responses:
+        '201':
+          description: 新建工程目录
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/R1AssetFolder'
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 业务状态冲突或资源仍被引用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/R1AssetFolderInput'
+            example:
+              folderPath: /tables/surveys
+  /assets/{assetId}/versions/{version}/restore:
+    post:
+      operationId: restoreAssetVersion
+      tags:
+      - R1
+      summary: 从回收站恢复文件
+      x-roles:
+      - project_admin
+      x-r1-public: true
+      parameters:
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 从回收站恢复文件
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogAsset'
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /assets/storage-status:
+    get:
+      operationId: getAssetStorageStatus
+      tags:
+      - R1
+      summary: 读取工程资产存储状态
+      x-roles:
+      - project_admin
+      - iot_engineer
+      - operator
+      - authorizer
+      - viewer
+      x-r1-public: true
+      parameters: []
+      responses:
+        '200':
+          description: 读取工程资产存储状态
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/R1StorageStatus'
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /admin/storage/migrate-to-s3:
+    post:
+      operationId: migrateAssetsToS3
+      tags:
+      - R1
+      summary: 预检或迁移历史本地文件至 S3
+      x-roles:
+      - project_admin
+      x-r1-public: true
+      parameters:
+      - name: dryRun
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: 为 true 时进行预检并跳过写入。
+      responses:
+        '200':
+          description: 预检或迁移历史本地文件至 S3
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/R1StorageMigration'
+        '400':
+          description: 请求字段或业务规则校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 需要有效会话或服务令牌
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前账号、岗位或工程范围未获授权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定资源未找到
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-platform-admin: required
+components:
+  schemas:
+    AuthLoginRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        mode:
+          type: string
+          enum:
+          - password
+          - sso
+          - context
+        username:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          format: password
+          writeOnly: true
+        ssoProof:
+          type: string
+          writeOnly: true
+        projectId:
+          type: string
+          minLength: 1
+        role:
+          type: string
+          enum:
+          - project_admin
+          - iot_engineer
+          - operator
+          - authorizer
+          - viewer
+      required:
+      - mode
+    AuthSession:
+      type: object
+      additionalProperties: false
+      properties:
+        iotDirectoryAvailable:
+          type: boolean
+          description: 当前工程和岗位是否允许查看设备与通道
+        telemetryReplayAvailable:
+          type: boolean
+          description: 当前工程、岗位及网络是否允许回放已登记通道报文
+        accountId:
+          type: string
+          minLength: 1
+        username:
+          type: string
+          minLength: 1
+        displayName:
+          type: string
+          minLength: 1
+        orgUnit:
+          type: string
+          minLength: 1
+        role:
+          type: string
+          enum:
+          - project_admin
+          - iot_engineer
+          - operator
+          - authorizer
+          - viewer
+        allowedRoles:
+          type: array
+          items:
+            type: string
+            enum:
+            - project_admin
+            - iot_engineer
+            - operator
+            - authorizer
+            - viewer
+        projectId:
+          type: string
+          minLength: 1
+        projectIds:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        siteMode:
+          type: string
+          enum:
+          - fixed
+          - vehicle
+        isPlatformAdmin:
+          type: boolean
+      required:
+      - accountId
+      - username
+      - displayName
+      - orgUnit
+      - role
+      - allowedRoles
+      - projectId
+      - projectIds
+      - siteMode
+    CatalogAsset:
+      type: object
+      additionalProperties: false
+      properties:
+        assetId:
+          type: string
+          minLength: 1
+        version:
+          type: string
+          minLength: 1
+        byteSize:
+          type: integer
+          minimum: 0
+        sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        mediaType:
+          type: string
+          minLength: 1
+        fileName:
+          type: string
+          minLength: 1
+          maxLength: 255
+        folderPath:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        deletedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - assetId
+      - version
+      - byteSize
+      - sha256
+      - mediaType
+    CreateProjectRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - projectId
+      - name
+      - nameEn
+      - caseId
+      - originLon
+      - originLat
+      - localCrs
+      - verticalDatum
+      properties:
+        projectId:
+          type: string
+          pattern: ^[A-Z0-9][A-Z0-9_-]{2,31}$
+        name:
+          type: string
+          minLength: 1
+        nameEn:
+          type: string
+          minLength: 1
+        caseId:
+          type: string
+          minLength: 1
+          maxLength: 80
+          pattern: ^[\s\S]*\S[\s\S]*$
+          description: 显式填写 1 至 80 个字符的工程业务标签，用于显示和检索
+        originLon:
+          type: number
+          minimum: -180
+          maximum: 180
+        originLat:
+          type: number
+          minimum: -90
+          maximum: 90
+        localCrs:
+          type: string
+          minLength: 1
+          pattern: ^[\s\S]*\S[\s\S]*$
+        verticalDatum:
+          type: string
+          minLength: 1
+          pattern: ^[\s\S]*\S[\s\S]*$
+        cellSizeM:
+          type:
+          - number
+          - 'null'
+        defaultView:
+          type: object
+          additionalProperties: true
+    Error:
+      type: object
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          minLength: 1
+        message:
+          type: string
+          minLength: 1
+        fields:
+          type: array
+          items:
+            type: string
+        retryable:
+          type: boolean
+        details:
+          type: object
+          additionalProperties: true
+      required:
+      - code
+      - message
+      - fields
+      - retryable
+    GrantMemberRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - username
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 254
+    ListedObject:
+      type: object
+      additionalProperties: false
+      properties:
+        objectId:
+          type: string
+          minLength: 1
+        parentId:
+          type:
+          - string
+          - 'null'
+        kind:
+          type: string
+          minLength: 1
+        name:
+          type: string
+          minLength: 1
+        description:
+          type:
+          - string
+          - 'null'
+        metadataJson:
+          type: object
+          additionalProperties: true
+        archivedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - objectId
+      - parentId
+      - kind
+      - name
+    MemberAccessEvent:
+      type: object
+      additionalProperties: false
+      required:
+      - accountId
+      - actor
+      - action
+      - occurredAt
+      properties:
+        accountId:
+          type: string
+          minLength: 1
+        actor:
+          type: string
+          minLength: 1
+        action:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+    ProjectList:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectSummary'
+      required:
+      - items
+    ProjectMember:
+      type: object
+      additionalProperties: false
+      required:
+      - accountId
+      - username
+      - displayName
+      properties:
+        accountId:
+          type: string
+          minLength: 1
+        username:
+          type: string
+          minLength: 1
+        displayName:
+          type: string
+          minLength: 1
+        status:
+          type: string
+        allowedRoles:
+          type: array
+          items:
+            type: string
+        projectRoles:
+          type:
+          - array
+          - 'null'
+          items:
+            type: string
+    ProjectMemberList:
+      type: object
+      additionalProperties: false
+      required:
+      - members
+      - history
+      properties:
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectMember'
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberAccessEvent'
+    ProjectSpatial:
+      type: object
+      additionalProperties: false
+      properties:
+        originLon:
+          type: number
+        originLat:
+          type: number
+        localCrs:
+          type: string
+          minLength: 1
+        verticalDatum:
+          type: string
+          minLength: 1
+        cellSizeM:
+          type:
+          - number
+          - 'null'
+        defaultView:
+          type: object
+          additionalProperties: true
+        originAlt:
+          type:
+          - number
+          - 'null'
+        defaultRadiusM:
+          type:
+          - number
+          - 'null'
+      required:
+      - originLon
+      - originLat
+      - localCrs
+      - verticalDatum
+      - cellSizeM
+      - defaultView
+    ProjectSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        projectId:
+          type: string
+          minLength: 1
+        name:
+          type: string
+          minLength: 1
+        nameEn:
+          type: string
+          minLength: 1
+        caseId:
+          type: string
+          minLength: 1
+          maxLength: 80
+          pattern: ^[\s\S]*\S[\s\S]*$
+          description: 显式填写 1 至 80 个字符的工程业务标签，用于显示和检索
+        spatial:
+          $ref: '#/components/schemas/ProjectSpatial'
+        status:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        isProtected:
+          type: boolean
+        archivedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - projectId
+      - name
+      - nameEn
+      - caseId
+      - spatial
+    R1AccessUser:
+      type: object
+      properties:
+        accountId:
+          type: string
+        username:
+          type: string
+        displayName:
+          type: string
+        email:
+          type:
+          - string
+          - 'null'
+        orgId:
+          type:
+          - string
+          - 'null'
+        orgName:
+          type:
+          - string
+          - 'null'
+        principalType:
+          type: string
+        status:
+          type: string
+        isPlatformAdmin:
+          type: boolean
+        defaultRole:
+          type: string
+        allowedRoles:
+          type: array
+          items:
+            type: string
+        projectCount:
+          type: integer
+        lastLoginAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - accountId
+      - username
+      - displayName
+      - principalType
+      - status
+      - isPlatformAdmin
+      - defaultRole
+      - allowedRoles
+      - projectCount
+      additionalProperties: false
+    R1AssetEdit:
+      type: object
+      properties:
+        filename:
+          type: string
+        folderPath:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+      required: []
+      additionalProperties: false
+    R1AssetFolder:
+      type: object
+      properties:
+        folderPath:
+          type: string
+        displayName:
+          type: string
+        fileCount:
+          type: integer
+      required:
+      - folderPath
+      - displayName
+      - fileCount
+      additionalProperties: false
+    R1AssetFolderInput:
+      type: object
+      properties:
+        folderPath:
+          type: string
+        displayName:
+          type: string
+      required:
+      - folderPath
+      additionalProperties: false
+    R1ChangePassword:
+      type: object
+      properties:
+        currentPassword:
+          type: string
+          format: password
+          writeOnly: true
+        newPassword:
+          type: string
+          format: password
+          writeOnly: true
+      required:
+      - currentPassword
+      - newPassword
+      additionalProperties: false
+    R1IssuedToken:
+      type: object
+      properties:
+        tokenId:
+          type: string
+        tokenPrefix:
+          type: string
+        plainToken:
+          type: string
+      required:
+      - tokenId
+      - tokenPrefix
+      - plainToken
+      additionalProperties: false
+    R1ObjectCreate:
+      type: object
+      properties:
+        objectId:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+        parentId:
+          type:
+          - string
+          - 'null'
+        description:
+          type:
+          - string
+          - 'null'
+        metadataJson:
+          type: object
+          additionalProperties: true
+      required:
+      - name
+      - kind
+      additionalProperties: false
+    R1ObjectEdit:
+      type: object
+      properties:
+        name:
+          type: string
+        kind:
+          type: string
+        parentId:
+          type:
+          - string
+          - 'null'
+        description:
+          type:
+          - string
+          - 'null'
+        metadataJson:
+          type: object
+          additionalProperties: true
+      required:
+      - name
+      additionalProperties: false
+    R1Oidc:
+      type: object
+      properties:
+        enabled: &id001
+          type: boolean
+        providerName: &id002
+          type: string
+        issuerUrl: &id003
+          type:
+          - string
+          - 'null'
+        clientId: &id004
+          type:
+          - string
+          - 'null'
+        scopes: &id005
+          type: string
+        roleClaimPath: &id006
+          type: string
+        defaultRole: &id007
+          type: string
+        autoProvision: &id008
+          type: boolean
+        hasClientSecret:
+          type: boolean
+        clientSecretMask:
+          type:
+          - string
+          - 'null'
+      required:
+      - enabled
+      - providerName
+      - scopes
+      - roleClaimPath
+      - defaultRole
+      - autoProvision
+      - hasClientSecret
+      additionalProperties: false
+    R1OidcDiscovery:
+      type: object
+      properties:
+        authorizationEndpoint:
+          type: string
+        jwksUri:
+          type: string
+      required:
+      - authorizationEndpoint
+      - jwksUri
+      additionalProperties: false
+    R1OidcInput:
+      type: object
+      properties:
+        enabled: *id001
+        providerName: *id002
+        issuerUrl: *id003
+        clientId: *id004
+        scopes: *id005
+        roleClaimPath: *id006
+        defaultRole: *id007
+        autoProvision: *id008
+        clientSecret:
+          type: string
+          format: password
+          writeOnly: true
+      required:
+      - enabled
+      - providerName
+      - scopes
+      - roleClaimPath
+      - defaultRole
+      - autoProvision
+      additionalProperties: false
+    R1Organization:
+      type: object
+      properties:
+        orgId:
+          type: string
+        parentOrgId:
+          type:
+          - string
+          - 'null'
+        name:
+          type: string
+        code:
+          type:
+          - string
+          - 'null'
+        sortOrder:
+          type: integer
+        memberCount:
+          type: integer
+      required:
+      - orgId
+      - name
+      - sortOrder
+      - memberCount
+      additionalProperties: false
+    R1OrganizationInput:
+      type: object
+      properties:
+        parentOrgId:
+          type:
+          - string
+          - 'null'
+        name:
+          type: string
+        code:
+          type:
+          - string
+          - 'null'
+        sortOrder:
+          type: integer
+      required:
+      - name
+      additionalProperties: false
+    R1OrganizationUpdate:
+      type: object
+      properties:
+        parentOrgId:
+          type:
+          - string
+          - 'null'
+        name:
+          type: string
+        sortOrder:
+          type: integer
+      required:
+      - name
+      additionalProperties: false
+    R1ProjectEdit:
+      type: object
+      properties:
+        name:
+          type: string
+        nameEn:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        crsCode:
+          type: string
+        originLon:
+          type: number
+        originLat:
+          type: number
+        originAlt:
+          type:
+          - number
+          - 'null'
+        defaultRadiusM:
+          type:
+          - number
+          - 'null'
+      required:
+      - name
+      additionalProperties: false
+    R1ProjectRoles:
+      type: object
+      properties:
+        projectRoles:
+          type:
+          - array
+          - 'null'
+          items:
+            type: string
+      required:
+      - projectRoles
+      additionalProperties: false
+    R1Reference:
+      type: object
+      properties:
+        type:
+          type: string
+        id:
+          type: string
+        label:
+          type: string
+      required:
+      - type
+      - id
+      - label
+      additionalProperties: false
+    R1ReferenceError:
+      type: object
+      properties:
+        code:
+          type: string
+          enum:
+          - REFERENCED_OBJECT
+          - ASSET_IN_USE
+        message:
+          type: string
+        fields:
+          type: array
+          items:
+            type: string
+        retryable:
+          type: boolean
+        details:
+          type: object
+          properties:
+            references:
+              type: array
+              items:
+                $ref: '#/components/schemas/R1Reference'
+          required:
+          - references
+          additionalProperties: false
+      required:
+      - code
+      - message
+      - fields
+      - retryable
+      - details
+      additionalProperties: false
+    R1ResetPassword:
+      type: object
+      properties:
+        newPassword:
+          type: string
+          format: password
+          writeOnly: true
+      required:
+      - newPassword
+      additionalProperties: false
+    R1StorageFailure:
+      type: object
+      properties:
+        projectId:
+          type: string
+        assetId:
+          type: string
+        version:
+          type: string
+        fileKey:
+          type:
+          - string
+          - 'null'
+        code:
+          type: string
+      required:
+      - projectId
+      - assetId
+      - version
+      - code
+      additionalProperties: false
+    R1StorageMigration:
+      type: object
+      properties:
+        dryRun:
+          type: boolean
+        candidates:
+          type: integer
+        migrated:
+          type: integer
+        failures:
+          type: array
+          items:
+            $ref: '#/components/schemas/R1StorageFailure'
+      required:
+      - dryRun
+      - candidates
+      - migrated
+      - failures
+      additionalProperties: false
+    R1StorageStatus:
+      type: object
+      properties:
+        backend:
+          type: string
+          enum:
+          - local
+          - s3
+        bucket:
+          type:
+          - string
+          - 'null'
+        healthy:
+          type: boolean
+        s3ObjectCount:
+          type: integer
+        legacyLocalCount:
+          type: integer
+      required:
+      - backend
+      - healthy
+      - s3ObjectCount
+      - legacyLocalCount
+      additionalProperties: false
+    R1Token:
+      type: object
+      properties:
+        tokenId:
+          type: string
+        name:
+          type: string
+        accountId:
+          type: string
+        roleName:
+          type: string
+        tokenPrefix:
+          type: string
+        projectScope:
+          type: array
+          items:
+            type: string
+        expiresAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        revokedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        lastUsedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        createdAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - tokenId
+      - name
+      - accountId
+      - roleName
+      - tokenPrefix
+      - projectScope
+      - createdAt
+      additionalProperties: false
+    R1TokenIssue:
+      type: object
+      properties:
+        name:
+          type: string
+        accountId:
+          type: string
+        roleName:
+          type: string
+          enum:
+          - iot_ingest_bot
+          - ai_assistant
+          - project_admin
+          - iot_engineer
+          - viewer
+        projectScope:
+          type: array
+          items:
+            type: string
+        expiresInDays:
+          type: integer
+      required:
+      - name
+      - accountId
+      - roleName
+      - projectScope
+      additionalProperties: false
+    R1UserCreate:
+      type: object
+      properties:
+        username:
+          type: string
+        displayName:
+          type: string
+        email:
+          type:
+          - string
+          - 'null'
+        orgId:
+          type:
+          - string
+          - 'null'
+        principalType:
+          type: string
+        defaultRole:
+          type: string
+        allowedRoles:
+          type: array
+          items:
+            type: string
+        initialPassword:
+          type: string
+          format: password
+          writeOnly: true
+        projectIds:
+          type: array
+          items:
+            type: string
+      required:
+      - username
+      - displayName
+      - principalType
+      - defaultRole
+      - allowedRoles
+      additionalProperties: false
+    R1UserStatus:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - active
+          - disabled
+      required:
+      - status
+      additionalProperties: false
+    R1UserUpdate:
+      type: object
+      properties:
+        displayName:
+          type: string
+        email:
+          type:
+          - string
+          - 'null'
+        orgId:
+          type:
+          - string
+          - 'null'
+        defaultRole:
+          type: string
+        allowedRoles:
+          type: array
+          items:
+            type: string
+        isPlatformAdmin:
+          type: boolean
+      required:
+      - displayName
+      - defaultRole
+      - allowedRoles
+      additionalProperties: false

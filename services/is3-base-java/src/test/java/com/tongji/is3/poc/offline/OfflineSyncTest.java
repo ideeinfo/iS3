@@ -73,6 +73,7 @@ class OfflineSyncTest {
             new ClassPathResource("db/migration/V20_1__project_setup_draft.sql")).execute(source);
         jdbc = new JdbcTemplate(source);
         tx = new TransactionTemplate(new DataSourceTransactionManager(source));
+        com.tongji.is3.poc.registry.StepTwoDatabase.applyR1Lifecycle(jdbc);
         assets = new DataServiceAdapter(jdbc, SAMPLES.resolve("files").toString(), "sandbox", "", "", "us-east-1");
         store = new OfflineFileStore(jdbc, assets, "", "", "us-east-1");
         results = new AnalysisResultStore(jdbc, json, assets);

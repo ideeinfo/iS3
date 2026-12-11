@@ -300,7 +300,7 @@ public class UploadSessionService {
                     Files.write(rewrittenFile, rewrittenBytes.get(f.logicalPath()));
                     targetPath = rewrittenFile;
                 }
-                DataServiceAdapter.StoredBlob blob = assets.storeBlob(identity, targetPath, f.mediaType());
+                DataServiceAdapter.StoredBlob blob = assets.storeBlob(identity, header.assetId(), header.version(), targetPath, f.mediaType());
                 storedEntries.put(f.fileKey(), blob);
             }
 
@@ -864,7 +864,7 @@ public class UploadSessionService {
                     Files.write(rewrittenFile, rewrittenBytes.get(f.logicalPath()));
                     targetPath = rewrittenFile;
                 }
-                storedEntries.put(f.fileKey(), assets.storeBlob(identity, targetPath, f.mediaType()));
+                storedEntries.put(f.fileKey(), assets.storeBlob(identity, assetId, version, targetPath, f.mediaType()));
             }
 
             String entryFileKey = rowByLogical.get(entryPath).fileKey();

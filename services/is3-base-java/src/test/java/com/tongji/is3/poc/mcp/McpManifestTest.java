@@ -89,7 +89,7 @@ class McpManifestTest {
         String token = tokens.issue(assistant, Duration.ofMinutes(5));
         var scopedObjects = mock(RegistryService.class);
         when(scopedObjects.listObjects(assistant, null))
-            .thenReturn(List.of(new ListedObject("ENT-01", null, "entrance", "北入口")));
+            .thenReturn(List.of(new ListedObject("ENT-01", null, "entrance", "北入口", null, java.util.Map.of(), null)));
         try (var validation = Validation.buildDefaultValidatorFactory()) {
             var gateway = new InternalMcpGateway(JSON, validation.getValidator(), new CasbinRoleGuard(JSON, "/poc/v1"),
                 new McpCatalog(JSON, ""), scopedObjects, mock(BlueprintCompiler.class), null, null, null);

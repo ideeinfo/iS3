@@ -35,7 +35,7 @@ public class ProjectMemberships {
 
     @Transactional(readOnly = true)
     public ProjectMemberList list(SessionIdentity identity) {
-        requireMembership(identity);
+        if (!identity.platformAdmin()) requireMembership(identity);
         return state(identity.projectId());
     }
 
@@ -88,9 +88,10 @@ public class ProjectMemberships {
 
     private ProjectMemberList state(String project) {
         var members = jdbc.query("""
-            SELECT a.account_id,a.username,a.display_name FROM user_account a
-            JOIN user_account_project g USING(account_id) WHERE g.project_id=? ORDER BY a.username
-            """, (row, i) -> new ProjectMember(row.getString(1), row.getString(2), row.getString(3)), project);
+            SELECT a.account_id,a.username,a.display_name,a.status,a.allowed_roles_json,g.project_roles_json
+            FROM user_account a JOIN user_account_project g USING(account_id) WHERE g.project_id=? ORDER BY a.username
+            """, (row, i) -> new ProjectMember(row.getString(1), row.getString(2), row.getString(3),
+                row.getString(4), parseRoles(row.getString(5)), parseRoles(row.getString(6))), project);
         var history = jdbc.query("""
             SELECT business_ref,actor,action,occurred_at FROM audit_event
             WHERE project_id=? AND action IN ('grantProjectMember','revokeProjectMember')
@@ -98,5 +99,14 @@ public class ProjectMemberships {
             """, (row, i) -> new MemberAccessEvent(row.getString(1), row.getString(2), row.getString(3),
                 row.getObject(4, OffsetDateTime.class)), project);
         return new ProjectMemberList(members, history);
+    }
+
+    private java.util.List<String> parseRoles(String value) {
+        if (value == null) return null;
+        try {
+            return json.readValue(value, new com.fasterxml.jackson.core.type.TypeReference<>() {});
+        } catch (com.fasterxml.jackson.core.JsonProcessingException malformed) {
+            throw new IllegalStateException("成员岗位数据格式无效", malformed);
+        }
     }
 }

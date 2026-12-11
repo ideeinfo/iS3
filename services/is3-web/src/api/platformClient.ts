@@ -1,7 +1,7 @@
 import type { components, paths } from '../generated/platform.openapi'
 
 type PlatformPath = Extract<keyof paths, string>
-type Params = Record<string, string | number | null | undefined>
+type Params = Record<string, string | number | boolean | null | undefined>
 
 export interface PlatformTrace {
   method: string
@@ -15,7 +15,7 @@ export interface PlatformTrace {
 }
 
 interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   params?: Params
   query?: Params
   body?: unknown

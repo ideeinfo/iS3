@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 PORT_RANGE = range(28332, 28391)
 SEGMENT = r"[A-Za-z0-9][A-Za-z0-9._~-]*"
-PLATFORM_READ_RULE = r"^(?:GET|HEAD):/poc/v1/.+$"
+PLATFORM_READ_RULE = r"^(?:GET|HEAD):/poc/v1/(?!admin(?:/|$)|ops(?:/|$)|assets/(?:folders|storage-status)(?:/|$)).+$"
 STATIC_RULES = (
     r"^(?:GET|HEAD):/(?:index[.]html|login)?$",
     r"^(?:GET|HEAD):/assets/(?:[A-Za-z0-9_-]+[.])*[A-Za-z0-9_-]+-[A-Za-z0-9_-]+[.](?:js|css)$",
@@ -98,7 +98,7 @@ def check_trial_data(model):
     print("13A 交付通过：十个镜像使用 iS3 专属标签，两个样本目录只读，启用官方三案例初始化。")
 
 
-def api_rule(entry):
+def api_rule(entry, alias=False):
     method, path = entry.split(" ", 1)
     literals = path.removeprefix("/").split("/")
     require(method in {"GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"}, f"无效方法：{entry}")
@@ -106,7 +106,9 @@ def api_rule(entry):
         re.fullmatch(r"[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)?|\{[A-Za-z][A-Za-z0-9]*\}", segment) for segment in literals
     ), f"无效契约路径：{entry}")
     segments = (SEGMENT if item.startswith("{") else item for item in literals)
-    return f"^{method}:/" + "/".join(segments) + "$"
+    match = "(?:GET|HEAD)" if method == "GET" else method
+    result = f"^{match}:/" + "/".join(segments) + "$"
+    return result.replace(":/poc/v1/", ":/api/v1/") if alias else result
 
 
 def web_rules():
@@ -115,17 +117,29 @@ def web_rules():
     return (*STATIC_RULES, f"^(?:GET|HEAD):(?:{entries})$")
 
 
-def public_api_rules(allowlist):
-    return (PLATFORM_READ_RULE, *(api_rule(entry) for entry in allowlist if not entry.startswith(("GET ", "HEAD "))))
+def public_api_rules(allowlist, r1):
+    return (PLATFORM_READ_RULE, *(api_rule(entry) for entry in allowlist
+                                  if not entry.startswith(("GET ", "HEAD ")) or entry in r1))
 
 
-def public_configuration(domain, certificate, api_rules):
+def public_configuration(domain, certificate, api_rules, aliases):
     def mapping(variable, patterns):
         rows = "".join(f'    "~{pattern}" 1;\n' for pattern in patterns)
         return f'map "$request_method:$uri" ${variable} {{\n    default 0;\n{rows}}}\n'
 
     return (
-        mapping("is3_public_api", api_rules) + "\n" + mapping("is3_public_help", (HELP_RULE,)) + "\n"
+        mapping("is3_public_api", api_rules) + "\n" + mapping("is3_r1_alias_allowed", aliases) + "\n"
+        + """map "$request_method:$uri" $is3_api_cache_control {
+    default "private, no-store";
+    "~^(?:GET|HEAD):/poc/v1/assets/[A-Za-z0-9][A-Za-z0-9._~-]*/versions/[A-Za-z0-9][A-Za-z0-9._~-]*/entries/[A-Za-z0-9][A-Za-z0-9._~-]*$" "private, max-age=3600, immutable";
+}
+
+map $uri $is3_r1_upstream {
+    default "";
+    ~^/api/v1(?<is3_r1_suffix>/.*)$ /poc/v1$is3_r1_suffix$is_args$args;
+}
+
+""" + mapping("is3_public_help", (HELP_RULE,)) + "\n"
         + mapping("is3_public_static", web_rules()) + f"""
 geo $realip_remote_addr $is3_lan_peer {{
     default 0;
@@ -203,8 +217,32 @@ server {{
         proxy_set_header X-Forwarded-Port "";
         proxy_set_header CF-Connecting-IP "";
         proxy_hide_header Cache-Control;
-        add_header Cache-Control "private, no-store" always;
+        add_header Cache-Control $is3_api_cache_control always;
         proxy_pass http://127.0.0.1:28381$is3_ingress_uri;
+    }}
+
+    location ^~ /api/v1/ {{
+        if ($is3_r1_alias_allowed = 0) {{
+            return 403;
+        }}
+        client_max_body_size 200m;
+        proxy_http_version 1.1;
+        proxy_buffering off;
+        proxy_request_buffering off;
+        proxy_read_timeout 120s;
+        proxy_set_header Host $http_host;
+        proxy_set_header Connection "";
+        proxy_set_header Authorization $http_authorization;
+        proxy_set_header Forwarded "";
+        proxy_set_header X-Forwarded-For $realip_remote_addr;
+        proxy_set_header X-Real-IP $realip_remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host "";
+        proxy_set_header X-Forwarded-Port "";
+        proxy_set_header CF-Connecting-IP "";
+        proxy_hide_header Cache-Control;
+        add_header Cache-Control $is3_api_cache_control always;
+        proxy_pass http://127.0.0.1:28381$is3_r1_upstream;
     }}
 
     location / {{
@@ -261,10 +299,14 @@ def check_public(tasks, openapi):
             "公网读范围与应用的内网 API 隔离声明不一致。")
     private_rules = tuple(api_rule(entry) for entry in lan_only)
 
-    rules = public_api_rules(allowlist)
+    r1 = {f"{method.upper()} /poc/v1{path}" for path, operations in openapi["paths"].items()
+          for method, operation in operations.items() if operation.get("x-r1-public")}
+    require(r1 and r1 <= set(allowlist), "R1 公开接口必须在现有 13B 白名单登记。")
+    rules = public_api_rules(allowlist, r1)
+    aliases = tuple(api_rule(entry, alias=True) for entry in sorted(r1))
     public = ROOT / "deploy/nginx/is3.ontobase.ai.13b-public.conf"
     actual = normalized_public_config(public.read_text())
-    expected = normalized_public_config(public_configuration(domain, target["tlsCertDir"], rules))
+    expected = normalized_public_config(public_configuration(domain, target["tlsCertDir"], rules, aliases))
     require(actual == expected, "13B Nginx 配置与 443 公网读写清单、缓存或回环转发要求不一致。")
 
     def allows(method, path):
@@ -272,7 +314,7 @@ def check_public(tasks, openapi):
         api_method = "GET" if method == "HEAD" else method
         if any(re.fullmatch(rule, f"{api_method}:{path}") for rule in private_rules):
             return False
-        return any(re.fullmatch(rule, f"{method}:{path}") for rule in (*rules, *web_rules(), HELP_RULE))
+        return any(re.fullmatch(rule, f"{method}:{path}") for rule in (*rules, *aliases, *web_rules(), HELP_RULE))
 
     for entry in allowlist:
         method, template = entry.split(" ", 1)
@@ -286,6 +328,13 @@ def check_public(tasks, openapi):
     for entry in set(blocked) | (platform_operations - set(allowlist)):
         method, template = entry.split(" ", 1)
         require(not allows(method, probe_path(template)), f"13B 放行了未登记为公开的操作：{entry}")
+    for entry in r1:
+        method, template = entry.split(" ", 1)
+        path = probe_path(template).replace("/poc/v1/", "/api/v1/", 1)
+        require(allows(method, path), f"R1 别名没有通过：{entry}")
+        require(not allows(method, path + "/extra"), f"R1 别名允许了额外路径：{entry}")
+    for path in ("/api/v1/ops/check", "/api/v1/admin/internal", "/api/v1/observations", "/ops/audit-and-shells"):
+        require(not allows("GET", path), f"禁止通过公网读取：{path}")
     for prefix in prefixes:
         for path in (prefix, prefix.rstrip("/"), prefix.rstrip("/") + "/check"):
             require(all(not allows(method, path) for method in ("GET", "HEAD", "POST", "PUT")),

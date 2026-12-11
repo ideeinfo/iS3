@@ -4,6 +4,9 @@ import ViewportTable from '../../components/ViewportTable.vue'
 import { computed, ref, watch } from 'vue'
 import { ElDropdown, ElDropdownItem, ElDropdownMenu, ElMessage } from 'element-plus'
 import { PlatformError } from '../../api/platformClient'
+import { r1Error, resourceReferences, type ResourceReference } from '../../api/r1Errors'
+import ReferenceBlockDialog from '../../components/common/ReferenceBlockDialog.vue'
+import type { components } from '../../generated/platform.openapi'
 import RoleActionGuard from '../../components/RoleActionGuard.vue'
 import AssetBundleDrawer from './AssetBundleDrawer.vue'
 import UnifiedProjectFileDrawer from './UnifiedProjectFileDrawer.vue'
@@ -13,7 +16,7 @@ import { useWorkbench } from '../../workbench/context'
 import { useClientList } from '../../workbench/useClientList'
 import { assetCatalog, assetLabel, type FileMeta, type ListedObject } from '../projects/projectCatalog'
 
-type AssetRow = Pick<FileMeta, 'assetId' | 'version'> & Partial<Pick<FileMeta, 'byteSize' | 'sha256' | 'fileName'>>
+type AssetRow = Pick<FileMeta, 'assetId' | 'version'> & Partial<Omit<FileMeta, 'assetId' | 'version'>>
 type Mode = 'assets' | 'objects'
 type RecordRow = Record<string, unknown>
 const { api, bearer, auth, project, locale, t } = useWorkbench()
@@ -36,6 +39,152 @@ const directoryPending = ref(false)
 const objectsState = ref<'loading' | 'available' | 'unavailable'>('loading')
 const canBrowse = computed(() => auth.session?.allowedRoles.includes('viewer') || auth.session?.role === 'viewer' || auth.session?.role === 'operator')
 const canUpload = computed(() => auth.session?.role === 'project_admin')
+const canCreateFolder = computed(() => canUpload.value || auth.session?.role === 'iot_engineer')
+type Folder = components['schemas']['R1AssetFolder']
+type Storage = components['schemas']['R1StorageStatus']
+const folders = ref<Folder[]>([])
+const folderPath = ref('/')
+const storage = ref<Storage>()
+const storageFailed = ref(false)
+const recycle = ref(false)
+const recycled = ref<FileMeta[]>([])
+const folderOpen = ref(false)
+const folderName = ref('')
+const folderError = ref('')
+const assetEdit = ref<{ file: AssetRow; filename: string; folderPath: string; tags: string }>()
+const assetError = ref('')
+const assetPending = ref(false)
+const recycleTarget = ref<AssetRow>()
+const references = ref<ResourceReference[]>([])
+const referenceMessage = ref('')
+const blocked = ref(false)
+const folderTree = computed(() => {
+  type Item = Folder & { children: Item[] }
+  const nodes = new Map<string, Item>(folders.value.map(folder => [String(folder.folderPath), { ...folder, children: [] }]))
+  const root = nodes.get('/')
+  if (!root) return []
+  for (const entry of nodes.values()) {
+    if (entry.folderPath === '/') continue
+    const parent = entry.folderPath.slice(0, entry.folderPath.lastIndexOf('/')) || '/'
+    nodes.get(parent)?.children.push(entry)
+  }
+  return [root]
+})
+const breadcrumbs = computed(() => {
+  let path = ''
+  return folderPath.value.split('/').filter(Boolean).map(part => {
+    path += '/' + part
+    const folder = folders.value.find(item => String(item.folderPath) === path)
+    return { path, name: folder?.displayName || part }
+  })
+})
+
+function selectFolder(path: string) {
+  folderPath.value = String(path)
+  selected.value = undefined
+  page.value = 1
+}
+
+async function loadStorage(signal?: AbortSignal) {
+  const [listing, status] = await Promise.allSettled([
+    api.json<{ items: Folder[] }>('/assets/folders', { signal }),
+    api.json<Storage>('/assets/storage-status', { signal }),
+  ])
+  if (signal?.aborted) return
+  if (listing.status === 'fulfilled') folders.value = listing.value.items
+  storage.value = status.status === 'fulfilled' ? status.value : undefined
+  storageFailed.value = status.status === 'rejected'
+}
+
+function openFolder() {
+  folderName.value = ''
+  folderError.value = ''
+  folderOpen.value = true
+}
+async function createFolder() {
+  assetPending.value = true
+  folderError.value = ''
+  const path = (folderPath.value === '/' ? '' : folderPath.value) + '/' + folderName.value.trim()
+  try {
+    const created = await api.json<Folder>('/assets/folders', { method: 'POST', body: { folderPath: path } })
+    folderOpen.value = false
+    await loadStorage()
+    selectFolder(created.folderPath)
+  } catch (error) { folderError.value = r1Error(error, t) }
+  finally { assetPending.value = false }
+}
+
+function editAsset(file: AssetRow) {
+  assetError.value = ''
+  assetEdit.value = { file, filename: assetLabel(file), folderPath: file.folderPath ?? '/', tags: file.tags?.join(', ') ?? '' }
+}
+function assetParams(file: AssetRow) {
+  return { assetId: String(file.assetId), version: String(file.version) }
+}
+async function saveAsset() {
+  if (!assetEdit.value || assetPending.value) return
+  assetPending.value = true
+  assetError.value = ''
+  const { file, filename, folderPath: destination, tags } = assetEdit.value
+  try {
+    const changed = await api.json<FileMeta>('/assets/{assetId}/versions/{version}', { method: 'PATCH',
+      params: assetParams(file), body: { filename, folderPath: destination, tags: tags.split(/[,，]/).map(tag => tag.trim()).filter(Boolean) },
+    })
+    assetEdit.value = undefined
+    selectFolder(changed.folderPath ?? '/')
+    selected.value = changed
+    await Promise.all([reloadDirectory(), loadStorage()])
+    ElMessage.success(t('已保存文件信息', 'File details saved'))
+  } catch (error) { assetError.value = r1Error(error, t) }
+  finally { assetPending.value = false }
+}
+async function openRecycle() {
+  assetError.value = ''
+  if (recycle.value) { recycle.value = false; return }
+  recycle.value = true
+  assetPending.value = true
+  try { recycled.value = await api.json<FileMeta[]>('/assets', { query: { deletedOnly: true } }) }
+  catch (error) { assetError.value = r1Error(error, t) }
+  finally { assetPending.value = false }
+}
+
+async function recycleFile(file: AssetRow, dryRun: boolean) {
+  recycleTarget.value = file
+  references.value = []
+  blocked.value = true
+  referenceMessage.value = ''
+  assetPending.value = true
+  try {
+    await api.json('/assets/{assetId}/versions/{version}', { method: 'DELETE', params: assetParams(file),
+      query: dryRun ? { dryRun: true } : undefined,
+    })
+    if (dryRun) {
+      referenceMessage.value = t('没有阻止删除的引用，可以移入回收站。', 'No blocking references. This file can be recycled.')
+      blocked.value = false
+    } else {
+      if (selected.value && assetKey(selected.value) === assetKey(file)) selected.value = undefined
+      recycleTarget.value = undefined
+      await Promise.all([reloadDirectory(), loadStorage()])
+      ElMessage.success(t('文件已移入回收站', 'File moved to the recycle bin'))
+    }
+  } catch (error) {
+    references.value = resourceReferences(error)
+    const code = error instanceof PlatformError && error.status === 409 ? '409 ' + error.code + ' · ' : ''
+    referenceMessage.value = code + r1Error(error, t)
+  } finally { assetPending.value = false }
+}
+
+async function restoreFile(file: AssetRow) {
+  assetPending.value = true
+  assetError.value = ''
+  try {
+    await api.json('/assets/{assetId}/versions/{version}/restore', { method: 'POST', params: assetParams(file) })
+    recycled.value = recycled.value.filter(item => assetKey(item) !== assetKey(file))
+    await Promise.all([reloadDirectory(), loadStorage()])
+    ElMessage.success(t('文件已恢复', 'File restored'))
+  } catch (error) { assetError.value = r1Error(error, t) }
+  finally { assetPending.value = false }
+}
 const fileCategory = ref<ProjectFileCategory>('all')
 const categoryOptions: Array<{ value: ProjectFileCategory; zh: string; en: string }> = [
   { value: 'all', zh: '全部文件', en: 'All' },
@@ -45,11 +194,12 @@ const categoryOptions: Array<{ value: ProjectFileCategory; zh: string; en: strin
   { value: 'tabular_doc', zh: '表格文档', en: 'Tables & Docs' },
 ]
 const assetRows = computed<AssetRow[]>(() => {
-  const base = files.value.length
+  const base: AssetRow[] = files.value.length
     ? files.value
     : (canBrowse.value && directoryRestricted.value ? (project.setup?.referencedAssets ?? []) : [])
-  if (fileCategory.value === 'all') return base
-  return base.filter(row => classifyAssetRow(row) === fileCategory.value)
+  const inFolder = base.filter(row => String(row.folderPath ?? '/') === String(folderPath.value))
+  if (fileCategory.value === 'all') return inFolder
+  return inFolder.filter(row => classifyAssetRow(row) === fileCategory.value)
 })
 const defaultAssetSort = { prop: 'name', order: 'ascending' } as const
 const { query, page, pageSize, items: visibleAssets, total, sortBy, reset } = useClientList(assetRows, {
@@ -139,7 +289,7 @@ function openUpload() {
 async function reloadDirectory(signal?: AbortSignal) {
   directoryPending.value = auth.session?.role === 'project_admin'
   objectsState.value = 'loading'
-  const canReadObjects = auth.session?.allowedRoles.includes('viewer') || auth.session?.role === 'viewer'
+  const canReadObjects = !!auth.session
   const [objectList, directory] = await Promise.allSettled([
     canReadObjects ? api.json<ListedObject[]>('/objects', { signal }) : Promise.resolve(null),
     auth.session?.role === 'project_admin'
@@ -173,11 +323,16 @@ watch(bearer, async (session, _, onCleanup) => {
   directoryRestricted.value = false; directoryUnavailable.value = false
   focusedObject.value = ''; objectQuery.value = ''
   uploadOpen.value = false
+  folderPath.value = '/'
+  folders.value = []
+  storage.value = undefined
+  recycle.value = false
+  recycled.value = []
   datasetCache.clear()
   directoryPending.value = false
   reset()
   if (!session) return
-  await reloadDirectory(controller.signal)
+  await Promise.all([reloadDirectory(controller.signal), loadStorage(controller.signal)])
 }, { immediate: true })
 
 function assetKey(asset: Pick<AssetRow, 'assetId' | 'version'>) {
@@ -186,7 +341,19 @@ function assetKey(asset: Pick<AssetRow, 'assetId' | 'version'>) {
 
 async function addFile(meta: FileMeta) {
   files.value = [meta, ...files.value.filter(file => assetKey(file) !== assetKey(meta))]
-  if (meta.assetId === 'PROJECT-SETUP') await project.reloadSetup()
+  if (folderPath.value !== '/' && String(meta.assetId) !== 'PROJECT-SETUP') {
+    try {
+      const moved = await api.json<FileMeta>('/assets/{assetId}/versions/{version}', { method: 'PATCH',
+        params: assetParams(meta), body: { folderPath: folderPath.value },
+      })
+      files.value = [moved, ...files.value.filter(file => assetKey(file) !== assetKey(moved))]
+    } catch (error) {
+      selectFolder('/')
+      ElMessage.warning(r1Error(error, t))
+    }
+  }
+  await loadStorage()
+  if (String(meta.assetId) === 'PROJECT-SETUP') await project.reloadSetup()
 }
 
 </script>
@@ -217,7 +384,25 @@ async function addFile(meta: FileMeta) {
       action-label-zh="上传并登记受控文件资产"
       action-label-en="uploading controlled assets"
     />
-    <div v-if="mode === 'assets'" class="case-split">
+    <div v-if="mode === 'assets'" class="case-row asset-navigation">
+      <div class="case-row">
+        <ElTag v-if="storage" :type="storage.healthy ? 'success' : 'danger'" effect="plain" data-testid="p06-storage">
+          {{ storage.backend === 's3' ? 'SeaweedFS / S3 · ' + storage.bucket : t('本地存储', 'Local storage') }} ·
+          {{ storage.healthy ? t('正常', 'Healthy') : t('不可用', 'Unavailable') }}
+        </ElTag>
+        <ElTag v-else-if="storageFailed" type="warning" data-testid="p06-storage">{{ t('存储状态不可用', 'Storage status unavailable') }}</ElTag>
+        <span v-if="storage" class="case-caption">{{ t('S3 对象', 'S3 objects') }} {{ storage.s3ObjectCount }} ·
+          {{ t('历史本地文件', 'Legacy local files') }} {{ storage.legacyLocalCount }}</span>
+      </div>
+      <div class="case-row">
+        <ElButton v-if="canCreateFolder && !recycle" size="small" data-testid="p06-folder-create" @click="openFolder">{{ t('+ 新建文件夹', '+ New folder') }}</ElButton>
+        <ElButton v-if="canUpload" size="small" :type="recycle ? 'primary' : 'default'" data-testid="p06-recycle" @click="openRecycle">
+          {{ recycle ? t('返回文件库', 'Back to files') : t('回收站', 'Recycle bin') }}
+        </ElButton>
+      </div>
+    </div>
+    <ElAlert v-if="assetError && !assetEdit" type="error" :title="assetError" :closable="false" />
+    <div v-if="mode === 'assets' && !recycle" class="case-split">
       <section class="is3-panel case-panel">
         <div class="case-row" style="justify-content: space-between; margin-bottom: 8px; flex-wrap: wrap; gap: 6px;">
           <h2 style="margin: 0;">{{ t('项目文件目录', 'Project files') }}</h2>
@@ -234,6 +419,17 @@ async function addFile(meta: FileMeta) {
               {{ t(cat.zh, cat.en) }}
             </ElButton>
           </div>
+        </div>
+        <div v-if="folderTree.length" class="case-row asset-folder-nav">
+          <ElTreeSelect :model-value="folderPath" :data="folderTree" node-key="folderPath" check-strictly
+            :props="{ label: 'displayName', value: 'folderPath' }" :aria-label="t('虚拟目录', 'Virtual folders')"
+            data-testid="p06-folder-tree" @change="selectFolder">
+            <template #default="{ data }">{{ data.displayName }} <small>({{ data.fileCount }})</small></template>
+          </ElTreeSelect>
+          <ElBreadcrumb separator="/">
+            <ElBreadcrumbItem><ElButton link @click="selectFolder('/')">{{ t('根目录', 'Root') }}</ElButton></ElBreadcrumbItem>
+            <ElBreadcrumbItem v-for="crumb in breadcrumbs" :key="crumb.path"><ElButton link @click="selectFolder(crumb.path)">{{ crumb.name }}</ElButton></ElBreadcrumbItem>
+          </ElBreadcrumb>
         </div>
         <div v-if="canBrowse || !directoryRestricted" class="asset-list-filters">
           <ElInput v-model="query" clearable class="is3-list-search" data-testid="p06-asset-search"
@@ -257,7 +453,7 @@ async function addFile(meta: FileMeta) {
             <ElTableColumn prop="name" sortable="custom" :label="t('名称与编号', 'Name and ID')" min-width="180">
               <template #default="{ row }">
                 <ElButton class="asset-link" link type="primary" :data-testid="`p06-asset-${row.assetId}`"
-                  :aria-pressed="selected?.assetId === String(row.assetId) && selected.version === String(row.version)"
+                  :aria-pressed="String(selected?.assetId) === String(row.assetId) && String(selected?.version) === String(row.version)"
                   @click="selected = row">
                   <span class="asset-name"><strong :title="assetLabel(row)">{{ assetLabel(row) }}</strong>
                     <code v-if="assetLabel(row) !== row.assetId">{{ row.assetId }}</code></span>
@@ -278,10 +474,30 @@ async function addFile(meta: FileMeta) {
       </section>
       <section class="is3-panel case-panel">
         <h2>{{ t('资产内容预览', 'Asset content preview') }}</h2>
+        <div v-if="selected && canUpload" class="case-row asset-lifecycle-actions">
+          <ElButton size="small" data-testid="p06-edit-file" @click="editAsset(selected)">{{ t('移动目录 / 重命名', 'Move / rename') }}</ElButton>
+          <ElButton size="small" type="danger" plain :disabled="assetPending" data-testid="p06-recycle-file"
+            @click="recycleFile(selected, true)">{{ t('移入回收站', 'Move to recycle bin') }}</ElButton>
+        </div>
         <TypedAssetPreview v-if="selected" :key="assetKey(selected)" :file="selected" />
         <p v-else class="case-caption">{{ t('选择资产以预览内容。', 'Select an asset to preview its contents.') }}</p>
       </section>
     </div>
+    <ElCard v-else-if="mode === 'assets' && recycle" shadow="never" data-testid="p06-recycle-list">
+      <template #header><h2>{{ t('工程文件回收站', 'Project recycle bin') }}</h2></template>
+      <ElTable v-loading="assetPending" :data="recycled" :row-key="assetKey" size="small"
+        :empty-text="t('回收站为空。', 'The recycle bin is empty.')">
+        <ElTableColumn :label="t('文件名称', 'File name')" min-width="150">
+          <template #default="{ row }">{{ assetLabel(row) }} · {{ row.assetId }}</template>
+        </ElTableColumn>
+        <ElTableColumn prop="version" :label="t('版本', 'Version')" min-width="85" />
+        <ElTableColumn prop="folderPath" :label="t('原目录', 'Original folder')" min-width="105" />
+        <ElTableColumn :label="t('操作', 'Actions')" min-width="90">
+          <template #default="{ row }"><ElButton type="primary" link :disabled="assetPending"
+            :data-testid="'p06-restore-' + String(row.assetId)" @click="restoreFile(row)">{{ t('恢复文件', 'Restore file') }}</ElButton></template>
+        </ElTableColumn>
+      </ElTable>
+    </ElCard>
     <div v-else class="case-split">
       <section class="is3-panel case-panel">
         <h2>{{ t('授权对象', 'Authorized objects') }}</h2>
@@ -332,6 +548,39 @@ async function addFile(meta: FileMeta) {
     </div>
 
     <AssetBundleDrawer v-if="bundleOpen && canUpload" :key="auth.sessionContext" v-model="bundleOpen" :allowed="canUpload" @registered="addFile" />
+    <ReferenceBlockDialog :model-value="!!recycleTarget" :title="t('移入回收站 · 引用预检', 'Recycle file · Reference check')"
+      :message="referenceMessage" :label="recycleTarget ? assetLabel(recycleTarget) : ''" :references="references"
+      :pending="assetPending" :blocked="blocked" :action="t('移入回收站', 'Move to recycle bin')"
+      @update:model-value="(open: boolean) => { if (!open) recycleTarget = undefined }"
+      @confirm="recycleTarget && recycleFile(recycleTarget, false)" />
+    <ElDialog v-model="folderOpen" :title="t('新建文件夹', 'New folder')" width="min(420px, 94vw)">
+      <ElAlert v-if="folderError" type="error" :title="folderError" :closable="false" />
+      <ElForm label-position="top" @submit.prevent="createFolder">
+        <ElFormItem :label="t('上级目录', 'Parent folder')"><code>{{ folderPath }}</code></ElFormItem>
+        <ElFormItem required :label="t('文件夹名称', 'Folder name')"><ElInput v-model.trim="folderName" data-testid="p06-folder-name" /></ElFormItem>
+      </ElForm>
+      <template #footer><ElButton @click="folderOpen = false">{{ t('取消', 'Cancel') }}</ElButton>
+        <ElButton type="primary" :disabled="!folderName || folderName.includes('/')" :loading="assetPending"
+          data-testid="p06-folder-save" @click="createFolder">{{ t('新建文件夹', 'Create folder') }}</ElButton></template>
+    </ElDialog>
+    <ElDialog :model-value="!!assetEdit" :title="t('移动目录 / 重命名', 'Move / rename')" width="min(470px, 94vw)"
+      @update:model-value="(open: boolean) => { if (!open) assetEdit = undefined }">
+      <ElAlert v-if="assetError" type="error" :title="assetError" :closable="false" />
+      <ElForm v-if="assetEdit" label-position="top" @submit.prevent="saveAsset">
+        <ElFormItem :label="t('文件显示名称', 'File display name')" required>
+          <ElInput v-model.trim="assetEdit.filename" data-testid="p06-file-name" />
+        </ElFormItem>
+        <ElFormItem :label="t('目标目录', 'Destination folder')" required>
+          <ElSelect v-model="assetEdit.folderPath" filterable data-testid="p06-file-folder">
+            <ElOption v-for="folder in folders" :key="String(folder.folderPath)" :value="String(folder.folderPath)" :label="folder.folderPath" />
+          </ElSelect>
+        </ElFormItem>
+        <ElFormItem :label="t('标签（以逗号分隔）', 'Tags (comma separated)')"><ElInput v-model.trim="assetEdit.tags" /></ElFormItem>
+      </ElForm>
+      <template #footer><ElButton @click="assetEdit = undefined">{{ t('取消', 'Cancel') }}</ElButton>
+        <ElButton type="primary" :disabled="!assetEdit?.filename" :loading="assetPending"
+          data-testid="p06-file-save" @click="saveAsset">{{ t('保存', 'Save') }}</ElButton></template>
+    </ElDialog>
     <UnifiedProjectFileDrawer
       v-model="uploadOpen"
       :allowed="canUpload"
@@ -342,6 +591,11 @@ async function addFile(meta: FileMeta) {
 </template>
 
 <style scoped>
+.asset-navigation { justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.asset-folder-nav { margin-bottom: 8px; flex-wrap: wrap; }
+.asset-folder-nav .el-tree-select { max-width: min(215px, 100%); }
+.asset-lifecycle-actions { margin-bottom: 8px; flex-wrap: wrap; }
+
 .asset-link.el-button { height: auto; max-width: 100%; padding-block: 3px; line-height: 1.35; }
 .asset-link :deep(> span) { min-width: 0; max-width: 100%; }
 .asset-workspace .case-panel { min-width: 0; }

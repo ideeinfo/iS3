@@ -115,26 +115,35 @@ final class RegistryImportPlanner {
     List<Relation> revisedHistory(Catalog catalog, List<ObjectRow> selected, Instant time) {
         var changed = new ArrayList<>(catalog.relations());
         for (ObjectRow row : selected) {
-            Relation old = changed.stream()
-                .filter(relation -> relation.child().equals(row.objectId()) && relation.contains(time))
-                .findFirst().orElse(null);
-            if (old != null && old.parent().equals(row.parentId())) {
-                continue;
-            }
-            Instant next = changed.stream().filter(relation -> relation.child().equals(row.objectId()))
-                .map(Relation::start).filter(start -> start.isAfter(time)).min(Instant::compareTo).orElse(null);
-            if (old != null) {
-                changed.remove(old);
-                if (old.start().isBefore(time)) {
-                    changed.add(new Relation(old.child(), old.parent(), old.start(), time));
-                }
-                if (old.end() != null && (next == null || old.end().isBefore(next))) {
-                    next = old.end();
-                }
-            }
-            changed.add(new Relation(row.objectId(), row.parentId(), time, next));
+            reviseParent(changed, row.objectId(), row.parentId(), time);
         }
+        validateHistory(catalog, changed, time);
+        return changed;
+    }
 
+    List<Relation> changeParent(Catalog catalog, String objectId, String parentId, Instant time) {
+        var changed = new ArrayList<>(catalog.relations());
+        reviseParent(changed, objectId, parentId, time);
+        validateHistory(catalog, changed, time);
+        return changed;
+    }
+
+    private void reviseParent(List<Relation> changed, String objectId, String parentId, Instant time) {
+        Relation old = changed.stream()
+            .filter(relation -> relation.child().equals(objectId) && relation.contains(time))
+            .findFirst().orElse(null);
+        if (old != null && old.parent().equals(parentId)) return;
+        Instant next = changed.stream().filter(relation -> relation.child().equals(objectId))
+            .map(Relation::start).filter(start -> start.isAfter(time)).min(Instant::compareTo).orElse(null);
+        if (old != null) {
+            changed.remove(old);
+            if (old.start().isBefore(time)) changed.add(new Relation(old.child(), old.parent(), old.start(), time));
+            if (old.end() != null && (next == null || old.end().isBefore(next))) next = old.end();
+        }
+        if (parentId != null) changed.add(new Relation(objectId, parentId, time, next));
+    }
+
+    private void validateHistory(Catalog catalog, List<Relation> changed, Instant time) {
         var changePoints = new TreeSet<Instant>();
         changePoints.add(time);
         for (Relation relation : changed) {
@@ -151,7 +160,6 @@ final class RegistryImportPlanner {
                 throw invalid("所选归属在生效区间内会形成循环");
             }
         }
-        return changed;
     }
 
     private Set<String> findCycles(Map<String, String> parents) {

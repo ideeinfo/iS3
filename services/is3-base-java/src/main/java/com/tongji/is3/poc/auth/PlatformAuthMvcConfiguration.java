@@ -19,29 +19,32 @@ public class PlatformAuthMvcConfiguration implements WebMvcConfigurer {
     private final CasbinRoleGuard roles;
     private final AccountSessions sessions;
     private final AccountSessionCookies cookies;
+    private final ServiceAccessTokens serviceTokens;
 
     public PlatformAuthMvcConfiguration(SessionTokens tokens, CasbinRoleGuard roles) {
-        this(tokens, roles, (AccountSessions) null, null);
+        this(tokens, roles, (AccountSessions) null, null, null);
     }
 
     @Autowired
     PlatformAuthMvcConfiguration(SessionTokens tokens, CasbinRoleGuard roles,
                                  ObjectProvider<AccountSessions> sessions,
-                                 ObjectProvider<AccountSessionCookies> cookies) {
-        this(tokens, roles, sessions.getIfAvailable(), cookies.getIfAvailable());
+                                 ObjectProvider<AccountSessionCookies> cookies,
+                                 ObjectProvider<ServiceAccessTokens> serviceTokens) {
+        this(tokens, roles, sessions.getIfAvailable(), cookies.getIfAvailable(), serviceTokens.getIfAvailable());
     }
 
     private PlatformAuthMvcConfiguration(SessionTokens tokens, CasbinRoleGuard roles,
-                                         AccountSessions sessions, AccountSessionCookies cookies) {
+                                         AccountSessions sessions, AccountSessionCookies cookies, ServiceAccessTokens serviceTokens) {
         this.tokens = tokens;
         this.roles = roles;
         this.sessions = sessions;
         this.cookies = cookies;
+        this.serviceTokens = serviceTokens;
     }
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(new SessionInterceptor(tokens, roles, sessions, cookies))
+        registry.addInterceptor(new SessionInterceptor(tokens, roles, sessions, cookies, serviceTokens))
             .addPathPatterns(CasbinRoleGuard.API_PREFIX, CasbinRoleGuard.API_PREFIX + "/**")
             .order(Ordered.HIGHEST_PRECEDENCE);
     }
@@ -51,13 +54,15 @@ public class PlatformAuthMvcConfiguration implements WebMvcConfigurer {
         private final CasbinRoleGuard roles;
         private final AccountSessions sessions;
         private final AccountSessionCookies cookies;
+        private final ServiceAccessTokens serviceTokens;
 
         SessionInterceptor(SessionTokens tokens, CasbinRoleGuard roles, AccountSessions sessions,
-                           AccountSessionCookies cookies) {
+                           AccountSessionCookies cookies, ServiceAccessTokens serviceTokens) {
             this.tokens = tokens;
             this.roles = roles;
             this.sessions = sessions;
             this.cookies = cookies;
+            this.serviceTokens = serviceTokens;
         }
 
         @Override
@@ -70,7 +75,10 @@ public class PlatformAuthMvcConfiguration implements WebMvcConfigurer {
             SessionIdentity identity;
             if (credentials.hasMoreElements()) {
                 String header = credentials.nextElement();
-                identity = tokens.authenticate(credentials.hasMoreElements() ? null : header);
+                if (credentials.hasMoreElements()) throw SessionTokens.invalidSession();
+                identity = serviceTokens != null && ServiceAccessTokens.accepts(header)
+                    ? serviceTokens.authenticate(header, request.getHeader("X-Project-Id"))
+                    : tokens.authenticate(header);
             } else if (sessions != null && cookies != null) {
                 cookies.requireSameOriginForWrite(request);
                 boolean readOnly = "GET".equals(request.getMethod()) || "HEAD".equals(request.getMethod());
@@ -81,7 +89,11 @@ public class PlatformAuthMvcConfiguration implements WebMvcConfigurer {
             }
             String mapping = (String) request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
             String httpMethod = "HEAD".equals(request.getMethod()) ? "GET" : request.getMethod();
-            roles.requireHttpAllowed(identity, method.getMethod().getName(), httpMethod, mapping);
+            String operationId = method.getMethod().getName();
+            roles.requireHttpAllowed(identity, operationId, httpMethod, mapping);
+            String projectHeader = request.getHeader("X-Project-Id");
+            if (projectHeader != null && java.util.Set.of("createRegistryObject", "updateRegistryObject",
+                "archiveRegistryObject", "restoreRegistryObject").contains(operationId)) identity.requireProject(projectHeader);
             request.setAttribute(SessionIdentity.REQUEST_ATTRIBUTE, identity);
             return true;
         }

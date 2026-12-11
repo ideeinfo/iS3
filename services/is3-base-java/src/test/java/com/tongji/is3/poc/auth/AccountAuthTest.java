@@ -351,6 +351,7 @@ class AccountAuthTest {
                     .execute(db.manager.getDataSource());
                 return true;
             });
+            StepTwoDatabase.applyR1Access(db.jdbc);
             return db;
         } catch (RuntimeException exception) {
             db.close();

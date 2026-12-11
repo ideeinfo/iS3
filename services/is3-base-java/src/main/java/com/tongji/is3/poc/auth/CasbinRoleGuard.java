@@ -56,7 +56,9 @@ public final class CasbinRoleGuard {
             if (id.isBlank() || !roles.isArray() || roles.isEmpty()) {
                 throw new IllegalStateException("Operation is missing an ID or roles: " + path.getKey());
             }
-            Route route = new Route(operation.getKey().toUpperCase(Locale.ROOT), API_PREFIX + path.getKey(), node.path("x-lan-only").asBoolean());
+            Route route = new Route(operation.getKey().toUpperCase(Locale.ROOT), API_PREFIX + path.getKey(),
+                node.path("x-lan-only").asBoolean(), node.path("x-platform-admin").asText(),
+                node.path("x-browser-only").asBoolean());
             if (loadedRoutes.putIfAbsent(id, route) != null) {
                 throw new IllegalStateException("Duplicate operation: " + id);
             }
@@ -78,6 +80,16 @@ public final class CasbinRoleGuard {
         if (route == null) {
             throw forbidden();
         }
+        if (identity.serviceToken() && (route.browserOnly() || !route.platformAdmin().isEmpty()
+            || "createProject".equals(operationId) || "grantProjectMember".equals(operationId)
+            || "revokeProjectMember".equals(operationId) || "recordReceipt".equals(operationId))) {
+            throw forbidden();
+        }
+        if ("required".equals(route.platformAdmin())) {
+            if (!identity.platformAdmin()) throw forbidden();
+            return;
+        }
+        if ("allowed".equals(route.platformAdmin()) && identity.platformAdmin()) return;
         if (identity.principalType() == SessionIdentity.PrincipalType.AGENT
             && !READ_METHODS.contains(route.method()) && !"dryRunBlueprint".equals(operationId)) {
             throw forbidden();
@@ -110,5 +122,5 @@ public final class CasbinRoleGuard {
         return new PlatformException(403, "FORBIDDEN_SCOPE", "The session cannot perform this operation");
     }
 
-    private record Route(String method, String path, boolean lanOnly) {}
+    private record Route(String method, String path, boolean lanOnly, String platformAdmin, boolean browserOnly) {}
 }

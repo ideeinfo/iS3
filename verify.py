@@ -245,9 +245,9 @@ def test_apis():
                 op=o['operationId']; require(op not in ops,'重复操作 '+op); ops[op]=(spec,o)
                 require(set(re.findall(r'{(\w+)}',route))=={x['name'] for x in o.get('parameters',[]) if x['in']=='path'},'路径参数 '+route)
                 req=o.get('requestBody',{}).get('content',{}).get('application/json')
-                if req: schema(spec,req['schema'],read(S/'requests'/(op+'.json')))
+                if req: schema(spec,req['schema'],req['example'] if 'example' in req else read(S/'requests'/(op+'.json')))
                 for rs,r in o['responses'].items():
-                    content=r['content'].get('application/json')
+                    content=r.get('content', {}).get('application/json')
                     if content and 'example' in content: schema(spec,content['schema'],content['example'])
                     if content and '$ref' in content['schema']:require(content['schema']['$ref'].split('/')[-1] in spec['components']['schemas'],'未定义返回类型')
     vd=read(S/'requests/verifyDisplay.json');require('outcome' not in vd,'verifyDisplay不应由客户端自报outcome');
@@ -517,19 +517,19 @@ def test_agent_execution_dag():
     require(covered_ops==all_ops,f'执行计划未100%覆盖全部平台与专业侧 OpenAPI 操作，遗漏: {all_ops-covered_ops}')
     ui=read(P/'ui-routes-spec.json'); pages=ui['pages']
     require(ui.get('specVersion')=='V1.0','ui-routes-spec.json 版本必须为 V1.0')
-    require(len(pages)==27 and [p['pageId'] for p in pages]==[f'P{i:02d}' for i in range(1,28)],'UI路由规格必须严格包含P01..P27共27个独立页面')
+    require(len(pages)==28 and [p['pageId'] for p in pages]==[f'P{i:02d}' for i in range(1,29)],'UI路由规格必须严格包含P01..P28共28个独立页面')
     auth = ui['authRoute']
     require(auth['routePath'] == '/login' and auth.get('public') is True and set(auth['boundOperations']) == {'authLogin','getAuthSession'}, '登录路由契约不完整')
     require((P/'services/is3-web'/auth['componentFile']).is_file(), '登录页面缺失')
     designs = ui['magicPathDesignBaseline']
     expected_ids = ['AUTH','SPEC','HOME',*(p['pageId'] for p in pages)]
-    require([entry['pageId'] for entry in designs] == expected_ids, 'MagicPath 定稿须覆盖全部 30 项')
+    require([entry['pageId'] for entry in designs] == expected_ids, 'MagicPath 定稿须覆盖全部 31 项')
     require(ui['magicPathProjectId'] == '476186867658797056'
-            and len({x['componentId'] for x in designs}) == len({x['revisionId'] for x in designs}) == 30
+            and len({x['componentId'] for x in designs}) == len({x['revisionId'] for x in designs}) == 31
             and all(re.fullmatch(r'[0-9]{18}', x[key]) for x in designs for key in ('componentId','revisionId')),
             'MagicPath 项目和定稿编号不完整')
     require([x['routePath'] for x in designs[3:]] == [x['routePath'] for x in pages], 'MagicPath 定稿路由与业务路由不一致')
-    require(len({p['routePath'] for p in pages})==27 and len({p['componentFile'] for p in pages})==27,'27个页面routePath与componentFile必须唯一且独立')
+    require(len({p['routePath'] for p in pages})==28 and len({p['componentFile'] for p in pages})==28,'28个页面routePath与componentFile必须唯一且独立')
     req_page_fields=('allowedRoles','dataSourceMode','contractBoundaryNote','verifiableAction','expectedState','hardwareBoundary')
     for p in pages:
         require(all(op in plat_ops for op in p['boundOperations']),f"{p['pageId']} 浏览器端严禁直接绑定专业侧/mock/pro/v1或未知接口: {set(p['boundOperations'])-plat_ops}")
@@ -588,7 +588,7 @@ def main():
         ('三大案例模拟算法与AI蓝图权限边界',test_mock_cases),
         ('数据库约束及补取状态',lambda:test_sql(c)),
         ('Java 21主栈、三方分工、C++/Python物联孪生一体化与双态编排',test_multiparty_and_iot_twin),
-        ('AI Agent十四步DAG拓扑、25页可测契约与浏览器BFF隔离',test_agent_execution_dag),
+        ('AI Agent十四步DAG拓扑、28页可测契约与浏览器BFF隔离',test_agent_execution_dag),
         ('V1.0 契约、8GiB/3核预算与分阶段发布规则',test_r3_governance_and_budget),
     ]:
         ret=fn();print('通过  '+name+(f'（{ret}项操作）' if ret else ''))

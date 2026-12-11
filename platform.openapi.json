@@ -75,7 +75,11 @@
               }
             }
           }
-        }
+        },
+        "x-r1-public": true,
+        "tags": [
+          "auth"
+        ]
       }
     },
     "/auth/logout": {
@@ -106,7 +110,11 @@
             }
           }
         },
-        "security": []
+        "security": [],
+        "x-r1-public": true,
+        "tags": [
+          "auth"
+        ]
       }
     },
     "/auth/me": {
@@ -147,6 +155,10 @@
           {
             "sessionCookie": []
           }
+        ],
+        "x-r1-public": true,
+        "tags": [
+          "auth"
         ]
       }
     },
@@ -163,7 +175,7 @@
           "worker",
           "config_assistant"
         ],
-        "parameters": [],
+        "parameters": [{"name": "includeArchived", "in": "query", "required": false, "schema": {"type": "boolean"}, "description": "为 true 时包含已归档工程。"}],
         "responses": {
           "200": {
             "description": "当前身份可访问的工程列表",
@@ -203,6 +215,10 @@
           {
             "sessionCookie": []
           }
+        ],
+        "x-r1-public": true,
+        "tags": [
+          "projects"
         ]
       },
       "post": {
@@ -321,6 +337,10 @@
           {
             "sessionCookie": []
           }
+        ],
+        "x-r1-public": true,
+        "tags": [
+          "projects"
         ]
       }
     },
@@ -329,6 +349,10 @@
         "operationId": "listObjects",
         "summary": "查设施及测点",
         "x-roles": [
+          "project_admin",
+          "iot_engineer",
+          "operator",
+          "authorizer",
           "viewer"
         ],
         "parameters": [
@@ -340,6 +364,15 @@
               "type": "string",
               "minLength": 1
             }
+          },
+          {
+            "name": "includeArchived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "为 true 时包含已停用对象。"
           }
         ],
         "responses": {
@@ -392,7 +425,109 @@
           {
             "sessionCookie": []
           }
+        ],
+        "x-r1-public": true,
+        "tags": [
+          "objects"
         ]
+      },
+      "post": {
+        "operationId": "createRegistryObject",
+        "tags": [
+          "R1"
+        ],
+        "summary": "直接新增工程对象",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "parameters": [
+          {
+            "name": "X-Project-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "直接新增工程对象",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListedObject"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "业务状态冲突或资源仍被引用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/R1ObjectCreate"
+              },
+              "example": {
+                "name": "示例对象",
+                "kind": "facility",
+                "parentId": "AREA-01"
+              }
+            }
+          }
+        }
       }
     },
     "/registry-templates/{templateId}/versions/{version}": {
@@ -511,7 +646,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "registry-templates"
+        ]
       },
       "get": {
         "operationId": "getRegistryTemplate",
@@ -598,6 +736,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "registry-templates"
         ]
       }
     },
@@ -792,7 +933,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "imports"
+        ]
       }
     },
     "/imports/{previewId}/commit": {
@@ -943,7 +1087,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "imports"
+        ]
       }
     },
     "/iot/previews": {
@@ -1098,7 +1245,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "iot"
+        ]
       }
     },
     "/iot/bindings": {
@@ -1227,7 +1377,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "iot"
+        ]
       }
     },
     "/observations": {
@@ -1317,7 +1470,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "observations"
+        ]
       },
       "get": {
         "operationId": "queryObservations",
@@ -1409,6 +1565,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "observations"
         ]
       }
     },
@@ -1498,6 +1657,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "services"
         ]
       }
     },
@@ -1621,7 +1783,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "runs"
+        ]
       },
       "get": {
         "operationId": "listRuns",
@@ -1716,6 +1881,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "runs"
         ]
       }
     },
@@ -1796,7 +1964,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "spatial-results"
+        ]
       }
     },
     "/runs/{runId}": {
@@ -1877,6 +2048,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "runs"
         ]
       }
     },
@@ -2012,7 +2186,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "runs"
+        ]
       }
     },
     "/results/{resultId}/manifest": {
@@ -2130,6 +2307,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "results"
         ]
       }
     },
@@ -2277,6 +2457,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "results"
         ]
       }
     },
@@ -2506,7 +2689,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "runs"
+        ]
       }
     },
     "/scenes/{sceneId}/versions": {
@@ -2688,7 +2874,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "scenes"
+        ]
       }
     },
     "/scenes/{sceneId}/versions/{version}/publish": {
@@ -2836,7 +3025,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "scenes"
+        ]
       }
     },
     "/scenes/{sceneId}/versions/{version}": {
@@ -2986,6 +3178,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "scenes"
         ]
       }
     },
@@ -3076,7 +3271,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "plans"
+        ]
       }
     },
     "/publications": {
@@ -3185,7 +3383,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "publications"
+        ]
       }
     },
     "/publications/{publicationId}/approve": {
@@ -3305,7 +3506,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "publications"
+        ]
       }
     },
     "/publications/{publicationId}/dispatch": {
@@ -3432,7 +3636,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "publications"
+        ]
       }
     },
     "/publications/{publicationId}/receipts": {
@@ -3541,7 +3748,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "publications"
+        ]
       }
     },
     "/publications/{publicationId}": {
@@ -3621,6 +3831,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "publications"
         ]
       }
     },
@@ -3712,6 +3925,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "publications"
         ]
       }
     },
@@ -3899,7 +4115,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "offline"
+        ]
       }
     },
     "/events": {
@@ -4004,7 +4223,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "events"
+        ]
       }
     },
     "/runs/{runId}/replay": {
@@ -4178,6 +4400,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "runs"
         ]
       }
     },
@@ -4346,7 +4571,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "offline"
+        ]
       }
     },
     "/offline/imports/{batchId}/files/{assetId}/versions/{version}": {
@@ -4471,7 +4699,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "offline"
+        ]
       }
     },
     "/offline/imports/{batchId}": {
@@ -4547,6 +4778,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "offline"
         ]
       }
     },
@@ -4649,6 +4883,10 @@
           {
             "sessionCookie": []
           }
+        ],
+        "x-r1-public": true,
+        "tags": [
+          "assets"
         ]
       }
     },
@@ -4732,6 +4970,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "open"
         ]
       }
     },
@@ -4859,6 +5100,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "publications"
         ]
       }
     },
@@ -5002,6 +5246,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "dictionaries"
         ]
       },
       "get": {
@@ -5083,6 +5330,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "dictionaries"
         ]
       }
     },
@@ -5238,6 +5488,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "models"
         ]
       },
       "get": {
@@ -5290,6 +5543,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "models"
         ]
       }
     },
@@ -5415,6 +5671,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "iot"
         ]
       },
       "get": {
@@ -5482,6 +5741,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "iot"
         ]
       }
     },
@@ -5622,6 +5884,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "twins"
         ]
       },
       "get": {
@@ -5674,6 +5939,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "twins"
         ]
       }
     },
@@ -5759,6 +6027,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "twins"
         ]
       }
     },
@@ -5878,6 +6149,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "suitgp"
         ]
       }
     },
@@ -6227,7 +6501,10 @@
             "sessionCookie": []
           }
         ],
-        "description": "对项目草案执行变更预览。获授权的数据或物联复核人提交同一版本及相同内容时，返回原预览结果并保持草拟人、草案内容及业务状态。"
+        "description": "对项目草案执行变更预览。获授权的数据或物联复核人提交同一版本及相同内容时，返回原预览结果并保持草拟人、草案内容及业务状态。",
+        "tags": [
+          "blueprints"
+        ]
       }
     },
     "/blueprints/{blueprintId}/commit": {
@@ -6394,6 +6671,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "blueprints"
         ]
       }
     },
@@ -6441,7 +6721,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "iot"
+        ]
       }
     },
     "/mcp/manifest": {
@@ -6513,7 +6796,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "mcp"
+        ]
       }
     },
     "/iot/twin-bindings": {
@@ -6570,6 +6856,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "iot"
         ]
       }
     },
@@ -6710,7 +6999,213 @@
           {
             "sessionCookie": []
           }
+        ],
+        "x-r1-public": true,
+        "tags": [
+          "assets"
         ]
+      },
+      "patch": {
+        "operationId": "updateAssetMetadata",
+        "tags": [
+          "R1"
+        ],
+        "summary": "移动、重命名文件或修改标签",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "parameters": [
+          {
+            "name": "assetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "移动、重命名文件或修改标签",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogAsset"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "业务状态冲突或资源仍被引用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/R1AssetEdit"
+              },
+              "example": {
+                "filename": "survey.geojson",
+                "folderPath": "/gis",
+                "tags": [
+                  "示例"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "recycleAssetVersion",
+        "tags": [
+          "R1"
+        ],
+        "summary": "预检或移入回收站",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "parameters": [
+          {
+            "name": "assetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dryRun",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "为 true 时进行预检并跳过写入。"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "预检或移入回收站",
+            "content": {}
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "业务状态冲突或资源仍被引用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/R1ReferenceError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/iot/products": {
@@ -6817,6 +7312,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "iot"
         ]
       }
     },
@@ -6887,6 +7385,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "plans"
         ]
       },
       "post": {
@@ -6979,6 +7480,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "plans"
         ]
       }
     },
@@ -7044,6 +7548,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "scenes"
         ]
       }
     },
@@ -7109,6 +7616,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "results"
         ]
       }
     },
@@ -7165,6 +7675,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "project-setup"
         ]
       }
     },
@@ -7255,7 +7768,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "project-setup"
+        ]
       }
     },
     "/project-setup/publications": {
@@ -7345,7 +7861,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "project-setup"
+        ]
       }
     },
     "/project-members": {
@@ -7425,6 +7944,11 @@
           {
             "sessionCookie": []
           }
+        ],
+        "x-platform-admin": "allowed",
+        "x-r1-public": true,
+        "tags": [
+          "project-members"
         ]
       },
       "post": {
@@ -7513,7 +8037,11 @@
               }
             }
           }
-        }
+        },
+        "x-r1-public": true,
+        "tags": [
+          "project-members"
+        ]
       }
     },
     "/project-members/{accountId}": {
@@ -7603,6 +8131,10 @@
           {
             "sessionCookie": []
           }
+        ],
+        "x-r1-public": true,
+        "tags": [
+          "project-members"
         ]
       }
     },
@@ -7701,6 +8233,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "iot"
         ]
       }
     },
@@ -7823,6 +8358,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "project-audit-events"
         ]
       }
     },
@@ -7944,6 +8482,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "measurement-points"
         ]
       }
     },
@@ -7999,7 +8540,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "iot"
+        ]
       },
       "post": {
         "operationId": "publishIotTemplate",
@@ -8088,7 +8632,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "iot"
+        ]
       }
     },
     "/iot/telemetry-replays": {
@@ -8183,7 +8730,10 @@
             }
           }
         },
-        "description": "从设备试采上传现场报文。按采样时刻查找已生效绑定，以服务端时间记录接收时间。"
+        "description": "从设备试采上传现场报文。按采样时刻查找已生效绑定，以服务端时间记录接收时间。",
+        "tags": [
+          "iot"
+        ]
       }
     },
     "/iot/measurement-versions": {
@@ -8236,7 +8786,7 @@
           }
         },
         "tags": [
-          "IotDirectory"
+          "iot"
         ],
         "x-roles": [
           "iot_engineer",
@@ -8320,7 +8870,7 @@
           }
         },
         "tags": [
-          "IotDirectory"
+          "iot"
         ],
         "x-roles": [
           "iot_engineer",
@@ -8386,7 +8936,7 @@
           }
         },
         "tags": [
-          "IotDirectory"
+          "iot"
         ],
         "x-roles": [
           "iot_engineer",
@@ -8470,7 +9020,7 @@
           }
         },
         "tags": [
-          "IotDirectory"
+          "iot"
         ],
         "x-roles": [
           "iot_engineer",
@@ -8554,7 +9104,7 @@
           }
         },
         "tags": [
-          "IotDirectory"
+          "iot"
         ],
         "x-roles": [
           "iot_engineer"
@@ -8617,7 +9167,7 @@
           }
         },
         "tags": [
-          "IotDirectory"
+          "iot"
         ],
         "x-roles": [
           "iot_engineer",
@@ -8714,7 +9264,7 @@
           }
         ],
         "tags": [
-          "IotDirectory"
+          "iot"
         ],
         "x-roles": [
           "iot_engineer",
@@ -8809,7 +9359,7 @@
           }
         },
         "tags": [
-          "IotDirectory"
+          "iot"
         ],
         "x-roles": [
           "iot_engineer"
@@ -8901,7 +9451,7 @@
           }
         },
         "tags": [
-          "IotDirectory"
+          "iot"
         ],
         "x-roles": [
           "iot_engineer"
@@ -8993,7 +9543,7 @@
           }
         },
         "tags": [
-          "IotDirectory"
+          "iot"
         ],
         "x-roles": [
           "iot_engineer"
@@ -9077,7 +9627,7 @@
         },
         "description": "服务端从每条帧核对工程、设备、原始通道与可信来源，按组解析。可签发回执的组须给可见的 channelId 及 expectedRevision。未知或不可见的组只返回调用者提供的设备和原始通道，标记 unmatched。分组成功不触发启用。",
         "tags": [
-          "IotDirectory"
+          "iot"
         ],
         "x-roles": [
           "iot_engineer"
@@ -9169,7 +9719,7 @@
           }
         },
         "tags": [
-          "IotDirectory"
+          "iot"
         ],
         "x-roles": [
           "iot_engineer"
@@ -9261,7 +9811,7 @@
           }
         },
         "tags": [
-          "IotDirectory"
+          "iot"
         ],
         "x-roles": [
           "iot_engineer"
@@ -9620,6 +10170,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "project-setup"
         ]
       },
       "put": {
@@ -9688,6 +10241,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "project-setup"
         ]
       },
       "delete": {
@@ -9736,6 +10292,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "project-setup"
         ]
       }
     },
@@ -9744,7 +10303,7 @@
         "operationId": "listFacilityZones",
         "summary": "List registered facility zone objects and their spatial boundary profiles",
         "tags": [
-          "Objects"
+          "objects"
         ],
         "x-roles": [
           "project_admin",
@@ -9816,7 +10375,7 @@
         "operationId": "saveFacilityZoneProfile",
         "summary": "Save spatial boundary, CRS, and provenance metadata for a registered facility zone object",
         "tags": [
-          "Objects"
+          "objects"
         ],
         "x-roles": [
           "project_admin"
@@ -9900,7 +10459,7 @@
         "operationId": "getFacilityZoneMappings",
         "summary": "Read published mapping from facility simulation source zones to registered zone objects",
         "tags": [
-          "Scenes"
+          "scenes"
         ],
         "x-roles": [
           "project_admin",
@@ -9955,7 +10514,7 @@
         "operationId": "publishFacilityZoneMappings",
         "summary": "Publish mapping from facility simulation source zones to registered zone objects",
         "tags": [
-          "Scenes"
+          "scenes"
         ],
         "x-roles": [
           "project_admin"
@@ -10079,6 +10638,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "assets"
         ]
       }
     },
@@ -10173,6 +10735,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "assets"
         ]
       }
     },
@@ -10243,6 +10808,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "assets"
         ]
       },
       "delete": {
@@ -10311,6 +10879,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "assets"
         ]
       }
     },
@@ -10420,6 +10991,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "assets"
         ]
       }
     },
@@ -10549,6 +11123,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "assets"
         ]
       }
     },
@@ -10639,6 +11216,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "assets"
         ]
       }
     },
@@ -10735,6 +11315,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "assets"
         ]
       }
     },
@@ -10861,6 +11444,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "assets"
         ]
       }
     },
@@ -10929,6 +11515,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "integrations"
         ]
       }
     },
@@ -11024,6 +11613,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "integrations"
         ]
       }
     },
@@ -11102,6 +11694,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "integrations"
         ]
       }
     },
@@ -11193,6 +11788,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "spatial"
         ]
       }
     },
@@ -11302,6 +11900,9 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "spatial"
         ]
       }
     },
@@ -11426,7 +12027,2568 @@
           {
             "sessionCookie": []
           }
+        ],
+        "tags": [
+          "assets"
         ]
+      }
+    },
+    "/admin/orgs": {
+      "get": {
+        "operationId": "listOrganizations",
+        "tags": [
+          "R1"
+        ],
+        "summary": "读取组织树",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "读取组织树",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/R1Organization"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-platform-admin": "allowed"
+      },
+      "post": {
+        "operationId": "createOrganization",
+        "tags": [
+          "R1"
+        ],
+        "summary": "新建组织",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "新建组织",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/R1Organization"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "业务状态冲突或资源仍被引用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-platform-admin": "required",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/R1OrganizationInput"
+              },
+              "example": {
+                "parentOrgId": "ORG-ROOT",
+                "name": "验收部门"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/orgs/{orgId}": {
+      "put": {
+        "operationId": "updateOrganization",
+        "tags": [
+          "R1"
+        ],
+        "summary": "更新组织",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "更新组织",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/R1Organization"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "上级为自身或下属组织时返回 CYCLE_DETECTED。",
+        "x-platform-admin": "required",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/R1OrganizationUpdate"
+              },
+              "example": {
+                "name": "验收组",
+                "parentOrgId": "ORG-ROOT"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteOrganization",
+        "tags": [
+          "R1"
+        ],
+        "summary": "删除空组织",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "删除空组织",
+            "content": {}
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "业务状态冲突或资源仍被引用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "仍有下级组织或成员时返回 ORG_NOT_EMPTY。",
+        "x-platform-admin": "required"
+      }
+    },
+    "/admin/users": {
+      "get": {
+        "operationId": "listAccessUsers",
+        "tags": [
+          "R1"
+        ],
+        "summary": "查询用户目录",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "parameters": [
+          {
+            "name": "orgId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "查询用户目录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/R1AccessUser"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-platform-admin": "required"
+      },
+      "post": {
+        "operationId": "createAccessUser",
+        "tags": [
+          "R1"
+        ],
+        "summary": "创建账号",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "创建账号",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/R1AccessUser"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "业务状态冲突或资源仍被引用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "人类账号需要初始密码。运行岗和签发岗同时出现时返回 SOD_VIOLATION。",
+        "x-platform-admin": "required",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/R1UserCreate"
+              },
+              "example": {
+                "username": "example-agent",
+                "displayName": "示例智能体",
+                "principalType": "agent",
+                "defaultRole": "config_assistant",
+                "allowedRoles": [
+                  "config_assistant"
+                ],
+                "projectIds": [
+                  "PRJ-DEMO"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/users/{accountId}": {
+      "put": {
+        "operationId": "updateAccessUser",
+        "tags": [
+          "R1"
+        ],
+        "summary": "编辑账号",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "编辑账号",
+            "content": {}
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "撤销最后一个活跃平台管理员时返回 LAST_PLATFORM_ADMIN。",
+        "x-platform-admin": "required",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/R1UserUpdate"
+              },
+              "example": {
+                "displayName": "示例用户",
+                "defaultRole": "viewer",
+                "allowedRoles": [
+                  "viewer"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/users/{accountId}/status": {
+      "post": {
+        "operationId": "setAccessUserStatus",
+        "tags": [
+          "R1"
+        ],
+        "summary": "启停账号",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "启停账号",
+            "content": {}
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-platform-admin": "required",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/R1UserStatus"
+              },
+              "example": {
+                "status": "disabled"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/users/{accountId}/reset-password": {
+      "post": {
+        "operationId": "resetAccessUserPassword",
+        "tags": [
+          "R1"
+        ],
+        "summary": "重置用户密码",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "重置用户密码",
+            "content": {}
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-platform-admin": "required",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/R1ResetPassword"
+              },
+              "example": {
+                "newPassword": "<新的密码>"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/password": {
+      "post": {
+        "operationId": "changeOwnPassword",
+        "tags": [
+          "R1"
+        ],
+        "summary": "修改个人密码",
+        "x-roles": [
+          "project_admin",
+          "iot_engineer",
+          "operator",
+          "authorizer",
+          "viewer"
+        ],
+        "x-r1-public": true,
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "修改个人密码",
+            "content": {}
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-browser-only": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/R1ChangePassword"
+              },
+              "example": {
+                "currentPassword": "<当前密码>",
+                "newPassword": "<新的密码>"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/project-members/{accountId}/roles": {
+      "put": {
+        "operationId": "updateProjectMemberRoles",
+        "tags": [
+          "R1"
+        ],
+        "summary": "更新工程成员的岗位授权",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Project-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "更新工程成员的岗位授权",
+            "content": {}
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "null 恢复继承账号岗位。显式岗位必须属于账号可用岗位并满足 SoD。",
+        "x-platform-admin": "allowed",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/R1ProjectRoles"
+              },
+              "example": {
+                "projectRoles": null
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/service-tokens": {
+      "get": {
+        "operationId": "listServiceAccessTokens",
+        "tags": [
+          "R1"
+        ],
+        "summary": "查询服务令牌",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "查询服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/R1Token"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-platform-admin": "required"
+      },
+      "post": {
+        "operationId": "issueServiceAccessToken",
+        "tags": [
+          "R1"
+        ],
+        "summary": "签发服务令牌",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "签发服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/R1IssuedToken"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "令牌原文只随签发响应返回。",
+        "x-platform-admin": "required",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/R1TokenIssue"
+              },
+              "example": {
+                "name": "示例文件查看",
+                "accountId": "USR-DEMO",
+                "roleName": "viewer",
+                "projectScope": [
+                  "PRJ-DEMO"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/service-tokens/{tokenId}/revoke": {
+      "post": {
+        "operationId": "revokeServiceAccessToken",
+        "tags": [
+          "R1"
+        ],
+        "summary": "吊销服务令牌",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "parameters": [
+          {
+            "name": "tokenId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "吊销服务令牌",
+            "content": {}
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-platform-admin": "required"
+      }
+    },
+    "/admin/sso/oidc": {
+      "get": {
+        "operationId": "getOidcConfiguration",
+        "tags": [
+          "R1"
+        ],
+        "summary": "读取脱敏 OIDC 配置",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "读取脱敏 OIDC 配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/R1Oidc"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-platform-admin": "required"
+      },
+      "put": {
+        "operationId": "updateOidcConfiguration",
+        "tags": [
+          "R1"
+        ],
+        "summary": "保存 OIDC 配置",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "保存 OIDC 配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/R1Oidc"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Issuer 须为 HTTPS。留空的客户端密钥字段保留原密钥。",
+        "x-platform-admin": "required",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/R1OidcInput"
+              },
+              "example": {
+                "enabled": false,
+                "providerName": "示例身份提供方",
+                "scopes": "openid profile email",
+                "roleClaimPath": "groups",
+                "defaultRole": "viewer",
+                "autoProvision": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/sso/oidc/test": {
+      "post": {
+        "operationId": "testOidcDiscovery",
+        "tags": [
+          "R1"
+        ],
+        "summary": "验证 OIDC Discovery",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "验证 OIDC Discovery",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/R1OidcDiscovery"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-platform-admin": "required"
+      }
+    },
+    "/projects/{projectId}": {
+      "put": {
+        "operationId": "updateProject",
+        "tags": [
+          "R1"
+        ],
+        "summary": "保存工程与空间基准",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "保存工程与空间基准",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/R1ProjectEdit"
+              },
+              "example": {
+                "name": "示例工程",
+                "crsCode": "EPSG:4326",
+                "originLon": 121.5,
+                "originLat": 31.2
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{projectId}/archive": {
+      "post": {
+        "operationId": "archiveProject",
+        "tags": [
+          "R1"
+        ],
+        "summary": "归档工程",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "归档工程",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "官方示范工程受保护，返回 403 PROTECTED_PROJECT。"
+      }
+    },
+    "/projects/{projectId}/restore": {
+      "post": {
+        "operationId": "restoreProject",
+        "tags": [
+          "R1"
+        ],
+        "summary": "恢复工程",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "恢复工程",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/objects/{objectId}": {
+      "put": {
+        "operationId": "updateRegistryObject",
+        "tags": [
+          "R1"
+        ],
+        "summary": "直接编辑工程对象",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "parameters": [
+          {
+            "name": "objectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Project-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "直接编辑工程对象",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListedObject"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "业务状态冲突或资源仍被引用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "设置自身或后代为上级时返回 400 CYCLE_DETECTED。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/R1ObjectEdit"
+              },
+              "example": {
+                "name": "示例对象",
+                "parentId": null
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "archiveRegistryObject",
+        "tags": [
+          "R1"
+        ],
+        "summary": "预检或停用工程对象",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "parameters": [
+          {
+            "name": "objectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Project-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dryRun",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "为 true 时进行预检并跳过写入。"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "预检或停用工程对象",
+            "content": {}
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "业务状态冲突或资源仍被引用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/R1ReferenceError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/objects/{objectId}/restore": {
+      "post": {
+        "operationId": "restoreRegistryObject",
+        "tags": [
+          "R1"
+        ],
+        "summary": "恢复工程对象",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "parameters": [
+          {
+            "name": "objectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Project-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "恢复工程对象",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListedObject"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "业务状态冲突或资源仍被引用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assets": {
+      "get": {
+        "operationId": "listProjectAssets",
+        "tags": [
+          "R1"
+        ],
+        "summary": "列出工程文件或回收站",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "parameters": [
+          {
+            "name": "deletedOnly",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "为 true 时仅列出回收站版本，需工程管理员岗位。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "列出工程文件或回收站",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CatalogAsset"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createAsset",
+        "tags": [
+          "R1"
+        ],
+        "summary": "直传工程文件",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "parameters": [
+          {
+            "name": "X-Asset-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Asset-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Asset-Media-Type",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Asset-Scope",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Asset-Filename",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "直传工程文件",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogAsset"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "业务状态冲突或资源仍被引用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assets/folders": {
+      "get": {
+        "operationId": "listAssetFolders",
+        "tags": [
+          "R1"
+        ],
+        "summary": "读取工程文件目录",
+        "x-roles": [
+          "project_admin",
+          "iot_engineer",
+          "operator",
+          "authorizer",
+          "viewer"
+        ],
+        "x-r1-public": true,
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "读取工程文件目录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/R1AssetFolder"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createAssetFolder",
+        "tags": [
+          "R1"
+        ],
+        "summary": "新建工程目录",
+        "x-roles": [
+          "project_admin",
+          "iot_engineer"
+        ],
+        "x-r1-public": true,
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "新建工程目录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/R1AssetFolder"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "业务状态冲突或资源仍被引用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/R1AssetFolderInput"
+              },
+              "example": {
+                "folderPath": "/tables/surveys"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assets/{assetId}/versions/{version}/restore": {
+      "post": {
+        "operationId": "restoreAssetVersion",
+        "tags": [
+          "R1"
+        ],
+        "summary": "从回收站恢复文件",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "parameters": [
+          {
+            "name": "assetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "从回收站恢复文件",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogAsset"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assets/storage-status": {
+      "get": {
+        "operationId": "getAssetStorageStatus",
+        "tags": [
+          "R1"
+        ],
+        "summary": "读取工程资产存储状态",
+        "x-roles": [
+          "project_admin",
+          "iot_engineer",
+          "operator",
+          "authorizer",
+          "viewer"
+        ],
+        "x-r1-public": true,
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "读取工程资产存储状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/R1StorageStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/storage/migrate-to-s3": {
+      "post": {
+        "operationId": "migrateAssetsToS3",
+        "tags": [
+          "R1"
+        ],
+        "summary": "预检或迁移历史本地文件至 S3",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "parameters": [
+          {
+            "name": "dryRun",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "为 true 时进行预检并跳过写入。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "预检或迁移历史本地文件至 S3",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/R1StorageMigration"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求字段或业务规则校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话或服务令牌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前账号、岗位或工程范围未获授权",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定资源未找到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-platform-admin": "required"
       }
     }
   },
@@ -11588,6 +14750,23 @@
           "name": {
             "type": "string",
             "minLength": 1
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "metadataJson": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "archivedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           }
         },
         "required": [
@@ -14010,6 +17189,9 @@
               "fixed",
               "vehicle"
             ]
+          },
+          "isPlatformAdmin": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -14099,6 +17281,18 @@
           "defaultView": {
             "type": "object",
             "additionalProperties": true
+          },
+          "originAlt": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "defaultRadiusM": {
+            "type": [
+              "number",
+              "null"
+            ]
           }
         },
         "required": [
@@ -14135,6 +17329,25 @@
           },
           "spatial": {
             "$ref": "#/components/schemas/ProjectSpatial"
+          },
+          "status": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "isProtected": {
+            "type": "boolean"
+          },
+          "archivedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           }
         },
         "required": [
@@ -15400,6 +18613,22 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 255
+          },
+          "folderPath": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "deletedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           }
         },
         "required": [
@@ -15460,6 +18689,24 @@
           "displayName": {
             "type": "string",
             "minLength": 1
+          },
+          "status": {
+            "type": "string"
+          },
+          "allowedRoles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "projectRoles": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -18186,6 +21433,882 @@
             "type": "string"
           }
         }
+      },
+      "R1Organization": {
+        "type": "object",
+        "properties": {
+          "orgId": {
+            "type": "string"
+          },
+          "parentOrgId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sortOrder": {
+            "type": "integer"
+          },
+          "memberCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "orgId",
+          "name",
+          "sortOrder",
+          "memberCount"
+        ],
+        "additionalProperties": false
+      },
+      "R1OrganizationInput": {
+        "type": "object",
+        "properties": {
+          "parentOrgId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sortOrder": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "R1OrganizationUpdate": {
+        "type": "object",
+        "properties": {
+          "parentOrgId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "R1AccessUser": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "orgId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "orgName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "principalType": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "isPlatformAdmin": {
+            "type": "boolean"
+          },
+          "defaultRole": {
+            "type": "string"
+          },
+          "allowedRoles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "projectCount": {
+            "type": "integer"
+          },
+          "lastLoginAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "accountId",
+          "username",
+          "displayName",
+          "principalType",
+          "status",
+          "isPlatformAdmin",
+          "defaultRole",
+          "allowedRoles",
+          "projectCount"
+        ],
+        "additionalProperties": false
+      },
+      "R1UserCreate": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "orgId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "principalType": {
+            "type": "string"
+          },
+          "defaultRole": {
+            "type": "string"
+          },
+          "allowedRoles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "initialPassword": {
+            "type": "string",
+            "format": "password",
+            "writeOnly": true
+          },
+          "projectIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "username",
+          "displayName",
+          "principalType",
+          "defaultRole",
+          "allowedRoles"
+        ],
+        "additionalProperties": false
+      },
+      "R1UserUpdate": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "orgId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "defaultRole": {
+            "type": "string"
+          },
+          "allowedRoles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "isPlatformAdmin": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "displayName",
+          "defaultRole",
+          "allowedRoles"
+        ],
+        "additionalProperties": false
+      },
+      "R1UserStatus": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "R1ResetPassword": {
+        "type": "object",
+        "properties": {
+          "newPassword": {
+            "type": "string",
+            "format": "password",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "newPassword"
+        ],
+        "additionalProperties": false
+      },
+      "R1ChangePassword": {
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "format": "password",
+            "writeOnly": true
+          },
+          "newPassword": {
+            "type": "string",
+            "format": "password",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ],
+        "additionalProperties": false
+      },
+      "R1ProjectRoles": {
+        "type": "object",
+        "properties": {
+          "projectRoles": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "projectRoles"
+        ],
+        "additionalProperties": false
+      },
+      "R1TokenIssue": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "accountId": {
+            "type": "string"
+          },
+          "roleName": {
+            "type": "string",
+            "enum": [
+              "iot_ingest_bot",
+              "ai_assistant",
+              "project_admin",
+              "iot_engineer",
+              "viewer"
+            ]
+          },
+          "projectScope": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expiresInDays": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "accountId",
+          "roleName",
+          "projectScope"
+        ],
+        "additionalProperties": false
+      },
+      "R1Token": {
+        "type": "object",
+        "properties": {
+          "tokenId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "accountId": {
+            "type": "string"
+          },
+          "roleName": {
+            "type": "string"
+          },
+          "tokenPrefix": {
+            "type": "string"
+          },
+          "projectScope": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expiresAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "revokedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "lastUsedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "tokenId",
+          "name",
+          "accountId",
+          "roleName",
+          "tokenPrefix",
+          "projectScope",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "R1IssuedToken": {
+        "type": "object",
+        "properties": {
+          "tokenId": {
+            "type": "string"
+          },
+          "tokenPrefix": {
+            "type": "string"
+          },
+          "plainToken": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tokenId",
+          "tokenPrefix",
+          "plainToken"
+        ],
+        "additionalProperties": false
+      },
+      "R1ProjectEdit": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "crsCode": {
+            "type": "string"
+          },
+          "originLon": {
+            "type": "number"
+          },
+          "originLat": {
+            "type": "number"
+          },
+          "originAlt": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "defaultRadiusM": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "R1ObjectCreate": {
+        "type": "object",
+        "properties": {
+          "objectId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "parentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "metadataJson": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "name",
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      "R1ObjectEdit": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "parentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "metadataJson": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "R1AssetFolder": {
+        "type": "object",
+        "properties": {
+          "folderPath": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "fileCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "folderPath",
+          "displayName",
+          "fileCount"
+        ],
+        "additionalProperties": false
+      },
+      "R1AssetFolderInput": {
+        "type": "object",
+        "properties": {
+          "folderPath": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "folderPath"
+        ],
+        "additionalProperties": false
+      },
+      "R1AssetEdit": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "folderPath": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "R1Reference": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "label"
+        ],
+        "additionalProperties": false
+      },
+      "R1StorageStatus": {
+        "type": "object",
+        "properties": {
+          "backend": {
+            "type": "string",
+            "enum": [
+              "local",
+              "s3"
+            ]
+          },
+          "bucket": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "healthy": {
+            "type": "boolean"
+          },
+          "s3ObjectCount": {
+            "type": "integer"
+          },
+          "legacyLocalCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "backend",
+          "healthy",
+          "s3ObjectCount",
+          "legacyLocalCount"
+        ],
+        "additionalProperties": false
+      },
+      "R1StorageFailure": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string"
+          },
+          "assetId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "fileKey": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "projectId",
+          "assetId",
+          "version",
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "R1StorageMigration": {
+        "type": "object",
+        "properties": {
+          "dryRun": {
+            "type": "boolean"
+          },
+          "candidates": {
+            "type": "integer"
+          },
+          "migrated": {
+            "type": "integer"
+          },
+          "failures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/R1StorageFailure"
+            }
+          }
+        },
+        "required": [
+          "dryRun",
+          "candidates",
+          "migrated",
+          "failures"
+        ],
+        "additionalProperties": false
+      },
+      "R1Oidc": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "providerName": {
+            "type": "string"
+          },
+          "issuerUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "clientId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scopes": {
+            "type": "string"
+          },
+          "roleClaimPath": {
+            "type": "string"
+          },
+          "defaultRole": {
+            "type": "string"
+          },
+          "autoProvision": {
+            "type": "boolean"
+          },
+          "hasClientSecret": {
+            "type": "boolean"
+          },
+          "clientSecretMask": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "providerName",
+          "scopes",
+          "roleClaimPath",
+          "defaultRole",
+          "autoProvision",
+          "hasClientSecret"
+        ],
+        "additionalProperties": false
+      },
+      "R1OidcInput": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "providerName": {
+            "type": "string"
+          },
+          "issuerUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "clientId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scopes": {
+            "type": "string"
+          },
+          "roleClaimPath": {
+            "type": "string"
+          },
+          "defaultRole": {
+            "type": "string"
+          },
+          "autoProvision": {
+            "type": "boolean"
+          },
+          "clientSecret": {
+            "type": "string",
+            "format": "password",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "enabled",
+          "providerName",
+          "scopes",
+          "roleClaimPath",
+          "defaultRole",
+          "autoProvision"
+        ],
+        "additionalProperties": false
+      },
+      "R1OidcDiscovery": {
+        "type": "object",
+        "properties": {
+          "authorizationEndpoint": {
+            "type": "string"
+          },
+          "jwksUri": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "authorizationEndpoint",
+          "jwksUri"
+        ],
+        "additionalProperties": false
+      },
+      "R1ReferenceError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "REFERENCED_OBJECT",
+              "ASSET_IN_USE"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "retryable": {
+            "type": "boolean"
+          },
+          "details": {
+            "type": "object",
+            "properties": {
+              "references": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/R1Reference"
+                }
+              }
+            },
+            "required": [
+              "references"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "fields",
+          "retryable",
+          "details"
+        ],
+        "additionalProperties": false
       }
     }
   }

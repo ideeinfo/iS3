@@ -46,7 +46,10 @@ public class OfflineFileStore {
             var builder = S3Client.builder().httpClientBuilder(UrlConnectionHttpClient.builder())
                 .region(Region.of(region)).forcePathStyle(true);
             if (!endpoint.isBlank()) {
-                builder.endpointOverride(URI.create(endpoint));
+                builder.endpointOverride(URI.create(endpoint))
+                    .requestChecksumCalculation(software.amazon.awssdk.core.checksums.RequestChecksumCalculation.WHEN_REQUIRED)
+                    .responseChecksumValidation(software.amazon.awssdk.core.checksums.ResponseChecksumValidation.WHEN_REQUIRED)
+                    .serviceConfiguration(config -> config.chunkedEncodingEnabled(false));
             }
             s3 = builder.build();
         }

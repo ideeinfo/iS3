@@ -12,7 +12,9 @@ public record SessionIdentity(
     Set<String> objectIds,
     boolean allObjects,
     Set<String> projectIds,
-    GatewayScope gateway
+    GatewayScope gateway,
+    boolean platformAdmin,
+    boolean serviceToken
 ) {
     static final Set<String> HUMAN_ROLES = Set.of("project_admin", "iot_engineer", "operator", "authorizer", "viewer");
     static final Set<String> PLATFORM_ROLES = Set.of(
@@ -45,6 +47,11 @@ public record SessionIdentity(
     }
 
     public SessionIdentity(String projectId, String principal, Set<String> roles, Set<String> objectIds,
+                           boolean allObjects, Set<String> projectIds, GatewayScope gateway) {
+        this(projectId, principal, roles, objectIds, allObjects, projectIds, gateway, false, false);
+    }
+
+    public SessionIdentity(String projectId, String principal, Set<String> roles, Set<String> objectIds,
                            boolean allObjects, Set<String> projectIds) {
         this(projectId, principal, roles, objectIds, allObjects, projectIds, null);
     }
@@ -68,7 +75,7 @@ public record SessionIdentity(
 
     public PrincipalType principalType() {
         if (roles.contains("config_assistant")) return PrincipalType.AGENT;
-        if (roles.contains("adapter") || roles.contains("worker")) return PrincipalType.SERVICE;
+        if (serviceToken || roles.contains("adapter") || roles.contains("worker")) return PrincipalType.SERVICE;
         return PrincipalType.HUMAN;
     }
 

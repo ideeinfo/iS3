@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import ViewportTable from '../../components/ViewportTable.vue'
 import { computed, ref, watch } from 'vue'
-import { ElDrawer, ElForm, ElFormItem, ElMessage, type FormInstance } from 'element-plus'
+import { ElDrawer, ElForm, ElFormItem, ElMessage, ElMessageBox, type FormInstance } from 'element-plus'
 import { PlatformError } from '../../api/platformClient'
+import { r1Error } from '../../api/r1Errors'
 import type { components } from '../../generated/platform.openapi'
 import ProjectMembers from './ProjectMembers.vue'
 import ProjectSetupEditor from './ProjectSetupEditor.vue'
@@ -51,9 +52,81 @@ const form = ref<FormInstance>()
 const verified = ref(false)
 const mode = ref<'cards' | 'table'>('table')
 const modeOptions = computed(() => [{ label: t('表格视图', 'Table view'), value: 'table' }, { label: t('卡片视图', 'Card view'), value: 'cards' }])
-const canRead = computed(() => auth.session?.allowedRoles.includes('viewer') || auth.session?.role === 'viewer')
+const canRead = computed(() => auth.session?.allowedRoles.includes('viewer') || auth.session?.role === 'viewer' || auth.session?.role === 'project_admin')
 const canReadAssets = computed(() => auth.session?.role === 'project_admin')
 const canCreateProject = computed(() => auth.session?.role === 'project_admin')
+
+const showArchived = ref(false)
+const archivedProjects = ref<ProjectSummary[]>([])
+const lifecycleError = ref('')
+const lifecyclePending = ref(false)
+const editError = ref('')
+const editProject = ref<{
+  projectId: string; name: string; nameEn: string; description: string; crsCode: string
+  originLon?: number; originLat?: number; originAlt?: number; defaultRadiusM?: number
+}>()
+
+async function loadArchived() {
+  if (!showArchived.value) return
+  try {
+    const { items } = await api.json<{ items: ProjectSummary[] }>('/projects', { query: { includeArchived: true } })
+    archivedProjects.value = items.filter(item => item.status === 'archived')
+  } catch (error) { lifecycleError.value = r1Error(error, t) }
+}
+
+watch(showArchived, loadArchived)
+
+function openEdit(row: ProjectSummary) {
+  lifecycleError.value = ''
+  editError.value = ''
+  const spatial = row.spatial
+  const radius = spatial.defaultView?.radiusM
+  editProject.value = { projectId: String(row.projectId), name: row.name, nameEn: row.nameEn,
+    description: row.description ?? '', crsCode: spatial.localCrs, originLon: spatial.originLon, originLat: spatial.originLat,
+    originAlt: spatial.originAlt ?? undefined,
+    defaultRadiusM: spatial.defaultRadiusM ?? (typeof radius === 'number' ? radius : undefined),
+  }
+}
+
+async function saveEdit() {
+  const draft = editProject.value
+  if (!draft || lifecyclePending.value) return
+  const { projectId, ...fields } = draft
+  lifecyclePending.value = true
+  editError.value = ''
+  try {
+    await api.json('/projects/{projectId}', { method: 'PUT', params: { projectId },
+      body: { ...fields, description: fields.description || null, originAlt: fields.originAlt ?? null,
+        defaultRadiusM: fields.defaultRadiusM ?? null },
+    })
+    editProject.value = undefined
+    await project.loadProjects()
+    ElMessage.success(t('工程信息已保存', 'Project details saved'))
+  } catch (error) { editError.value = r1Error(error, t) }
+  finally { lifecyclePending.value = false }
+}
+
+async function changeProjectState(row: ProjectSummary, restore: boolean) {
+  try {
+    await ElMessageBox.confirm(restore
+      ? t('恢复后工程将重新出现在工程选择器。', 'Restore this project to the project selector?')
+      : t('归档后工程会从工程选择器隐藏，工程数据会保留。', 'Archiving hides this project from the selector and keeps its data.'),
+    t(row.name, row.nameEn), { type: 'warning', distinguishCancelAndClose: true,
+      confirmButtonText: restore ? t('恢复工程', 'Restore project') : t('归档工程', 'Archive project'),
+      cancelButtonText: t('取消', 'Cancel'),
+    })
+  } catch { return }
+  lifecycleError.value = ''
+  lifecyclePending.value = true
+  try {
+    await api.json(restore ? '/projects/{projectId}/restore' : '/projects/{projectId}/archive',
+      { method: 'POST', params: { projectId: String(row.projectId) } })
+    if (!restore) showArchived.value = true
+    await Promise.all([project.loadProjects(), loadArchived()])
+    ElMessage.success(restore ? t('工程已恢复', 'Project restored') : t('工程已归档', 'Project archived'))
+  } catch (error) { lifecycleError.value = r1Error(error, t) }
+  finally { lifecyclePending.value = false }
+}
 
 const rootAreaId = computed(() => {
   const rootArea = catalog.value.find(item => item.kind === 'area' && !item.parentId) ?? catalog.value.find(item => !item.parentId)
@@ -288,6 +361,14 @@ async function switchToCreated() {
         {{ t('+ 新建工程项目', '+ New project') }}
       </ElButton>
       <ElButton size="small" :disabled="!canCreateProject" :aria-expanded="membersOpen" data-testid="p01-members" @click="membersOpen = !membersOpen">{{ t('工程成员', 'Project members') }}</ElButton>
+      <ElButton v-if="current && canCreateProject" size="small" data-testid="p01-edit-project" @click="openEdit(current)">
+        {{ t('编辑工程信息', 'Edit project details') }}
+      </ElButton>
+      <ElTooltip v-if="current && canCreateProject" :disabled="!current.isProtected"
+        :content="t('官方示范工程已锁定，不能归档。', 'This official demonstration project is protected.')">
+        <span><ElButton size="small" :disabled="current.isProtected || lifecyclePending" data-testid="p01-archive-project"
+          @click="changeProjectState(current, false)">{{ t('归档工程', 'Archive project') }}</ElButton></span>
+      </ElTooltip>
       <ElSegmented v-model="mode" :options="modeOptions" size="small" :aria-label="t('对象视图', 'Object view')" />
     </Teleport>
     <RoleActionGuard
@@ -295,6 +376,44 @@ async function switchToCreated() {
       action-label-zh="新建工程项目与配置空间基准"
       action-label-en="creating projects and spatial references"
     />
+    <ElAlert v-if="lifecycleError" type="error" :title="lifecycleError" :closable="false" />
+    <div class="case-row">
+      <ElSwitch v-model="showArchived" :active-text="t('显示已归档', 'Show archived')" data-testid="p01-show-archived" />
+    </div>
+    <ElCard v-if="showArchived" shadow="never" data-testid="p01-archived-projects">
+      <template #header><h2>{{ t('已归档工程', 'Archived projects') }}</h2></template>
+      <ElTable :data="archivedProjects" :empty-text="t('暂无已归档工程。', 'There are no archived projects.')" row-key="projectId" size="small">
+        <ElTableColumn :label="t('工程名称', 'Project name')" min-width="165">
+          <template #default="{ row }">{{ t(row.name, row.nameEn) }} <ElTag type="info" size="small" effect="plain">{{ row.projectId }}</ElTag></template>
+        </ElTableColumn>
+        <ElTableColumn :label="t('归档时间', 'Archived at')" min-width="140">
+          <template #default="{ row }">{{ row.archivedAt ? new Date(row.archivedAt).toLocaleString() : '—' }}</template>
+        </ElTableColumn>
+        <ElTableColumn v-if="canCreateProject" :label="t('操作', 'Actions')" min-width="100">
+          <template #default="{ row }"><ElButton type="primary" link :loading="lifecyclePending"
+            :data-testid="'p01-restore-' + String(row.projectId)" @click="changeProjectState(row, true)">{{ t('恢复工程', 'Restore project') }}</ElButton></template>
+        </ElTableColumn>
+      </ElTable>
+    </ElCard>
+    <ElDialog :model-value="!!editProject" :title="t('编辑工程信息', 'Edit project details')" width="min(535px, 94vw)"
+      @update:model-value="(open: boolean) => { if (!open) editProject = undefined }">
+      <ElAlert v-if="editError" type="error" :title="editError" :closable="false" />
+      <ElForm v-if="editProject" label-position="top" @submit.prevent="saveEdit">
+        <ElFormItem :label="t('工程名称', 'Project name')" required><ElInput v-model.trim="editProject.name" data-testid="p01-edit-name" /></ElFormItem>
+        <ElFormItem :label="t('英文名称', 'English name')"><ElInput v-model.trim="editProject.nameEn" /></ElFormItem>
+        <ElFormItem :label="t('工程简介', 'Description')"><ElInput v-model.trim="editProject.description" type="textarea" data-testid="p01-edit-description" /></ElFormItem>
+        <ElFormItem :label="t('坐标参考系', 'Coordinate reference system')" required><ElInput v-model.trim="editProject.crsCode" /></ElFormItem>
+        <div class="case-row edit-origin">
+          <ElFormItem :label="t('原点经度', 'Origin longitude')" required><ElInputNumber v-model="editProject.originLon" :min="-180" :max="180" :controls="false" /></ElFormItem>
+          <ElFormItem :label="t('原点纬度', 'Origin latitude')" required><ElInputNumber v-model="editProject.originLat" :min="-90" :max="90" :controls="false" /></ElFormItem>
+          <ElFormItem :label="t('原点高程 (m)', 'Origin altitude (m)')"><ElInputNumber v-model="editProject.originAlt" :controls="false" /></ElFormItem>
+          <ElFormItem :label="t('默认范围半径 (m)', 'Default extent radius (m)')"><ElInputNumber v-model="editProject.defaultRadiusM" :min="0.01" :controls="false" /></ElFormItem>
+        </div>
+      </ElForm>
+      <template #footer><ElButton @click="editProject = undefined">{{ t('取消', 'Cancel') }}</ElButton>
+        <ElButton type="primary" :loading="lifecyclePending" :disabled="!editProject?.name || !editProject.crsCode || editProject.originLon == null || editProject.originLat == null"
+          data-testid="p01-edit-save" @click="saveEdit">{{ t('保存工程', 'Save project') }}</ElButton></template>
+    </ElDialog>
     <ProjectMembers v-if="membersOpen && canCreateProject" :key="sessionKey" />
     <ElCard v-if="current" shadow="never" class="selected-project" data-testid="p01-current-project">
       <div class="case-row current-project">
@@ -303,6 +422,9 @@ async function switchToCreated() {
             <strong>{{ t(current.name, current.nameEn) }}</strong>
             <ElTag type="success" size="small">{{ current.projectId }}</ElTag>
             <ElTag size="small" effect="plain">{{ current.caseId }}</ElTag>
+            <ElTag v-if="current.isProtected" type="warning" effect="plain" size="small" data-testid="p01-protected-project">
+              {{ t('官方示范 · 已锁定', 'Official demonstration · Protected') }}
+            </ElTag>
             <ElTag v-if="rootAreaId" size="small" type="info" effect="plain" data-testid="p01-root-area">
               {{ t('根区域', 'Root') }}: {{ rootAreaId }}
             </ElTag>
@@ -310,6 +432,7 @@ async function switchToCreated() {
               {{ copiedRoot === rootAreaId ? t('已复制', 'Copied') : t('复制编号', 'Copy ID') }}
             </ElButton>
           </div>
+          <p v-if="current.description" class="case-caption">{{ current.description }}</p>
           <p class="case-caption">{{ current.spatial.originLon.toFixed(4) }}° E, {{ current.spatial.originLat.toFixed(4) }}° N · {{ current.spatial.localCrs }}</p>
         </div>
         <div class="case-row spatial-links" :aria-label="t('当前项目空间预览', 'Current project spatial views')">
@@ -506,6 +629,8 @@ async function switchToCreated() {
 </template>
 
 <style scoped>
+.edit-origin { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; }
+.edit-origin :deep(.el-input-number) { width: 100%; }
 .project-summaries { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .selected-project { border-color: var(--accent); background: var(--accent-soft); }
 .current-project { justify-content: space-between; flex-wrap: wrap; gap: 12px; }

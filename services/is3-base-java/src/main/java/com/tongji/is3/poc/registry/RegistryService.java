@@ -65,20 +65,33 @@ public class RegistryService {
 
     @Transactional(readOnly = true)
     public List<ListedObject> listObjects(SessionIdentity identity, String parentId) {
+        return listObjects(identity, parentId, false);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ListedObject> listObjects(SessionIdentity identity, String parentId, boolean includeArchived) {
         String project = identity.projectId();
-        if (parentId != null) {
-            identity.requireObject(project, parentId);
-        }
-        Catalog catalog = catalog(project);
-        Map<String, String> parents = catalog.parentsAt(clock.instant());
-        return catalog.objects().stream()
-            .filter(object -> permitted(identity, object.id()))
-            .filter(object -> parentId == null || parentId.equals(parents.get(object.id())))
-            .map(object -> {
-                String parent = parents.get(object.id());
-                return new ListedObject(object.id(), permitted(identity, parent) ? parent : null,
-                    object.kind(), object.name());
-            }).toList();
+        if (parentId != null) identity.requireObject(project, parentId);
+        Map<String, String> parents = catalog(project).parentsAt(clock.instant());
+        return jdbc.query("""
+            SELECT object_id,kind,label,description,metadata_json,archived_at
+            FROM facility WHERE project_id=? AND (? OR archived_at IS NULL) ORDER BY object_id
+            """, (rs, index) -> {
+                String id = rs.getString("object_id");
+                String parent = parents.get(id);
+                try {
+                    var metadata = json.readValue(rs.getString("metadata_json"),
+                        new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() {});
+                    return new ListedObject(id, permitted(identity, parent) ? parent : null,
+                        rs.getString("kind"), rs.getString("label"), rs.getString("description"), metadata,
+                        rs.getObject("archived_at", OffsetDateTime.class));
+                } catch (JsonProcessingException invalid) {
+                    throw new IllegalStateException("对象属性格式无效", invalid);
+                }
+            }, project, includeArchived).stream()
+            .filter(object -> permitted(identity, object.objectId()))
+            .filter(object -> parentId == null || parentId.equals(parents.get(object.objectId())))
+            .toList();
     }
 
     @Transactional
@@ -89,7 +102,7 @@ public class RegistryService {
             identity, request.templateRef().templateId(), request.templateRef().version());
         List<ObjectRow> rows = template == null ? request.rows() : mappedRows(request, template.fieldMap());
         requireRowScope(identity, rows);
-        Catalog catalog = catalog(project);
+        Catalog catalog = activeCatalog(project);
         var evaluation = planner.evaluate(rows, catalog, clock.instant());
         String previewId = "IMP-" + UUID.randomUUID();
         String state = encode(new SavedPreview(identity.principal(), rows, evaluation.items(), template, digest(catalog)));
@@ -146,10 +159,13 @@ public class RegistryService {
         List<ObjectRow> ordered = evaluation.orderedRows();
         List<Relation> revised = planner.revisedHistory(catalog, ordered, effectiveAt);
         for (ObjectRow row : ordered) {
-            jdbc.update("""
+            if (jdbc.update("""
                 INSERT INTO facility (project_id, object_id, kind, label) VALUES (?, ?, ?, ?)
                 ON CONFLICT (project_id, object_id) DO UPDATE SET kind = EXCLUDED.kind, label = EXCLUDED.label
-                """, project, row.objectId(), row.kind().getValue(), row.name());
+                WHERE facility.archived_at IS NULL
+                """, project, row.objectId(), row.kind().getValue(), row.name()) != 1) {
+                throw conflict("导入对象已停用，请先恢复对象");
+            }
         }
         persistChangedRelations(project, catalog.relations(), revised);
         List<String> objectIds = ordered.stream().map(ObjectRow::objectId).toList();
@@ -259,7 +275,7 @@ public class RegistryService {
         }
     }
 
-    private void persistChangedRelations(String project, List<Relation> old, List<Relation> revised) {
+    void persistChangedRelations(String project, List<Relation> old, List<Relation> revised) {
         var existing = new HashSet<>(old);
         var desired = new HashSet<>(revised);
         for (Relation row : old) {
@@ -281,7 +297,7 @@ public class RegistryService {
         }
     }
 
-    private Catalog catalog(String project) {
+    Catalog catalog(String project) {
         List<ObjectEntry> objects = jdbc.query("""
             SELECT object_id, kind, label FROM facility WHERE project_id = ? ORDER BY object_id
             """, (row, index) -> new ObjectEntry(row.getString(1), row.getString(2), row.getString(3)), project);
@@ -296,7 +312,16 @@ public class RegistryService {
         return new Catalog(objects, relations);
     }
 
-    private void lockProject(String project) {
+    private Catalog activeCatalog(String project) {
+        Catalog all = catalog(project);
+        Set<String> archived = new HashSet<>(jdbc.queryForList("""
+            SELECT object_id FROM facility WHERE project_id=? AND archived_at IS NOT NULL
+            """, String.class, project));
+        return new Catalog(all.objects().stream().filter(object -> !archived.contains(object.id())).toList(),
+            all.relations());
+    }
+
+    void lockProject(String project) {
         if (jdbc.query("""
             SELECT project_id FROM project WHERE project_id = ? FOR NO KEY UPDATE
             """, (row, index) -> row.getString(1), project).isEmpty()) {

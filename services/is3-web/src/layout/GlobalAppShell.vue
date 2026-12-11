@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { ElMessage, type MenuInstance } from 'element-plus'
-import { Antenna, Box, ChartNoAxesColumn, ChevronDown, CircleHelp, Crosshair, Database, Layers3, LogOut, PanelLeft, ShieldCheck } from 'lucide-vue-next'
+import { Antenna, Box, ChartNoAxesColumn, ChevronDown, CircleHelp, Crosshair, Database, Layers3, KeyRound, LogOut, PanelLeft, ShieldCheck } from 'lucide-vue-next'
 import { useWorkbench } from '../workbench/context'
 import type { Role } from '../stores/auth'
 import { domains, routes } from '../router/routes'
@@ -10,8 +10,9 @@ import { zhCN } from '../locales/zh-CN'
 import { enUS } from '../locales/en-US'
 import PageCompactHeader from '../components/PageCompactHeader.vue'
 import UserPreferences from './UserPreferences.vue'
+import { r1Error } from '../api/r1Errors'
 
-const { auth, locale, project, t } = useWorkbench()
+const { api, auth, locale, project, t } = useWorkbench()
 const route = useRoute()
 const router = useRouter()
 const copy = computed(() => locale.value === 'zh-CN' ? zhCN : enUS)
@@ -69,6 +70,32 @@ async function switchRole(value: Role) {
   } catch { ElMessage.error(copy.value.contextFailed) }
 }
 
+const passwordOpen = ref(false)
+const passwordSaving = ref(false)
+const passwordError = ref('')
+const passwordForm = ref({ currentPassword: '', newPassword: '', confirm: '' })
+
+function openPassword() {
+  passwordForm.value = { currentPassword: '', newPassword: '', confirm: '' }
+  passwordError.value = ''
+  passwordOpen.value = true
+}
+
+async function changePassword() {
+  const { currentPassword, newPassword, confirm } = passwordForm.value
+  if (newPassword !== confirm || passwordSaving.value) return
+  passwordSaving.value = true
+  passwordError.value = ''
+  try {
+    await api.json('/auth/password', { method: 'POST', body: { currentPassword, newPassword } })
+    passwordOpen.value = false
+    await auth.restore(true)
+    await router.replace({ name: 'login' })
+    ElMessage.success(t('密码已更新，请重新登录。', 'Password updated. Sign in again.'))
+  } catch (failure) { passwordError.value = r1Error(failure, t) }
+  finally { passwordSaving.value = false }
+}
+
 async function signOut() {
   try {
     await auth.logout()
@@ -115,6 +142,9 @@ async function signOut() {
               </div>
             </div>
             <UserPreferences />
+            <ElButton class="profile-signout" data-testid="change-password" @click="openPassword">
+              <KeyRound :size="15" />{{ t('修改密码', 'Change password') }}
+            </ElButton>
             <ElButton class="profile-signout" :loading="auth.busy" data-testid="logout" @click="signOut">
               <LogOut :size="15" />{{ copy.logout }}
             </ElButton>
@@ -174,6 +204,27 @@ async function signOut() {
         </div>
       </ElMain>
     </ElContainer>
+    <ElDialog v-model="passwordOpen" :title="t('修改密码', 'Change password')" width="min(425px, 94vw)"
+      append-to-body @closed="passwordForm = { currentPassword: '', newPassword: '', confirm: '' }">
+      <ElAlert v-if="passwordError" type="error" :title="passwordError" :closable="false" />
+      <ElForm label-position="top" @submit.prevent="changePassword">
+        <ElFormItem :label="t('当前密码', 'Current password')" required>
+          <ElInput v-model="passwordForm.currentPassword" type="password" autocomplete="current-password" show-password data-testid="current-password" />
+        </ElFormItem>
+        <ElFormItem :label="t('新密码', 'New password')" required>
+          <ElInput v-model="passwordForm.newPassword" type="password" autocomplete="new-password" show-password data-testid="new-password" />
+        </ElFormItem>
+        <ElFormItem :label="t('确认新密码', 'Confirm new password')" required
+          :error="passwordForm.confirm && passwordForm.newPassword !== passwordForm.confirm ? t('两次密码不一致', 'Passwords do not match') : ''">
+          <ElInput v-model="passwordForm.confirm" type="password" autocomplete="new-password" show-password data-testid="confirm-password" />
+        </ElFormItem>
+      </ElForm>
+      <template #footer>
+        <ElButton @click="passwordOpen = false">{{ t('取消', 'Cancel') }}</ElButton>
+        <ElButton type="primary" :loading="passwordSaving" :disabled="!passwordForm.currentPassword || !passwordForm.newPassword
+          || passwordForm.confirm !== passwordForm.newPassword" data-testid="submit-password-change" @click="changePassword">{{ t('保存密码', 'Save password') }}</ElButton>
+      </template>
+    </ElDialog>
   </ElContainer>
 </template>
 

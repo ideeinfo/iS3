@@ -45,7 +45,11 @@ class GeneratedPlatformContractTest {
                 }
             })
         );
-        assertThat(expected).hasSize(114)
+        assertThat(expected).hasSize(147)
+            .containsEntry("listAccessUsers", "GET /poc/v1/admin/users")
+            .containsEntry("updateProjectMemberRoles", "PUT /poc/v1/project-members/{accountId}/roles")
+            .containsEntry("archiveRegistryObject", "DELETE /poc/v1/objects/{objectId}")
+            .containsEntry("getAssetStorageStatus", "GET /poc/v1/assets/storage-status")
             .containsEntry("convertOsgbAsset", "POST /poc/v1/assets/{assetId}/versions/{version}/convert-osgb")
             .containsEntry("listIntegrations", "GET /poc/v1/integrations")
             .containsEntry("saveIntegration", "PUT /poc/v1/integrations/{provider}")

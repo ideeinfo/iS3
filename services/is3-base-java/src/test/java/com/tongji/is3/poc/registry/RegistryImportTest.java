@@ -369,6 +369,12 @@ class RegistryImportTest {
                 new ClassPathResource("db/migration/V7__account_auth.sql"),
                 new ClassPathResource("db/migration/V10__user_creation_and_admin_duty.sql"),
                 new ClassPathResource("db/migration/V16__require_project_case_label.sql")).execute(db.manager.getDataSource());
+            db.transaction(() -> {
+                new ResourceDatabasePopulator(new ClassPathResource("db/migration/V19__consolidate_platform_roles.sql"))
+                    .execute(db.manager.getDataSource());
+                return true;
+            });
+            StepTwoDatabase.applyR1Access(db.jdbc);
             var request = new MockHttpServletRequest();
             request.setAttribute(SessionIdentity.class.getName(), new SessionIdentity(PROJECT, "POC-DATA", Set.of("project_admin")));
             var controller = new ProjectController(request, db.jdbc, JSON,
@@ -402,6 +408,13 @@ class RegistryImportTest {
             var manager = new SessionIdentity("LABEL-QA", "POC-DATA", Set.of("project_admin"));
             var service = new ProjectMemberships(db.jdbc, new AuditEventStore(db.jdbc, CLOCK), JSON);
             assertThat(service.list(manager).members()).extracting(m -> m.accountId()).containsExactly("POC-DATA");
+            String official = OfficialProjects.SHATIN.id();
+            request.setAttribute(SessionIdentity.class.getName(), new SessionIdentity(official, "POC-INTEGRATOR", Set.of("project_admin")));
+            assertThatThrownBy(() -> db.transaction(() -> controller.archiveProject(official)))
+                .isInstanceOfSatisfying(PlatformException.class, failure -> {
+                    assertThat(failure.status().value()).isEqualTo(403);
+                    assertThat(failure.code()).isEqualTo("PROTECTED_PROJECT");
+                });
             db.transaction(() -> service.grant(manager, "qian.iot@is3.test"));
             db.transaction(() -> service.grant(manager, "qian.iot@is3.test"));
             assertThat(service.list(manager).members()).hasSize(2);

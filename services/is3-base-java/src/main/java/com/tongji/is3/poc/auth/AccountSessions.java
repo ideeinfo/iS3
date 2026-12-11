@@ -36,7 +36,7 @@ public class AccountSessions implements ApplicationRunner {
     private static final Pattern SESSION_TOKEN = Pattern.compile("[A-Za-z0-9_-]{43}");
     private static final String ACCOUNT_COLUMNS = """
         a.account_id, a.username, a.display_name, a.org_unit, a.password_hash,
-        a.sso_subject, a.default_role, a.allowed_roles_json, a.is_test_account
+        a.sso_subject, a.default_role, a.allowed_roles_json, a.is_test_account, a.is_platform_admin
         """;
     private static final TypeReference<List<String>> ROLE_LIST = new TypeReference<>() {};
     private final SecureRandom random = new SecureRandom();
@@ -89,7 +89,8 @@ public class AccountSessions implements ApplicationRunner {
             SELECT account_id, password_hash FROM user_account WHERE principal_type='human' AND is_test_account AND status='active'
             """, (rs, row) -> new AccountPassword(rs.getString(1), rs.getString(2)));
         for (var account : accounts) {
-            if (account.hash() == null || !PasswordHash.matches(testPassword, account.hash())) {
+            if (!PasswordHash.isManaged(account.hash())
+                && (account.hash() == null || !PasswordHash.matches(testPassword, account.hash()))) {
                 jdbc.update("UPDATE user_account SET password_hash=? WHERE account_id=?",
                     PasswordHash.encode(testPassword), account.id());
                 jdbc.update("DELETE FROM auth_session WHERE account_id=?", account.id());
@@ -114,8 +115,9 @@ public class AccountSessions implements ApplicationRunner {
     public Optional<AuthSession> session(String browserToken) {
         return activeSession(browserToken, false).flatMap(active -> {
             var projects = projectsFor(active.account().id());
-            return projects.contains(active.projectId())
-                ? Optional.of(sessionView(active.account(), active.role(), active.projectId(), projects))
+            var roles = effectiveRoles(active.account(), active.projectId());
+            return projects.contains(active.projectId()) && roles.contains(active.role())
+                ? Optional.of(sessionView(active.account(), active.role(), active.projectId(), projects, roles))
                 : Optional.empty();
         });
     }
@@ -128,7 +130,7 @@ public class AccountSessions implements ApplicationRunner {
             throw new PlatformException(409, "STALE_CONTEXT", "会话的工程或岗位已切换，请刷新后重试");
         }
         return new SessionIdentity(session.projectId(), session.accountId(), session.rolesFor(readOnly), Set.of(), true,
-            Set.copyOf(session.projectIds()));
+            Set.copyOf(session.projectIds()), null, session.isPlatformAdmin(), false);
     }
 
     public LoginHints hints() {
@@ -191,8 +193,10 @@ public class AccountSessions implements ApplicationRunner {
             throw forbidden();
         }
         String project = request.projectId() == null ? projects.getFirst() : request.projectId();
-        String role = request.role() == null ? account.defaultRole() : request.role();
-        requireScope(account, projects, project, role);
+        List<String> roles = effectiveRoles(account, project);
+        String role = selectRole(request.role(), account.defaultRole(), roles);
+        requireScope(projects, project, role, roles);
+        jdbc.update("UPDATE user_account SET last_login_at=? WHERE account_id=?", utc(clock.instant()), account.id());
         Instant now = clock.instant();
         jdbc.update("DELETE FROM auth_session WHERE expires_at <= ?", utc(now));
         logout(browserToken);
@@ -208,8 +212,9 @@ public class AccountSessions implements ApplicationRunner {
         Account account = active.account();
         List<String> projects = projectsFor(account.id());
         String project = request.projectId() == null ? active.projectId() : request.projectId();
-        String role = request.role() == null ? active.role() : request.role();
-        requireScope(account, projects, project, role);
+        List<String> roles = effectiveRoles(account, project);
+        String role = selectRole(request.role(), active.role(), roles);
+        requireScope(projects, project, role, roles);
         logout(browserToken);
         return createSession(account, project, role, projects, active.expiresAt());
     }
@@ -221,18 +226,19 @@ public class AccountSessions implements ApplicationRunner {
             INSERT INTO auth_session (token_hash, account_id, project_id, role_name, expires_at)
             VALUES (?, ?, ?, ?, ?)
             """, tokenHash(token), account.id(), project, role, utc(expiresAt));
-        return new IssuedSession(sessionView(account, role, project, projects), token,
+        return new IssuedSession(sessionView(account, role, project, projects, effectiveRoles(account, project)), token,
             Duration.between(clock.instant(), expiresAt));
     }
 
-    private AuthSession sessionView(Account account, String role, String project, List<String> projects) {
+    private AuthSession sessionView(Account account, String role, String project, List<String> projects,
+                                    List<String> roles) {
         return new AuthSession(account.id(), account.username(), account.displayName(), account.orgUnit(), role,
-            account.roles(), project, projects, siteMode);
+            roles, project, projects, siteMode, false, false, account.platformAdmin());
     }
 
     private Optional<Account> findAccount(String username) {
         return jdbc.query("SELECT " + ACCOUNT_COLUMNS + """
-            FROM user_account a WHERE a.username=? AND a.status='active' AND a.principal_type='human'
+            FROM user_account a WHERE a.username=? AND a.status='active' AND a.principal_type='human' FOR UPDATE OF a
             """, accountMapper(), username).stream().findFirst();
     }
 
@@ -250,7 +256,7 @@ public class AccountSessions implements ApplicationRunner {
                         AND original.account_id<>aliased.account_id
                     )
                 )
-            ) AND a.status='active' AND a.principal_type='human'
+            ) AND a.status='active' AND a.principal_type='human' FOR UPDATE OF a
             """, accountMapper(), identifier, identifier.toLowerCase(Locale.ROOT)).stream().findFirst();
     }
 
@@ -276,7 +282,7 @@ public class AccountSessions implements ApplicationRunner {
         return (rs, row) -> new Account(rs.getString("account_id"), rs.getString("username"),
             rs.getString("display_name"), rs.getString("org_unit"), rs.getString("password_hash"),
             rs.getString("sso_subject"), rs.getString("default_role"), accountRoles(rs.getString("allowed_roles_json")),
-            rs.getBoolean("is_test_account"));
+            rs.getBoolean("is_test_account"), rs.getBoolean("is_platform_admin"));
     }
 
     private List<String> accountRoles(String roleJson) {
@@ -295,15 +301,33 @@ public class AccountSessions implements ApplicationRunner {
 
     private List<String> projectsFor(String accountId) {
         return jdbc.queryForList("""
-            SELECT g.project_id FROM user_account_project g JOIN project p ON p.project_id=g.project_id
-            WHERE g.account_id=? ORDER BY p.entry_order, g.project_id
+            SELECT g.project_id FROM user_account_project g JOIN project p USING (project_id)
+            JOIN user_account a USING (account_id)
+            WHERE g.account_id=? AND (g.project_roles_json IS NULL OR EXISTS (
+                SELECT 1 FROM jsonb_array_elements_text(a.allowed_roles_json::jsonb) role
+                WHERE jsonb_exists(g.project_roles_json, role)
+            ))
+            ORDER BY (p.status='archived'), p.entry_order, g.project_id
             """, String.class, accountId);
     }
 
-    private static void requireScope(Account account, List<String> projects, String project, String role) {
-        if (!account.roles().contains(role) || !projects.contains(project)) {
-            throw forbidden();
-        }
+    private List<String> effectiveRoles(Account account, String project) {
+        return jdbc.query("""
+            SELECT project_roles_json FROM user_account_project WHERE account_id=? AND project_id=?
+            """, (row, index) -> {
+                String configured = row.getString(1);
+                return configured == null ? account.roles()
+                    : accountRoles(configured).stream().filter(account.roles()::contains).toList();
+            }, account.id(), project).stream().findFirst().orElse(List.of());
+    }
+
+    private static String selectRole(String explicit, String preferred, List<String> roles) {
+        if (explicit != null) return explicit;
+        return roles.contains(preferred) || roles.isEmpty() ? preferred : roles.getFirst();
+    }
+
+    private static void requireScope(List<String> projects, String project, String role, List<String> roles) {
+        if (!roles.contains(role) || !projects.contains(project)) throw forbidden();
     }
 
     private String randomToken() {
@@ -342,10 +366,11 @@ public class AccountSessions implements ApplicationRunner {
 
     public record AuthSession(String accountId, String username, String displayName, String orgUnit,
                               String role, List<String> allowedRoles, String projectId, List<String> projectIds,
-                              String siteMode, boolean iotDirectoryAvailable, boolean telemetryReplayAvailable) {
+                              String siteMode, boolean iotDirectoryAvailable, boolean telemetryReplayAvailable,
+                              boolean isPlatformAdmin) {
         AuthSession(String accountId, String username, String displayName, String orgUnit, String role,
                     List<String> allowedRoles, String projectId, List<String> projectIds, String siteMode) {
-            this(accountId, username, displayName, orgUnit, role, allowedRoles, projectId, projectIds, siteMode, false, false);
+            this(accountId, username, displayName, orgUnit, role, allowedRoles, projectId, projectIds, siteMode, false, false, false);
         }
 
         Set<String> rolesFor(boolean readOnly) {
@@ -355,7 +380,7 @@ public class AccountSessions implements ApplicationRunner {
 
         AuthSession withIotCapabilities(boolean directoryAvailable, boolean replayAvailable) {
             return new AuthSession(accountId, username, displayName, orgUnit, role, allowedRoles, projectId, projectIds,
-                siteMode, directoryAvailable, replayAvailable);
+                siteMode, directoryAvailable, replayAvailable, isPlatformAdmin);
         }
     }
 
@@ -366,7 +391,7 @@ public class AccountSessions implements ApplicationRunner {
     public record IssuedSession(AuthSession account, String token, Duration remaining) {}
 
     private record Account(String id, String username, String displayName, String orgUnit, String passwordHash,
-                           String ssoSubject, String defaultRole, List<String> roles, boolean testAccount) {}
+                           String ssoSubject, String defaultRole, List<String> roles, boolean testAccount, boolean platformAdmin) {}
 
     private record AccountPassword(String id, String hash) {}
 

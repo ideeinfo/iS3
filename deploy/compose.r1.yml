@@ -1,0 +1,5 @@
+# 153 固定端正式文件桶。沿用当前 SeaweedFS 网关及同一持久卷。
+services:
+  is3-base-api:
+    environment:
+      IS3_ASSETS_BUCKET: is3-assets

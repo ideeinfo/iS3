@@ -69,6 +69,7 @@ class PublicationAuthTest {
             new ClassPathResource("db/migration/V8__sandbox_publication_channel.sql")).execute(sourceData);
         jdbc = new JdbcTemplate(sourceData);
         tx = new TransactionTemplate(new DataSourceTransactionManager(sourceData));
+        com.tongji.is3.poc.registry.StepTwoDatabase.applyR1Lifecycle(jdbc);
         data = new DataServiceAdapter(jdbc, SAMPLES.resolve("files").toString(), "sandbox", "", "", "us-east-1");
         service = service("sandbox");
         source = fixture("draftPublication", Publication.class);

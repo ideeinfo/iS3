@@ -4,6 +4,8 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { PlatformError } from '../../api/platformClient'
+import { r1Error, resourceReferences, type ResourceReference } from '../../api/r1Errors'
+import ReferenceBlockDialog from '../../components/common/ReferenceBlockDialog.vue'
 import type { components, operations } from '../../generated/platform.openapi'
 import { useWorkbench } from '../../workbench/context'
 import { useClientList } from '../../workbench/useClientList'
@@ -51,7 +53,7 @@ const catalogKindFilter = ref('all')
 
 // 弹窗开关：批量导入弹窗 + 主界面单条新增/编辑弹窗 + 草稿行弹窗
 const batchImportOpen = ref(false)
-const directEditor = ref<{ row: EditableRow; isEdit: boolean; zone: ZoneDraft }>()
+const directEditor = ref<{ row: EditableRow; isEdit: boolean; zone: ZoneDraft; description: string }>()
 const directError = ref<Message>()
 const replayZonesCache = ref<{ assetId: string; version: string; crs: string; verticalDatum: string; zones: { id: string; zh: string; en: string; areaM2: number; ring: [number, number][] }[] }>()
 const loadingReplayZones = ref(false)
@@ -167,11 +169,10 @@ watch([selectedTreeId, catalogKindFilter], () => {
 })
 
 const selectedObject = computed(() => catalog.value.find(item => String(item.objectId) === selectedTreeId.value))
-const editableObject = computed(() => selectedObject.value && selectedObject.value.parentId
-  && registryKinds.some(kind => kind === selectedObject.value?.kind) ? selectedObject.value : undefined)
+const editableObject = computed(() => selectedObject.value && isEditableCatalogItem(selectedObject.value) ? selectedObject.value : undefined)
 
 function isEditableCatalogItem(item: ListedObject) {
-  return Boolean(item.parentId && registryKinds.some(kind => kind === item.kind))
+  return registryKinds.some(kind => kind === item.kind)
 }
 
 // 批量导入内部计算属性
@@ -210,8 +211,7 @@ const editorValid = computed(() => {
 
 const directValid = computed(() => {
   const row = directEditor.value?.row
-  return Boolean(row?.objectId.trim() && row.name.trim() && row.parentId.trim()
-    && row.parentId.trim() !== row.objectId.trim() && row.kind)
+  return Boolean(row?.name.trim() && row.kind)
 })
 
 const uploadInput = ref<HTMLInputElement>()
@@ -458,6 +458,7 @@ function openDirectCreate() {
       kind: 'point',
     },
     isEdit: false,
+    description: '',
     zone: emptyZoneDraft(),
   }
 }
@@ -474,6 +475,7 @@ function openDirectEdit(item: ListedObject) {
       kind: item.kind as EditableRow['kind'],
     },
     isEdit: true,
+    description: item.description ?? '',
     zone: emptyZoneDraft(zoneProfiles.value[String(item.objectId)]),
   }
 }
@@ -497,39 +499,21 @@ async function saveDirectObject() {
       return
     }
   }
-  const rowPayload: RegistryObject = {
-    rowNo: 2,
-    objectId: objectId.trim(),
-    parentId: parentId.trim(),
-    kind: kind as RegistryObject['kind'],
-    name: name.trim(),
-  }
+  const editor = directEditor.value
+  const body = { name: name.trim(), kind, parentId: parentId?.trim() || null, description: editor.description.trim() || null }
+  const headers = { 'X-Project-Id': String(project.currentProjectId) }
   try {
-    const previewRes = await api.json<Preview>('/imports/preview', {
-      method: 'POST',
-      body: { rows: [rowPayload] },
-    })
+    const stored = editor.isEdit
+      ? await api.json<ListedObject>('/objects/{objectId}', { method: 'PUT', params: { objectId: String(objectId) }, headers, body })
+      : await api.json<ListedObject>('/objects', { method: 'POST', headers, body: { ...body, objectId: objectId.trim() || undefined } })
     if (session !== bearer.value) return
-    const item = previewRes.items.find(i => i.rowNo === 2) ?? previewRes.items[0]
-    if (!isReady(item)) {
-      directError.value = [
-        `对象未通过预检（${statusName(item)}）：${statusDetail(item) || '请核对编号与上级对象'}`,
-        `Validation failed (${statusName(item)}): ${statusDetail(item) || 'Check object ID and parent'}`,
-      ]
-      return
-    }
-    await api.json<CommitResult>('/imports/{previewId}/commit', {
-      method: 'POST',
-      params: { previewId: previewRes.previewId },
-      body: { approvedRows: [2] },
-      idempotencyKey: registryCommandKey(),
-    })
-    if (session !== bearer.value) return
+    editor.isEdit = true
+    editor.row.objectId = String(stored.objectId)
     if (kind === 'zone' && parsedGeometry) {
       const areaNum = zoneDraft.areaM2.trim() ? Number(zoneDraft.areaM2) : undefined
       await api.json<FacilityZoneProfile>('/objects/zones/{objectId}', {
         method: 'PUT',
-        params: { objectId: rowPayload.objectId },
+        params: { objectId: String(stored.objectId) },
         body: {
           crs: zoneDraft.crs.trim() || 'facility-local-ENU',
           ...(zoneDraft.verticalDatum.trim() ? { verticalDatum: zoneDraft.verticalDatum.trim() } : {}),
@@ -546,12 +530,71 @@ async function saveDirectObject() {
     }
     directEditor.value = undefined
     await reloadCatalog()
-    ElMessage.success(t(`工程对象 ${rowPayload.objectId} 已保存入库`, `Object ${rowPayload.objectId} saved`))
+    ElMessage.success(t(`工程对象 ${stored.objectId} 已保存入库`, `Object ${stored.objectId} saved`))
   } catch (error) {
-    if (session === bearer.value) directError.value = feedback(error)
+    if (session === bearer.value) directError.value = [r1Error(error, zh => zh), r1Error(error, (_, en) => en)]
   } finally {
     busy.value = null
   }
+}
+
+const archiveTarget = ref<ListedObject>()
+const referenceRows = ref<ResourceReference[]>([])
+const archiveCheck = ref('')
+const archiveBlocked = ref(false)
+const lifecyclePending = ref(false)
+const archivedOpen = ref(false)
+const archivedRows = ref<ListedObject[]>([])
+const archivedError = ref('')
+
+async function requestArchive(row: ListedObject, dryRun: boolean) {
+  if (lifecyclePending.value) return
+  archiveTarget.value = row
+  referenceRows.value = []
+  archiveCheck.value = ''
+  archiveBlocked.value = true
+  lifecyclePending.value = true
+  try {
+    await api.json('/objects/{objectId}', { method: 'DELETE', params: { objectId: String(row.objectId) },
+      query: dryRun ? { dryRun: true } : undefined,
+    })
+    if (dryRun) {
+      archiveCheck.value = t('引用检查通过，可以安全停用。', 'No blocking references. This object can be deactivated.')
+      archiveBlocked.value = false
+    } else {
+      archiveTarget.value = undefined
+      if (String(row.objectId) === selectedTreeId.value) selectedTreeId.value = ''
+      await reloadCatalog()
+      ElMessage.success(t('工程对象已停用', 'Object deactivated'))
+    }
+  } catch (error) {
+    referenceRows.value = resourceReferences(error)
+    const code = error instanceof PlatformError && error.status === 409 ? '409 ' + error.code + ' · ' : ''
+    archiveCheck.value = code + r1Error(error, t)
+  } finally { lifecyclePending.value = false }
+}
+
+async function readArchived() {
+  archivedOpen.value = true
+  archivedError.value = ''
+  lifecyclePending.value = true
+  try {
+    const all = await api.json<ListedObject[]>('/objects', { query: { includeArchived: true } })
+    archivedRows.value = all.filter(row => !!row.archivedAt)
+  } catch (error) { archivedError.value = r1Error(error, t) }
+  finally { lifecyclePending.value = false }
+}
+
+async function restoreObject(row: ListedObject) {
+  archivedError.value = ''
+  lifecyclePending.value = true
+  try {
+    await api.json('/objects/{objectId}/restore', { method: 'POST', params: { objectId: String(row.objectId) } })
+    archivedRows.value = archivedRows.value.filter(item => String(item.objectId) !== String(row.objectId))
+    await reloadCatalog()
+    ElMessage.success(t('工程对象已恢复', 'Object restored'))
+  } catch (error) { archivedError.value = r1Error(error, t) }
+  finally { lifecyclePending.value = false }
 }
 
 // 批量导入弹窗内：草稿行编辑/移除
@@ -733,7 +776,7 @@ async function reloadCatalog() {
   catalogFailure.value = undefined
   catalogReady.value = false
   const session = bearer.value
-  if (!auth.session?.allowedRoles.includes('viewer') && auth.session?.role !== 'viewer') return
+  if (!auth.session) return
   catalogLoading.value = true
   try {
     const result = await api.json<ListedObject[]>('/objects')
@@ -823,6 +866,9 @@ watch(bearer, () => {
       </ElButton>
       <ElButton type="primary" size="small" :disabled="!canEdit" data-testid="registry-open-create" @click="openDirectCreate">
         {{ t('+ 新增对象', '+ New object') }}
+      </ElButton>
+      <ElButton v-if="canEdit" size="small" :disabled="lifecyclePending" data-testid="registry-archived-open" @click="readArchived">
+        {{ t('已停用对象', 'Deactivated objects') }}
       </ElButton>
       <RouterLink to="/iot/onboarding" data-testid="registry-next">
         <ElButton type="success" plain size="small">{{ t('前往设备试采', 'Continue to device sampling') }}</ElButton>
@@ -974,7 +1020,7 @@ watch(bearer, () => {
               <span v-else class="case-caption">—</span>
             </template>
           </ElTableColumn>
-          <ElTableColumn :label="t('操作', 'Actions')" width="205" fixed="right">
+          <ElTableColumn :label="t('操作', 'Actions')" width="245" fixed="right">
             <template #default="{ row }">
               <ElButton
                 link
@@ -985,6 +1031,8 @@ watch(bearer, () => {
               >
                 {{ t('编辑资料', 'Edit') }}
               </ElButton>
+              <ElButton v-if="canEdit" link type="danger" :disabled="lifecyclePending"
+                :data-testid="'registry-archive-' + String(row.objectId)" @click="requestArchive(row, true)">{{ t('停用', 'Deactivate') }}</ElButton>
               <RouterLink v-if="['area','facility','zone','entrance','component'].includes(row.kind)"
                 class="registry-result-link" :data-testid="'registry-spatial-result-' + row.objectId"
                 :to="{ name: 'P12', query: { view: 'spatial', objectId: row.objectId } }">
@@ -1009,6 +1057,24 @@ watch(bearer, () => {
     </div>
 
     <!-- 单条新增 / 编辑对象对话框（直接一步预检并提交入库） -->
+    <ReferenceBlockDialog :model-value="!!archiveTarget" :title="t('停用工程对象 · 引用预检', 'Deactivate object · Reference check')"
+      :message="archiveCheck" :label="archiveTarget?.name ?? ''" :references="referenceRows" :pending="lifecyclePending"
+      :blocked="archiveBlocked" :action="t('确认停用', 'Deactivate object')"
+      @update:model-value="open => { if (!open) archiveTarget = undefined }"
+      @confirm="archiveTarget && requestArchive(archiveTarget, false)" />
+    <ElDrawer v-model="archivedOpen" :title="t('已停用对象', 'Deactivated objects')" size="min(555px, 95vw)" append-to-body>
+      <ElAlert v-if="archivedError" type="error" :title="archivedError" :closable="false" />
+      <ElTable v-loading="lifecyclePending" :data="archivedRows" row-key="objectId" size="small"
+        :empty-text="t('当前工程没有已停用对象。', 'No deactivated objects in this project.')">
+        <ElTableColumn prop="name" :label="t('对象', 'Object')" min-width="120" />
+        <ElTableColumn prop="objectId" :label="t('编号', 'ID')" min-width="115" />
+        <ElTableColumn :label="t('操作', 'Actions')" min-width="75">
+          <template #default="{ row }"><ElButton type="primary" link :disabled="lifecyclePending"
+            :data-testid="'registry-restore-' + String(row.objectId)" @click="restoreObject(row)">{{ t('恢复', 'Restore') }}</ElButton></template>
+        </ElTableColumn>
+      </ElTable>
+    </ElDrawer>
+
     <ElDialog
       :model-value="!!directEditor"
       :title="directEditor?.isEdit ? t('编辑工程对象资料', 'Edit engineering object') : t('新增工程对象', 'Create engineering object')"
@@ -1017,13 +1083,13 @@ watch(bearer, () => {
       @update:model-value="(open: boolean) => { if (!open) directEditor = undefined }"
     >
       <ElForm v-if="directEditor" id="registry-direct-form" label-position="top" class="registry-row-form" @submit.prevent="saveDirectObject">
-        <ElFormItem :label="t('对象编号', 'Object ID')" required>
-          <ElInput v-model.trim="directEditor.row.objectId" :readonly="directEditor.isEdit" data-testid="registry-direct-id" />
+        <ElFormItem :label="t('对象编号', 'Object ID')">
+          <ElInput v-model.trim="directEditor.row.objectId" :readonly="directEditor.isEdit" data-testid="registry-direct-id" :placeholder="t('留空自动生成', 'Leave blank to generate')" />
         </ElFormItem>
         <ElFormItem :label="t('对象名称', 'Object name')" required>
           <ElInput v-model.trim="directEditor.row.name" data-testid="registry-direct-name" />
         </ElFormItem>
-        <ElFormItem :label="t('上级对象', 'Parent object')" required>
+        <ElFormItem :label="t('上级对象', 'Parent object')">
           <ElSelect
             v-model="directEditor.row.parentId"
             filterable
@@ -1040,6 +1106,9 @@ watch(bearer, () => {
           <ElSelect v-model="directEditor.row.kind" :placeholder="t('选择类别', 'Select type')" data-testid="registry-direct-kind">
             <ElOption v-for="kind in registryKinds" :key="kind" :value="kind" :label="typeName(kind)" />
           </ElSelect>
+        </ElFormItem>
+        <ElFormItem :label="t('对象简介', 'Description')" class="full-span">
+          <ElInput v-model.trim="directEditor.description" type="textarea" data-testid="registry-direct-description" />
         </ElFormItem>
         <template v-if="directEditor.row.kind === 'zone'">
           <div class="full-span" style="border-top: 1px solid var(--line); padding-top: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">

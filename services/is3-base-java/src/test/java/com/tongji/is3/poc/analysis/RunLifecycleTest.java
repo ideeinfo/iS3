@@ -125,6 +125,7 @@ class RunLifecycleTest {
                 file.get("version").asText(), file.get("mediaType").asText(), file.get("byteSize").asLong(),
                 file.get("sha256").asText(), "sample:" + basename);
         }
+        com.tongji.is3.poc.registry.StepTwoDatabase.applyR1Lifecycle(jdbc);
         var data = new DataServiceAdapter(jdbc, sampleFiles.toString(), "sandbox", "", "", "us-east-1");
         results = new AnalysisResultStore(jdbc, json, data);
         setups = SetupFixtures.registry(jdbc,data,json,clock);

@@ -4,7 +4,9 @@ import com.tongji.is3.poc.auth.SessionIdentity;
 import com.tongji.is3.poc.common.PlatformException;
 import com.tongji.is3.poc.generated.model.CatalogAsset;
 import com.tongji.is3.poc.generated.model.FileMeta;
+import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.AbstractResource;
@@ -12,6 +14,8 @@ import org.springframework.core.io.Resource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.core.checksums.ResponseChecksumValidation;
+import software.amazon.awssdk.core.checksums.RequestChecksumCalculation;
+import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
 import software.amazon.awssdk.regions.Region;
@@ -22,6 +26,9 @@ import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
+import java.net.URLEncoder;
+import java.time.Duration;
+import java.time.OffsetDateTime;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -29,7 +36,9 @@ import java.nio.file.StandardCopyOption;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Base64;
 import java.util.HexFormat;
+import java.util.Map;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -40,11 +49,13 @@ public class DataServiceAdapter {
     private static final long MAX_UPLOAD_BYTES = 64L * 1024 * 1024;
     private static final Set<String> ALLOWED_SCOPES = Set.of("shared", "project", "private");
     private static final String SELECT_FIELDS = """
-        SELECT asset_id, version, media_type, byte_size, sha256, storage_key, scope, source_filename
+        SELECT asset_id, version, media_type, byte_size, sha256, storage_key, scope, source_filename,
+               folder_path, tags_json, deleted_at
         FROM asset_version WHERE project_id = ?
         """;
     private static final Pattern BYTE_RANGE = Pattern.compile("^bytes=([0-9]*)-([0-9]*)$");
 
+    private static final ObjectMapper METADATA_JSON = new ObjectMapper();
     private final VerifiedRangeCache rangeCache = new VerifiedRangeCache();
     private final JdbcTemplate jdbc;
     private final Path sampleRoot;
@@ -75,13 +86,77 @@ public class DataServiceAdapter {
         if (bucket.isBlank()) {
             s3 = null;
         } else {
-            var builder = S3Client.builder().httpClientBuilder(UrlConnectionHttpClient.builder())
-                .region(Region.of(region)).forcePathStyle(true);
+            var builder = S3Client.builder().httpClientBuilder(UrlConnectionHttpClient.builder()
+                    .connectionTimeout(Duration.ofSeconds(5)).socketTimeout(Duration.ofSeconds(60)))
+                .region(Region.of(region)).forcePathStyle(true)
+                .overrideConfiguration(config -> config.apiCallAttemptTimeout(Duration.ofMinutes(10))
+                    .apiCallTimeout(Duration.ofMinutes(20)));
             if (!endpoint.isBlank()) {
                 builder.endpointOverride(URI.create(endpoint))
-                    .responseChecksumValidation(ResponseChecksumValidation.WHEN_REQUIRED);
+                    .responseChecksumValidation(ResponseChecksumValidation.WHEN_REQUIRED)
+                    .requestChecksumCalculation(RequestChecksumCalculation.WHEN_REQUIRED)
+                    .serviceConfiguration(config -> config.chunkedEncodingEnabled(false));
             }
             s3 = builder.build();
+        }
+    }
+
+    @PostConstruct
+    void initializeStorage() {
+        if (s3 != null) ensureBucket();
+    }
+
+    private void ensureBucket() {
+        try {
+            s3.headBucket(request -> request.bucket(bucket));
+        } catch (S3Exception missing) {
+            if (missing.statusCode() != 404) throw missing;
+            try {
+                s3.createBucket(request -> request.bucket(bucket));
+            } catch (S3Exception race) {
+                if (race.statusCode() != 409) throw race;
+            }
+            s3.headBucket(request -> request.bucket(bucket));
+        }
+    }
+
+    public record StorageStatus(String backend, String bucket, boolean healthy, long s3ObjectCount,
+                                long legacyLocalCount) {}
+
+    public StorageStatus storageStatus(SessionIdentity identity) {
+        requireProjectAssetGrant(identity);
+        boolean healthy = true;
+        if (s3 != null) {
+            try {
+                s3.headBucket(request -> request.bucket(bucket));
+            } catch (SdkException unavailable) {
+                healthy = false;
+            }
+        }
+        var counts = jdbc.queryForObject("""
+            SELECT count(DISTINCT storage_key) FILTER (WHERE storage_key LIKE 's3:%'),
+                   count(*) FILTER (WHERE storage_key LIKE 'upload:%')
+            FROM (
+                SELECT storage_key FROM asset_version WHERE project_id=?
+                UNION ALL SELECT storage_key FROM asset_bundle_entry WHERE project_id=?
+            ) assets
+            """, (row, index) -> new long[]{row.getLong(1), row.getLong(2)},
+            identity.projectId(), identity.projectId());
+        return new StorageStatus(s3 == null ? "local" : "s3", s3 == null ? null : bucket, healthy, counts[0], counts[1]);
+    }
+
+    public void requireS3Storage() {
+        if (s3 == null) throw new PlatformException(503, "DEPENDENCY_UNAVAILABLE", "尚未配置 S3 资产存储");
+    }
+
+    public String migrateLocalAsset(String projectId, Asset asset) {
+        requireS3Storage();
+        String key = objectKey(projectId, asset.id(), asset.version(), asset.sha256());
+        try (var verified = verify(asset)) {
+            putS3(key, verified.path(), asset.mediaType(), asset.sha256());
+            return "s3:" + key;
+        } catch (IOException | SdkException failure) {
+            throw new PlatformException(503, "DEPENDENCY_UNAVAILABLE", "资产迁移写入暂不可用");
         }
     }
 
@@ -134,7 +209,7 @@ public class DataServiceAdapter {
 
     private CatalogRow requireCatalogRow(SessionIdentity identity, String assetId, String version) {
         requireProjectAssetGrant(identity);
-        var row = jdbc.query(SELECT_FIELDS + " AND asset_id = ? AND version = ?", DataServiceAdapter::mapCatalogRow,
+        var row = jdbc.query(SELECT_FIELDS + " AND deleted_at IS NULL AND asset_id = ? AND version = ?", DataServiceAdapter::mapCatalogRow,
             identity.projectId(), assetId, version).stream().findFirst().orElseThrow(DataServiceAdapter::notFound);
         if (!readable(row.asset())) {
             throw new PlatformException(403, "FORBIDDEN_SCOPE", "资产范围与当前访问会话不符");
@@ -144,17 +219,25 @@ public class DataServiceAdapter {
 
     /** Fixed registry entry used by the platform to resolve capability metadata within a project. */
     public Optional<Asset> projectSetup(String projectId, String version) {
-        return jdbc.query(SELECT_FIELDS + " AND asset_id = 'PROJECT-SETUP' AND version = ?",
+        return jdbc.query(SELECT_FIELDS + " AND deleted_at IS NULL AND asset_id = 'PROJECT-SETUP' AND version = ?",
             DataServiceAdapter::mapAsset, projectId, version).stream().filter(this::readable).findFirst();
     }
 
     public List<CatalogAsset> openAssets(SessionIdentity identity, String assetId) {
+        return openAssets(identity, assetId, false);
+    }
+
+    public List<CatalogAsset> openAssets(SessionIdentity identity, String assetId, boolean deletedOnly) {
         requireProjectAssetGrant(identity);
+        if (deletedOnly && !identity.roles().contains("project_admin")) {
+            throw new PlatformException(403, "FORBIDDEN_SCOPE", "只有工程管理员可以查看回收站");
+        }
+        String filter = deletedOnly ? " AND deleted_at IS NOT NULL" : " AND deleted_at IS NULL";
         if (assetId == null) {
-            return jdbc.query(SELECT_FIELDS + " ORDER BY asset_id, version", DataServiceAdapter::mapCatalogRow,
+            return jdbc.query(SELECT_FIELDS + filter + " ORDER BY asset_id, version", DataServiceAdapter::mapCatalogRow,
                     identity.projectId()).stream().filter(row -> readable(row.asset())).map(CatalogRow::metadata).toList();
         }
-        List<CatalogRow> candidates = jdbc.query(SELECT_FIELDS + " AND asset_id = ? ORDER BY version", DataServiceAdapter::mapCatalogRow,
+        List<CatalogRow> candidates = jdbc.query(SELECT_FIELDS + filter + " AND asset_id = ? ORDER BY version", DataServiceAdapter::mapCatalogRow,
             identity.projectId(), assetId);
         if (candidates.isEmpty()) {
             throw notFound();
@@ -219,7 +302,7 @@ public class DataServiceAdapter {
 
     public record StoredBlob(String storageKey, long byteSize, String sha256) {}
 
-    public StoredBlob storeBlob(SessionIdentity identity, Path verifiedFile, String mediaType) {
+    public StoredBlob storeBlob(SessionIdentity identity, String assetId, String version, Path verifiedFile, String mediaType) {
         requireProjectAssetGrant(identity);
         String cleanType = (mediaType == null || mediaType.isBlank()) ? "application/octet-stream" : mediaType.strip();
         try {
@@ -237,8 +320,9 @@ public class DataServiceAdapter {
             String relativeKey = projectDigest + "/" + sha256;
             String storageKey;
             if (s3 != null) {
-                putUploadedObject(relativeKey, verifiedFile, cleanType);
-                storageKey = "s3:uploads/" + relativeKey;
+                String key = objectKey(identity.projectId(), assetId, version, sha256);
+                putS3(key, verifiedFile, cleanType, sha256);
+                storageKey = "s3:" + key;
             } else {
                 writeUploadedFile(relativeKey, verifiedFile);
                 storageKey = "upload:" + relativeKey;
@@ -320,12 +404,15 @@ public class DataServiceAdapter {
                 identity.projectId(), cleanId, cleanVer).stream().findFirst();
             if (existing.isPresent()) {
                 Asset current = existing.get().asset();
+                if (existing.get().deletedAt() != null) {
+                    throw new PlatformException(409, "ASSET_DELETED", "此文件版本在回收站中，请先恢复");
+                }
                 if (current.bytes() == written && current.sha256().equalsIgnoreCase(sha256)
                     && (!derived || current.scope().equals(cleanScope) && current.mediaType().equals(cleanType))) {
                     if (current.storageKey().equals("upload:" + relativeKey)) {
                         writeUploadedFile(relativeKey, temp);
-                    } else if (current.storageKey().equals("s3:uploads/" + relativeKey)) {
-                        putUploadedObject(relativeKey, temp, current.mediaType());
+                    } else if (current.storageKey().startsWith("s3:")) {
+                        putS3(current.storageKey().substring(3), temp, current.mediaType(), sha256);
                     }
                     return existing.get();
                 }
@@ -333,8 +420,9 @@ public class DataServiceAdapter {
             }
             String storageKey;
             if (s3 != null) {
-                putUploadedObject(relativeKey, temp, cleanType);
-                storageKey = "s3:uploads/" + relativeKey;
+                String key = objectKey(identity.projectId(), cleanId, cleanVer, sha256);
+                putS3(key, temp, cleanType, sha256);
+                storageKey = "s3:" + key;
             } else {
                 writeUploadedFile(relativeKey, temp);
                 storageKey = "upload:" + relativeKey;
@@ -354,7 +442,7 @@ public class DataServiceAdapter {
                 throw new PlatformException(409, "VERSION_CONFLICT", "同名资产版本已存在且内容不一致，请递增版本号");
             }
             var asset = new Asset(cleanId, cleanVer, cleanType, written, sha256, storageKey, cleanScope);
-            return new CatalogRow(asset, cleanFilename);
+            return new CatalogRow(asset, cleanFilename, "/", List.of(), null);
         } catch (IOException | software.amazon.awssdk.core.exception.SdkException exception) {
             throw new PlatformException(503, "DEPENDENCY_UNAVAILABLE", "资产存储写入暂不可用");
         } catch (NoSuchAlgorithmException error) {
@@ -377,10 +465,38 @@ public class DataServiceAdapter {
         }
     }
 
-    private void putUploadedObject(String relativeKey, Path verified, String mediaType) {
-        if (s3 == null) throw new PlatformException(503, "DEPENDENCY_UNAVAILABLE", "尚未配置资产存储");
-        s3.putObject(req -> req.bucket(bucket).key("uploads/" + relativeKey).contentType(mediaType),
+    private static String objectKey(String project, String id, String version, String sha256) {
+        return "projects/" + keySegment(project) + "/assets/" + keySegment(id) + "/"
+            + keySegment(version) + "/" + sha256;
+    }
+
+    private static String keySegment(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
+    private void putS3(String key, Path verified, String mediaType, String sha256) throws IOException {
+        requireS3Storage();
+        long bytes = Files.size(verified);
+        byte[] digest;
+        try {
+            var md5 = MessageDigest.getInstance("MD5");
+            try (var in = new DigestInputStream(Files.newInputStream(verified), md5)) {
+                in.transferTo(java.io.OutputStream.nullOutputStream());
+            }
+            digest = md5.digest();
+        } catch (NoSuchAlgorithmException disabled) {
+            throw new IllegalStateException("MD5 不可用，无法核对 S3 单次写入", disabled);
+        }
+        var expectedETag = HexFormat.of().formatHex(digest);
+        var response = s3.putObject(req -> req.bucket(bucket).key(key).contentType(mediaType)
+            .contentMD5(Base64.getEncoder().encodeToString(digest)).metadata(Map.of("sha256", sha256)),
             RequestBody.fromFile(verified));
+        var head = s3.headObject(req -> req.bucket(bucket).key(key));
+        if (head.contentLength() != bytes || !sha256.equals(head.metadata().get("sha256"))
+            || response.eTag() == null || !response.eTag().replace("\"", "").equalsIgnoreCase(expectedETag)
+            || !response.eTag().equals(head.eTag())) {
+            throw integrity();
+        }
     }
 
     public VerifiedAsset verifyRange(String project, Asset asset) {
@@ -472,16 +588,22 @@ public class DataServiceAdapter {
     }
 
     private static CatalogRow mapCatalogRow(java.sql.ResultSet row, int index) throws java.sql.SQLException {
-        return new CatalogRow(mapAsset(row, index), row.getString("source_filename"));
+        try {
+            List<String> tags = METADATA_JSON.readValue(row.getString("tags_json"), new com.fasterxml.jackson.core.type.TypeReference<>() {});
+            return new CatalogRow(mapAsset(row, index), row.getString("source_filename"), row.getString("folder_path"),
+                tags, row.getObject("deleted_at", OffsetDateTime.class));
+        } catch (com.fasterxml.jackson.core.JsonProcessingException malformed) {
+            throw new IllegalStateException("资产标签数据格式无效", malformed);
+        }
     }
 
-    private static boolean validFilename(String name) {
+    public static boolean validFilename(String name) {
         return !name.isBlank() && name.codePointCount(0, name.length()) <= 255
             && !name.equals(".") && !name.equals("..") && name.indexOf('/') < 0 && name.indexOf('\\') < 0
             && name.codePoints().noneMatch(Character::isISOControl);
     }
 
-    private record CatalogRow(Asset asset, String originalName) {
+    private record CatalogRow(Asset asset, String originalName, String folderPath, List<String> tags, OffsetDateTime deletedAt) {
         private CatalogAsset metadata() {
             var name = originalName;
             String key = asset.storageKey();
@@ -490,7 +612,8 @@ public class DataServiceAdapter {
                 if (validFilename(basename)) name = basename;
             }
             var metadata = asset.metadata();
-            return new CatalogAsset(metadata.assetId(), metadata.version(), metadata.byteSize(), metadata.sha256(), metadata.mediaType(), name);
+            return new CatalogAsset(metadata.assetId(), metadata.version(), metadata.byteSize(), metadata.sha256(),
+                metadata.mediaType(), name, folderPath, tags, deletedAt);
         }
     }
 

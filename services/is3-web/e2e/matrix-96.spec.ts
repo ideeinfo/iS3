@@ -8,7 +8,7 @@ const { pages } = JSON.parse(readFileSync(new URL('../../../ui-routes-spec.json'
 const themes = ['dark', 'light'] as const
 const locales = ['zh-CN', 'en-US'] as const
 const pageRoles: Partial<Record<string, Role>> = {
-  P01: 'project_admin', P06: 'project_admin', P11: 'operator', P12: 'operator', P13: 'operator',
+  P01: 'project_admin', P05: 'project_admin', P06: 'project_admin', P28: 'project_admin', P11: 'operator', P12: 'operator', P13: 'operator',
   P14: 'operator', P19: 'operator', P20: 'operator', P21: 'operator', P22: 'operator', P23: 'project_admin', P24: 'project_admin',
 }
 const colorPairs = [

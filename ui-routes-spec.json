@@ -178,7 +178,10 @@
         "saveProjectSetupDraft",
         "deleteProjectSetupDraft",
         "searchOnlineGis",
-        "fetchOnlineGis"
+        "fetchOnlineGis",
+        "updateProject",
+        "archiveProject",
+        "restoreProject"
       ],
       "allowedRoles": [
         "viewer",
@@ -190,7 +193,7 @@
       "verifiableAction": "在全局切换沙田、桥梁、四平路三个授权项目，并验证无效经纬度被拦截。",
       "expectedState": "切换后只展示当前项目根对象与受控资产，准确显示 ENU 原点。 项目主体仅显示顶栏当前项目，按该项目一次读取授权资产，可打开当前项目原模型、正射地图与地形。坐标核对和对象筛选保持可用。",
       "hardwareBoundary": "PoC全闭环可验（基于平台契约与受控项目种子）",
-      "acceptanceCheck": "切换三套受控项目上下文后对象列表与资产清单准确联动刷新，ENU原点参数精确展示，新建工程业务标签初始为空，拦截空白输入；无创建岗位时禁用入口"
+      "acceptanceCheck": "切换三套受控项目上下文后对象列表与资产清单准确联动刷新，ENU原点参数精确展示，新建工程业务标签初始为空，拦截空白输入；无创建岗位时禁用入口 管理员编辑名称、描述与空间基准，归档及恢复自建工程，验证三个官方工程保护锁。"
     },
     {
       "pageId": "P02",
@@ -290,7 +293,11 @@
         "listObjects",
         "readFile",
         "listFacilityZones",
-        "saveFacilityZoneProfile"
+        "saveFacilityZoneProfile",
+        "createRegistryObject",
+        "updateRegistryObject",
+        "archiveRegistryObject",
+        "restoreRegistryObject"
       ],
       "allowedRoles": [
         "project_admin"
@@ -300,7 +307,7 @@
       "verifiableAction": "读取当前工程试采测点。导入缺父级的官方表，在弹窗选实际存在的上级对象，预检并提交已批准行。",
       "expectedState": "不同工程可使用不同测点和上级编号。用户选择的上级仅用于缺项行，冲突行仍需人工处理。",
       "hardwareBoundary": "PoC全闭环可验",
-      "acceptanceCheck": "读取工程样例、上级选择、预检冲突、幂等提交和试采链接均按当前工程核查。 从建筑台账行进入任务与成果，核对默认选中该工程对象，并只显示它的计算结果。"
+      "acceptanceCheck": "读取工程样例、上级选择、预检冲突、幂等提交和试采链接均按当前工程核查。 从建筑台账行进入任务与成果，核对默认选中该工程对象，并只显示它的计算结果。 单条新增、编辑、调父环路检测、引用预检、停用及恢复，保留批量导入及空间成果导航。"
     },
     {
       "pageId": "P06",
@@ -324,7 +331,14 @@
         "commitUploadSession",
         "abortUploadSession",
         "readAssetBundleEntry",
-        "processSpatialAsset"
+        "processSpatialAsset",
+        "listProjectAssets",
+        "listAssetFolders",
+        "createAssetFolder",
+        "updateAssetMetadata",
+        "recycleAssetVersion",
+        "restoreAssetVersion",
+        "getAssetStorageStatus"
       ],
       "allowedRoles": [
         "viewer",
@@ -336,7 +350,7 @@
       "verifiableAction": "缩放窗口并筛选目录，打开配置、影像、栅格、表格、模型和压缩包，在文件信息中核对大小与摘要。在对象页核对所选对象的资产版本、列名和单位。",
       "expectedState": "对象编号和关联字段由配置决定，数据表按所选对象显示记录。四平路的四栋建筑均可查询 2021 至 2023 年用电。",
       "hardwareBoundary": "PoC使用本地 PG + SeaweedFS；正式版中心端经 DataServiceAdapter 切向城建大数据服务",
-      "acceptanceCheck": "核对不同工程的关联字段、历史读数、空状态与只读授权。验证按格式预览、未知格式下载、切换资产及目录随窗口增高。"
+      "acceptanceCheck": "核对不同工程的关联字段、历史读数、空状态与只读授权。验证按格式预览、未知格式下载、切换资产及目录随窗口增高。 验证 S3 健康、虚拟目录、移动重命名、引用拦截、回收站恢复及历史文件兼容读取。"
     },
     {
       "pageId": "P07",
@@ -843,7 +857,8 @@
       "verifiableAction": "切换装置并核对验收功能，发起工程资产或已配置批次的核查。检查缺配置和无权限状态，并核对业务时刻与真实 UTC 响应时间。",
       "expectedState": "进入任一装置壳均准确渲染对应标准装置名称与编号抬头及职责子菜单；会话请求追踪表准确回显刚执行请求的 idemKey、状态码与服务端真实 UTC 时间戳，零私造未定义运维 API 调用",
       "hardwareBoundary": "PoC全闭环可验（服务端 audit_event 真实 UTC 写入与 work_queue 租约由后端数据库单测兜底验证）",
-      "acceptanceCheck": "五大装置专属验收壳切换准确，角色与仿真/预案时效基准时刻控制台生效，会话追踪回显真实响应元数据且不私造未授权审计接口"
+      "acceptanceCheck": "五大装置专属验收壳切换准确，角色与仿真/预案时效基准时刻控制台生效，会话追踪回显真实响应元数据且不私造未授权审计接口",
+      "routeVisibility": "lan"
     },
     {
       "pageId": "P25",
@@ -937,6 +952,47 @@
       "hardwareBoundary": "依赖 153 主机公网出口或自定义代理端点访问对应大模型 API",
       "acceptanceCheck": "五大 AI 厂商均可见可配置，Cloudflare 探活 200 OK，默认 AI 切换后刷新仍保留，viewer 不可写。",
       "routeVisibility": "public"
+    },
+    {
+      "pageId": "P28",
+      "domain": "系统管理",
+      "routePath": "/settings/users-and-access",
+      "componentFile": "src/views/ops/UsersAndAccessControlView.vue",
+      "titleZh": "用户与访问控制",
+      "titleEn": "Users & Access Control",
+      "refPrototype": "MagicPath P28 用户、组织与访问控制",
+      "layoutZones": "组织树与用户表，工程岗位矩阵、服务令牌及 OIDC 安全页签。",
+      "boundOperations": [
+        "listOrganizations",
+        "createOrganization",
+        "updateOrganization",
+        "deleteOrganization",
+        "listAccessUsers",
+        "createAccessUser",
+        "updateAccessUser",
+        "setAccessUserStatus",
+        "resetAccessUserPassword",
+        "changeOwnPassword",
+        "listProjectMembers",
+        "updateProjectMemberRoles",
+        "listServiceAccessTokens",
+        "issueServiceAccessToken",
+        "revokeServiceAccessToken",
+        "getOidcConfiguration",
+        "updateOidcConfiguration",
+        "testOidcDiscovery"
+      ],
+      "allowedRoles": [
+        "platform_admin",
+        "project_admin"
+      ],
+      "dataSourceMode": "PostgreSQL 中的组织、账号、工程授权、令牌摘要与脱敏 OIDC 配置",
+      "contractBoundaryNote": "平台管理员可维护全局设置。工程管理员可读组织并管理当前工程成员的工程岗位。",
+      "verifiableAction": "创建部门和用户，登记工程岗位，签发和吊销令牌并核对 OIDC 脱敏。",
+      "expectedState": "禁止同人兼任运行与签发，账号停用和令牌吊销实时生效，密钥响应脱敏。",
+      "hardwareBoundary": "OIDC Discovery 依赖 153 到身份提供方的公网 HTTPS 连通。",
+      "acceptanceCheck": "中英双语、浅深主题、两类管理权限、SoD 互斥、一次性令牌及 OIDC 结果。",
+      "routeVisibility": "public"
     }
   ],
   "authRoute": {
@@ -973,7 +1029,7 @@
       "pageId": "P01",
       "routePath": "/projects/list",
       "componentId": "476272713627996160",
-      "revisionId": "481721230307770368",
+      "revisionId": "481810020854546432",
       "previewUrl": "https://designs.magicpath.ai/v1/fancy-room-7515"
     },
     {
@@ -1007,8 +1063,8 @@
       "pageId": "P05",
       "routePath": "/data/registry",
       "componentId": "476186984314974208",
-      "revisionId": "481649285155393536",
-      "previewUrl": "https://designs.magicpath.ai/v1/brightly-gulf-6809?fixture=portability",
+      "revisionId": "481810045592543232",
+      "previewUrl": "https://designs.magicpath.ai/v1/brightly-gulf-6809",
       "spatialAnalysisDesign": {
         "componentId": "481362522008596480",
         "revisionId": "481362522008596481",
@@ -1024,7 +1080,7 @@
       },
       "routePath": "/data/explorer",
       "componentId": "476274176001445888",
-      "revisionId": "481784317337546752",
+      "revisionId": "481810070640922624",
       "previewUrl": "https://designs.magicpath.ai/v1/rapidly-lake-4033"
     },
     {
@@ -1179,6 +1235,13 @@
       "componentId": "481784294969315328",
       "revisionId": "481784294969315329",
       "previewUrl": "https://designs.magicpath.ai/v1/ai-model-providers-p27"
+    },
+    {
+      "pageId": "P28",
+      "routePath": "/settings/users-and-access",
+      "componentId": "481809379889385472",
+      "revisionId": "481924891600367616",
+      "previewUrl": "https://designs.magicpath.ai/v1/sparkling-sand-6484"
     }
   ],
   "magicPathProjectId": "476186867658797056",

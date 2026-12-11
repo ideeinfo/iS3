@@ -39,8 +39,8 @@ public class RegistryController implements ObjectsApi, ImportsApi, RegistryTempl
     }
 
     @Override
-    public ResponseEntity<List<ListedObject>> listObjects(String parentId) {
-        return ResponseEntity.ok(registry.listObjects(identity(), parentId));
+    public ResponseEntity<List<ListedObject>> listObjects(String parentId, Boolean includeArchived) {
+        return ResponseEntity.ok(registry.listObjects(identity(), parentId, Boolean.TRUE.equals(includeArchived)));
     }
 
     @Override

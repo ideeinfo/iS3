@@ -43,7 +43,8 @@ export const catalog = [
   ['P20', 'duty', '/duty/plans', 'duty/CandidatePlanAndEvacuationView', '响应预案比选与疏散路径', 'Plans & Evacuation', '预案与疏散', 'Plans & Evacuation'],
   ['P21', 'duty', '/duty/issuance', 'duty/DualAuthIssuanceAndReceiptView', '双岗预警签发与终端回执', 'Issuance & Receipts', '预警签发', 'Issuance'],
   ['P22', 'duty', '/sites/vehicle-sync', 'sites/VehicleOfflineAndSyncCenterView', '车载离线同步与增量选传', 'Vehicle Offline & Sync', '车载同步', 'Vehicle Sync'],
-  // 7. 系统管理（独立外部数据源 P26、AI 模型配置 P27）
+  // 7. 系统管理
+  ['P28', 'ops', '/settings/users-and-access', 'ops/UsersAndAccessControlView', '用户与访问控制', 'Users & Access Control', '用户与权限', 'Users & Access'],
   ['P26', 'ops', '/settings/data-sources', 'ops/ExternalDataSourcesView', '外部数据源配置', 'External Data Sources', '外部数据源', 'Data Sources'],
   ['P27', 'ops', '/settings/ai-models', 'ops/AiModelProvidersView', 'AI 模型配置', 'AI Model Providers', 'AI 模型配置', 'AI Models'],
   ['P23', 'ops', '/agent/studio', 'agent/AgentMcpSessionAndBlueprintView', '智能体蓝图编排与变更预览', 'Agent & Blueprint Preview', '智能体蓝图', 'Agent Blueprints'],
@@ -52,7 +53,7 @@ export const catalog = [
 
 const views: Partial<Record<string, () => Promise<{ default: Component }>>> = import.meta.glob<{ default: Component }>('../views/**/*.vue')
 export const routes = catalog.map(([id, domain, path, file, zh, en, navZh, navEn]) => ({
-  id, domain, path, zh, en, navZh, navEn, requiresIotDirectory: id === 'P25', component: views[`../views/${file}.vue`],
+  id, domain, path, zh, en, navZh, navEn, requiresIotDirectory: id === 'P25', requiresAccessAdmin: id === 'P28', component: views[`../views/${file}.vue`],
 }))
 
 const spatialRoutes = new Set(['P02', 'P09', 'P16', 'P17', 'P18', 'P19', 'P20'])
@@ -60,7 +61,7 @@ const spatialRoutes = new Set(['P02', 'P09', 'P16', 'P17', 'P18', 'P19', 'P20'])
 const registered: RouteRecordRaw[] = routes.flatMap(item => {
   const load = item.component
   return load ? [{ path: item.path, name: item.id, component: () => load().then(view => view.default),
-    meta: { domain: item.domain, spatial: spatialRoutes.has(item.id) } }] : []
+    meta: { domain: item.domain, spatial: spatialRoutes.has(item.id), requiresAccessAdmin: item.requiresAccessAdmin } }] : []
 })
 
 export const router = createRouter({ history: createWebHistory(), routes: [
@@ -80,5 +81,8 @@ router.beforeEach(async target => {
   try { await auth.restore() }
   catch { /* 登录页显示认证服务连接错误。 */ }
   if (!target.meta.public && !auth.session) return { name: 'login', query: { redirect: target.fullPath } }
+  if (target.meta.requiresAccessAdmin && auth.session && !auth.session.isPlatformAdmin && auth.session.role !== 'project_admin') {
+    return { name: 'P01' }
+  }
   if (target.meta.public && auth.session) return authenticatedRedirect(target.query.redirect)
 })
