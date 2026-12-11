@@ -5,9 +5,13 @@ type Point = [number, number]
 type AssetRef = components['schemas']['AssetRef']
 export type GeographicAssetBundle = ProjectGeography & { scene: AssetRef; image: AssetRef }
 
-export function geographicAssets(setup?: ProjectSetup): GeographicAssetBundle | undefined {
+export function sceneGeography(setup?: ProjectSetup): ProjectGeography | undefined {
   if (setup?.capabilities?.scene === false) return undefined
-  const geo = setup?.geography
+  return setup?.geography
+}
+
+export function geographicAssets(setup?: ProjectSetup): GeographicAssetBundle | undefined {
+  const geo = sceneGeography(setup)
   return geo?.scene && geo?.image ? (geo as GeographicAssetBundle) : undefined
 }
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { geographicAssets } from './geographicScene'
+import { sceneGeography } from './geographicScene'
 import FloatingGlassWing from '../../components/FloatingGlassWing.vue'
 import RoleActionGuard from '../../components/RoleActionGuard.vue'
 import { computed, nextTick, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
@@ -230,10 +230,11 @@ async function openScene(configuration: Scene, withResults: boolean, previousVie
       longitude: origin.originLon, latitude: origin.originLat, height: 0, crs: settings.xyRef,
     }, loadFrame)
     engine.value = instance
-    overview = sceneOverview(configuration.view as SceneCameraView, geographicAssets(project.setup))
+    const spatial = sceneGeography(project.setup)
+    overview = sceneOverview(configuration.view as SceneCameraView, spatial)
     await instance.openScene({ container, sceneId: configuration.sceneId, sceneVersion: configuration.version,
       modelAssetUrl: api.assetUrl(configuration.model), modelSessionContext: api.sessionContext(),
-      geography: { api, projectId: project.currentProjectId, spatial: geographicAssets(project.setup), entrance: { e: settings.localXY[0], n: settings.localXY[1], u: settings.groundM },
+      geography: { api, projectId: project.currentProjectId, spatial, entrance: { e: settings.localXY[0], n: settings.localXY[1], u: settings.groundM },
         onState: next => { geography.value = next } },
       allowedObjectIds: [...configuration.scopeObjectIds, pointId.value],
     })

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { geographicAssets } from './geographicScene'
+import { sceneGeography } from './geographicScene'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import type { Scene } from '../tasks/analysisWorkflow'
 import type { Elevation } from './floodScene'
@@ -138,7 +138,8 @@ async function open(previousView?: SceneCameraView) {
     const scene = props.scene
     const origin = project.activeProject?.spatial
     const [e, n] = props.elevation?.localXY ?? [0, 0]
-    overview = sceneOverview(scene.view as SceneCameraView, geographicAssets(project.setup))
+    const spatial = sceneGeography(project.setup)
+    overview = sceneOverview(scene.view as SceneCameraView, spatial)
     if (!origin) throw new Error('缺少工程坐标原点')
     engine = new Adapter({ longitude: origin.originLon, latitude: origin.originLat, height: 0, crs: scene.view.crs },
       async () => {
@@ -148,7 +149,7 @@ async function open(previousView?: SceneCameraView) {
       })
     await engine.openScene({ container, sceneId: scene.sceneId, sceneVersion: scene.version,
       modelAssetUrl: api.assetUrl(scene.model), modelSessionContext: api.sessionContext(),
-      geography: { api, projectId: project.currentProjectId, spatial: geographicAssets(project.setup), entrance: { e, n, u: props.elevation?.groundM ?? 0 }, rasterOpacity: .72,
+      geography: { api, projectId: project.currentProjectId, spatial, entrance: { e, n, u: props.elevation?.groundM ?? 0 }, rasterOpacity: .72,
         onState: next => { geography.value = next } },
       allowedObjectIds: scene.scopeObjectIds })
     if (lifetime.signal.aborted) return

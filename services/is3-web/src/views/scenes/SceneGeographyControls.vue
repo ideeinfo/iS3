@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { geographicAssets } from './geographicScene'
+import { sceneGeography } from './geographicScene'
 import type { GeographyState } from '../../adapters/CesiumGeography'
 import { useWorkbench } from '../../workbench/context'
 
 const props = defineProps<{ geography: GeographyState; ready: boolean; perspective?: 'local' | 'earth' | 'facility'; flight?: 'local' | 'earth' | 'facility' }>()
 defineEmits<{ local: []; earth: []; retry: [] }>()
 const { project, t } = useWorkbench()
-const spatial = computed(() => geographicAssets(project.setup))
+const spatial = computed(() => sceneGeography(project.setup))
 const placeName = computed(() => t(spatial.value?.viewpointZh || project.projectName, spatial.value?.viewpointEn || project.projectName))
 const hasLocalLayers = computed(() => props.geography.basemap !== 'world' || props.geography.aerial || props.geography.terrain)
 const attribution = computed(() => hasLocalLayers.value ? spatial.value?.attribution : undefined)

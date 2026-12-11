@@ -3,7 +3,7 @@ import { computed, onUnmounted, ref, watch } from 'vue'
 import { useWorkbench } from '../../workbench/context'
 import { assetCatalog, type FileMeta } from '../projects/projectCatalog'
 import type { components } from '../../generated/platform.openapi'
-import { geographicAssets } from './geographicScene'
+import { sceneGeography } from './geographicScene'
 import type { SceneProfile } from './sceneProfiles'
 
 type Schema = components['schemas']
@@ -23,14 +23,16 @@ const opened = ref(false)
 let pending: AbortController | undefined
 const configured = computed(() => {
   const items = new Map<string, Schema['AssetRef']>()
-  const add = (r?: Schema['AssetRef']) => { if (r) items.set(JSON.stringify([r.assetId,r.version]), r) }
+  const add = (r?: Schema['AssetRef']) => { if (r) items.set(JSON.stringify([String(r.assetId),String(r.version)]), r) }
   add(props.scene?.model)
   add(props.terrain)
-  const geography = geographicAssets(project.setup)
+  const geography = sceneGeography(project.setup)
   add(geography?.scene)
   add(geography?.image)
   add(geography?.globe)
   geography?.sources?.forEach(add)
+  geography?.region?.imagery.forEach(layer => add(layer.asset))
+  add(geography?.region?.terrain?.asset)
   props.scene?.layerBindings.forEach(layer => add(layer.asset))
   props.profile.modelLayers.forEach(layer => add({ assetId: layer.assetId, version: layer.version }))
   return [...items.values()]
