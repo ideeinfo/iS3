@@ -103,6 +103,18 @@ class SpatialRegionsTest(unittest.TestCase):
         self.assertEqual(explicit["geoidSource"], "explicit")
         self.assertAlmostEqual(explicit["geoidOffsetM"], 12.34, places=3)
 
+    def test_process_dem_keeps_a_detailed_survey_grid(self):
+        transform = from_origin(114.18, 22.39, .00005, .00005)
+        with MemoryFile() as mem:
+            with mem.open(driver="GTiff", width=401, height=401, count=1, dtype="float32",
+                          crs="EPSG:4326", transform=transform, nodata=-9999) as ds:
+                ds.write(np.full((401, 401), 12.0, dtype="float32"), 1)
+            dem_bytes = mem.read()
+        out = process_dem_raster(dem_bytes, ProcessDemRequest(verticalDatum="HKPD", maxGridDim=512))
+        self.assertEqual((out["columns"], out["rows"]), (401, 401))
+        self.assertEqual(out["nativeRangeM"], [12.0, 12.0])
+        self.assertEqual(len(base64.b64decode(out["heightsCm"])), 401 * 401 * 2)
+
     def test_process_ortho_reprojects_rgb_geotiff_to_png(self):
         transform = from_origin(230000, 3345000, 5, 5)
         with MemoryFile() as mem:

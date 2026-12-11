@@ -16206,7 +16206,16 @@
               "schema": {
                 "$ref": "#/components/schemas/MonitoringRuleChange"
               },
-              "example": {"name": "水位上线", "pointId": "PT-01", "kind": "threshold", "severity": "warning", "direction": "above", "limit": 0.25, "unit": "m", "enabled": true}
+              "example": {
+                "name": "水位上线",
+                "pointId": "PT-01",
+                "kind": "threshold",
+                "severity": "warning",
+                "direction": "above",
+                "limit": 0.25,
+                "unit": "m",
+                "enabled": true
+              }
             }
           }
         }
@@ -16312,7 +16321,17 @@
               "schema": {
                 "$ref": "#/components/schemas/MonitoringRuleChange"
               },
-              "example": {"expectedRevision": 1, "name": "水位上线", "pointId": "PT-01", "kind": "threshold", "severity": "warning", "direction": "above", "limit": 0.25, "unit": "m", "enabled": false}
+              "example": {
+                "expectedRevision": 1,
+                "name": "水位上线",
+                "pointId": "PT-01",
+                "kind": "threshold",
+                "severity": "warning",
+                "direction": "above",
+                "limit": 0.25,
+                "unit": "m",
+                "enabled": false
+              }
             }
           }
         }
@@ -16694,7 +16713,16 @@
               "schema": {
                 "$ref": "#/components/schemas/MonitoringCorrection"
               },
-              "example": {"pointId": "PT-01", "deviceId": "DEV-01", "channel": "water_depth", "sampledAt": "2026-12-11T05:10:00+00:00", "sequence": 1, "expectedRevision": 0, "excluded": true, "reason": "人工比对确认异常"}
+              "example": {
+                "pointId": "PT-01",
+                "deviceId": "DEV-01",
+                "channel": "water_depth",
+                "sampledAt": "2026-12-11T05:10:00+00:00",
+                "sequence": 1,
+                "expectedRevision": 0,
+                "excluded": true,
+                "reason": "人工比对确认异常"
+              }
             }
           }
         }
@@ -24064,6 +24092,19 @@
             "items": {
               "$ref": "#/components/schemas/FloodGridFrameInput"
             }
+          },
+          "site": {
+            "$ref": "#/components/schemas/FloodSceneSources"
+          },
+          "leadMinutes": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 18,
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 180
+            }
           }
         }
       },
@@ -24109,6 +24150,255 @@
           "column": {
             "type": "integer",
             "minimum": 1
+          },
+          "site": {
+            "$ref": "#/components/schemas/FloodSceneSourcesCheck"
+          }
+        }
+      },
+      "FloodSceneSources": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "关联当前工程已登记的区域底图、测绘图层及设施复演。",
+        "properties": {
+          "onlineTerrain": {
+            "$ref": "#/components/schemas/AssetRef"
+          },
+          "onlineImagery": {
+            "$ref": "#/components/schemas/AssetRef"
+          },
+          "survey": {
+            "$ref": "#/components/schemas/FloodSurveySources"
+          },
+          "facility": {
+            "$ref": "#/components/schemas/FloodFacilitySources"
+          }
+        }
+      },
+      "FloodSurveySources": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "测绘地形、同范围正射影像及以工程中心定位的周边建筑模型。",
+        "required": [
+          "terrain",
+          "image",
+          "buildings",
+          "buildingCount",
+          "modelOriginHeightM",
+          "credit"
+        ],
+        "properties": {
+          "terrain": {
+            "$ref": "#/components/schemas/AssetRef"
+          },
+          "image": {
+            "$ref": "#/components/schemas/AssetRef"
+          },
+          "buildings": {
+            "$ref": "#/components/schemas/AssetRef"
+          },
+          "buildingCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200000
+          },
+          "modelOriginHeightM": {
+            "type": "number",
+            "minimum": -12000,
+            "maximum": 12000
+          },
+          "credit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 150
+          }
+        }
+      },
+      "FloodFacilitySources": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "从表单锚定设施模型，并导入分区时序的模拟成果。",
+        "required": [
+          "facilityId",
+          "model",
+          "longitude",
+          "latitude",
+          "heightM",
+          "nameEn",
+          "rows"
+        ],
+        "properties": {
+          "facilityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "model": {
+            "$ref": "#/components/schemas/AssetRef"
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "heightM": {
+            "type": "number",
+            "minimum": -12000,
+            "maximum": 12000
+          },
+          "nameEn": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "rows": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 768,
+            "items": {
+              "$ref": "#/components/schemas/FloodFacilityReplayRow"
+            }
+          }
+        }
+      },
+      "FloodFacilityReplayRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "一个分区在一个模拟时次的水深、体积及相对于设施锚点的水面范围。",
+        "required": [
+          "simulationTime",
+          "zoneId",
+          "zoneZh",
+          "zoneEn",
+          "areaM2",
+          "zoneRing",
+          "depthM",
+          "volumeM3",
+          "wetAreaM2",
+          "wetRing",
+          "inflowM3",
+          "drainedM3"
+        ],
+        "properties": {
+          "simulationTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "zoneId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$"
+          },
+          "zoneZh": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "zoneEn": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "areaM2": {
+            "type": "number",
+            "minimum": 1e-06,
+            "maximum": 10000000
+          },
+          "zoneRing": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 128,
+            "items": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "number",
+                "minimum": -100000,
+                "maximum": 100000
+              }
+            }
+          },
+          "depthM": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "volumeM3": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000000
+          },
+          "wetAreaM2": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000000
+          },
+          "wetRing": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 128,
+            "items": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "number",
+                "minimum": -100000,
+                "maximum": 100000
+              }
+            }
+          },
+          "inflowM3": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000000
+          },
+          "drainedM3": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000000
+          }
+        }
+      },
+      "FloodSceneSourcesCheck": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "online"
+        ],
+        "properties": {
+          "online": {
+            "type": "boolean"
+          },
+          "terrainColumns": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 512
+          },
+          "terrainRows": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 512
+          },
+          "buildingCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200000
+          },
+          "facilityZoneCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 48
+          },
+          "facilityFrameCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 96
           }
         }
       },
@@ -26644,7 +26934,7 @@
           "maxGridDim": {
             "type": "integer",
             "minimum": 8,
-            "maximum": 256
+            "maximum": 512
           },
           "maxDim": {
             "type": "integer",

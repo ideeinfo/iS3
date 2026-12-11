@@ -54,7 +54,7 @@ class ProcessDemRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     verticalDatum: str = Field(default="EGM2008", min_length=1, max_length=64)
     geoidOffsetM: Optional[float] = None
-    maxGridDim: int = Field(default=129, ge=8, le=256)
+    maxGridDim: int = Field(default=129, ge=8, le=512)
 
 
 class ProcessOrthoRequest(BaseModel):

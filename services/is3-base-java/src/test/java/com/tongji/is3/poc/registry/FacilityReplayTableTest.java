@@ -1,0 +1,81 @@
+package com.tongji.is3.poc.registry;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.tongji.is3.poc.common.PlatformException;
+import com.tongji.is3.poc.generated.model.FloodFacilitySources;
+import org.junit.jupiter.api.Test;
+
+import java.nio.file.Path;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.util.stream.StreamSupport;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class FacilityReplayTableTest {
+    private final ObjectMapper json = JsonMapper.builder().findAndAddModules().build();
+
+    @Test
+    void producesTheOriginalNs23TimelineFromTabularRows() throws Exception {
+        var replay = FacilityReplayTable.prepare(json, facility(input()), "HKPD");
+        assertThat(replay.zoneCount()).isEqualTo(3);
+        assertThat(replay.frameCount()).isEqualTo(10);
+        var peakTime = Instant.parse("2026-11-16T00:50:00Z");
+        var peak = StreamSupport.stream(replay.document().path("frames").spliterator(), false)
+            .filter(frame -> OffsetDateTime.parse(frame.path("time").asText()).toInstant().equals(peakTime))
+            .findFirst().orElseThrow();
+        assertThat(peak.at("/zones/0/depthM").asDouble()).isEqualTo(.3762);
+        assertThat(StreamSupport.stream(peak.path("zones").spliterator(), false)
+            .mapToDouble(zone -> zone.path("volumeM3").asDouble()).sum()).isCloseTo(31.7894, org.assertj.core.data.Offset.offset(.000001));
+        assertThat(replay.document().at("/modelRef/assetId").asText()).isEqualTo("TUNNEL-GLB");
+        assertThat(replay.document().path("verticalDatum").asText()).isEqualTo("HKPD");
+    }
+
+    @Test
+    void rejectsAnIncompleteOrDuplicateTimeAndZone() throws Exception {
+        var caseData = input();
+        var rows = caseData.putArray("rows");
+        rows.addAll(input().withArray("rows"));
+        var first = rows.remove(0);
+        assertThatThrownBy(() -> FacilityReplayTable.prepare(json, facility(caseData), "HKPD"))
+            .isInstanceOf(PlatformException.class).hasMessageContaining("相同的一组分区");
+        rows.add(first).add(first);
+        assertThatThrownBy(() -> FacilityReplayTable.prepare(json, facility(caseData), "HKPD"))
+            .isInstanceOf(PlatformException.class).hasMessageContaining("重复");
+    }
+
+    private FloodFacilitySources facility(ObjectNode input) throws Exception {
+        return json.treeToValue(input, FloodFacilitySources.class);
+    }
+
+    private ObjectNode input() throws Exception {
+        var original = json.readTree(Path.of("../../samples/files/case-spatial/shatin/ns23/replay.json").toFile());
+        var input = json.createObjectNode().put("facilityId", "NS23").put("longitude", 114.194)
+            .put("latitude", 22.38).put("heightM", 3.214).put("nameEn", "NS23 Subway");
+        input.putObject("model").put("assetId", "TUNNEL-GLB").put("version", "1");
+        var rows = input.putArray("rows");
+        for (var frame : original.path("frames")) {
+            for (var reading : frame.path("zones")) {
+                var zone = StreamSupport.stream(original.path("zones").spliterator(), false)
+                    .filter(item -> item.path("id").equals(reading.path("zoneId"))).findFirst().orElseThrow();
+                var row = rows.addObject();
+                row.set("simulationTime", frame.path("time"));
+                row.set("zoneId", zone.path("id"));
+                row.set("zoneZh", zone.path("zh"));
+                row.set("zoneEn", zone.path("en"));
+                row.set("areaM2", zone.path("areaM2"));
+                row.set("zoneRing", zone.path("ring"));
+                row.set("depthM", reading.path("depthM"));
+                row.set("volumeM3", reading.path("volumeM3"));
+                row.set("wetAreaM2", reading.path("wetAreaM2"));
+                row.set("wetRing", reading.path("wetRing"));
+                row.set("inflowM3", frame.path("inflowM3"));
+                row.set("drainedM3", frame.path("drainedM3"));
+            }
+        }
+        return input;
+    }
+}

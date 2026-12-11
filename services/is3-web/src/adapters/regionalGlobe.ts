@@ -75,11 +75,13 @@ export function decodeHeightGrid({ bounds, columns, rows }: HeightGrid, base64: 
 
 export async function readRegionalTerrain(api: PlatformClient, spec: NonNullable<GeographicRegion['terrain']>, signal: AbortSignal) {
   const response = await api.readFile(spec.asset, signal)
-  const grid: HeightGrid & { heightsM: string; crs: string; verticalDatum: string } = await response.json()
+  const grid: HeightGrid & { heightsM?: string; heightsCm?: string; crs: string; verticalDatum: string } = await response.json()
   if (grid.crs !== 'EPSG:4326' || grid.verticalDatum !== spec.verticalDatum) {
     throw new Error('区域高程格网的坐标系或高程基准与配置不符')
   }
-  return decodeHeightGrid(grid, grid.heightsM, 1)
+  return grid.heightsCm
+    ? decodeHeightGrid(grid, grid.heightsCm, .01)
+    : decodeHeightGrid(grid, grid.heightsM ?? '', 1)
 }
 
 type TerrainGrid = ReturnType<typeof decodeHeightGrid>

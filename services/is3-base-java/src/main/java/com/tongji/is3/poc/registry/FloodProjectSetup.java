@@ -34,21 +34,24 @@ public class FloodProjectSetup {
     private final DataServiceAdapter assets;
     private final ProjectSetupRegistry setups;
     private final FloodGridAnalysis grids;
+    private final FloodSiteSetup sites;
 
     public FloodProjectSetup(JdbcTemplate jdbc, ObjectMapper json, DataServiceAdapter assets,
-                            ProjectSetupRegistry setups, FloodGridAnalysis grids) {
+                            ProjectSetupRegistry setups, FloodGridAnalysis grids, FloodSiteSetup sites) {
         this.jdbc = jdbc;
         this.json = json;
         this.assets = assets;
         this.setups = setups;
         this.grids = grids;
+        this.sites = sites;
     }
 
     @Transactional(readOnly = true)
     public FloodGridSetupCheck preview(SessionIdentity identity, FloodGridSetupRequest request) {
         var context = prepare(identity, request);
         var grid = context.grid();
-        return new FloodGridSetupCheck(request.frames().size(), grid.geometry().cellSize(), grid.row(), grid.column());
+        return new FloodGridSetupCheck(request.frames().size(), grid.geometry().cellSize(), grid.row(), grid.column(),
+            context.site() == null ? null : context.site().report());
     }
 
     @Transactional
@@ -63,6 +66,8 @@ public class FloodProjectSetup {
         var active = setups.effectiveDocument(projectId);
         ObjectNode configuration = active instanceof ObjectNode document ? document.deepCopy() : json.createObjectNode();
         apply(configuration, request, context, terrain, next);
+        sites.apply(identity, configuration, context.site(), version,
+            context.project().originLon(), context.project().originLat(), context.project().crs());
         try {
             byte[] site = json.writeValueAsBytes(Map.of("objectId", request.objectId(),
                 "localXY", List.of(request.eastingM(), request.northingM()), "xyRef", context.project().crs(),
@@ -79,11 +84,13 @@ public class FloodProjectSetup {
         requireEditor(identity);
         String projectId = identity.projectId();
         var project = jdbc.query("""
-            SELECT p.case_id,p.name,p.name_en,p.vertical_datum,p.cell_size_m,p.is_protected,p.status,s.local_crs
+            SELECT p.case_id,p.name,p.name_en,p.vertical_datum,p.cell_size_m,p.is_protected,p.status,s.local_crs,
+                   s.origin_lon,s.origin_lat
             FROM project p JOIN project_spatial s USING (project_id) WHERE project_id=?
             """, (row, index) -> new Project(row.getString("case_id"), row.getString("name"),
                 row.getString("name_en"), row.getString("local_crs"), row.getString("vertical_datum"),
-                row.getBigDecimal("cell_size_m"), row.getBoolean("is_protected"), row.getString("status")), projectId)
+                row.getBigDecimal("cell_size_m"), row.getBoolean("is_protected"), row.getString("status"),
+                row.getBigDecimal("origin_lon"), row.getBigDecimal("origin_lat")), projectId)
             .stream().findFirst().orElseThrow(() -> invalid("请先登记当前工程的坐标空间基准", "project"));
         if (project.protectedProject() || !"active".equals(project.status()))
             throw new PlatformException(403, "FORBIDDEN_SCOPE", "受保护或已归档的工程仅供查看");
@@ -102,13 +109,19 @@ public class FloodProjectSetup {
             throw invalid("核值对象须属于所选分析区域", "objectId");
         if (!descendant(projectId, request.pointId(), request.objectId()))
             throw invalid("观测测点须属于所选核值对象", "pointId");
+        if (request.site() != null && request.site().facility() != null
+            && !descendant(projectId, request.site().facility().facilityId(), request.areaId()))
+            throw invalid("复演设施须属于所选分析区域", "site.facility.facilityId");
+        var leads = request.leadMinutes();
+        if (leads != null && !leads.equals(leads.stream().distinct().sorted().toList()))
+            throw invalid("推演时次须按分钟升序填写且不得重复", "leadMinutes");
         var model = assets.requireAsset(identity, request.model().assetId(), request.model().version());
         if (!List.of("model/gltf-binary", "model/gltf+json").contains(model.mediaType()))
             throw invalid("请选择已登记的 GLB/glTF 场景模型", "model");
         var grid = grids.inspect(identity, request);
         if (project.cellSize() != null && grid.geometry().cellSize().compareTo(project.cellSize()) != 0)
             throw invalid("ASC 像元尺寸与项目登记的网格分辨率不一致", "frames");
-        return new Context(project, grid);
+        return new Context(project, grid, sites.prepare(identity, request.site()));
     }
 
     private void requireEditor(SessionIdentity identity) {
@@ -176,8 +189,9 @@ public class FloodProjectSetup {
         flood.putObject("sampleCell").put("row", context.grid().row()).put("col", context.grid().column());
         var times = flood.putArray("times");
         request.frames().forEach(frame -> times.add(DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(frame.simulationTime())));
-        flood.putObject("replay").put("thresholdM", request.thresholdM()).put("initialIndex", 0)
+        var leadTimes = flood.putObject("replay").put("thresholdM", request.thresholdM()).put("initialIndex", 0)
             .put("timeZone", request.timeZone()).putArray("leadMinutes");
+        if (request.leadMinutes() != null) request.leadMinutes().forEach(leadTimes::add);
         var scene = flood.putObject("scene").put("sceneId", "FLOOD-SCENE").put("version", terrain.version())
             .put("gridVersion", gridVersion).put("noData", context.grid().noData()).put("rawUnit", "m")
             .put("timeField", "simulationTime").put("objectId", request.objectId()).put("engineMode", "builtin");
@@ -222,6 +236,6 @@ public class FloodProjectSetup {
     }
 
     private record Project(String caseId, String name, String nameEn, String crs, String datum, BigDecimal cellSize,
-                           boolean protectedProject, String status) {}
-    private record Context(Project project, FloodGridAnalysis.Grid grid) {}
+                           boolean protectedProject, String status, BigDecimal originLon, BigDecimal originLat) {}
+    private record Context(Project project, FloodGridAnalysis.Grid grid, FloodSiteSetup.Prepared site) {}
 }

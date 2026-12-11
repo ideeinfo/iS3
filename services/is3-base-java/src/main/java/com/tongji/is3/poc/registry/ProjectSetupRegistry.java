@@ -440,7 +440,8 @@ public class ProjectSetupRegistry {
         if (!columns.isIntegralNumber() || !rows.isIntegralNumber() || !columns.canConvertToInt() || !rows.canConvertToInt()
             || columns.intValue() < 2 || rows.intValue() < 2) return false;
         long samples = (long) columns.intValue() * rows.intValue();
-        String encoded = terrain.path("heightsM").asText();
+        var heightData = terrain.has("heightsCm") ? terrain.path("heightsCm") : terrain.path("heightsM");
+        String encoded = heightData.asText();
         if (samples > 1024 * 1024 || encoded.length() != 4 * ((samples * 2 + 2) / 3)) return false;
         try { return java.util.Base64.getDecoder().decode(encoded).length == samples * 2; }
         catch (IllegalArgumentException invalid) { return false; }

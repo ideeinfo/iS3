@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { PlatformError } from '../../api/platformClient'
 import type { components } from '../../generated/platform.openapi'
 import { useWorkbench } from '../../workbench/context'
 import { assetLabel, type FileMeta, type ListedObject } from './projectCatalog'
 import { FloodFrameTableError, floodFrameHeaders, floodRasterLimit, readFloodFrameTable, type FloodFrameRow } from './floodFrameTable'
+import FloodSiteSourcesPanel from './FloodSiteSourcesPanel.vue'
 
 type Request = components['schemas']['FloodGridSetupRequest']
 type Check = components['schemas']['FloodGridSetupCheck']
@@ -24,6 +25,7 @@ let tableEdited = false
 const uploaded = ref<FileMeta[]>([])
 const sourceOptions = ref<Record<string, string>>({})
 const checked = ref<{ key: string; report: Check }>()
+const optionalSources = shallowRef<Pick<Request, 'site' | 'leadMinutes'> | undefined>({})
 const published = ref('')
 const issue = ref('')
 const pending = ref<'table' | 'upload' | 'preview' | 'publish'>()
@@ -45,6 +47,7 @@ const objects = computed(() => new Map(props.objects.map(object => [String(objec
 const areas = computed(() => props.objects.filter(object => object.kind === 'area'))
 const targets = computed(() => props.objects.filter(object => object.kind !== 'point' && belongsTo(object, draft.areaId)))
 const points = computed(() => props.objects.filter(object => object.kind === 'point' && belongsTo(object, draft.objectId)))
+const facilities = computed(() => props.objects.filter(object => object.kind === 'facility' && belongsTo(object, draft.areaId)))
 
 function belongsTo(object: ListedObject, parent: string) {
   const visited = new Set<string>([String(object.objectId)])
@@ -78,11 +81,12 @@ const payload = computed<Request | undefined>(() => {
     const asset = matched(row.name)
     return asset ? [{ simulationTime: row.time, asset: { assetId: asset.assetId, version: asset.version } }] : []
   })
-  if (!model || !areaId || !objectId || !pointId || eastingM == null || northingM == null
+  if (!optionalSources.value || !model || !areaId || !objectId || !pointId || eastingM == null || northingM == null
     || groundM == null || sillM == null || thresholdM == null || !timeZone.trim() || !frames.length || frames.length !== rows.value.length)
     return undefined
   return { areaId, objectId, pointId, eastingM, northingM, groundM, sillM, thresholdM, timeZone: timeZone.trim(),
-    model: { assetId: model.assetId, version: model.version }, frames, expectedGeneration: project.setupState?.generation ?? 0 }
+    model: { assetId: model.assetId, version: model.version }, frames, expectedGeneration: project.setupState?.generation ?? 0,
+    ...optionalSources.value }
 })
 
 const preview = computed(() => checked.value?.key === JSON.stringify(payload.value) ? checked.value?.report : undefined)
@@ -308,10 +312,22 @@ async function publish() {
           </ElTableColumn>
         </ElTable>
       </section>
+      <FloodSiteSourcesPanel :assets="assets" :facilities="facilities" :saved="saved"
+        :disabled="!canEdit || !!pending" @change="value => optionalSources = value" />
       <ElAlert v-if="issue" type="error" :title="issue" :closable="false" data-testid="flood-setup-error" />
       <ElAlert v-if="preview" type="success" :closable="false" data-testid="flood-setup-preview"
         :title="t(`预检通过。${preview.frameCount} 帧使用同一 ${preview.cellSizeM} 米网格，核值点为第 ${preview.row} 行、第 ${preview.column} 列。`,
-          `Validation passed. ${preview.frameCount} frames share a ${preview.cellSizeM} m grid. Verification cell is row ${preview.row}, column ${preview.column}.`)" />
+          `Validation passed. ${preview.frameCount} frames share a ${preview.cellSizeM} m grid. Verification cell is row ${preview.row}, column ${preview.column}.`)">
+        <p v-if="preview.site?.online">{{ t('在线地形和影像版本已核对。', 'Online terrain and imagery versions verified.') }}</p>
+        <p v-if="preview.site?.terrainRows">
+          {{ t('测绘高程格网', 'Survey elevation grid') }} {{ preview.site.terrainColumns }} × {{ preview.site.terrainRows }} ·
+          {{ t('周边建筑', 'Buildings') }} {{ preview.site.buildingCount }}
+        </p>
+        <p v-if="preview.site?.facilityFrameCount">
+          {{ t('设施分区', 'Facility zones') }} {{ preview.site.facilityZoneCount }} ·
+          {{ t('复演时次', 'Replay timestamps') }} {{ preview.site.facilityFrameCount }}
+        </p>
+      </ElAlert>
       <ElAlert v-if="published" type="success" :closable="false" data-testid="flood-setup-published"
         :title="t('工程配置已发布。切换业务运行员，在场景视图配置中提交分析。', 'Setup published. Switch to an operator to submit analysis in Scene Views.')">
         <p>{{ published }} · <RouterLink :to="{ name: 'P16' }">{{ t('打开场景视图配置', 'Open Scene Views') }}</RouterLink></p>

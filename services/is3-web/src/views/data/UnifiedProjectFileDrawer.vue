@@ -255,16 +255,19 @@ async function submitUpload() {
 
       if (autoConvertSpatial.value && profile.isGeoTiff) {
         statusText.value = t('正在自动转换为三维场景可用图层…', 'Converting GeoTIFF for 3D scene…')
-        const derivedId = `${meta.assetId}-${uploadKind.value === 'dem_geotiff' ? 'TERRAIN' : 'ORTHO'}`
+        const isTerrain = uploadKind.value === 'dem_geotiff'
+        const derivedId = `${meta.assetId}-${isTerrain ? 'TERRAIN' : 'ORTHO'}`
         const derivedVer = nextAssetVersion(props.existingFiles, derivedId)
         try {
           derivedResult.value = await api.json<ProcessResp>('/assets/{assetId}/versions/{version}/process-spatial', {
             method: 'POST',
             params: { assetId: meta.assetId, version: meta.version },
             body: {
+              kind: isTerrain ? 'dem' : 'ortho',
               outputAssetId: derivedId,
               outputVersion: derivedVer,
-              verticalDatum: uploadKind.value === 'dem_geotiff' ? verticalDatum.value : undefined,
+              verticalDatum: isTerrain ? verticalDatum.value : undefined,
+              maxGridDim: isTerrain ? 512 : undefined,
             },
           })
           if (derivedResult.value?.derivedAsset) {
