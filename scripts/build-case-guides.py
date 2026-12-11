@@ -10,6 +10,7 @@ import shutil
 import zipfile
 from case_guide_dag import dag_chapter
 from case_guide_portability import portability_chapter
+from prepare_shatin_guide_files import upload_entries
 
 HELP = Path(__file__).resolve().parents[1] / "services/is3-web/public/help"
 CASES = {
@@ -23,7 +24,7 @@ PACKAGE_CONTENT = {
     "energy": "原始四平路建筑 FBX、正射影像和地形",
 }
 MODEL_SOURCES = {
-    "water": "三维环境使用香港地政总署航空影像、5 m 地形和 715 栋周边建筑。NS23 行人隧道附有公开测绘参考 BIM 和 10 帧独立的分区积水模拟。北入口构件用于防洪模拟和同点核值。",
+    "water": "按本章复建的三维场景使用第 2 步登记的 Sentinel-2 影像，并保留原有的 5 米地形和 715 栋周边建筑。NS23 行人隧道附有公开测绘参考 BIM 和 10 帧独立的分区积水模拟。北入口构件用于防洪模拟和同点核值。",
     "bridge": "三维场景使用官方桥梁主体与裂缝测点 FBX。正射影像和高程对应案例的虚拟测试位置，坐标为 121.50° E、31.28° N。",
     "energy": "三维场景使用官方四平路建筑 FBX。按原案例坐标裁剪的正射影像和高程覆盖四栋楼。",
 }
@@ -101,20 +102,90 @@ def original_setup(key, project_id, portable):
 
     rows = [(name, code(left), code(right)) for name, left, right in
             zip(("模型图层", "驾驶舱成果", "运行树", "台账测点"), refs(original), refs(portable))]
+    if key == "water":
+        setup_note = '新建工程按<a href="#step-02">第 2 步在线取数、逐件登记并发布配置</a>。'
+        column = "空白工程发布配置后"
+        recovery = (
+            '缺少 <code>GIS-AERIAL</code> 时回到项目管理按第 2 步拉取卫星影像。'
+            '其他引用缺失时，按第 2 步的文件清单补传对应编号及版本。'
+        )
+    else:
+        setup_note = '创建空白工程时，在第 2 步登记资料包即可建立同一资产。'
+        column = "空白工程导包后"
+        recovery = (
+            '可在「数据基座 → 文件与数据管理」重新单独上传解压目录 <code>assets/</code> 中对应的原文件，'
+            '或点「更多操作」中的「导入示例数据包 (ZIP)」重新选择 02-assets.zip 补回缺失文件。'
+        )
     return (
         '<section class="step" id="original-setup"><h2>打开原始工程并核对配置</h2>'
         f'<p>选择原始工程 {code(project_id)}。在「时空基座 → 项目管理」的「工程配置修订」查看当前版本。再打开「数据基座 → 文件与数据管理」，点「项目文件库」，'
         f'搜索 {code("PROJECT-SETUP")}，点资产编号。新装示范的版本为 {code(version)}，文件大小 {asset["byteSize"]:,} B 和 '
         f'SHA-256 为 {code(asset["sha256"])}。选中对应版本后可以阅读格式化的 JSON。展开「文件信息」核对整份文件的 SHA-256。若工程发布过其他修订，以配置修订卡显示的版本为准。</p>'
         + figure(key, "00-original-setup", "原始工程的配置预览与文件信息")
-        + '<p>原始工程启动时已登记这份配置。创建空白工程时，在第 2 步登记资料包即可建立同一资产。'
-        '工作台切换工程时读取本工程当前生效的 PROJECT-SETUP，再按其中的引用打开模型、绑定测点、构建运行树和驾驶舱。'
+        + '<p>原始工程启动时已登记这份配置。' + setup_note
+        + '工作台切换工程时读取本工程当前生效的 PROJECT-SETUP，再按其中的引用打开模型、绑定测点、构建运行树和驾驶舱。'
         '下表列出两个工程各自的引用编号，可在「底图与模型」「测点绑定」「分析任务」和「综合态势」中逐项核对。</p>'
-        + table(("核对内容", "原始示范工程", "空白工程导包后"), rows)
-        + '<p><strong>目录有记录，读取返回 404 时</strong>　先确认顶部工程和文件版本。可在「数据基座 → 文件与数据管理」重新单独上传解压目录 <code>assets/</code> 中对应的原文件，或点「更多操作」中的「导入示例数据包 (ZIP)」重新选择 02-assets.zip 补回缺失文件。'
-        '回到项目文件库重新点开编号，确认配置内容可读，再刷新驾驶舱核对本案例读数。若返回 409，请比对原始摘要并取回匹配版本。'
+        + table(("核对内容", "原始示范工程", column), rows)
+        + '<p><strong>目录有记录，读取返回 404 时</strong>　先确认顶部工程和文件版本。' + recovery
+        + '回到项目文件库重新点开编号，确认配置内容可读，再刷新驾驶舱核对本案例读数。若返回 409，请比对原始摘要并取回匹配版本。'
         '原始示范工程的同名配置可能使用不同的引用编号和摘要，运维可根据上方摘要从对应示范工程的种子目录恢复原文件。</p></section>'
     )
+
+
+def command_example(source):
+    return (f'<div class="cmd"><pre><code>{escape(source)}</code></pre>'
+            '<button type="button" class="copy">复制</button></div>')
+
+
+def shatin_asset_steps(manifest, bounds):
+    fields = ("西经 West (°E)", "南纬 South (°N)", "东经 East (°E)", "北纬 North (°N)")
+    coordinates = "，".join(f"{label} {code(value)}" for label, value in zip(fields, bounds))
+    entries = upload_entries(manifest["assets"])
+    rows = [(code(item["path"]), code(item["assetId"]), code(item["version"]), code(item["mediaType"])) for item in entries]
+    script_name = "prepare_shatin_guide_files.py"
+    script = Path(__file__).with_name(script_name).read_text(encoding="utf-8")
+    command = f"python3 {script_name} is3-water-configuration.zip CASE-WATER-01 shatin-files"
+    prepare = (
+        '<details class="dag-example"><summary>展开本地准备脚本</summary>'
+        f'<p>把下面的代码保存为 {code(script_name)}（UTF-8），与下载的外层 ZIP 放在同一目录。</p>'
+        + command_example(script.rstrip())
+        + '<p>在该目录打开终端，把示例工程编号换成第 1 步实际创建的编号，并使用尚不存在的输出目录。'
+          '在 Windows 上也可用 <code>py -3</code> 启动。</p>'
+        + command_example(command) + '</details>'
+    )
+    return [
+        '<h3>在线拉取卫星影像和通用地形</h3>',
+        '在「时空基座 → 项目管理」确认顶部已切到新工程，找到「在线获取真实地形与卫星影像（Copernicus）」。'
+        '经纬度用于预填范围，点击拉取才会登记文件。',
+        f'覆盖预填范围，按界面顺序填写 {coordinates}。这组边界与沙田三维场景的影像范围一致。',
+        '保留「获取地形高程 (DEM)」和「获取卫星影像 (Sentinel-2)」两项，在线地形高程基准使用 EGM2008。'
+        '展开「高级选项（自定义保存文件编号与版本）」，地形填 <code>COPERNICUS-DEM</code>、版本 <code>1</code>，'
+        '卫星影像填 <code>GIS-AERIAL</code>、版本 <code>1</code>。'
+        '依次点「检索候选数据」「拉取并登记为本工程受控资产」，等待完成提示。',
+        '在线 Sentinel-2 影像（约 10 米）用于三维场景底图。GLO-30 地表高程（约 30 米）可在项目文件库打开。'
+        '局部正射、5 米地形及香港主水平基准（HKPD）高程、715 栋周边建筑和 NS23 防洪资料继续用算例原件。',
+        '<h3>在本地准备并逐件上传专用资料</h3>',
+        f'内层 {code("02-assets.zip")} 供本地提取。准备脚本核对资料摘要，把两份空间 JSON 绑定到新工程编号并更新影像署名，'
+        f'生成 {len(entries)} 个逐件登记文件、{code("project-setup.json")} 和核对清单 {code("upload-list.json")}。',
+        prepare,
+        '在「数据基座 → 文件与数据管理」点「+ 上传项目文件」及「选择单个文件」，每次从准备目录选择清单中的一个文件。'
+        '共享范围选「仅当前项目内部」，展开「高级选项（自定义文件编号与版本号）」填写对应编号与版本。'
+        '点「立即上传」，看到「上传成功」后继续下一件。目录选择入口用于登记 3D Tiles 或带贴图的模型。',
+        '两份 <code>manifest-*.json</code> 选文件类型 <code>application/vnd.is3.result-manifest+json</code>，'
+        '<code>ns23/ns23.ifc</code> 在文件类型中输入 <code>application/x-step</code> 并选中。'
+        '登记 <code>elevation-source.tif</code> 时关闭「上传后自动转为三维场景可用图层」。'
+        '其余文件按表核对自动识别的类型即可。',
+        '<details class="dag-example"><summary>展开逐件登记清单</summary>'
+        + table(("准备目录内路径", "文件逻辑编号", "版本", "文件类型"), rows)
+        + '</details>',
+        '<h3>导入并发布工程配置</h3>',
+        '回到「时空基座 → 项目管理」，在「工程配置修订」点「查看配置」。'
+        '待配置卡和已有草稿回显后，用「导入工程配置 JSON」选择准备目录内的 <code>project-setup.json</code>。',
+        '确认场景渲染模式显示「洪水核值场景」，且已选中「洪水回放」。填写配置版本 <code>1</code>，点「预检配置」。'
+        '出现「配置与资产引用通过预检」后核对差异，再点「发布修订」。预检提示缺失时，按错误中的文件编号与版本回到项目文件库补传。',
+        '原始资料的来源和许可见外层 ZIP 内的 <code>资料来源及许可.md</code>。'
+        '完成后按后续步骤发布台账和场景，再到「数字孪生 → 综合态势」核对影像、局部正射和防洪读数。',
+    ]
 
 
 def case_page(key, archive_dir, download_item, offline=False):
@@ -126,6 +197,8 @@ def case_page(key, archive_dir, download_item, offline=False):
         with zipfile.ZipFile(io.BytesIO(source.read("02-assets.zip"))) as contents:
             setup = json.loads(contents.read("project-setup.json"))
             manifest = json.loads(contents.read("assets.json"))
+            if key == "water":
+                shatin_bounds = json.loads(contents.read("globe.json"))["bounds"]
     raw_model_rows = []
     raw_gis_rows = []
     replay_json_count = 0
@@ -146,7 +219,8 @@ def case_page(key, archive_dir, download_item, offline=False):
 
     def add(title, text, check, photos):
         anchor = f"step-{len(steps)+1:02}"
-        details = "".join(line if line.startswith('<div class="table-wrap">') else f"<p>{line}</p>"
+        blocks = ('<div class="table-wrap">', '<details ', '<h3>')
+        details = "".join(line if line.startswith(blocks) else f"<p>{line}</p>"
                           for line in text if line)
         shots = "".join(figure(key, image, caption) for image, caption in photos)
         steps.append((title, anchor, f'<section class="step" id="{anchor}"><h2>{title}</h2>{details}'
@@ -159,18 +233,26 @@ def case_page(key, archive_dir, download_item, offline=False):
         + ("默认栅格分辨率填 5 m。" if key == "water" else "默认栅格分辨率留空。"),
         "点「创建项目」，再点「立即切换至该项目」。初始成员仅有创建者。需要其他账号协作时，在「工程成员」中按账号授予访问。",
     ], "工程仅有一条自动创建的总区。记录根区域编号，用于导入台账。", [("01-created", "新建工程回执与切换入口")])
-    add("上传三维模型、真实底图与教学复演包", [
-        f"<strong>按本案例复建时用 ZIP 批量登记。</strong>在「数据基座 → 文件与数据管理」打开「更多操作」，点「导入示例数据包 (ZIP)」，选择解压所得的 {code('02-assets.zip')}。依次点「确认登记」「预检配置」，核对差异后在同一抽屉点「发布配置」，看到「配置已生效」后继续。内包含案例模型、底图、配置与复演成果。",
-        f"<strong>替换或补充自有资料时再单独上传。</strong>外层的 {code('models/')} 和 {code('gis/')} 供查看原件或选择不同资料。模型从「时空基座 → 底图与模型」登记，正射和地形从「数据基座 → 文件与数据管理」登记。只需通用底图时，可在「时空基座 → 项目管理」点击「拉取并登记为本工程受控资产」，在线获取 Copernicus GLO-30 地形和 Sentinel-2 卫星影像。",
-        table(["解压后原始文件路径", "推荐文件编号（自动识别/高级可覆写）", "上传入口"], raw_upload_rows),
-        f"内包还包含 {replay_json_count} 个案例配置和预计算成果文件，其中 <code>project-setup.json</code> 定义工程关联，<code>manifest-*.json</code> 提供成果索引。复演使用这些已登记的文件。",
-        MODEL_SOURCES[key],
-        f"配置发布生效后，打开「时空基座 → 底图与模型」「物联基座 → 测点绑定」和「数字孪生 → 综合态势」，分别核对本工程的模型、测点和结果编号。",
-        f"用 {code('08-source-inventory.json')} 核对原始模型和空间资料的 SHA-256。{code('资料来源及许可.md')} 列出公开 GIS 的出处与许可。工程核值沿用本案例局部高程基准。",
-    ], f"{code(twin['model'])}、{code('GIS-MAP')} 和 {code('GIS-SCENE')} 已上传登记，{code('PROJECT-SETUP')} 显示「已生效」。",
-        [("02-staged", "确认登记后，资料已暂存"),
-         ("02-preflight", "预检通过后核对配置差异，再点击发布配置"),
-         ("03-active", "发布后的配置生效回执")])
+    if key == "water":
+        add("在线拉取底图、逐件上传与发布配置", shatin_asset_steps(manifest, shatin_bounds),
+            "<code>GIS-AERIAL v1</code> 与 <code>COPERNICUS-DEM v1</code> 从在线源登记，算例文件按清单入库。"
+            "「工程配置修订」显示版本 <code>1</code> 已生效。",
+            [("mixed-online-terrain", "项目文件库预览在线 GLO-30 地形"),
+             ("mixed-single-file", "逐件上传防洪成果清单"),
+             ("mixed-preflight", "项目管理预检沙田工程配置")])
+    else:
+        add("上传三维模型、真实底图与教学复演包", [
+            f"<strong>按本案例复建时用 ZIP 批量登记。</strong>在「数据基座 → 文件与数据管理」打开「更多操作」，点「导入示例数据包 (ZIP)」，选择解压所得的 {code('02-assets.zip')}。依次点「确认登记」「预检配置」，核对差异后在同一抽屉点「发布配置」，看到「配置已生效」后继续。内包含案例模型、底图、配置与复演成果。",
+            f"<strong>替换或补充自有资料时再单独上传。</strong>外层的 {code('models/')} 和 {code('gis/')} 供查看原件或选择不同资料。模型从「时空基座 → 底图与模型」登记，正射和地形从「数据基座 → 文件与数据管理」登记。只需通用底图时，可在「时空基座 → 项目管理」点击「拉取并登记为本工程受控资产」，在线获取 Copernicus GLO-30 地形和 Sentinel-2 卫星影像。",
+            table(["解压后原始文件路径", "推荐文件编号（自动识别/高级可覆写）", "上传入口"], raw_upload_rows),
+            f"内包还包含 {replay_json_count} 个案例配置和预计算成果文件，其中 <code>project-setup.json</code> 定义工程关联，<code>manifest-*.json</code> 提供成果索引。复演使用这些已登记的文件。",
+            MODEL_SOURCES[key],
+            f"配置发布生效后，打开「时空基座 → 底图与模型」「物联基座 → 测点绑定」和「数字孪生 → 综合态势」，分别核对本工程的模型、测点和结果编号。",
+            f"用 {code('08-source-inventory.json')} 核对原始模型和空间资料的 SHA-256。{code('资料来源及许可.md')} 列出公开 GIS 的出处与许可。工程核值沿用本案例局部高程基准。",
+        ], f"{code(twin['model'])}、{code('GIS-MAP')} 和 {code('GIS-SCENE')} 已上传登记，{code('PROJECT-SETUP')} 显示「已生效」。",
+            [("02-staged", "确认登记后，资料已暂存"),
+             ("02-preflight", "预检通过后核对配置差异，再点击发布配置"),
+             ("03-active", "发布后的配置生效回执")])
     add("发布对象与感知字典", [
         "在工作台顶部的岗位栏点击「工程与数据管理员」。打开「数据基座 → 项目数据字典」，点「导入字典 JSON」。",
         f"依次导入 {code('03-dictionary-main.json')}、{code('04-dictionary-telemetry.json')}。每份先点「校验字段规则」，查看字段，再点「发布字典版本」。",
@@ -288,7 +370,7 @@ def case_page(key, archive_dir, download_item, offline=False):
         if setup["profile"].get("surveyedFacility"):
             subway_steps = [
                 "① 沙田区域。区域时间轴默认定位 08:30。08:15、08:30 是原始栅格，08:35 至 09:00 的六帧按原始栅格的逐格变化率外推。展开对象详情，可在同一时点读取北入口 ENT-01 的净水深与已有水尺记录。",
-                "② 进入设施。点画布上的「NS23 行人隧道」，等待镜头定位到大涌桥路。顶部时间轴应切换为「NS23 隧道」，初次进入停在 08:15，三个分区均为干地。用左键旋转、右键平移、滚轮缩放观察测绘模型。继续向后滚动，可沿城门河辨认两岸城区和山脊。关闭「航空影像」可查看工程航拍下方的地球底图；打开后可对比工程范围内的细节。",
+                "② 进入设施。点画布上的「NS23 行人隧道」，等待镜头定位到大涌桥路。顶部时间轴应切换为「NS23 隧道」，初次进入停在 08:15，三个分区均为干地。用左键旋转、右键平移、滚轮缩放观察测绘模型。继续向后滚动，可沿城门河辨认两岸城区和山脊。关闭「航空影像」图层可查看下方的地球底图。按本章复建的工程重新打开图层时，显示第 2 步登记的 Sentinel-2 影像。",
                 "③ 播放隧道。点页首「播放隧道模拟」，或点具体时次。08:15～09:00 每 5 分钟一帧。中部水面按各段湿润边界绘制，右侧为各段模拟最大水深。08:50 西北段 0.376 m、中段 0.160 m、东南段 0.219 m，总积水量 31.79 m³。",
                 "④ 检查退水与进度。09:00 自动停止，三段为 0.275、0.105、0.175 m，总量 19.65 m³。点「回到沙田」，区域会停在其上次选择的时点。再次进入 NS23，可接着隧道上次的时点播放。在隧道末帧再次点播放，可从 08:15 重播。若已切换到正射地图或地形，点页首「播放模拟」会回到沙田区域继续播放。",
                 "⑤ 对照 08:45。区域与隧道的首个时间按钮在同一左侧位置。进入 NS23 后点 08:45，西北段、中段、东南段的最大水深分别为 0.346、0.192、0.201 m。该帧累计流入 40.9938 m³、排出 10.7456 m³，三段合计存水 30.25 m³。",
@@ -387,7 +469,7 @@ def index(inventory, packages, offline=False):
 <li><strong>建台账与接物联</strong>：在「数据基座 → 工程对象」直接新增对象或导入 Excel/CSV 台账；依次在「物联基座 → 物联产品」「物联基座 → 设备管理」「物联基座 → 测点绑定」「物联基座 → 物联任务」按向导配置设备与实时采集。</li>
 <li><strong>装配场景与配置外部资源</strong>：依次在「数字孪生 → 孪生体配置」「数字孪生 → 场景视图配置」「数字孪生 → 综合态势」装配并发布场景；外部数据源（CDSE / 天地图）与五大 AI 模型（OpenAI / Gemini / DeepSeek / Qwen / Cloudflare）均在「系统管理」独立菜单可视化配置。详见<a href="功能与列表操作.html#v22-unified-upload-and-settings">统一文件上传、在线 GIS、OSGB 转换与外部数据源 / 五大 AI 配置</a>。</li>
 </ol>
-<p>按<a href="功能与列表操作.html#project-workflow">业务台账和三维发布步骤</a>可核对字段、配准值和发布后的场景。下方三套教学案例的 <code>02-assets.zip</code> 提供历史复演成果和配置。<code>models/</code> 与 <code>gis/</code> 提供可单独上传的模型和底图。</p></section></section>"""
+<p>按<a href="功能与列表操作.html#project-workflow">业务台账和三维发布步骤</a>可核对字段、配准值和发布后的场景。复建沙田按<a href="01-香港沙田防洪.html#step-02">在线拉取底图、逐件上传与发布配置</a>操作。各案例包内含原始资料、复演成果和工程配置。</p></section></section>"""
     return shell("正式版操作手册", "", "新建工程、管理权限和数据、发布三维场景，并按岗位完成监测、分析与应急协同。",
                  workflows + '<div class="guide-preview-grid">' + previews + "</div>" + start
                  + "".join(download(CASES[key][1], item, key, offline) for key, item in inventory.items())

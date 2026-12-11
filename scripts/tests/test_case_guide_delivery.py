@@ -15,6 +15,8 @@ from zipfile import ZipFile
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
+from prepare_shatin_guide_files import prepare_files
+
 guide = runpy.run_path(str(SCRIPTS / "build-case-guides.py"))
 provision = runpy.run_path(str(SCRIPTS / "provision-case-guide-downloads.py"))["provision"]
 HELP = guide["HELP"]
@@ -132,7 +134,8 @@ class CaseGuideDelivery(unittest.TestCase):
                 offline = guide["case_page"](key, packages, item, offline=True)
                 self.assertFalse(References(offline).downloads)
                 self.assertIn(f'href="packages/{card["download"]}"', offline)
-                for text in ("预检配置", "发布配置", "配置已生效", "初始成员仅有创建者"):
+                result_text = "配置与资产引用通过预检" if key == "water" else "配置已生效"
+                for text in ("预检配置", "发布配置", result_text, "初始成员仅有创建者"):
                     self.assertIn(text, offline)
                 product_help = offline.split('id="step-06"', 1)[1].split("</section>", 1)[0]
                 sampling_help = offline.split('id="step-07"', 1)[1].split("</section>", 1)[0]
@@ -157,6 +160,56 @@ class CaseGuideDelivery(unittest.TestCase):
             self.assertIn('href="功能与列表操作.html#workspace-roles"', offline_home)
             self.assertIn('href="packages/is3-pump-configuration.zip"', offline_home)
             self.assertNotIn("登记完毕后系统预检并发布", offline_home)
+
+    def test_shatin_mixed_guide_matches_prepared_files_and_preserves_analytic_data(self):
+        html = (HELP / "01-香港沙田防洪.html").read_text(encoding="utf-8")
+        step = html.split('id="step-02"', 1)[1].split("</section>", 1)[0]
+        self.assertNotIn("导入示例数据包 (ZIP)", html)
+        for label in ("检索候选数据", "导入工程配置 JSON", "洪水核值场景", "发布修订"):
+            self.assertIn(label, step)
+        card = References(html).downloads["CASE-GUIDE-WATER"]
+        catalog = json.loads((SAMPLES / "project-assets.json").read_text(encoding="utf-8"))
+        assets = catalog[card["data-project"]]["scopedAssets"]
+        package = SAMPLES / "files" / next(
+            item["file"] for item in assets
+            if item["assetId"] == "CASE-GUIDE-WATER" and item["version"] == card["data-download-version"]
+        )
+        project_id = "CASE-WATER-TEST"
+        with TemporaryDirectory() as tmp, ZipFile(package) as outer:
+            destination = Path(tmp) / "shatin-files"
+            entries = prepare_files(package, project_id, destination)
+            with ZipFile(BytesIO(outer.read("02-assets.zip"))) as inner:
+                manifest = {entry["assetId"]: entry for entry in json.loads(inner.read("assets.json"))["assets"]}
+                setup = json.loads(inner.read("project-setup.json"))
+                original_globe = json.loads(inner.read("globe.json"))
+            documented = re.findall(
+                r"<td><code>([^<]+)</code></td><td><code>([^<]+)</code></td>"
+                r"<td><code>([^<]+)</code></td><td><code>([^<]+)</code></td>", step
+            )
+            self.assertEqual(len(entries), 27)
+            self.assertEqual(documented, [tuple(entry[k] for k in ("path", "assetId", "version", "mediaType"))
+                                          for entry in entries])
+            self.assertEqual(set(manifest) - {entry["assetId"] for entry in entries},
+                             {"PROJECT-SETUP", "GIS-AERIAL", "GIS-NATIVE-IMAGE", "GIS-NATIVE-FOOTPRINTS", "GIS-DTM-ASC"})
+            for entry in entries:
+                payload = (destination / entry["path"]).read_bytes()
+                self.assertEqual(sha256(payload).hexdigest(), entry["sha256"])
+                self.assertEqual(len(payload), entry["byteSize"])
+                if manifest[entry["assetId"]].get("bindProject"):
+                    self.assertEqual(json.loads(payload)["projectId"], project_id)
+                else:
+                    self.assertEqual(entry["sha256"], manifest[entry["assetId"]]["sha256"])
+            globe = json.loads((destination / "globe.json").read_bytes())
+            self.assertEqual(globe["bounds"], original_globe["bounds"])
+            for coordinate in globe["bounds"]:
+                self.assertIn(guide["code"](coordinate), step)
+            self.assertEqual(globe["imagery"]["assetId"], "GIS-AERIAL")
+            self.assertEqual(globe["imagery"]["source"], "https://dataspace.copernicus.eu/")
+            self.assertEqual(globe["verticalDatum"], "HKPD")
+            rebuilt = json.loads((destination / "project-setup.json").read_bytes())
+            self.assertEqual(rebuilt["flood"], setup["flood"])
+            self.assertEqual(rebuilt["geography"]["image"], {"assetId": "GIS-MAP", "version": "1"})
+            self.assertIn("Copernicus", rebuilt["geography"]["attribution"]["labelZh"])
 
     def test_all_published_illustrations_are_readable_by_web_server(self):
         for page in HELP.glob("*.html"):
