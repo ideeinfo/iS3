@@ -7,5 +7,9 @@
 **/__pycache__
 **/.venv
 .env*
-samples
+# 构建期使用仓库测试样本，外部官方模型与案例归档由现有资料目录提供。
+samples/files/case-guides/*.zip
+samples/files/model-previews
+samples/files/case-spatial/shatin/ns23/ns23.ifc
+samples/files/case-spatial/shatin/ns23/ns23.glb
 verify.py
