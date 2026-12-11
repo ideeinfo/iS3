@@ -2,6 +2,7 @@
 from collections import Counter
 from datetime import datetime
 from decimal import Decimal
+import argparse
 import base64
 import csv
 import hashlib
@@ -24,7 +25,14 @@ def test_assets():
     for a in meta:
         data=(S/'files'/a['file']).read_bytes()
         require(len(data)==a['byteSize'] and hashlib.sha256(data).hexdigest()==a['sha256'],a['assetId']+' 文件校验失败')
-def test_project_assets():
+def test_project_assets(require_official_files=True):
+    def check_file(entry):
+        path = entry['file']
+        official = path in {
+            'case-spatial/shatin/ns23/ns23.glb', 'case-spatial/shatin/ns23/ns23.ifc'
+        } or re.fullmatch(r'case-guides/is3-(water|bridge|energy)-[0-9a-f]{12}\.zip', path)
+        return require_official_files or not official or (S/'files'/path).is_file()
+
     project_assets=read(S/'project-assets.json')
     source_ids={asset['assetId'] for asset in read(S/'assets.json')}
     expected={'PRJ-SHATIN':'ENT-01','PRJ-BRIDGE':'SPAN-01','PRJ-SIPING':None}
@@ -41,6 +49,8 @@ def test_project_assets():
         versions={(entry['assetId'],entry['version']):entry for entry in records}
         require(len(records)==len(versions),project+' 空间资产版本重复')
         for entry in records:
+            if not check_file(entry):
+                continue
             data=(S/'files'/entry['file']).read_bytes()
             require(len(data)==entry['byteSize'] and hashlib.sha256(data).hexdigest()==entry['sha256'],project+' 版本文件摘要不符')
         upgrade=catalog.get('setupUpgrade')
@@ -74,9 +84,12 @@ def test_project_assets():
         require(required|{ref['assetId'] for ref in data_refs+regional_refs}==set(scoped),project+' 资产清单与工程配置不符')
         require(setup['schemaVersion']==2 and setup['profile']['caseId']==case.lower() and setup['runs'] and setup['iot']['points'],
                 project+' 当前样例修订缺少场景、运行或测点')
-        test_case_guide(scoped[archive_id],case,geo)
+        if check_file(scoped[archive_id]):
+            test_case_guide(scoped[archive_id],case,geo)
         for gis in geo:
             entry=scoped[gis]
+            if not check_file(entry):
+                continue
             payload=(S/'files'/entry['file']).read_bytes()
             require(entry['version']=='1' and len(payload)==entry['byteSize'] and
                     hashlib.sha256(payload).hexdigest()==entry['sha256'],project+' GIS 资料摘要不一致')
@@ -589,11 +602,14 @@ def check_coupling():
     run_path(str(Path(__file__).resolve().parent/'scripts/check-project-coupling.py'))['check']()
 
 def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--production', action='store_true', help='在不分发历史外部模型和案例 ZIP 的源码环境核对生产门禁')
+    args=parser.parse_args()
     c=read(S/'case.json')
     for name,fn in [
         ('共有代码的工程分支增量检查',check_coupling),
         ('版本文件的大小及摘要',test_assets),
-        ('工程资产归属、模型摘要与单工程节点',test_project_assets),
+        ('工程资产归属、模型摘要与单工程节点',lambda:test_project_assets(not args.production)),
         ('接口引用、参数与示例类型',test_apis),
         ('台账冲突及依赖',lambda:test_registry(c)),
         ('报文重送、乱序、缺测与模板复用',lambda:test_iot(c)),

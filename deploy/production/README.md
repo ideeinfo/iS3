@@ -16,7 +16,7 @@ python3 scripts/check-deploy-guardrails.py --production
 
 ## 构建和发布
 
-GitHub Actions 对分支及 PR 做契约、编译、端到端与隔离恢复测试。手动运行工作流可生成同一提交的镜像、源码、镜像标识和校验清单。发布使用已验收的镜像包，运行变量由所在主机单独提供。
+GitHub Actions 对分支及 PR 做契约、编译、端到端与隔离恢复测试。分支发布包包含同一提交的镜像、源码、镜像标识和校验清单。源码验证继续检查随仓库交付的文件，外部官方模型和案例 ZIP 由资料齐备的环境执行全量校验。发布使用已验收的镜像包，运行变量由所在主机单独提供。
 
 ```bash
 (cd release && sha256sum -c SHA256SUMS)
