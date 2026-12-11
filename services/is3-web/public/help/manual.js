@@ -9,6 +9,27 @@ function openLinkedExample() {
 openLinkedExample()
 window.addEventListener('hashchange', openLinkedExample)
 
+function updateOperationNavigation() {
+  const navigation = document.querySelector('.operation-toc')
+  if (!navigation) return
+  const hash = location.hash || '#matrix'
+  const target = document.getElementById(hash.slice(1))
+  if (target?.classList.contains('operation-bookmark')) {
+    target.closest('section')?.scrollIntoView({ behavior: 'instant' })
+  }
+  const group = target?.closest('.operation-group')?.id
+  for (const link of navigation.querySelectorAll('a')) {
+    if (link.hash === hash) link.setAttribute('aria-current', 'location')
+    else link.removeAttribute('aria-current')
+  }
+  for (const details of navigation.querySelectorAll('details')) {
+    if (details.dataset.operationGroup === group) details.open = true
+  }
+}
+updateOperationNavigation()
+window.addEventListener('load', updateOperationNavigation, { once: true })
+window.addEventListener('hashchange', updateOperationNavigation)
+
 const mode = document.querySelector('[data-help-theme]')
 if (mode) {
   const apply = theme => {

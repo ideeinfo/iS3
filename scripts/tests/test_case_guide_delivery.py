@@ -60,8 +60,26 @@ class CaseGuideDelivery(unittest.TestCase):
         for page, label in re.findall(r"<tr><td>(P\d+) ([^<]+)</td>", operations):
             with self.subTest(overview=page):
                 self.assertEqual(label, routes[page][1])
-        matrix = operations.split('id="matrix"', 1)[1]
-        self.assertEqual(re.findall(r"<tr><td>([^<]+)</td>", matrix), paths)
+        group_ids = {label: key for key, label in domains.items()}
+        expected = {key: [] for key in domains}
+        for page, (group, label) in routes.items():
+            expected[group_ids[group]].append(("matrix-" + page.lower(), label))
+        toc = operations.split('class="toc operation-toc"', 1)[1].split("</nav>", 1)[0]
+        matrix = operations.split('id="matrix"', 1)[1].split('id="workspace-roles"', 1)[0]
+        nav_groups = re.findall(
+            r'<details data-operation-group="foundation-([^"]+)"[^>]*>\s*<summary>([^<]+)</summary>(.*?)</details>',
+            toc, re.DOTALL,
+        )
+        table_groups = re.findall(
+            r'<section class="operation-group" id="foundation-([^"]+)"[^>]*>\s*<h3[^>]+>([^<]+)</h3>(.*?)</section>',
+            matrix, re.DOTALL,
+        )
+        for groups, pattern in ((nav_groups, r'<a href="#([^"]+)">([^<]+)</a>'),
+                                (table_groups, r'<tr id="([^"]+)"><th scope="row">([^<]+)</th>')):
+            self.assertEqual([(key, label) for key, label, _ in groups], list(domains.items()))
+            for key, _, markup in groups:
+                self.assertEqual(re.findall(pattern, markup), expected[key])
+        self.assertNotRegex(toc, r"\bR[1-5]\b")
 
     def test_role_guide_uses_every_workbench_role_name(self):
         contract = json.loads((SCRIPTS.parent / "platform.openapi.json").read_text(encoding="utf-8"))

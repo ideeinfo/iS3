@@ -4,11 +4,159 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>功能与列表操作｜iS3 图解手册</title>
-<link rel="stylesheet" href="manual.css">
-<script src="manual.js?v=guide-r5" defer></script>
+<link rel="stylesheet" href="manual.css?v=guide-navigation">
+<script src="manual.js?v=guide-navigation" defer></script>
 </head>
-<body><header class="bar"><div class="bar-inner"><a href="index.html" class="brand"><i>iS3</i>图解手册</a><nav aria-label="案例"><a href="01-香港沙田防洪.html">香港沙田防洪</a><a href="02-城市桥梁监测.html">城市桥梁监测</a><a href="03-四平路建筑能耗.html">四平路建筑能耗</a></nav></div></header>
-<div class="hero"><div class="hero-inner"><h1>功能与列表操作</h1><p>按页面核对默认浅色主题、首页快览、三维 GIS 底图、数据管理主表与弹窗导入/新建操作。在已授权的工程和岗位下操作。侧栏收起时，点左上角「展开导航」。<a href="index.html#portable-configuration">配置修订、模型与 GIS 布点、第四业务回放和导出</a>。</p></div></div><div class="layout"><nav class="toc" aria-label="操作目录"><h2>操作目录</h2><ol><li><a href="index.html#blueprint-dag">蓝图 DAG 图解与人工复核</a></li><li><a href="#workspace-roles">岗位职责与交接</a></li><li><a href="#create-and-templates">管理列表与导入模板</a></li><li><a href="#home-preview">首页快览与三维 GIS 底图</a></li><li><a href="#dictionary">字典和字段</a></li><li><a href="#registry">工程对象台账管理与批量导入</a></li><li><a href="#listener">工程网关与监听任务</a></li><li><a href="#revoke">预警撤回</a></li><li><a href="#project-ledger-and-sampling">台账、关联数据与设备试采</a></li><li><a href="#cockpit-point-focus">定位测点、切换指标和同名工程</a></li><li><a href="#project-spatial-configuration">核查模型配准与发布孪生组</a></li><li><a href="#project-knowledge-and-diagnostics">按工程检索预案与核查连通</a></li><li><a href="#v22-unified-upload-and-settings">统一文件上传、在线 GIS、OSGB 转换与外部数据源 / 五大 AI 配置</a></li><li><a href="#r1-access-lifecycle">R1 用户权限与工程生命周期</a></li><li><a href="#r2-project-workflow">R2 业务台账与三维场景</a></li><li><a href="#r3-monitoring-emergency">R3 物联监测与应急协同</a></li><li><a href="#r4-production-analysis">R4 分析任务与成果</a></li><li><a href="#r4-engineering-assistant">R4 工程助手与蓝图审批</a></li><li><a href="#r5-production-access">R5 正式账号与访问范围</a></li><li><a href="#matrix">28 页操作表</a></li></ol></nav><main><section id="workspace-roles" class="step">
+<body><header class="bar"><div class="bar-inner"><a href="index.html" class="brand"><i>iS3</i>图解手册</a><nav aria-label="案例"><a href="01-香港沙田防洪.html">香港沙田防洪</a><a href="02-城市桥梁监测.html">城市桥梁监测</a><a href="03-四平路建筑能耗.html">四平路建筑能耗</a></nav><button type="button" data-help-theme>深色</button></div></header>
+<div class="hero operation-hero"><div class="hero-inner"><h1>功能与列表操作</h1><p>按工作台的侧栏顺序查阅各页面。<a href="index.html#portable-configuration">配置修订、模型布点与跨日回放</a>。</p></div></div><div class="layout operation-layout"><nav class="toc operation-toc" aria-label="工作台导航">
+<h2>工作台导航</h2>
+<a href="#matrix">全部页面</a>
+<details data-operation-group="foundation-project" open>
+<summary>时空基座</summary>
+<ul>
+<li><a href="#matrix-p01">项目管理</a></li>
+<li><a href="#matrix-p02">底图与模型</a></li>
+</ul>
+</details>
+<details data-operation-group="foundation-data">
+<summary>数据基座</summary>
+<ul>
+<li><a href="#matrix-p04">项目数据字典</a></li>
+<li><a href="#matrix-p05">工程对象</a></li>
+<li><a href="#matrix-p06">文件与数据管理</a></li>
+</ul>
+</details>
+<details data-operation-group="foundation-iot">
+<summary>物联基座</summary>
+<ul>
+<li><a href="#matrix-p07">物联产品</a></li>
+<li><a href="#matrix-p25">设备管理</a></li>
+<li><a href="#matrix-p09">测点绑定</a></li>
+<li><a href="#matrix-p08">物联任务</a></li>
+<li><a href="#matrix-p10">数据查看</a></li>
+</ul>
+</details>
+<details data-operation-group="foundation-analysis">
+<summary>分析基座</summary>
+<ul>
+<li><a href="#matrix-p11">分析服务</a></li>
+<li><a href="#matrix-p12">分析任务</a></li>
+<li><a href="#matrix-p13">桥梁位移分析</a></li>
+<li><a href="#matrix-p15">防灾知识库</a></li>
+<li><a href="#matrix-p14">算力监控</a></li>
+</ul>
+</details>
+<details data-operation-group="foundation-scene">
+<summary>数字孪生</summary>
+<ul>
+<li><a href="#matrix-p03">孪生体配置</a></li>
+<li><a href="#matrix-p16">场景视图配置</a></li>
+<li><a href="#matrix-p17">综合态势</a></li>
+<li><a href="#matrix-p18">多屏联动</a></li>
+</ul>
+</details>
+<details data-operation-group="foundation-duty">
+<summary>应急协同</summary>
+<ul>
+<li><a href="#matrix-p19">风险研判</a></li>
+<li><a href="#matrix-p20">预案与疏散</a></li>
+<li><a href="#matrix-p21">预警签发</a></li>
+<li><a href="#matrix-p22">车载同步</a></li>
+</ul>
+</details>
+<details data-operation-group="foundation-ops">
+<summary>系统管理</summary>
+<ul>
+<li><a href="#matrix-p28">用户与权限</a></li>
+<li><a href="#matrix-p26">外部数据源</a></li>
+<li><a href="#matrix-p27">AI 模型配置</a></li>
+<li><a href="#matrix-p23">智能体蓝图</a></li>
+<li><a href="#matrix-p24">审计与诊断</a></li>
+</ul>
+</details>
+</nav>
+<main>
+<section class="step operation-matrix" id="matrix">
+<h2>页面速查</h2>
+<section class="operation-group" id="foundation-project" aria-labelledby="foundation-project-title">
+<h3 id="foundation-project-title">时空基座</h3>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">页面</th><th scope="col">工作对象</th><th scope="col">操作及结果</th></tr></thead>
+<tbody>
+<tr id="matrix-p01"><th scope="row">项目管理</th><td>项目、对象与已登记资产</td><td>支持点击「+ 新建工程项目」创建任意自定义工程并自动初始化根区域；表格支持检索、排序和分页，坐标抽屉校验经纬度与 ENU。<div class="operation-links"><a href="#project-workflow">新建工程</a> · <a href="#online-gis">在线获取地理数据</a> · <a href="#access-lifecycle">工程归档和恢复</a></div></td></tr>
+<tr id="matrix-p02"><th scope="row">底图与模型</th><td>模型作业和配准结果</td><td>按获准岗位选内置 glTF 或 SUITGP 提交作业。三维视口自动完成 Y-Up 米制归一化与工程三点光照，支持旋转、平移、缩放、复位；多图层项目（如桥梁）支持切换「合模预览」同屏查看合模与三维 GIS 底图，并可核对正投影和残差。大模型加载时展示实时下载进度条。<div class="operation-links"><a href="#project-spatial-configuration">模型配准</a> · <a href="#online-gis">底图与模型资料</a></div></td></tr>
+</tbody></table></div>
+</section>
+<section class="operation-group" id="foundation-data" aria-labelledby="foundation-data-title">
+<h3 id="foundation-data-title">数据基座</h3>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">页面</th><th scope="col">工作对象</th><th scope="col">操作及结果</th></tr></thead>
+<tbody>
+<tr id="matrix-p04"><th scope="row">项目数据字典</th><td>字典及字段</td><td>工程与数据管理员新建字典、用表格编辑字段或移除草稿字段。目录从后台回读。已发布版本可审阅，修改时点「新版本」。<div class="operation-links"><a href="#dictionary">字典和字段</a></div></td></tr>
+<tr id="matrix-p05"><th scope="row">工程对象</th><td>已入库工程对象、批量导入草稿</td><td>默认直接展示已入库工程对象表与左侧层级树过滤；工程与数据管理员可通过「+ 新增对象」或行内「编辑资料」一步入库，或点击「批量导入台账」在弹窗内完成 CSV / 5 行表头 XLSX 上传、模板下载、字段映射、冲突预检与幂等提交。<div class="operation-links"><a href="#registry">导入台账</a> · <a href="#project-ledger-and-sampling">关联数据</a></div></td></tr>
+<tr id="matrix-p06"><th scope="row">文件与数据管理</th><td>项目文件与对象数据</td><td>支持「+ 上传项目文件」统一上传模型、地形影像、矢量与表格文件，自动识别类型并分配编号与递增版本，大文件自动分片续传。<div class="operation-links"><a href="#create-and-templates">导入模板</a> · <a href="#project-workflow">登记业务数据集</a> · <a href="#access-lifecycle">文件回收与恢复</a></div></td></tr>
+</tbody></table></div>
+</section>
+<section class="operation-group" id="foundation-iot" aria-labelledby="foundation-iot-title">
+<h3 id="foundation-iot-title">物联基座</h3>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">页面</th><th scope="col">工作对象</th><th scope="col">操作及结果</th></tr></thead>
+<tbody>
+<tr id="matrix-p07"><th scope="row">物联产品</th><td>全项目物联产品与监听任务</td><td>在「物联产品」发布首版或追加版本。在「网关监听」登记接入版本，配置和启停 MQTT/HTTP 监听任务。<div class="operation-links"><a href="#listener">网关与监听</a> · <a href="#workspace-roles">产品登记与交接</a></div></td></tr>
+<tr id="matrix-p25"><th scope="row">设备管理</th><td>设备目录、标准通道与测点</td><td>按已发布产品版本登记设备，登记原始通道并保存测点候选。进入设备试采确认启用或在目录停止采集。<div class="operation-links"><a href="#workspace-roles">登记设备与通道</a></div></td></tr>
+<tr id="matrix-p09"><th scope="row">测点绑定</th><td>设备、通道、测点及构件</td><td>按分类与编号跨页查找台账测点，在当前模型或 GIS 中选取位置。打开修订记录可对照两次绑定的构件和坐标。物联接入工程师可预览换算，获准的物联和数据岗位可以提交，刷新后仍可回读。<div class="operation-links"><a href="#project-ledger-and-sampling">测点接入与绑定</a></div></td></tr>
+<tr id="matrix-p08"><th scope="row">物联任务</th><td>通用试采、模板与报文导入</td><td>当前工程可按配置预览和复核试采样例。手动导入时选择设备及通道，按已登记模板换算与上报。<div class="operation-links"><a href="#workspace-roles">试采与报文回放</a></div></td></tr>
+<tr id="matrix-p10"><th scope="row">数据查看</th><td>时序样本、告警与频谱</td><td>按测点、时间范围和聚合粒度读取观测，导出 CSV 或 Excel。按权限剔除或恢复毛刺、补录 CSV，并查看项目告警规则。历史频谱页保留采样与延迟核对。<div class="operation-links"><a href="#monitoring-emergency">时序及告警</a></div></td></tr>
+</tbody></table></div>
+</section>
+<section class="operation-group" id="foundation-analysis" aria-labelledby="foundation-analysis-title">
+<h3 id="foundation-analysis-title">分析基座</h3>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">页面</th><th scope="col">工作对象</th><th scope="col">操作及结果</th></tr></thead>
+<tbody>
+<tr id="matrix-p11"><th scope="row">分析服务</th><td>算子目录、输入契约</td><td>查看算子版本、接入方式与输入字段，并打开对应任务表单。工程与数据管理员可登记已获部署许可的求解器及版本。<div class="operation-links"><a href="#production-analysis">核对算子契约</a></div></td></tr>
+<tr id="matrix-p12"><th scope="row">分析任务</th><td>事件、运行、成果文件</td><td>选择算子版本、工程对象及输入文件版本，按契约填写参数并提交。核对任务状态、执行尝试和成果。支持历史推演记录回读。<div class="operation-links"><a href="#production-analysis">提交任务</a></div></td></tr>
+<tr id="matrix-p13"><th scope="row">桥梁位移分析</th><td>工程结构剖面、原运行和派生复算</td><td>查看剖面曲线及其输入版本，或在历史桥梁复算区按节点和时刻读取位移。<div class="operation-links"><a href="#production-analysis">读取结构剖面</a></div></td></tr>
+<tr id="matrix-p15"><th scope="row">防灾知识库</th><td>全项目预案库与图谱关系</td><td>支持「新建预案条款」、JSON/CSV 批量导入与模板下载。按当前工程、灾种、对象和研判时刻匹配有效条款。<div class="operation-links"><a href="#project-knowledge-and-diagnostics">检索预案</a></div></td></tr>
+<tr id="matrix-p14"><th scope="row">算力监控</th><td>任务队列与工作节点</td><td>查看节点心跳、任务状态和失败原因。业务运行员可以重试失败任务并核对执行次数。<div class="operation-links"><a href="#production-analysis">核对队列与重试</a></div></td></tr>
+</tbody></table></div>
+</section>
+<section class="operation-group" id="foundation-scene" aria-labelledby="foundation-scene-title">
+<h3 id="foundation-scene-title">数字孪生</h3>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">页面</th><th scope="col">工作对象</th><th scope="col">操作及结果</th></tr></thead>
+<tbody>
+<tr id="matrix-p03"><th scope="row">孪生体配置</th><td>孪生组、实例目录</td><td>工程与数据管理员筛选主表字典、选择已发布版本与工程对象，填写分组编号后发布。查询实例、搜索和分页适用于当前工程。配置有变更时使用编排后的新分组编号。<div class="operation-links"><a href="#project-spatial-configuration">发布孪生组</a></div></td></tr>
+<tr id="matrix-p16"><th scope="row">场景视图配置</th><td>草稿、多图层合模与核值</td><td>根据本工程的场景配置加载模型、GIS 图层和成果。在图层列表切换显隐、记住或恢复视点，在成果表选择记录聚焦相应构件。发布前核对当前配置的时次和证据。<div class="operation-links"><a href="#project-workflow">配置与发布场景</a></div></td></tr>
+<tr id="matrix-p17"><th scope="row">综合态势</th><td>发布场景、工程对象与成果</td><td>在右上角视图下拉菜单中切换「三维场景」「正射影像」或「地形」。在已配准的三维场景中，可点选计算区和建筑查看各自的空间计算成果。也可在右侧「对象详情」选择计算对象。测点面板用于搜索、筛选和定位。模拟播放使用已接收的时次。<div class="operation-links"><a href="#cockpit-point-focus">定位测点</a> · <a href="#home-preview">核对三维底图</a></div></td></tr>
+<tr id="matrix-p18"><th scope="row">多屏联动</th><td>时间、对象及回执</td><td>读取联动资料，另开窗口检查相同时刻和对象联动。</td></tr>
+</tbody></table></div>
+</section>
+<section class="operation-group" id="foundation-duty" aria-labelledby="foundation-duty-title">
+<h3 id="foundation-duty-title">应急协同</h3>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">页面</th><th scope="col">工作对象</th><th scope="col">操作及结果</th></tr></thead>
+<tbody>
+<tr id="matrix-p19"><th scope="row">风险研判</th><td>证据及室内子运行</td><td>用全高二维地图核对北入口断面，可缩放、平移、复位。满足触发条件后提交精细推演，接收并回读两帧结果。<div class="operation-links"><a href="#monitoring-emergency">创建研判事件</a></div></td></tr>
+<tr id="matrix-p20"><th scope="row">预案与疏散</th><td>候选预案、路线、发布草稿</td><td>在可平移缩放的地图中选路线和适用条款，填写研判意见，通过人工确认后生成预警草稿。换路线或条款时重新确认。<div class="operation-links"><a href="#monitoring-emergency">在地图上标绘</a></div></td></tr>
+<tr id="matrix-p21"><th scope="row">预警签发</th><td>当前版本、历史及终端回执</td><td>双岗批准后按授权分发。撤回时填写原因，确认弹窗里的编号和版本，再提交。历史和回执继续可审阅。<div class="operation-links"><a href="#monitoring-emergency">独立签发与回执</a> · <a href="#revoke">撤回预警</a></div></td></tr>
+<tr id="matrix-p22"><th scope="row">车载同步</th><td>离线包、选传和同步状态</td><td>选择清单及缺件文件，按 SHA-256 核验，查看同步结果及幂等回执。</td></tr>
+</tbody></table></div>
+</section>
+<section class="operation-group" id="foundation-ops" aria-labelledby="foundation-ops-title">
+<h3 id="foundation-ops-title">系统管理</h3>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">页面</th><th scope="col">工作对象</th><th scope="col">操作及结果</th></tr></thead>
+<tbody>
+<tr id="matrix-p28"><th scope="row">用户与权限</th><td>组织、用户、工程岗位与服务令牌</td><td>按平台或工程管理权限操作。工程岗位互斥，令牌只能复制一次，OIDC 配置脱敏。<div class="operation-links"><a href="#workspace-roles">岗位职责</a> · <a href="#access-lifecycle">用户与工程授权</a> · <a href="#production-access">正式账号访问</a></div></td></tr>
+<tr id="matrix-p26"><th scope="row">外部数据源</th><td>Copernicus CDSE 与国家天地图凭据</td><td>集中配置在线遥感高程、卫星影像与国家天地图 WMTS 凭据，支持脱敏存储（留空不覆盖）与真实连通性探活测试。<div class="operation-links"><a href="#online-gis">配置外部数据源</a></div></td></tr>
+<tr id="matrix-p27"><th scope="row">AI 模型配置</th><td>OpenAI / Gemini / DeepSeek / Qwen / Cloudflare</td><td>统一管理五大 AI 厂商的 API Key、自定义代理地址与推荐模型，支持切换全局默认 AI 与真实探活。<div class="operation-links"><a href="#engineering-assistant">使用已配置的模型</a></div></td></tr>
+<tr id="matrix-p23"><th scope="row">智能体蓝图</th><td>工程对话、原文引用与蓝图</td><td>选择已配置的模型，查询工程观测或检索预案与 PDF。预检后提交蓝图，由有工程级授权的另一账号复核审批。<div class="operation-links"><a href="#engineering-assistant">工程问答与人工审批</a></div></td></tr>
+<tr id="matrix-p24"><th scope="row">审计与诊断</th><td>装置视图、工程审计及本会话跟踪</td><td>在授权内网核查装置和本会话请求。「工程审计」可按操作者、动作和时间查找跨会话记录。<div class="operation-links"><a href="#project-knowledge-and-diagnostics">审计与诊断</a></div></td></tr>
+</tbody></table></div>
+</section>
+</section>
+<section id="workspace-roles" class="step">
 <h2>岗位职责与交接</h2>
 <p>先选工程，然后在顶部岗位栏直接选择已获授权的岗位。蓝色标记表示当前岗位。页面提示会指出完成操作所需的岗位。</p>
 <div class="table-wrap"><table>
@@ -117,12 +265,13 @@
 <figure><img src="images/verified-offline-empty.png" loading="lazy" alt="当前工程尚未配置离线批次且核查按钮不可用"><figcaption>离线批次未配置时的操作状态</figcaption></figure>
 </section><section id="v22-unified-upload-and-settings" class="step">
 <h2>统一文件上传、在线 GIS、OSGB 转换与外部数据源 / 五大 AI 配置</h2>
-<h3>统一项目文件上传（P06）与单模型直传（P02）</h3>
+<h3 id="online-gis">项目文件、三维模型与在线底图</h3>
 <ol class="recipe">
 <li>进入「数据基座 → 文件与数据管理」，点击顶部主按钮「+ 上传项目文件」。支持单文件与多文件目录（如 3D Tiles 瓦片目录、含贴图 glTF 目录），超过 5 MiB 或多文件自动静默分片续传，彻底合并原有的受控资产与空间原件入口。</li>
 <li>选择本地文件后，系统自动识别中文文件类型（可下拉调整），自动生成逻辑编号并按同名文件自动递增版本号（首次 v1，再次上传自动 v2）。一般用户无需填写内部 ID；如需指定编号或版本，可展开「高级选项」覆写。GeoTIFF 影像与高程默认开启上传后自动转为三维场景可用图层。</li>
 <li>在「时空基座 → 底图与模型」点击「+ 上传三维模型 / 3D Tiles」可直接单独上传单个三维模型文件；如为原生 OSGB 倾斜摄影 ZIP（含 metadata.xml 与 .osgb），可在同页打开「OSGB 转 3D Tiles」抽屉，通过开源 OpenSceneGraph 自动转换并登记为 3D Tiles 1.0 图层。</li>
-<li>在「时空基座 → 项目管理」的「在线获取真实地形与卫星影像」卡片中，可直接按工程范围检索并拉取 Copernicus GLO-30 DEM 与 Sentinel-2 L2A 影像，登记为当前工程文件。</li>
+<li>新建并切换工程后，「时空基座 → 项目管理」会用工程经纬度预填检索范围。可先点「检索候选数据」，再点「拉取并登记为本工程受控资产」。选中的 Copernicus GLO-30 地形和 Sentinel-2 L2A 影像由系统拉取并登记到当前工程文件库。</li>
+<li>GLO-30 是约 30 米的地表高程，Sentinel-2 是约 10 米的卫星影像，可用于通用底图。案例核值用资料包内的专用模型、地形和正射，选择内层 <code>02-assets.zip</code> 可批量登记。</li>
 </ol>
 <div class="grid-fig">
 <figure><a href="images/v22-p06-unified-upload.png" target="_blank" rel="noopener"><img src="images/v22-p06-unified-upload.png" loading="lazy" alt="P06 统一项目文件上传抽屉与自动编号和中文文件类型下拉"></a><figcaption>P06 统一上传抽屉：自动分配编号与版本，中文下拉识别文件类型</figcaption></figure>
@@ -139,8 +288,9 @@
 <figure><a href="images/v22-p27-ai-models.png" target="_blank" rel="noopener"><img src="images/v22-p27-ai-models.png" loading="lazy" alt="P27 五大 AI 模型厂商独立配置页与全局默认标识"></a><figcaption>P27 五大 AI 模型配置：支持 OpenAI / Gemini / DeepSeek / Qwen / Cloudflare</figcaption></figure>
 </div>
 </section>
-<section class="step" id="r1-access-lifecycle">
-<h2>R1 用户权限、工程生命周期与 S3 文件库</h2>
+<section class="step" id="access-lifecycle">
+<span class="operation-bookmark" id="r1-access-lifecycle" aria-hidden="true"></span>
+<h2>用户权限、工程生命周期与 S3 文件库</h2>
 <h3>P28 用户与访问控制</h3>
 <ol>
 <li>从「系统管理 → 用户与权限」打开组织树。平台管理员可创建或移动部门，删除前需迁出成员并处理下属部门。</li>
@@ -159,8 +309,9 @@
 <p>中心端验证存储徽标显示 SeaweedFS / S3、桶名和健康状态。历史本地文件和标准样本仍可按原记录读取。离线节点可在本机配置 S3 网关，未启用时界面会显示本地存储模式。可离线打开手册并按本地访问权限操作。</p>
 </section>
 
-<section class="step" id="r2-project-workflow">
-<h2>R2 从空白工程建立业务台账与三维场景</h2>
+<section class="step" id="project-workflow">
+<span class="operation-bookmark" id="r2-project-workflow" aria-hidden="true"></span>
+<h2>从空白工程建立业务台账与三维场景</h2>
 <h3>字典、台账与业务表</h3>
 <ol class="recipe">
 <li>用工程与数据管理员岗位，在「时空基座 → 项目管理」新建工程。核对经纬度、坐标系与高程基准，再切换到新工程。</li>
@@ -175,8 +326,9 @@
 <li>在「数字孪生 → 综合态势」查看已发布场景编号和资产版本，转动视口再次核对模型位置。</li>
 </ol>
 </section>
-<section class="step" id="r3-monitoring-emergency">
-<h2>R3 物联监测、风险标绘与签发</h2>
+<section class="step" id="monitoring-emergency">
+<span class="operation-bookmark" id="r3-monitoring-emergency" aria-hidden="true"></span>
+<h2>物联监测、风险标绘与签发</h2>
 <ol class="recipe">
 <li>在「物联基座 → 数据查看」选择「时序数据」。选测点、起止时间与粒度，点「读取数据」，按需导出 CSV 或 Excel。获准的物联接入工程师可填写原因剔除毛刺或恢复观测。补录历史 CSV 先预检，再确认入库并核对重复条数。</li>
 <li>在同页「告警规则」配置测点范围、规则参数并启用。由接入网关上报，核对「数字孪生 → 综合态势」中的告警、测点与关联对象。</li>
@@ -186,8 +338,9 @@
 <li>演练使用「下发演练通知」，回执保存在演练沙箱。正式运行须使用本项目已启用的邮件或 Webhook 渠道。遇到「待核实发送结果」先查渠道记录再登记处理结果。</li>
 </ol>
 </section>
-<section class="step" id="r4-production-analysis">
-<h2>R4 分析任务、成果与算力</h2>
+<section class="step" id="production-analysis">
+<span class="operation-bookmark" id="r4-production-analysis" aria-hidden="true"></span>
+<h2>分析任务、成果与算力</h2>
 <ol class="recipe">
 <li>从「分析基座 → 分析服务」查看算子版本、输入要求和必填参数。内置算子包括时序异常与短期预测、等值线、DEM 淹没与填挖方以及结构剖面。工程与数据管理员可按部署许可登记外部求解器。</li>
 <li>将源数据登记到项目文件库。在「分析基座 → 分析任务」切换业务运行员，选择算子版本、目标对象和输入文件版本，按动态表单填参数，点「校验并提交」。记录任务编号。</li>
@@ -195,8 +348,9 @@
 <li>在「分析基座 → 算力监控」核对节点心跳、队列与执行尝试。出现失败时先核对源文件和参数。可重试的任务由业务运行员点「重试」，按同一任务编号核查新一次执行。</li>
 </ol>
 </section>
-<section class="step" id="r4-engineering-assistant">
-<h2>R4 工程助手、原文引用与蓝图审批</h2>
+<section class="step" id="engineering-assistant">
+<span class="operation-bookmark" id="r4-engineering-assistant" aria-hidden="true"></span>
+<h2>工程助手、原文引用与蓝图审批</h2>
 <ol class="recipe">
 <li>在「系统管理 → AI 模型配置」选择已启用的模型，点「在工程助手中使用」，或直接从「系统管理 → 智能体蓝图」进入工程助手。凭据由管理员维护。服务暂不可用时按页面提示核对配置或稍后重试。</li>
 <li>查询测点时选「测点数据」和授权对象，发送问题。查看回复的编号引用，展开对应来源，核对读数、单位和采样时间。</li>
@@ -206,8 +360,9 @@
 </ol>
 <p>示范项目已有的配置 JSON 可按<a href="index.html#blueprint-dag">蓝图 DAG 图解</a>载入和预览。历史案例的预计算成果可以继续按案例步骤回放。</p>
 </section>
-<section class="step" id="r5-production-access">
-<h2>R5 正式账号与访问范围</h2>
+<section class="step" id="production-access">
+<span class="operation-bookmark" id="r5-production-access" aria-hidden="true"></span>
+<h2>正式账号与访问范围</h2>
 <ol class="recipe">
 <li>在工作台登录页用开通的正式个人账号登录，选择项目和已授权的岗位。平台管理员在「系统管理 → 用户与权限」维护工程成员和岗位矩阵。更换密码仍使用头像菜单中的「修改密码」。</li>
 <li>访问被拒绝时先核对顶部工程和岗位。历史试用账号与共享口令已停用。工程文件下载遵循会话中的工程权限，官方案例包下载前切换到对应项目。</li>
@@ -215,4 +370,4 @@
 <li>离线阅读时解压整份手册，打开 <code>help/index.html</code>。案例配置 ZIP 随手册提供。登录、在线模型服务与正式通知需要相应的联网环境和工程授权。</li>
 </ol>
 </section>
-<section class="step" id="matrix"><h2>28 个页面的功能与控件核对</h2><div class="table-wrap"><table><thead><tr><th scope="col">侧栏入口</th><th scope="col">工作对象</th><th scope="col">操作及结果</th></tr></thead><tbody><tr><td>时空基座 → 项目管理</td><td>项目、对象与已登记资产</td><td>支持点击「+ 新建工程项目」创建任意自定义工程并自动初始化根区域；表格支持检索、排序和分页，坐标抽屉校验经纬度与 ENU。</td></tr><tr><td>时空基座 → 底图与模型</td><td>模型作业和配准结果</td><td>按获准岗位选内置 glTF 或 SUITGP 提交作业。三维视口自动完成 Y-Up 米制归一化与工程三点光照，支持旋转、平移、缩放、复位；多图层项目（如桥梁）支持切换「合模预览」同屏查看合模与三维 GIS 底图，并可核对正投影和残差。大模型加载时展示实时下载进度条。</td></tr><tr><td>数据基座 → 项目数据字典</td><td>字典及字段</td><td>工程与数据管理员新建字典、用表格编辑字段或移除草稿字段。目录从后台回读。已发布版本可审阅，修改时点「新版本」。</td></tr><tr><td>数据基座 → 工程对象</td><td>已入库工程对象、批量导入草稿</td><td>默认直接展示已入库工程对象表与左侧层级树过滤；工程与数据管理员可通过「+ 新增对象」或行内「编辑资料」一步入库，或点击「批量导入台账」在弹窗内完成 CSV / 5 行表头 XLSX 上传、模板下载、字段映射、冲突预检与幂等提交。</td></tr><tr><td>数据基座 → 文件与数据管理</td><td>项目文件与对象数据</td><td>支持「+ 上传项目文件」统一上传模型、地形影像、矢量与表格文件，自动识别类型并分配编号与递增版本，大文件自动分片续传。</td></tr><tr><td>物联基座 → 物联产品</td><td>全项目物联产品与监听任务</td><td>在「物联产品」发布首版或追加版本。在「网关监听」登记接入版本，配置和启停 MQTT/HTTP 监听任务。</td></tr><tr><td>物联基座 → 设备管理</td><td>设备目录、标准通道与测点</td><td>按已发布产品版本登记设备，登记原始通道并保存测点候选。进入设备试采确认启用或在目录停止采集。</td></tr><tr><td>物联基座 → 测点绑定</td><td>设备、通道、测点及构件</td><td>按分类与编号跨页查找台账测点，在当前模型或 GIS 中选取位置。打开修订记录可对照两次绑定的构件和坐标。物联接入工程师可预览换算，获准的物联和数据岗位可以提交，刷新后仍可回读。</td></tr><tr><td>物联基座 → 物联任务</td><td>通用试采、模板与报文导入</td><td>当前工程可按配置预览和复核试采样例。手动导入时选择设备及通道，按已登记模板换算与上报。</td></tr><tr><td>物联基座 → 数据查看</td><td>时序样本、告警与频谱</td><td>按测点、时间范围和聚合粒度读取观测，导出 CSV 或 Excel。按权限剔除或恢复毛刺、补录 CSV，并查看项目告警规则。历史频谱页保留采样与延迟核对。</td></tr><tr><td>分析基座 → 分析服务</td><td>算子目录、输入契约</td><td>查看算子版本、接入方式与输入字段，并打开对应任务表单。工程与数据管理员可登记已获部署许可的求解器及版本。</td></tr><tr><td>分析基座 → 分析任务</td><td>事件、运行、成果文件</td><td>选择算子版本、工程对象及输入文件版本，按契约填写参数并提交。核对任务状态、执行尝试和成果。支持历史推演记录回读。</td></tr><tr><td>分析基座 → 桥梁位移分析</td><td>工程结构剖面、原运行和派生复算</td><td>查看剖面曲线及其输入版本，或在历史桥梁复算区按节点和时刻读取位移。</td></tr><tr><td>分析基座 → 防灾知识库</td><td>全项目预案库与图谱关系</td><td>支持「新建预案条款」、JSON/CSV 批量导入与模板下载。按当前工程、灾种、对象和研判时刻匹配有效条款。</td></tr><tr><td>分析基座 → 算力监控</td><td>任务队列与工作节点</td><td>查看节点心跳、任务状态和失败原因。业务运行员可以重试失败任务并核对执行次数。</td></tr><tr><td>数字孪生 → 孪生体配置</td><td>孪生组、实例目录</td><td>工程与数据管理员筛选主表字典、选择已发布版本与工程对象，填写分组编号后发布。查询实例、搜索和分页适用于当前工程。配置有变更时使用编排后的新分组编号。</td></tr><tr><td>数字孪生 → 场景视图配置</td><td>草稿、多图层合模与核值</td><td>根据本工程的场景配置加载模型、GIS 图层和成果。在图层列表切换显隐、记住或恢复视点，在成果表选择记录聚焦相应构件。发布前核对当前配置的时次和证据。</td></tr><tr><td>数字孪生 → 综合态势</td><td>发布场景、工程对象与成果</td><td>在右上角视图下拉菜单中切换「三维场景」「正射影像」或「地形」。在已配准的三维场景中，可点选计算区和建筑查看各自的空间计算成果。也可在右侧「对象详情」选择计算对象。测点面板用于搜索、筛选和定位。模拟播放使用已接收的时次。</td></tr><tr><td>数字孪生 → 多屏联动</td><td>时间、对象及回执</td><td>读取联动资料，另开窗口检查相同时刻和对象联动。</td></tr><tr><td>应急协同 → 风险研判</td><td>证据及室内子运行</td><td>用全高二维地图核对北入口断面，可缩放、平移、复位。满足触发条件后提交精细推演，接收并回读两帧结果。</td></tr><tr><td>应急协同 → 预案与疏散</td><td>候选预案、路线、发布草稿</td><td>在可平移缩放的地图中选路线和适用条款，填写研判意见，通过人工确认后生成预警草稿。换路线或条款时重新确认。</td></tr><tr><td>应急协同 → 预警签发</td><td>当前版本、历史及终端回执</td><td>双岗批准后按授权分发。撤回时填写原因，确认弹窗里的编号和版本，再提交。历史和回执继续可审阅。</td></tr><tr><td>应急协同 → 车载同步</td><td>离线包、选传和同步状态</td><td>选择清单及缺件文件，按 SHA-256 核验，查看同步结果及幂等回执。</td></tr><tr><td>系统管理 → 用户与权限</td><td>组织、用户、工程岗位与服务令牌</td><td>按平台或工程管理权限操作。工程岗位互斥，令牌只能复制一次，OIDC 配置脱敏。</td></tr><tr><td>系统管理 → 外部数据源</td><td>Copernicus CDSE 与国家天地图凭据</td><td>集中配置在线遥感高程、卫星影像与国家天地图 WMTS 凭据，支持脱敏存储（留空不覆盖）与真实连通性探活测试。</td></tr><tr><td>系统管理 → AI 模型配置</td><td>OpenAI / Gemini / DeepSeek / Qwen / Cloudflare</td><td>统一管理五大 AI 厂商的 API Key、自定义代理地址与推荐模型，支持切换全局默认 AI 与真实探活。</td></tr><tr><td>系统管理 → 智能体蓝图</td><td>工程对话、原文引用与蓝图</td><td>选择已配置的模型，查询工程观测或检索预案与 PDF。预检后提交蓝图，由有工程级授权的另一账号复核审批。</td></tr><tr><td>系统管理 → 审计与诊断</td><td>装置视图、工程审计及本会话跟踪</td><td>在授权内网核查装置和本会话请求。「工程审计」可按操作者、动作和时间查找跨会话记录。</td></tr></tbody></table></div></section></main></div></body></html>
+</main></div></body></html>

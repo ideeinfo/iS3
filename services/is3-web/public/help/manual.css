@@ -51,6 +51,19 @@ h1 { font-size: clamp(2rem, 4vw, 3.55rem); line-height: 1.15; margin: 0 0 .8rem;
 .toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: .2rem; }
 .toc a { display: block; padding: .34rem .4rem; text-decoration: none; border-radius: 4px; font-size: .9rem; color: var(--subtle); }
 .toc a:hover { color: var(--accent); background: var(--accent-soft); }
+.operation-hero { background: var(--background); color: var(--ink); }
+.operation-hero .hero-inner { padding-block: 1.5rem .5rem; }
+.operation-hero p:last-child { color: var(--subtle); }
+.operation-toc details { border-top: 1px solid var(--border); }
+.operation-toc summary { cursor: pointer; padding: .45rem .35rem; font-weight: 650; }
+.operation-toc ul { list-style: none; margin: 0 0 .35rem; padding: 0 0 0 .65rem; }
+.operation-toc a[aria-current] { color: var(--accent); background: var(--accent-soft); font-weight: 650; }
+.operation-toc :is(summary, a):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.operation-group, .operation-group tr, .operation-bookmark { scroll-margin-top: 1rem; }
+.operation-group tr:target > * { background: var(--accent-soft); }
+.operation-group th[scope="row"] { min-width: 6em; }
+.operation-links { margin-top: .3rem; font-size: .88rem; }
+.operation-bookmark { display: block; }
 .step {
   scroll-margin-top: 1rem; padding: clamp(1rem, 3vw, 2rem); margin: 0 0 1rem;
   background: var(--paper); border: 1px solid var(--border); border-radius: 10px;

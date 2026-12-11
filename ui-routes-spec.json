@@ -1413,8 +1413,9 @@
   "magicPathProjectId": "476186867658797056",
   "helpDesignReference": {
     "routePath": "/help/index.html",
+    "operationsRoutePath": "/help/功能与列表操作.html",
     "componentId": "477421555631132672",
-    "revisionId": "478049785371308032",
+    "revisionId": "482038160822513664",
     "previewUrl": "https://designs.magicpath.ai/v1/wispy-flood-7354"
   },
   "train1FoundationAlignmentDesign": {

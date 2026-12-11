@@ -53,7 +53,7 @@ def shell(title, key, intro, body):
     return f"""<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}｜iS3 配置手册</title>
-<link rel="stylesheet" href="manual.css?v=guide-3b"><script src="manual.js?v=guide-r5" defer></script></head>
+<link rel="stylesheet" href="manual.css?v=guide-navigation"><script src="manual.js?v=guide-navigation" defer></script></head>
 <body class="{key}">
 <header class="guide-header"><div class="guide-header-inner">
 <a class="brand" href="index.html"><i>iS3</i>工作台帮助</a>
@@ -160,9 +160,10 @@ def case_page(key, archive_dir, download_item, offline=False):
         "点「创建项目」，再点「立即切换至该项目」。初始成员仅有创建者。需要其他账号协作时，在「工程成员」中按账号授予访问。",
     ], "工程仅有一条自动创建的总区。记录根区域编号，用于导入台账。", [("01-created", "新建工程回执与切换入口")])
     add("上传三维模型、真实底图与教学复演包", [
-        f"<strong>① 原始三维模型与真实地理底图（推荐逐个单独上传，零 JSON）</strong>：解压案例包后，顶层 {code('models/')} 和 {code('gis/')} 目录仅包含真实原始模型与底图文件。在「时空基座 → 底图与模型」点击「+ 上传三维模型 / 3D Tiles」逐个上传模型；在「数据基座 → 文件与数据管理」点击「+ 上传项目文件」上传正射影像与地形高程（也可在「时空基座 → 项目管理」直接在线拉取 Copernicus 地形与 Sentinel-2 影像）。系统自动识别文件类型、编号与递增版本，无需手填内部 ID。",
+        f"<strong>按本案例复建时用 ZIP 批量登记。</strong>在「数据基座 → 文件与数据管理」打开「更多操作」，点「导入示例数据包 (ZIP)」，选择解压所得的 {code('02-assets.zip')}。依次点「确认登记」「预检配置」，核对差异后在同一抽屉点「发布配置」，看到「配置已生效」后继续。内包含案例模型、底图、配置与复演成果。",
+        f"<strong>替换或补充自有资料时再单独上传。</strong>外层的 {code('models/')} 和 {code('gis/')} 供查看原件或选择不同资料。模型从「时空基座 → 底图与模型」登记，正射和地形从「数据基座 → 文件与数据管理」登记。只需通用底图时，可在「时空基座 → 项目管理」点击「拉取并登记为本工程受控资产」，在线获取 Copernicus GLO-30 地形和 Sentinel-2 卫星影像。",
         table(["解压后原始文件路径", "推荐文件编号（自动识别/高级可覆写）", "上传入口"], raw_upload_rows),
-        f"<strong>② 预置仿真复演成果与配置包（无需手工编写或逐个上传 JSON）</strong>：因当前验证环境未部署重型商业三维水工/有限元/能耗求解器，本案例附带的 {code('02-assets.zip')} 中另外封装了 {replay_json_count} 个由离线预处理脚本及标准算例预生成的复演 JSON（包括 <code>project-setup.json</code> 关联配置、<code>manifest-*.json</code> 成果索引、预计算水深/位移/能耗帧等；在正式生产环境中，这些数据由系统界面配置及分析算子自动生成回写，无需人工准备）。完成本案例完整教学复演时，在「数据基座 → 文件与数据管理」点击「更多操作」中的「导入示例数据包 (ZIP)」直接选择 {code('02-assets.zip')} 即可一次注入，随后在「时空基座 → 项目管理」点「预检配置」核对差异并点「发布配置」，看到「配置已生效」后继续。",
+        f"内包还包含 {replay_json_count} 个案例配置和预计算成果文件，其中 <code>project-setup.json</code> 定义工程关联，<code>manifest-*.json</code> 提供成果索引。复演使用这些已登记的文件。",
         MODEL_SOURCES[key],
         f"配置发布生效后，打开「时空基座 → 底图与模型」「物联基座 → 测点绑定」和「数字孪生 → 综合态势」，分别核对本工程的模型、测点和结果编号。",
         f"用 {code('08-source-inventory.json')} 核对原始模型和空间资料的 SHA-256。{code('资料来源及许可.md')} 列出公开 GIS 的出处与许可。工程核值沿用本案例局部高程基准。",
@@ -365,14 +366,15 @@ def index(inventory, packages, offline=False):
                        for key, (path, name, summary, image) in CASES.items())
     login = "https://is3.ontobase.ai/login" if offline else "/login"
     workflows = """<section class="step" id="production-workflows">
-<h2>正式版 R1–R5 操作指南</h2>
+<h2>工作台操作指南</h2>
 <ul>
-<li><a href="功能与列表操作.html#r1-access-lifecycle">用户权限与工程、对象、文件生命周期</a></li>
-<li><a href="功能与列表操作.html#r2-project-workflow">从空白工程建立业务台账并发布三维场景</a></li>
-<li><a href="功能与列表操作.html#r3-monitoring-emergency">时序数据处理、风险标绘与独立签发</a></li>
-<li><a href="功能与列表操作.html#r4-production-analysis">提交分析任务、读取成果与管理算力</a></li>
-<li><a href="功能与列表操作.html#r4-engineering-assistant">工程助手、原文引用与蓝图审批</a></li>
-<li><a href="功能与列表操作.html#r5-production-access">正式账号登录与公网访问</a></li>
+<li><a href="功能与列表操作.html#foundation-project">时空基座</a></li>
+<li><a href="功能与列表操作.html#foundation-data">数据基座</a></li>
+<li><a href="功能与列表操作.html#foundation-iot">物联基座</a></li>
+<li><a href="功能与列表操作.html#foundation-analysis">分析基座</a></li>
+<li><a href="功能与列表操作.html#foundation-scene">数字孪生</a></li>
+<li><a href="功能与列表操作.html#foundation-duty">应急协同</a></li>
+<li><a href="功能与列表操作.html#foundation-ops">系统管理</a></li>
 </ul></section>"""
     start = f"""<section class="step"><h2>开始前</h2>
 <p>用已开通的个人账号登录 <a href="{login}">iS3 工作台</a>，在顶部选工程和已授予的岗位。复建案例使用「工程与数据管理员」岗位，每个案例建一个工程。查看已有工程时，打开对应案例的「打开原始工程并核对配置」。人工上报报文请使用内网或已有沙箱。</p>
@@ -380,12 +382,12 @@ def index(inventory, packages, offline=False):
 <section class="step" id="zero-json-quickstart"><h2>真实新建项目快速上手（零 JSON 主路径）</h2>
 <p>创建自己的真实工程项目时，<strong>全程无需手工编写或上传任何 JSON 文件</strong>，只需按以下 4 步通过界面完成：</p>
 <ol>
-<li><strong>建项目与获取底图</strong>：在「时空基座 → 项目管理」新建工程并设置经纬度；直接点击「在线获取真实地形与卫星影像」拉取 Copernicus DEM / Sentinel-2，或在「数据基座 → 文件与数据管理」上传自有 GeoTIFF（自动转为三维图层）。</li>
+<li><strong>建项目与获取底图</strong>：在「时空基座 → 项目管理」新建并切换工程，系统会按工程经纬度预填范围。在「在线获取真实地形与卫星影像」卡片勾选资料，点击「拉取并登记为本工程受控资产」。工程自有的裸地高程和高精度正射可在「数据基座 → 文件与数据管理」登记。</li>
 <li><strong>逐个上传三维模型</strong>：在「时空基座 → 底图与模型」点击「+ 上传三维模型 / 3D Tiles」，直接上传单个 <code>.glb / .gltf / .fbx</code> 或 3D Tiles 目录（倾斜摄影 OSGB ZIP 可在同页一键转换为 3D Tiles），编号、版本与格式均自动识别。</li>
 <li><strong>建台账与接物联</strong>：在「数据基座 → 工程对象」直接新增对象或导入 Excel/CSV 台账；依次在「物联基座 → 物联产品」「物联基座 → 设备管理」「物联基座 → 测点绑定」「物联基座 → 物联任务」按向导配置设备与实时采集。</li>
 <li><strong>装配场景与配置外部资源</strong>：依次在「数字孪生 → 孪生体配置」「数字孪生 → 场景视图配置」「数字孪生 → 综合态势」装配并发布场景；外部数据源（CDSE / 天地图）与五大 AI 模型（OpenAI / Gemini / DeepSeek / Qwen / Cloudflare）均在「系统管理」独立菜单可视化配置。详见<a href="功能与列表操作.html#v22-unified-upload-and-settings">统一文件上传、在线 GIS、OSGB 转换与外部数据源 / 五大 AI 配置</a>。</li>
 </ol>
-<p>按<a href="功能与列表操作.html#r2-project-workflow">业务台账和三维发布步骤</a>可核对字段、配准值和发布后的场景。下方三套教学案例的 <code>02-assets.zip</code> 提供历史复演成果和配置。<code>models/</code> 与 <code>gis/</code> 提供可单独上传的模型和底图。</p></section></section>"""
+<p>按<a href="功能与列表操作.html#project-workflow">业务台账和三维发布步骤</a>可核对字段、配准值和发布后的场景。下方三套教学案例的 <code>02-assets.zip</code> 提供历史复演成果和配置。<code>models/</code> 与 <code>gis/</code> 提供可单独上传的模型和底图。</p></section></section>"""
     return shell("正式版操作手册", "", "新建工程、管理权限和数据、发布三维场景，并按岗位完成监测、分析与应急协同。",
                  workflows + '<div class="guide-preview-grid">' + previews + "</div>" + start
                  + "".join(download(CASES[key][1], item, key, offline) for key, item in inventory.items())
