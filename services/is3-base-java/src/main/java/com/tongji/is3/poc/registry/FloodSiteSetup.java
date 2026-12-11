@@ -130,7 +130,7 @@ final class FloodSiteSetup {
             throw invalid("设施锚点须位于测绘地形范围内", "site.facility.longitude");
         requireMedia(identity, input.model(), "site.facility.model", "model/gltf-binary");
         String name = jdbc.query("""
-            SELECT name FROM facility
+            SELECT label FROM facility
             WHERE project_id=? AND object_id=? AND kind='facility' AND archived_at IS NULL
             """, (row, index) -> row.getString(1), identity.projectId(), input.facilityId()).stream()
             .findFirst().orElseThrow(() -> invalid("请选择已登记的工程设施", "site.facility.facilityId"));

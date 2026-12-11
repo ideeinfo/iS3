@@ -3,13 +3,17 @@ package com.tongji.is3.poc.registry;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.tongji.is3.poc.adapter.DataServiceAdapter;
+import com.tongji.is3.poc.auth.SessionIdentity;
 import com.tongji.is3.poc.common.PlatformException;
 import com.tongji.is3.poc.generated.model.FloodFacilitySources;
+import com.tongji.is3.poc.generated.model.FloodSceneSources;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.Set;
 import java.util.stream.StreamSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -45,6 +49,36 @@ class FacilityReplayTableTest {
         rows.add(first).add(first);
         assertThatThrownBy(() -> FacilityReplayTable.prepare(json, facility(caseData), "HKPD"))
             .isInstanceOf(PlatformException.class).hasMessageContaining("重复");
+    }
+
+    @Test
+    void resolvesTheRegisteredFacilityLabelDuringSpatialPreflight() throws Exception {
+        try (var db = new StepTwoDatabase()) {
+            db.jdbc.update("INSERT INTO project(project_id,name) VALUES (?,?)", "SHATIN-SURVEY", "沙田测绘");
+            db.jdbc.update("INSERT INTO facility(project_id,object_id,kind,label) VALUES (?,?,?,?)",
+                "SHATIN-SURVEY", "NS23", "facility", "大涌桥路行人隧道");
+            var actor = new SessionIdentity("SHATIN-SURVEY", "engineer", Set.of("project_admin"), Set.of(), true);
+            var assets = new DataServiceAdapter(db.jdbc, "../../samples/files", "sandbox", "", "", "us-east-1");
+            assets.uploadBytes(actor, "SURVEY-TERRAIN", "1", """
+                {"projectId":"SHATIN-SURVEY","crs":"EPSG:4326","verticalDatum":"HKPD",
+                 "columns":2,"rows":2,"bounds":[114.18,22.37,114.20,22.39],"heightsCm":"6APoA+gD6AM=",
+                 "geoidOffsetM":0,"ellipsoidRangeM":[10,10],"sourceAsset":{"assetId":"DEM","version":"1"}}
+                """.getBytes(java.nio.charset.StandardCharsets.UTF_8), "application/json", "project", "survey-terrain.json");
+            assets.uploadBytes(actor, "SURVEY-PHOTO", "1", new byte[]{1}, "image/webp", "project", "survey.webp");
+            for (String id : Set.of("SURVEY-BUILDINGS", "TUNNEL-GLB"))
+                assets.uploadBytes(actor, id, "1", new byte[]{2}, "model/gltf-binary", "project", "source.glb");
+            var sources = json.readValue("""
+                {"survey":{"terrain":{"assetId":"SURVEY-TERRAIN","version":"1"},
+                           "image":{"assetId":"SURVEY-PHOTO","version":"1"},
+                           "buildings":{"assetId":"SURVEY-BUILDINGS","version":"1"},
+                           "buildingCount":715,"modelOriginHeightM":12,"credit":"香港地政总署"}}
+                """, ObjectNode.class);
+            sources.set("facility", input());
+            var prepared = new FloodSiteSetup(db.jdbc, json, assets)
+                .prepare(actor, json.treeToValue(sources, FloodSceneSources.class));
+            assertThat(prepared.facility().name()).isEqualTo("大涌桥路行人隧道");
+            assertThat(prepared.report().facilityFrameCount()).isEqualTo(10);
+        }
     }
 
     private FloodFacilitySources facility(ObjectNode input) throws Exception {
