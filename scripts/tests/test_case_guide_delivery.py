@@ -174,9 +174,11 @@ class CaseGuideDelivery(unittest.TestCase):
         html = (HELP / "01-香港沙田防洪.html").read_text(encoding="utf-8")
         for phrase in ("导入 CSV / Excel", "批量选择 ASC", "发布工程配置", "开始计算", "接收成果",
                        "0.140 m", "0.310 m", "0.120 m", "第 284 行第 381 列", "用户选择及提交的 JSON 文件均为 0",
-                       "COPERNICUS-DEM", "SENTINEL2-RGB", "31.79 m³", "19.65 m³", "GUIDE-WATER-TWINS"):
+                       "COPERNICUS-DEM", "SENTINEL2-RGB", "31.79 m³", "19.65 m³", "GUIDE-WATER-TWINS",
+                       "PT-01历史补录.csv", "PT-02历史补录.csv", "历史 CSV 补录", "确认补录", "原始观测",
+                       "只读巡检员", "可以保留当前的「工程与数据管理员」岗位"):
             self.assertIn(phrase, html)
-        for obsolete_action in ("导入字典 JSON", "导入工程配置 JSON", "02-assets.zip", "27 个"):
+        for obsolete_action in ("导入字典 JSON", "导入工程配置 JSON", "02-assets.zip", "27 个", "批量回放（内网）"):
             self.assertNotIn(obsolete_action, html)
         item = guide["shatin_input_item"]()
         card = References(html).downloads[item["assetId"]]
@@ -193,6 +195,7 @@ class CaseGuideDelivery(unittest.TestCase):
                 "沙田工程台账.csv", "北入口.glb", "水深时次.csv", "depth-0815.asc", "depth-0830.asc",
                 "沙田测绘DTM-5m.tif", "沙田正射.webp", "沙田周边建筑.glb", "NS23-隧道.glb", "NS23分区复演.csv",
                 "北入口水尺报文.csv", "备用水尺报文.csv", "资料来源及许可.md",
+                "PT-01历史补录.csv", "PT-02历史补录.csv",
             })
             self.assertEqual(inputs.read("北入口.glb")[:4], b"glTF")
             table = inputs.read("水深时次.csv").decode("utf-8-sig").splitlines()
@@ -212,6 +215,19 @@ class CaseGuideDelivery(unittest.TestCase):
             for filename, values in (("北入口水尺报文.csv", ["120", ""]), ("备用水尺报文.csv", ["100", "130"])):
                 frames = list(csv.DictReader(inputs.read(filename).decode("utf-8-sig").splitlines()))
                 self.assertEqual([frame["value"] for frame in frames], values)
+            accepted_history = (
+                ("PT-01历史补录.csv", "GAUGE-A", [120, None],
+                 "da7a77b2d507cfa7c07e63e6bf33520dcf2e59deab35b26b3cc584c3efb3f028"),
+                ("PT-02历史补录.csv", "GAUGE-B", [100, 130],
+                 "e3958f2115c22c3e9a7a2a8f907f4c2ad11f2b068fe1a59d2d551dffe005b72b"),
+            )
+            for filename, device, values, digest in accepted_history:
+                history = inputs.read(filename)
+                self.assertEqual(sha256(history).hexdigest(), digest)
+                reader = csv.DictReader(history.decode("utf-8").splitlines())
+                self.assertEqual(reader.fieldnames, ["sampledAt", "deviceId", "channel", "seq", "payload"])
+                self.assertEqual([(row["deviceId"], row["channel"], json.loads(row["payload"])["depth_mm"])
+                                  for row in reader], [(device, "h", value) for value in values])
             for filename in ("depth-0815.asc", "depth-0830.asc"):
                 self.assertEqual(inputs.read(filename), baseline.read("gis/" + filename))
 

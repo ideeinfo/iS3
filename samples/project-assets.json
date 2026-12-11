@@ -272,6 +272,15 @@
         "byteSize": 1028329,
         "file": "case-guides/is3-water-full-babbfa7198ec.zip",
         "scope": "sandbox"
+      },
+      {
+        "assetId": "CASE-GUIDE-WATER-INPUTS",
+        "version": "3-b6dee0c7b0ca",
+        "mediaType": "application/zip",
+        "sha256": "b6dee0c7b0cae241e5824572809e411eafbcd445cee71bec56bd9bd00a2d8632",
+        "byteSize": 1028789,
+        "file": "case-guides/is3-water-full-b6dee0c7b0ca.zip",
+        "scope": "sandbox"
       }
     ],
     "setupUpgrades": [
