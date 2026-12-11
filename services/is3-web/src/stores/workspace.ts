@@ -3,7 +3,7 @@ import { defineStore } from 'pinia'
 import type { components } from '../generated/platform.openapi'
 import { PlatformClient, PlatformError } from '../api/platformClient'
 import { useAuthStore } from './auth'
-import { checkProjectSetup, effectiveSetup, setupAssetId, type ProjectSetup } from './projectSetup'
+import { checkProjectSetup, effectiveSetup, type ProjectSetup } from './projectSetup'
 
 export type Locale = 'zh-CN' | 'en-US'
 export type Theme = 'dark' | 'light'
@@ -79,8 +79,10 @@ export const useWorkspaceStore = defineStore('workspace', () => {
         setupDocument.value = undefined
         return
       }
-      const response = await api.readFile({ assetId: setupAssetId, version: state.currentVersion }, controller.signal)
-      const next = checkProjectSetup(await response.json())
+      const configuration = await api.json<unknown>('/project-setup/revisions/{version}', {
+        params: { version: state.currentVersion }, signal: controller.signal,
+      })
+      const next = checkProjectSetup(configuration)
       if (!controller.signal.aborted) setupDocument.value = next
     } catch (failure) {
       if (!controller.signal.aborted) {

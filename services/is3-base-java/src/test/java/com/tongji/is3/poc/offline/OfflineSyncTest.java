@@ -70,7 +70,8 @@ class OfflineSyncTest {
             new ClassPathResource("db/migration/V8__sandbox_publication_channel.sql"),
             new ClassPathResource("db/migration/V13__project_setup_publication.sql"),
             new ClassPathResource("db/migration/V14__asset_filename.sql"),
-            new ClassPathResource("db/migration/V20_1__project_setup_draft.sql")).execute(source);
+            new ClassPathResource("db/migration/V20_1__project_setup_draft.sql"),
+            new ClassPathResource("db/migration/V24__project_configuration_domains.sql")).execute(source);
         jdbc = new JdbcTemplate(source);
         tx = new TransactionTemplate(new DataSourceTransactionManager(source));
         com.tongji.is3.poc.registry.StepTwoDatabase.applyR1Lifecycle(jdbc);

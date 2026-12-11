@@ -1,7 +1,7 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { PlatformError } from '../../api/platformClient'
 import type { components } from '../../generated/platform.openapi'
-import { checkProjectSetup, setupAssetId, type ProjectSetup, type SpatialRegionBinding } from '../../stores/projectSetup'
+import { checkProjectSetup, type ProjectSetup, type SpatialRegionBinding } from '../../stores/projectSetup'
 import { useWorkbench } from '../../workbench/context'
 import type { ListedObject } from '../projects/projectCatalog'
 import { readSpatialTargets, type SpatialTarget } from './spatialResultGeometry'
@@ -53,8 +53,10 @@ export function useSpatialResults() {
     // A completed run uses the boundary and footprints from its own published revision.
     let document = setup
     if (batch && batch.configurationVersion !== version) {
-      const archived = await api.readFile({ assetId: setupAssetId, version: batch.configurationVersion }, signal)
-      document = checkProjectSetup(await archived.json())
+      const archived = await api.json<unknown>('/project-setup/revisions/{version}', {
+        params: { version: batch.configurationVersion }, signal,
+      })
+      document = checkProjectSetup(archived)
     }
     const binding = document.spatialRegions?.find(row => row.objectId === region.objectId)
     if (!binding || batch && (batch.objectId !== region.objectId || !matchesGeometry(batch, binding)))

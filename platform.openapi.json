@@ -7681,6 +7681,84 @@
         ]
       }
     },
+    "/project-setup/revisions/{version}": {
+      "get": {
+        "operationId": "getProjectConfigurationRevision",
+        "summary": "从业务配置表读取指定工程修订",
+        "x-r1-public": true,
+        "x-roles": [
+          "project_admin",
+          "viewer",
+          "operator",
+          "worker"
+        ],
+        "parameters": [
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "业务配置的版本化投影",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "请求失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "tags": [
+          "project-setup"
+        ]
+      }
+    },
     "/project-setup/preview": {
       "post": {
         "operationId": "previewProjectSetup",

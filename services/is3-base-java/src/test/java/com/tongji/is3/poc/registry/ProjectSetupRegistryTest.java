@@ -316,6 +316,7 @@ class ProjectSetupRegistryTest {
             data.uploadAsset(actor,"PROJECT-SETUP","1",new org.springframework.core.io.ByteArrayResource(json.writeValueAsBytes(doc)),
                 "application/json","project");
             ProjectSetupRegistry.adoptSeed(db.jdbc,actor.projectId());
+            assertThat(db.transaction(registry::importActiveSnapshots)).isEqualTo(1);
             var allowed = registry.state(new SessionIdentity(actor.projectId(),"author",Set.of("config_assistant"),Set.of(),true));
             assertThat(allowed.canReadDocument()).isFalse();
             assertThat(allowed.blueprintDraft().blueprintId()).isEqualTo(doc.at("/workflows/blueprint/blueprintId").asText());
@@ -329,6 +330,55 @@ class ProjectSetupRegistryTest {
                 SetupWorkflowValidation.check(doc, problems, json, factory.getValidator());
                 assertThat(problems).extracting(SetupIssue::field).contains("workflows.blueprint.modelJobs");
             }
+        }
+    }
+
+    @Test void importsActiveSnapshotOnceAndReadsDomainRowsWithoutOpeningTheAsset() throws Exception {
+        try (var db = new StepTwoDatabase()) {
+            var writer = prepare(db);
+            var source = json.readTree("""
+                {"schemaVersion":2,
+                 "profile":{"modelLayers":[{"id":"east"},{"id":"west"}],"colorRules":[],"caseId":"泵站"},
+                 "runs":[{"key":"one"},{"key":"two"}],
+                 "geography":{"extent":{"bounds":[121,31,122,32]}},
+                 "workflows":{"offline":{"description":"离线策略"},"duty":{"description":"值班策略"}}}
+                """);
+            var data = new DataServiceAdapter(db.jdbc, "../../samples/files", "sandbox", "", "", "us-east-1");
+            data.uploadAsset(actor, "PROJECT-SETUP", "1", new org.springframework.core.io.ByteArrayResource(
+                json.writeValueAsBytes(source)), "application/json", "project");
+            ProjectSetupRegistry.adoptSeed(db.jdbc, actor.projectId());
+            var archived = json.readTree("{\"schemaVersion\":1,\"workflows\":{}}");
+            data.uploadAsset(actor, "PROJECT-SETUP", "legacy", new org.springframework.core.io.ByteArrayResource(
+                json.writeValueAsBytes(archived)), "application/json", "project");
+            db.jdbc.update("UPDATE project_setup_head SET generation=2 WHERE project_id=?", actor.projectId());
+            db.jdbc.update("UPDATE project_setup_publication SET generation=2 WHERE project_id=?", actor.projectId());
+            db.jdbc.update("""
+                INSERT INTO project_setup_publication(project_id,generation,asset_id,version,author,published_at)
+                VALUES (?,1,'PROJECT-SETUP','legacy','fixture','2026-10-01T00:00:00Z')
+                """, actor.projectId());
+
+            assertThat(db.transaction(writer::importActiveSnapshots)).isEqualTo(1);
+            assertThat(db.transaction(writer::importActiveSnapshots)).isZero();
+            assertThat(db.transaction(writer::importArchivedSnapshots)).isEqualTo(1);
+            assertThat(db.jdbc.queryForList("SELECT definition_json->>'id' FROM project_scene_model_layer ORDER BY sort_order", String.class))
+                .containsExactly("east", "west");
+            assertThat(db.jdbc.queryForList("SELECT workflow_key FROM project_workflow_configuration ORDER BY workflow_key", String.class))
+                .containsExactly("duty", "offline");
+            var unavailableStore = org.mockito.Mockito.mock(DataServiceAdapter.class);
+            var reader = SetupFixtures.registry(db.jdbc, unavailableStore, json, Clock.systemUTC());
+            assertThat(reader.effectiveDocument(actor.projectId())).isEqualTo(source);
+            var administrator = new SessionIdentity(actor.projectId(), "admin", Set.of("project_admin"), Set.of(), true);
+            var legacy = json.<com.fasterxml.jackson.databind.JsonNode>valueToTree(reader.configurationRevision(administrator, "legacy"));
+            assertThat(legacy).isEqualTo(archived);
+            var scoped = new SessionIdentity(actor.projectId(), "viewer", Set.of("viewer"), Set.of("local"), false);
+            assertThatThrownBy(() -> reader.configurationRevision(scoped, "1"))
+                .isInstanceOfSatisfying(PlatformException.class, e -> assertThat(e.status().value()).isEqualTo(403));
+            var otherProject = new SessionIdentity("OTHER", "viewer", Set.of("viewer"), Set.of(), true);
+            assertThatThrownBy(() -> reader.configurationRevision(otherProject, "1"))
+                .isInstanceOfSatisfying(PlatformException.class, e -> assertThat(e.status().value()).isEqualTo(404));
+            assertThat(db.transaction(reader::importActiveSnapshots)).isZero();
+            assertThat(db.transaction(reader::importArchivedSnapshots)).isZero();
+            org.mockito.Mockito.verifyNoInteractions(unavailableStore);
         }
     }
 

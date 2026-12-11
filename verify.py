@@ -529,6 +529,11 @@ def test_agent_execution_dag():
             and all(re.fullmatch(r'[0-9]{18}', x[key]) for x in designs for key in ('componentId','revisionId')),
             'MagicPath 项目和定稿编号不完整')
     require([x['routePath'] for x in designs[3:]] == [x['routePath'] for x in pages], 'MagicPath 定稿路由与业务路由不一致')
+    r2_designs = {x['pageId']: x['r2InteractionDesign'] for x in designs if 'r2InteractionDesign' in x}
+    require(set(r2_designs) == {'P02','P04','P05','P06','P16','P17'}
+            and all(d['section'] and d['previewUrl'].startswith('https://designs.magicpath.ai/v1/')
+                    and all(re.fullmatch(r'[0-9]{18}', d[k]) for k in ('componentId','revisionId'))
+                    for d in r2_designs.values()), 'R2 页面交互须登记 MagicPath 修订与预览')
     require(len({p['routePath'] for p in pages})==28 and len({p['componentFile'] for p in pages})==28,'28个页面routePath与componentFile必须唯一且独立')
     req_page_fields=('allowedRoles','dataSourceMode','contractBoundaryNote','verifiableAction','expectedState','hardwareBoundary')
     for p in pages:

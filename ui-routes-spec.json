@@ -181,7 +181,8 @@
         "fetchOnlineGis",
         "updateProject",
         "archiveProject",
-        "restoreProject"
+        "restoreProject",
+        "getProjectConfigurationRevision"
       ],
       "allowedRoles": [
         "viewer",
@@ -214,7 +215,8 @@
         "getAssetQuota",
         "createUploadSession",
         "readAssetBundleEntry",
-        "convertOsgbAsset"
+        "convertOsgbAsset",
+        "getProjectConfigurationRevision"
       ],
       "allowedRoles": [
         "project_admin"
@@ -338,7 +340,8 @@
         "updateAssetMetadata",
         "recycleAssetVersion",
         "restoreAssetVersion",
-        "getAssetStorageStatus"
+        "getAssetStorageStatus",
+        "getProjectConfigurationRevision"
       ],
       "allowedRoles": [
         "viewer",
@@ -622,7 +625,8 @@
         "listRuns",
         "getFacilityZoneMappings",
         "publishFacilityZoneMappings",
-        "readAssetBundleEntry"
+        "readAssetBundleEntry",
+        "getProjectConfigurationRevision"
       ],
       "allowedRoles": [
         "operator",
@@ -659,7 +663,8 @@
         "getObjectSpatialResult",
         "listFacilityZones",
         "getFacilityZoneMappings",
-        "readAssetBundleEntry"
+        "readAssetBundleEntry",
+        "getProjectConfigurationRevision"
       ],
       "allowedRoles": [
         "viewer",
@@ -1043,6 +1048,12 @@
         "revisionId": "481362522008596481",
         "previewUrl": "https://designs.magicpath.ai/v1/sparkling-morning-1053",
         "section": "区域模型和建筑要素关联"
+      },
+      "r2InteractionDesign": {
+        "componentId": "481954852914737152",
+        "revisionId": "481956254940536832",
+        "previewUrl": "https://designs.magicpath.ai/v1/fiercely-cliff-6324",
+        "section": "三维模型配准"
       }
     },
     {
@@ -1057,7 +1068,13 @@
       "routePath": "/data/dictionaries",
       "componentId": "476274171601629184",
       "revisionId": "478366823096659968",
-      "previewUrl": "https://designs.magicpath.ai/v1/bold-meadow-6818"
+      "previewUrl": "https://designs.magicpath.ai/v1/bold-meadow-6818",
+      "r2InteractionDesign": {
+        "componentId": "481954845796999168",
+        "revisionId": "481956249404051456",
+        "previewUrl": "https://designs.magicpath.ai/v1/keen-pool-2846",
+        "section": "业务字典版本与字段"
+      }
     },
     {
       "pageId": "P05",
@@ -1070,6 +1087,12 @@
         "revisionId": "481362522008596481",
         "previewUrl": "https://designs.magicpath.ai/v1/sparkling-morning-1053",
         "section": "从台账对象查看空间成果"
+      },
+      "r2InteractionDesign": {
+        "componentId": "481954845796999168",
+        "revisionId": "481956249404051456",
+        "previewUrl": "https://designs.magicpath.ai/v1/keen-pool-2846",
+        "section": "动态对象扩展属性"
       }
     },
     {
@@ -1081,7 +1104,13 @@
       "routePath": "/data/explorer",
       "componentId": "476274176001445888",
       "revisionId": "481810070640922624",
-      "previewUrl": "https://designs.magicpath.ai/v1/rapidly-lake-4033"
+      "previewUrl": "https://designs.magicpath.ai/v1/rapidly-lake-4033",
+      "r2InteractionDesign": {
+        "componentId": "481954845796999168",
+        "revisionId": "481956249404051456",
+        "previewUrl": "https://designs.magicpath.ai/v1/keen-pool-2846",
+        "section": "业务记录与导入预检"
+      }
     },
     {
       "pageId": "P07",
@@ -1157,14 +1186,26 @@
       "routePath": "/scenes/studio",
       "componentId": "476187036034932736",
       "revisionId": "481660721348886528",
-      "previewUrl": "https://designs.magicpath.ai/v1/purely-road-4276"
+      "previewUrl": "https://designs.magicpath.ai/v1/purely-road-4276",
+      "r2InteractionDesign": {
+        "componentId": "481954852914737152",
+        "revisionId": "481956254940536832",
+        "previewUrl": "https://designs.magicpath.ai/v1/fiercely-cliff-6324",
+        "section": "场景装配与发布"
+      }
     },
     {
       "pageId": "P17",
       "routePath": "/scenes/cockpit",
       "componentId": "476278195646242816",
       "revisionId": "481660726881169408",
-      "previewUrl": "https://designs.magicpath.ai/v1/joyfully-gulf-7836"
+      "previewUrl": "https://designs.magicpath.ai/v1/joyfully-gulf-7836",
+      "r2InteractionDesign": {
+        "componentId": "481954852914737152",
+        "revisionId": "481956254940536832",
+        "previewUrl": "https://designs.magicpath.ai/v1/fiercely-cliff-6324",
+        "section": "已发布场景"
+      }
     },
     {
       "pageId": "P18",

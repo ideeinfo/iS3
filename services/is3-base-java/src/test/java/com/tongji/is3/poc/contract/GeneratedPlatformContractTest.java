@@ -45,7 +45,8 @@ class GeneratedPlatformContractTest {
                 }
             })
         );
-        assertThat(expected).hasSize(147)
+        assertThat(expected).hasSize(148)
+            .containsEntry("getProjectConfigurationRevision", "GET /poc/v1/project-setup/revisions/{version}")
             .containsEntry("listAccessUsers", "GET /poc/v1/admin/users")
             .containsEntry("updateProjectMemberRoles", "PUT /poc/v1/project-members/{accountId}/roles")
             .containsEntry("archiveRegistryObject", "DELETE /poc/v1/objects/{objectId}")

@@ -2404,6 +2404,35 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       x-platform-admin: required
+  /project-setup/revisions/{version}:
+    get:
+      operationId: getProjectConfigurationRevision
+      summary: 从业务配置表读取指定工程修订
+      x-roles: [project_admin, viewer, operator, worker]
+      parameters:
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$'
+      responses:
+        '200':
+          description: 业务配置的版本化投影
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '401':
+          description: 登录态或凭据无效
+        '403':
+          description: 当前身份没有工程级授权
+        '404':
+          description: 工程修订不存在
+      security:
+      - sessionBearer: []
+      - sessionCookie: []
 components:
   schemas:
     AuthLoginRequest:

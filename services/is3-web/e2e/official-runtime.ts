@@ -90,7 +90,7 @@ async function setPreferences(page: Page | BrowserContext, options: BrowserSessi
     locale: options.locale ?? 'zh-CN', theme: options.theme ?? 'light' })
 }
 
-export const setupPath = /\/poc\/v1\/assets\/PROJECT-SETUP\/versions\/[^/]+\/content$/
+export const setupPath = /\/poc\/v1\/project-setup\/revisions\/[^/]+$/
 function activeFixture(projectId: string) {
   const catalog = JSON.parse(readFileSync(new URL('../../../samples/project-assets.json', import.meta.url), 'utf8'))
   const sample = catalog[projectId]

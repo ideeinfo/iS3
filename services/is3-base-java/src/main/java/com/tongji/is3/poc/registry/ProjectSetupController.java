@@ -23,6 +23,9 @@ public class ProjectSetupController implements ProjectSetupApi {
     @Override public ResponseEntity<SetupState> getProjectSetup() {
         return ResponseEntity.ok(registry.state(SessionIdentity.require(request)));
     }
+    @Override public ResponseEntity<Object> getProjectConfigurationRevision(String version) {
+        return ResponseEntity.ok(registry.configurationRevision(SessionIdentity.require(request), version));
+    }
     @Override public ResponseEntity<SetupCheck> previewProjectSetup(SetupChange change) {
         return ResponseEntity.ok(registry.preview(SessionIdentity.require(request),change));
     }

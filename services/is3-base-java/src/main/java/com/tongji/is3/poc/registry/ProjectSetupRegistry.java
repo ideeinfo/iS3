@@ -1,5 +1,6 @@
 package com.tongji.is3.poc.registry;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tongji.is3.poc.analysis.SpatialAnalysis;
@@ -18,6 +19,8 @@ import com.tongji.is3.poc.generated.model.SetupIssue;
 import com.tongji.is3.poc.generated.model.SetupRevision;
 import com.tongji.is3.poc.generated.model.RegistryTemplateRef;
 import com.tongji.is3.poc.generated.model.SetupState;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -35,7 +38,9 @@ import java.util.Set;
 
 @Service
 public class ProjectSetupRegistry {
+    private static final Logger LOG = LoggerFactory.getLogger(ProjectSetupRegistry.class);
     private static final String ASSET = "PROJECT-SETUP";
+    private static final Set<String> CONFIGURATION_READ_ROLES = Set.of("project_admin", "viewer", "worker", "operator");
     private final JdbcTemplate jdbc;
     private final DataServiceAdapter assets;
     private final ObjectMapper json;
@@ -44,11 +49,13 @@ public class ProjectSetupRegistry {
     private final jakarta.validation.Validator validator;
     private final SpatialAnalysis spatial;
     private final ConcurrentLruCache<DataServiceAdapter.Asset,JsonNode> cache;
+    private final ProjectConfigurationRows configurationRows;
 
     public ProjectSetupRegistry(JdbcTemplate jdbc, DataServiceAdapter assets, ObjectMapper json, AuditEventStore audit, Clock clock,
                                 jakarta.validation.Validator validator, SpatialAnalysis spatial) {
         this.jdbc=jdbc; this.assets=assets; this.json=json; this.audit=audit; this.clock=clock; this.validator=validator;
         cache=new ConcurrentLruCache<>(64, this::read);
+        this.configurationRows = new ProjectConfigurationRows(jdbc, json);
         this.spatial=spatial;
     }
 
@@ -98,10 +105,74 @@ public class ProjectSetupRegistry {
     private static PlatformException invalidDocument() {
         return new PlatformException(422,"INVALID_SETUP","工程配置必须是有效的 JSON 对象",List.of("configuration"));
     }
+    @Transactional
+    public int importActiveSnapshots() {
+        var pending = jdbc.queryForList("""
+            SELECT h.project_id FROM project_setup_head h
+            WHERE NOT EXISTS (
+                SELECT 1 FROM project_configuration_revision r
+                WHERE r.project_id=h.project_id AND r.version=h.version
+            ) ORDER BY h.project_id
+            """, String.class);
+        int imported = 0;
+        for (String project : pending) {
+            jdbc.queryForObject("SELECT project_id FROM project WHERE project_id=? FOR UPDATE", String.class, project);
+            String version = head(project).version();
+            if (version != null && configurationRows.find(project, version).isEmpty()) {
+                var snapshot = snapshot(project, version).orElseThrow(() ->
+                    new IllegalStateException("活动工程配置快照缺失：" + project + "/" + version));
+                imported += configurationRows.importRevision(project, version, snapshot);
+            }
+        }
+        return imported;
+    }
+
+    @Transactional
+    public int importArchivedSnapshots() {
+        record Revision(String projectId, String version) {}
+        var pending = jdbc.query("""
+            SELECT DISTINCT p.project_id, p.version FROM project_setup_publication p
+            JOIN asset_version a USING (project_id, asset_id, version)
+            WHERE a.deleted_at IS NULL AND NOT EXISTS (
+                SELECT 1 FROM project_configuration_revision r
+                WHERE r.project_id=p.project_id AND r.version=p.version
+            ) ORDER BY p.project_id, p.version
+            """, (row, index) -> new Revision(row.getString(1), row.getString(2)));
+        int imported = 0;
+        for (var revision : pending) {
+            try {
+                var snapshot = snapshot(revision.projectId(), revision.version());
+                if (snapshot.isPresent()) {
+                    imported += configurationRows.importRevision(revision.projectId(), revision.version(), snapshot.get());
+                }
+            } catch (PlatformException error) {
+                if (!Set.of(404, 422).contains(error.status().value())) throw error;
+                LOG.warn("历史工程配置快照不可用，工程 {} 修订 {}", revision.projectId(), revision.version());
+            }
+        }
+        return imported;
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> configurationRevision(SessionIdentity identity, String version) {
+        if (!canReadConfiguration(identity)) throw new PlatformException(403, "FORBIDDEN_SCOPE", "工程配置需要项目级授权");
+        var configuration = configurationRows.find(identity.projectId(), version)
+            .orElseThrow(() -> new PlatformException(404, "NOT_FOUND", "工程配置版本不存在", List.of("version")));
+        return json.convertValue(configuration, new TypeReference<>() {});
+    }
+
+    private boolean canReadConfiguration(SessionIdentity identity) {
+        return identity.allObjects() && identity.roles().stream().anyMatch(CONFIGURATION_READ_ROLES::contains);
+    }
+
+    private Optional<JsonNode> snapshot(String project, String version) {
+        return assets.projectSetup(project, version).map(cache::get);
+    }
+
     private JsonNode document(String project, String version) {
-        if (version==null) return MissingNode.getInstance();
-        return assets.projectSetup(project,version).map(cache::get)
-            .orElseThrow(() -> new PlatformException(404,"NOT_FOUND","工程配置版本不存在",List.of("version")));
+        if (version == null) return MissingNode.getInstance();
+        return configurationRows.find(project, version).orElseThrow(() ->
+            new PlatformException(503, "CONFIGURATION_NOT_READY", "活动工程配置尚未迁移", List.of("version")));
     }
     /** Callers consume only the declared capabilities or adapter descriptors for their scoped project. */
     public JsonNode effectiveDocument(String project) {
@@ -136,7 +207,7 @@ public class ProjectSetupRegistry {
     public SetupState state(SessionIdentity identity) {
         String project=identity.projectId();
         Head head=head(project);
-        boolean raw=identity.allObjects() && identity.roles().stream().anyMatch(Set.of("viewer","worker","operator")::contains);
+        boolean raw=canReadConfiguration(identity);
         boolean manage=identity.allObjects() && identity.roles().contains("project_admin");
         var history=manage ? jdbc.query("""
             SELECT h.version,a.sha256,h.author,h.published_at FROM project_setup_publication h
@@ -176,11 +247,12 @@ public class ProjectSetupRegistry {
 
     private JsonNode candidate(SessionIdentity identity, SetupChange change) {
         if (!identity.allObjects()) throw new PlatformException(403,"FORBIDDEN_SCOPE","发布需要工程级授权");
-        var existing=assets.projectSetup(identity.projectId(),change.version());
+        var existing = configurationRows.find(identity.projectId(), change.version())
+            .or(() -> snapshot(identity.projectId(), change.version()));
         if (change._configuration()==null)
-            return existing.map(cache::get).orElseThrow(() -> new PlatformException(404,"NOT_FOUND","请先登记工程配置版本",List.of("version")));
+            return existing.orElseThrow(() -> new PlatformException(404,"NOT_FOUND","请先登记工程配置版本",List.of("version")));
         JsonNode proposed=json.valueToTree(change._configuration());
-        if (existing.isPresent() && !cache.get(existing.get()).equals(proposed))
+        if (existing.isPresent() && !existing.get().equals(proposed))
             throw new PlatformException(409,"VERSION_CONFLICT","该版本已登记其他内容，请使用新的版本号",List.of("version"));
         return proposed;
     }
@@ -404,6 +476,7 @@ public class ProjectSetupRegistry {
                     "application/json","project");
             } catch (IOException e) { throw invalidDocument(); }
         }
+        configurationRows.importRevision(project, change.version(), proposed);
         long generation=before.generation()+1;
         jdbc.update("""
             INSERT INTO project_setup_head (project_id,asset_id,version,generation) VALUES (?,?,?,?)

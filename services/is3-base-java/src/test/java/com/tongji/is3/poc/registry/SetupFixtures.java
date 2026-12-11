@@ -36,5 +36,6 @@ public final class SetupFixtures {
         assets.uploadAsset(new SessionIdentity(project,"fixture", Set.of("project_admin"),Set.of(),true),"PROJECT-SETUP","1",
             new ByteArrayResource(json.writeValueAsBytes(doc)),"application/json","project");
         ProjectSetupRegistry.adoptSeed(jdbc,project);
+        new ProjectConfigurationRows(jdbc, json).importRevision(project, "1", doc);
     }
 }

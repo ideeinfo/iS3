@@ -889,7 +889,7 @@ test('P17 三维场景直接点选同版计算区和两栋建筑', async ({ page
     })
     if (pathname.endsWith('/objects')) return route.fulfill({ json: objects })
     if (setupPath.test(pathname)) {
-      const old = pathname.endsWith('/' + revision + '/content')
+      const old = pathname.endsWith('/' + revision)
       if (old) versions.push(revision)
       return route.fulfill({ json: old ? archived : current })
     }
@@ -1130,7 +1130,7 @@ test('P17 切换指标后定位另一个构件并复用模型视口', async ({ p
     { ...original, resultId, metricLabelZh: '年度复核', metricLabelEn: 'Annual review', objects: [second] },
   ]
   const version = setupStateFixture(projectIds.energy).currentVersion
-  await page.route(`**/assets/PROJECT-SETUP/versions/${version}/content`, route => route.fulfill({ json: setup }))
+  await page.route(`**/project-setup/revisions/${version}`, route => route.fulfill({ json: setup }))
   const manifest = manifests['RES-ENERGY-01']
   await page.route('**/poc/v1/results?**', route => new URL(route.request().url()).searchParams.get('resultId') === resultId
     ? route.fulfill({ json: [{ resultId, runId: 'R-ENERGY-SECONDARY', gridVersion: manifest.gridVersion, unit: manifest.unit }] })

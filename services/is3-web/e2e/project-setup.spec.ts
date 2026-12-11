@@ -31,7 +31,11 @@ test('配置文件须显式填写业务标签与设施锚点，修正后才可�
   await expect(page.getByTestId('setup-publish')).toBeDisabled()
 })
 
-test('原始桥梁工程按文件内容加载，缺失和损坏配置不会回落到示范算例', async ({ page }) => {
+test('桥梁工程读取已发布修订，缺失和损坏配置不会回落到示范算例', async ({ page }) => {
+  const snapshotRequests: string[] = []
+  page.on('request', request => {
+    if (new URL(request.url()).pathname.startsWith('/poc/v1/assets/PROJECT-SETUP/')) snapshotRequests.push(request.url())
+  })
   await fixtureSession(page, ['project_admin'], 'fixed', 'bridge')
   const setup = fixtureSetup('PRJ-BRIDGE')
   const replacement = {
@@ -53,6 +57,7 @@ test('原始桥梁工程按文件内容加载，缺失和损坏配置不会回�
     await expect(page.getByTestId('runs-empty')).toBeVisible()
     await expect(page.getByTestId('runs-tree')).toHaveCount(0)
   }
+  expect(snapshotRequests).toEqual([])
 })
 
 test('空白工程支持非案例坐标范围、跨会话服务端草稿、预检差异、发布与切回', async ({ page }) => {
