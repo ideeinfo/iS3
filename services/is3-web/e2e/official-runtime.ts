@@ -82,7 +82,8 @@ export async function asBrowser(page: Page, entryUrl: string, options: BrowserSe
     `${origin}${formal || options.password ? '/api/v1' : '/poc/v1'}/auth/login`, {
     data: { mode: 'password', username, password, projectId, role },
   }), 200)
-  expect(session.username === username).toBe(true)
+  if (formal) expect(session.isPlatformAdmin).toBe(true)
+  else expect(session.username === username).toBe(true)
   expect(session).toMatchObject({ role, ...(projectId ? { projectId } : {}) })
   await setPreferences(page, options, origin)
   return session

@@ -24,15 +24,11 @@ final class AccountSessionCookies {
     }
 
     String[] headers(HttpServletRequest request, String token, Duration maxAge) {
-        return new String[]{
-            cookie(request, token, maxAge, CasbinRoleGuard.API_PREFIX).toString(),
-            cookie(request, token, maxAge, CanonicalApiFilter.API_PREFIX).toString()
-        };
-    }
-
-    private ResponseCookie cookie(HttpServletRequest request, String token, Duration maxAge, String path) {
-        return ResponseCookie.from(NAME, token).httpOnly(true).secure(request.isSecure() || secureCookie)
-            .sameSite("Lax").path(path).maxAge(maxAge).build();
+        String legacy = ResponseCookie.from(NAME, token).httpOnly(true).secure(request.isSecure() || secureCookie)
+            .sameSite("Lax").path(CasbinRoleGuard.API_PREFIX).maxAge(maxAge).build().toString();
+        String canonical = legacy.replace("; Path=" + CasbinRoleGuard.API_PREFIX + ";",
+            "; Path=" + CanonicalApiFilter.API_PREFIX + ";");
+        return new String[]{legacy, canonical};
     }
 
     String token(HttpServletRequest request) {

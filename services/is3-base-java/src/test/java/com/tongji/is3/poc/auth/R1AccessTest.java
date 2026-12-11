@@ -122,6 +122,33 @@ class R1AccessTest {
         }
     }
 
+    @Test
+    void promotesAnExistingPilotAdministratorOnlyDuringAnExplicitUpgrade() {
+        try (var db = fixture()) {
+            String oldPassword = freshPassword();
+            String newPassword = freshPassword();
+            db.jdbc.update("UPDATE user_account SET password_hash=? WHERE account_id=?", PasswordHash.encode(oldPassword), ADMIN.principal());
+            var pilot = new AccountSessions(db.jdbc, JSON, CLOCK, "fixed", "sandbox", "", oldPassword, false, false, "", "");
+            var previous = db.transaction(() -> pilot.login(
+                new AccountSessions.LoginRequest("password", "admin", oldPassword, null, PROJECT, null), null));
+            var fresh = new ProductionBootstrap(db.jdbc, "admin", newPassword, false);
+            assertThatThrownBy(() -> db.transaction(() -> { fresh.run(null); return true; }))
+                .isInstanceOf(IllegalStateException.class).hasMessage("正式管理员登录名已被占用");
+
+            var upgrade = new ProductionBootstrap(db.jdbc, "admin", newPassword, true);
+            db.transaction(() -> { upgrade.run(null); return true; });
+            var formal = new AccountSessions(db.jdbc, JSON, CLOCK, "fixed", "production", "", "", false, false, "", "");
+            assertThat(formal.session(previous.token())).isEmpty();
+            assertCode(() -> db.transaction(() -> formal.login(
+                new AccountSessions.LoginRequest("password", "admin", oldPassword, null, PROJECT, null), null)), "UNAUTHENTICATED");
+            var current = db.transaction(() -> formal.login(
+                new AccountSessions.LoginRequest("password", "admin", newPassword, null, "PRJ-WORKSPACE", null), null));
+            assertThat(current.account().accountId()).isEqualTo(ADMIN.principal());
+            assertThat(current.account().projectIds()).contains(PROJECT, "PRJ-WORKSPACE");
+            assertThat(current.account().isPlatformAdmin()).isTrue();
+        }
+    }
+
     private static AccessDirectory directory(StepTwoDatabase db) {
         return new AccessDirectory(db.jdbc, JSON, new AuditEventStore(db.jdbc, CLOCK));
     }
