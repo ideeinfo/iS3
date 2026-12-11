@@ -14,6 +14,7 @@ WORKDIR /workspace
 COPY platform.openapi.json .
 COPY services/is3-base-java ./services/is3-base-java
 RUN --mount=type=cache,target=/root/.m2,sharing=locked \
+    --mount=type=bind,source=samples,target=/workspace/samples \
     mvn -B -f services/is3-base-java/pom.xml package
 
 FROM eclipse-temurin:21-jre

@@ -35,7 +35,8 @@ test.beforeAll(async ({ baseURL }) => {
     const password = 'Matrix5-' + randomUUID()
     const user = await accepted<{ accountId: string }>(await administration.post('/api/v1/admin/users', { data: {
       username, displayName: username, principalType: 'human', defaultRole: role,
-      allowedRoles: [role], initialPassword: password, projectIds: [session.projectId],
+      allowedRoles: role === 'operator' ? ['operator', 'viewer'] : ['viewer'],
+      initialPassword: password, projectIds: [session.projectId],
     } }), 201)
     accountIds.push(user.accountId)
     browserAccounts.set(role, { username, password, projectId: session.projectId })
@@ -129,8 +130,8 @@ for (const { pageId, routePath } of pages) {
         const chart = main.locator('[data-is3-chart]').first()
         if (pageId === 'P10') {
           const refresh = main.getByTestId('p10-refresh')
-          if (production && await refresh.isDisabled()) {
-            await expect(refresh).toBeDisabled()
+          if (production && !await refresh.count()) {
+            await expect(main.getByTestId('r3-series-query')).toBeDisabled()
           } else {
             await refresh.click()
             await expect(chart).toBeVisible()
