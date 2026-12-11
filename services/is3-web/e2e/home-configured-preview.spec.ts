@@ -42,7 +42,7 @@ test('HOME follows configured source assets, timestamps, raster thresholds and l
   const rasterFiles: Record<string, string> = {
     W15: 'depth-0815.asc', W30: 'depth-0830.asc', TERRAIN: 'terrain.json',
   }
-  await page.route('**/poc/v1/**', route => {
+  await page.route('**/{api,poc}/v1/**', route => {
     const path = new URL(route.request().url()).pathname
     if (isAccountRoute(path)) return route.fallback()
     if (path.startsWith('/poc/v1/assets/' + asset.assetId + '/')) {
@@ -94,7 +94,7 @@ test('HOME follows configured source assets, timestamps, raster thresholds and l
 test('HOME does not request configured series for a role without viewer access', async ({ page }) => {
   await fixtureSession(page, ['project_admin'], 'fixed', 'bridge')
   let assetRequests = 0
-  await page.route('**/poc/v1/**', route => {
+  await page.route('**/{api,poc}/v1/**', route => {
     const path = new URL(route.request().url()).pathname
     if (isAccountRoute(path)) return route.fallback()
     if (path.startsWith('/poc/v1/assets/')) assetRequests++

@@ -143,7 +143,7 @@ test('P07, P25 and P08 configure a new device before sampling its registered cha
   await expect(page.getByTestId('p25-trial')).toBeVisible()
   let releaseRead!: () => void
   const pendingRead = new Promise<void>(resolve => { releaseRead = resolve })
-  await page.route('**/poc/v1/iot/device-channels', async route => {
+  await page.route('**/{api,poc}/v1/iot/device-channels', async route => {
     await pendingRead
     await route.continue()
   }, { times: 1 })

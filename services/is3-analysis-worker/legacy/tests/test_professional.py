@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 SERVICE_DIR = Path(__file__).resolve().parents[1]
-SAMPLES = SERVICE_DIR.parents[1] / "samples"
+SAMPLES = SERVICE_DIR.parents[2] / "samples"
 SPEC = importlib.util.spec_from_file_location("is3_professional_main", SERVICE_DIR / "app/main.py")
 MODULE = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = MODULE

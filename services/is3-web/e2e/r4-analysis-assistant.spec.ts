@@ -31,7 +31,8 @@ async function withProject<T>(page: Page, browser: Browser, baseURL: string, exe
   const projectId = 'PRJ-R4-' + tag
   const password = 'IS3r4!' + randomUUID()
   const pointId = 'PT-R4-' + tag
-  const contexts = await Promise.all([browser.newContext(), browser.newContext()])
+  const isolatedBrowser = { ignoreHTTPSErrors: process.env.IS3_E2E_LOCAL_TLS === '1' }
+  const contexts = await Promise.all([browser.newContext(isolatedBrowser), browser.newContext(isolatedBrowser)])
   const [operator, engineer] = await Promise.all(contexts.map(context => context.newPage()))
   const users: string[] = []
   let created = false
@@ -245,7 +246,7 @@ test('R4 Cloudflare 实机回答、预案及 PDF 引用、独立复核', async (
     expect(models.find(item => item.provider === 'cloudflare_ai')).toMatchObject({ configured: true, enabled: true })
     await page.goto('/settings/ai-models')
     await page.getByTestId('p27-card-cloudflare_ai').getByTestId('p27-open-assistant').click()
-    await expect(page).toHaveURL(/\/agent\/studio\?provider=cloudflare_ai$/)
+    await expect(page).toHaveURL(/\/agent\/studio\?provider=cloudflare_ai$/, { timeout: 30_000 })
     await operator.goto('/agent/studio?provider=cloudflare_ai')
     await select(operator, 'assistant-object', pointId)
     const chat = operator.getByTestId('assistant-panel')

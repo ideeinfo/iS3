@@ -185,7 +185,7 @@ export class PlatformClient {
   }
 
   private path(route: PlatformPath, params: Params = {}): string {
-    return '/poc/v1' + route.replace(/\{(\w+)\}/g, (_, key: string) => {
+    return '/api/v1' + route.replace(/\{(\w+)\}/g, (_, key: string) => {
       const value = params[key]
       if (value === null || value === undefined || value === '') throw new Error(`Missing route parameter ${key}`)
       return encodeURIComponent(String(value))

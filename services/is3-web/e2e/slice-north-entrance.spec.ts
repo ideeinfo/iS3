@@ -54,7 +54,7 @@ test('North entrance joins the registry, real telemetry, simulation and two-fram
   await page.getByTestId('p08-preview').click()
   await expect(page.getByTestId('p08-preview-value')).toContainText('0.120 m')
   const [activation] = await Promise.all([
-    page.waitForResponse(response => new URL(response.url()).pathname === '/poc/v1/iot/bindings'
+    page.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/iot/bindings'
       && response.request().method() === 'POST'),
     page.getByTestId('p08-activate').click(),
   ])

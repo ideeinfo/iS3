@@ -1,10 +1,13 @@
 openapi: 3.1.0
 info:
   title: 同济 iS3 正式工作台公网契约
-  version: 1.4.0
-  description: 工程业务接口、访问控制与 S3 存储。岗位及工程范围由平台校验。
+  version: 1.5.0
+  description: 工程业务接口、访问控制与 S3 存储。岗位及工程范围由平台校验。新接入使用 /api/v1。
 servers:
 - url: /api/v1
+  description: 正式接口
+- url: /poc/v1
+  description: 存量客户端兼容接口
 paths:
   /auth/login:
     post:

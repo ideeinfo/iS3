@@ -22,7 +22,7 @@ test('多标签同步工程项目与退出，旧项目的写操作不重放', as
   const failedWrites: (string | undefined)[] = []
   const authHeaders: (string | undefined)[] = []
 
-  await context.route('**/poc/v1/**', async intercept => {
+  await context.route('**/{api,poc}/v1/**', async intercept => {
     const request = intercept.request()
     const { pathname } = new URL(request.url())
     const scope = request.headers()['x-is3-session-context']
@@ -45,14 +45,14 @@ test('多标签同步工程项目与退出，旧项目的写操作不重放', as
       return intercept.fulfill({ status: 409, json: { code: 'STALE_CONTEXT' } })
     }
     if (pathname.endsWith('/projects')) return intercept.fulfill({ json: { items } })
-    if (pathname === '/poc/v1/project-setup') return intercept.fulfill({ json: setupStateFixture(active!.projectId) })
+    if (pathname === '/api/v1/project-setup') return intercept.fulfill({ json: setupStateFixture(active!.projectId) })
     if (setupPath.test(pathname)) return intercept.fulfill({ json: fixtureSetup(active!.projectId) })
     if (pathname.endsWith('/objects')) return intercept.fulfill({ json: [] })
     if (pathname.endsWith('/iot/twin-bindings')) {
       return intercept.fulfill({ json: { products: active!.projectId === ids[0] ? [product] : [], bindings: [], channelBindings: [] } })
     }
-    if (pathname === '/poc/v1/iot/templates' && request.method() === 'GET') return intercept.fulfill({ json: [] })
-    if (pathname === '/poc/v1/iot/tasks' && request.method() === 'GET') {
+    if (pathname === '/api/v1/iot/templates' && request.method() === 'GET') return intercept.fulfill({ json: [] })
+    if (pathname === '/api/v1/iot/tasks' && request.method() === 'GET') {
       return intercept.fulfill({ json: active!.projectId === ids[0] ? [{ ...listener, state: 'draft' }] : [] })
     }
     throw new Error(`意外平台请求：${pathname}`)

@@ -891,7 +891,7 @@
       "contractBoundaryNote": "MCP 能力发现、蓝图沙盒干跑与人工批准落库 100% 走 getMcpCapabilityManifest (GET /poc/v1/mcp/manifest) / dryRunBlueprint (POST /poc/v1/blueprints/dry-run) / commitBlueprint (POST /poc/v1/blueprints/{blueprintId}/commit)。注意：13B 公网白名单默认拒绝 GET /poc/v1/mcp/manifest、/mcp/* 及 /poc/v1/blueprints/*。",
       "verifiableAction": "由配置助手预览原草案后验证提交返回 403，再由独立数据或物联复核人打开同版本和同内容，核对预览并提交。",
       "expectedState": "manifest 完整包含 ours/chengjian/tongyan 三方 MCP 描述；config_assistant 执行 dryRun 成功（200）但调用 commitBlueprint 必返 403 FORBIDDEN_SCOPE；切换人工身份批准后返回 status='committed' 并完成三路 DAG 落库",
-      "hardwareBoundary": "PoC对接轻量 stub-agent-harness；正式期切向城建自研 Agent Platform",
+      "hardwareBoundary": "生产固定端助手调用已配置模型与工程只读工具，蓝图提交后须由独立账号人工审批",
       "acceptanceCheck": "直观验证 config_assistant 可干跑预检但直写必返 403，人工复核批准后 commitBlueprint 落库成功"
     },
     {

@@ -6,7 +6,7 @@ import { fixtureSession, fixtureSetup, pointPageFixture, sampleRequest, setLocal
 const draftState = { publicationId: 'PUB-01', version: '1', approval: 'draft', delivery: 'pending', mode: 'sandbox' }
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/poc/v1/**', async intercept => {
+  await page.route('**/{api,poc}/v1/**', async intercept => {
     const path = new URL(intercept.request().url()).pathname
     if (path === '/poc/v1/project-setup') return intercept.fulfill({ json: setupStateFixture('PRJ-SHATIN') })
     if (setupPath.test(path)) {
@@ -148,7 +148,7 @@ test('窄纵向视口展开全部导航时只滚动左栏', async ({ page }) => 
 
 test('首页按全部工程对象先排序，再分页和检索', async ({ page }) => {
   await fixtureSession(page, ['viewer'], 'fixed', 'energy')
-  await page.route('**/poc/v1/objects', route => route.fulfill({ json: Array.from({ length: 12 }, (_, index) => ({
+  await page.route('**/{api,poc}/v1/objects', route => route.fulfill({ json: Array.from({ length: 12 }, (_, index) => ({
     objectId: `OBJ-${String(index + 1).padStart(2, '0')}`,
     name: `楼宇 ${index + 1}`,
     kind: 'facility',
@@ -212,33 +212,33 @@ test('V1.0.1 补丁：侧栏切换零报错、中等视口不折行、英文无 
   page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()) })
 
   await fixtureSession(page, ['viewer'], 'fixed', 'bridge')
-  await page.route('**/poc/v1/objects', route => route.fulfill({ json: [] }))
-  await page.route('**/poc/v1/assets/BRIDGE/versions/1/content', route => route.fulfill({
+  await page.route('**/{api,poc}/v1/objects', route => route.fulfill({ json: [] }))
+  await page.route('**/{api,poc}/v1/assets/BRIDGE/versions/1/content', route => route.fulfill({
     json: { frames: [['08:15', 0.002], ['08:30', 0.0032]] },
   }))
-  await page.route('**/poc/v1/results/RES-CRACK-01/manifest', route => route.fulfill({
+  await page.route('**/{api,poc}/v1/results/RES-CRACK-01/manifest', route => route.fulfill({
     json: { resultId: 'RES-CRACK-01', gridVersion: '1', modelVersion: '1', verticalDatum: 'LOCAL-Z', files: [] },
   }))
   const bridgeSpatialDir = resolve(process.cwd(), '../../samples/files/case-spatial/bridge')
   const bridgeScene = readFileSync(resolve(bridgeSpatialDir, 'scene.json'))
   const { crs, sources } = JSON.parse(bridgeScene.toString('utf8'))
-  await page.route('**/poc/v1/assets/GIS-SCENE/versions/1/content', route => route.fulfill({
+  await page.route('**/{api,poc}/v1/assets/GIS-SCENE/versions/1/content', route => route.fulfill({
     status: 200,
     contentType: 'application/json',
     body: bridgeScene,
   }))
-  await page.route('**/poc/v1/assets/GIS-MAP/versions/1/content', route => route.fulfill({
+  await page.route('**/{api,poc}/v1/assets/GIS-MAP/versions/1/content', route => route.fulfill({
     status: 200,
     contentType: 'image/webp',
     body: readFileSync(resolve(bridgeSpatialDir, 'orthophoto.webp')),
   }))
   let releaseModel!: () => void
   const modelGate = new Promise<void>(resolve => { releaseModel = resolve })
-  await page.route('**/poc/v1/assets/BRIDGE-FBX/versions/1/content', async route => {
+  await page.route('**/{api,poc}/v1/assets/BRIDGE-FBX/versions/1/content', async route => {
     await modelGate
     await route.fulfill({ status: 404, json: { code: 'NOT_FOUND', message: 'stub' } })
   })
-  await page.route('**/poc/v1/assets/BRIDGE-CRACK-FBX/versions/1/content', async route => {
+  await page.route('**/{api,poc}/v1/assets/BRIDGE-CRACK-FBX/versions/1/content', async route => {
     await modelGate
     await route.fulfill({ status: 404, json: { code: 'NOT_FOUND', message: 'stub' } })
   })

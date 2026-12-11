@@ -12,6 +12,7 @@ import com.tongji.is3.poc.generated.model.PlanMatchesItemsInner;
 import com.tongji.is3.poc.generated.model.PlanQuery;
 import com.tongji.is3.poc.registry.ProjectSetupRegistry;
 import com.tongji.is3.poc.registry.HazardVocabulary;
+import com.tongji.is3.poc.registry.OfficialHistory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -52,14 +53,14 @@ public class PlanSearchService {
     private final AnalysisResultStore results;
     private final DemoClockProvider demoClock;
     private final ProjectSetupRegistry setups;
-    private final boolean sandbox;
+    private final OfficialHistory history;
     private final String seedQuery;
     private final String graphQuery;
 
     public PlanSearchService(JdbcTemplate jdbc, ObjectMapper json, PlatformTransactionManager tx,
                              RunOrchestrator runs, AnalysisResultStore results, DemoClockProvider demoClock,
                              ProjectSetupRegistry setups,
-                             @Value("${is3.mode:local}") String mode,
+                             OfficialHistory history,
                              @Value("${is3.analysis.plan-graph:is3_disaster_graph}") String graphName) {
         this.jdbc = jdbc;
         this.json = json;
@@ -68,7 +69,7 @@ public class PlanSearchService {
         this.results = results;
         this.demoClock = demoClock;
         this.setups = setups;
-        this.sandbox = "sandbox".equals(mode);
+        this.history = history;
         if (!graphName.matches("[a-z][a-z0-9_]{0,45}")) {
             throw new IllegalArgumentException("Invalid installation graph name");
         }
@@ -222,7 +223,7 @@ public class PlanSearchService {
     }
 
     private List<EmergencyPlanRecord> configuredPlans(String project) {
-        if (!sandbox) return List.of();
+        if (!history.allows(project)) return List.of();
         JsonNode doc = setups.effectiveDocument(project);
         JsonNode plans = doc.path("workflows").path("duty").path("referencePlans");
         if (!doc.path("capabilities").path("duty").asBoolean(true) || !plans.isArray()) return List.of();

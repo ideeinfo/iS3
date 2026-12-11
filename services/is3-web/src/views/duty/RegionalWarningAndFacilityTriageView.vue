@@ -6,7 +6,7 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import type { RasterFrame } from '../../adapters/SceneEngineAdapter'
 import { useWorkbench } from '../../workbench/context'
-import ShatinEvidenceMap from './ShatinEvidenceMap.vue'
+import EvidenceMap from './EvidenceMap.vue'
 import { evidenceRaster, sourceFrames, useDutyWorkflow } from './dutyEvidence'
 import { keyFor, usePageActions, type Model } from './workbenchActions'
 
@@ -177,7 +177,7 @@ function status(state: Model<'RunState'>['compute']) {
         <p class="hint">{{ t('地面与门槛高程是受控算例值。实测与计算值分别显示。', 'Ground and sill elevations come from the controlled case. Observed and computed levels are shown separately.') }}</p></section>
       </FloatingGlassWing>
       <section class="panel evidence-map-panel"><div class="panel-title"><h2>{{ t('建筑轮廓与水深', 'Footprints and water depth') }}</h2><span class="badge">{{ triage.gridVersion }}</span></div>
-        <ShatinEvidenceMap v-if="duty?.mapAsset" :asset="duty.mapAsset" interactive :raster="raster" />
+        <EvidenceMap v-if="duty?.mapAsset" :asset="duty.mapAsset" interactive :raster="raster" />
         <p v-if="mapMissing" class="hint">{{ t('栅格图层暂不可读，断面取值仍来自平台采样。', 'The raster is unavailable; section values still come from platform sampling.') }}</p></section>
       <FloatingGlassWing side="right" :title="t('入口高程断面', 'Entrance elevation section')">
         <section class="panel"><div class="panel-title"><h2>{{ t('入口高程断面', 'Entrance elevation section') }}</h2></div>

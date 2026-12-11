@@ -23,9 +23,16 @@ final class AccountSessionCookies {
         this.secureCookie = secureCookie || !Set.of("local", "test", "sandbox").contains(mode);
     }
 
-    ResponseCookie cookie(HttpServletRequest request, String token, Duration maxAge) {
+    String[] headers(HttpServletRequest request, String token, Duration maxAge) {
+        return new String[]{
+            cookie(request, token, maxAge, CasbinRoleGuard.API_PREFIX).toString(),
+            cookie(request, token, maxAge, CanonicalApiFilter.API_PREFIX).toString()
+        };
+    }
+
+    private ResponseCookie cookie(HttpServletRequest request, String token, Duration maxAge, String path) {
         return ResponseCookie.from(NAME, token).httpOnly(true).secure(request.isSecure() || secureCookie)
-            .sameSite("Lax").path(CasbinRoleGuard.API_PREFIX).maxAge(maxAge).build();
+            .sameSite("Lax").path(path).maxAge(maxAge).build();
     }
 
     String token(HttpServletRequest request) {

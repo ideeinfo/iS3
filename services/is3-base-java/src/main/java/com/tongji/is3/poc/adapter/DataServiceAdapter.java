@@ -1,5 +1,7 @@
 package com.tongji.is3.poc.adapter;
 
+import com.tongji.is3.poc.registry.OfficialHistory;
+
 import com.tongji.is3.poc.auth.SessionIdentity;
 import com.tongji.is3.poc.common.PlatformException;
 import com.tongji.is3.poc.generated.model.CatalogAsset;
@@ -61,7 +63,7 @@ public class DataServiceAdapter {
     private final Path sampleRoot;
     private final Path officialRoot;
     private final Path uploadRoot;
-    private final boolean sandbox;
+    private final OfficialHistory history;
     private final String bucket;
     private final S3Client s3;
 
@@ -70,18 +72,22 @@ public class DataServiceAdapter {
         this(jdbc, sampleRoot, mode, endpoint, bucket, region, "");
     }
 
+    public DataServiceAdapter(JdbcTemplate jdbc, String sampleRoot, String mode, String endpoint, String bucket,
+                              String region, String officialRoot) {
+        this(jdbc, sampleRoot, endpoint, bucket, region, officialRoot, new OfficialHistory(jdbc, mode, false));
+    }
+
     @Autowired
     public DataServiceAdapter(JdbcTemplate jdbc, @Value("${is3.assets.sample-root:/samples/files}") String sampleRoot,
-                              @Value("${is3.mode:local}") String mode,
                               @Value("${is3.assets.s3-endpoint:${S3_ENDPOINT:}}") String endpoint,
                               @Value("${is3.assets.bucket:}") String bucket,
                               @Value("${is3.assets.s3-region:us-east-1}") String region,
-                              @Value("${is3.seed.official-case-root:}") String officialRoot) {
+                              @Value("${is3.seed.official-case-root:}") String officialRoot, OfficialHistory history) {
         this.jdbc = jdbc;
         this.sampleRoot = Path.of(sampleRoot).toAbsolutePath().normalize();
         this.officialRoot = officialRoot.isBlank() ? null : Path.of(officialRoot).toAbsolutePath().normalize();
         this.uploadRoot = Path.of(System.getProperty("java.io.tmpdir"), "is3-uploaded-assets").toAbsolutePath().normalize();
-        this.sandbox = "sandbox".equals(mode);
+        this.history = history;
         this.bucket = bucket;
         if (bucket.isBlank()) {
             s3 = null;
@@ -211,7 +217,7 @@ public class DataServiceAdapter {
         requireProjectAssetGrant(identity);
         var row = jdbc.query(SELECT_FIELDS + " AND deleted_at IS NULL AND asset_id = ? AND version = ?", DataServiceAdapter::mapCatalogRow,
             identity.projectId(), assetId, version).stream().findFirst().orElseThrow(DataServiceAdapter::notFound);
-        if (!readable(row.asset())) {
+        if (!readable(row.asset(), history.allows(identity.projectId()))) {
             throw new PlatformException(403, "FORBIDDEN_SCOPE", "资产范围与当前访问会话不符");
         }
         return row;
@@ -219,8 +225,9 @@ public class DataServiceAdapter {
 
     /** Fixed registry entry used by the platform to resolve capability metadata within a project. */
     public Optional<Asset> projectSetup(String projectId, String version) {
+        boolean allowHistory = history.allows(projectId);
         return jdbc.query(SELECT_FIELDS + " AND deleted_at IS NULL AND asset_id = 'PROJECT-SETUP' AND version = ?",
-            DataServiceAdapter::mapAsset, projectId, version).stream().filter(this::readable).findFirst();
+            DataServiceAdapter::mapAsset, projectId, version).stream().filter(asset -> readable(asset, allowHistory)).findFirst();
     }
 
     public List<CatalogAsset> openAssets(SessionIdentity identity, String assetId) {
@@ -233,9 +240,11 @@ public class DataServiceAdapter {
             throw new PlatformException(403, "FORBIDDEN_SCOPE", "只有工程管理员可以查看回收站");
         }
         String filter = deletedOnly ? " AND deleted_at IS NOT NULL" : " AND deleted_at IS NULL";
+        boolean allowHistory = history.allows(identity.projectId());
         if (assetId == null) {
             return jdbc.query(SELECT_FIELDS + filter + " ORDER BY asset_id, version", DataServiceAdapter::mapCatalogRow,
-                    identity.projectId()).stream().filter(row -> readable(row.asset())).map(CatalogRow::metadata).toList();
+                    identity.projectId()).stream().filter(row -> readable(row.asset(), allowHistory))
+                .map(CatalogRow::metadata).toList();
         }
         List<CatalogRow> candidates = jdbc.query(SELECT_FIELDS + filter + " AND asset_id = ? ORDER BY version", DataServiceAdapter::mapCatalogRow,
             identity.projectId(), assetId);
@@ -243,7 +252,8 @@ public class DataServiceAdapter {
             throw notFound();
         }
         List<CatalogAsset> shared = candidates.stream()
-            .filter(row -> "shared".equals(row.asset().scope()) || sandbox && "sandbox".equals(row.asset().scope()))
+            .filter(row -> readable(row.asset(), allowHistory)
+                && ("shared".equals(row.asset().scope()) || "sandbox".equals(row.asset().scope())))
             .map(CatalogRow::metadata).toList();
         if (shared.isEmpty()) {
             throw new PlatformException(403, "FORBIDDEN_SCOPE", "该资产未授予共享访问");
@@ -512,7 +522,7 @@ public class DataServiceAdapter {
         if (storage.startsWith("upload:")) {
             base = uploadRoot;
         } else if (storage.startsWith("sample:") || storage.startsWith("official:")) {
-            if (!sandbox) throw new PlatformException(403, "FORBIDDEN_SCOPE", "标准样板只能在沙箱模式使用");
+            if (!history.hasLocalLibrary()) throw new PlatformException(403, "FORBIDDEN_SCOPE", "未开启历史样板库");
             base = storage.startsWith("sample:") ? sampleRoot : officialRoot;
         } else return null;
         if (base == null || !Files.isDirectory(base)) throw notFound();
@@ -567,10 +577,13 @@ public class DataServiceAdapter {
         }
     }
 
-    private boolean readable(Asset asset) {
+    private static boolean readable(Asset asset, boolean allowHistory) {
+        if (!allowHistory && (asset.storageKey().startsWith("sample:") || asset.storageKey().startsWith("official:"))) {
+            return false;
+        }
         return switch (asset.scope()) {
             case "shared", "project", "private" -> true;
-            case "sandbox" -> sandbox;
+            case "sandbox" -> allowHistory;
             default -> false;
         };
     }

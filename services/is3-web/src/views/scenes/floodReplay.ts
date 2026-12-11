@@ -2,7 +2,7 @@ import type { ReplayPolicy } from '../../stores/projectSetup'
 import type { RasterFrame } from '../../adapters/SceneEngineAdapter'
 import { sampleRaster } from '../../adapters/rasterGrid'
 
-export interface ShatinFloodReplayFrame {
+export interface FloodReplayFrame {
   simulationTime: string
   extrapolated: boolean
   displayValue: number | null
@@ -12,7 +12,7 @@ export interface ShatinFloodReplayFrame {
 }
 
 export function buildFloodReplay(sources: RasterFrame[], times: string[], entrance: [number, number],
-                                policy: ReplayPolicy): ShatinFloodReplayFrame[] {
+                                policy: ReplayPolicy): FloodReplayFrame[] {
   if (!sources.length || sources.length !== times.length) throw new Error('Each simulation time needs a source raster')
   const last = sources[sources.length - 1]
   const after = last.grid
@@ -23,7 +23,7 @@ export function buildFloodReplay(sources: RasterFrame[], times: string[], entran
     if (geometry.some(key => source.grid[key] !== after[key]) || source.grid.values.length !== after.values.length)
       throw new Error('Flood grids do not align')
   }
-  function summarize(raster: RasterFrame, simulationTime: string, extrapolated: boolean): ShatinFloodReplayFrame {
+  function summarize(raster: RasterFrame, simulationTime: string, extrapolated: boolean): FloodReplayFrame {
     const { grid } = raster
     let floodedCells = 0
     for (const depth of grid.values) {

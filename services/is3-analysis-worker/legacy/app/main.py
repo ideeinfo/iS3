@@ -319,7 +319,8 @@ def legacy_registration(db, selected):
 
 def create_app(sample_dir=None, state_db=None, token=None, clock=None):
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
-    default_samples = Path(__file__).resolve().parents[3] / "samples" if len(Path(__file__).resolve().parents) >= 4 else Path("/samples")
+    parents = Path(__file__).resolve().parents
+    default_samples = next((parent / "samples" for parent in parents if (parent / "samples").is_dir()), Path("/samples"))
     samples = Path(sample_dir or os.getenv("IS3_PRO_SAMPLES_DIR") or (Path("/samples") if Path("/samples").exists() else default_samples))
     state = ProfessionalState(state_db or os.getenv("IS3_PRO_STATE_DB", "/tmp/is3-pro-state.sqlite3"), samples,
                               clock or (lambda: datetime.now(timezone.utc)))

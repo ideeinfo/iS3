@@ -12,8 +12,8 @@ import {
   addGlobeImagery, createGlobeTerrain, decodeHeightGrid, readRegionalTerrain, type GlobeBasemap,
 } from './regionalGlobe'
 
-export type ShatinLayer = 'aerial' | 'terrain' | 'surroundings'
-export type ShatinGeographyState = {
+export type GeographyLayer = 'aerial' | 'terrain' | 'surroundings'
+export type GeographyState = {
   status: 'loading' | 'ready' | 'partial' | 'denied' | 'unavailable'
   basemap?: GlobeBasemap
   aerial?: boolean
@@ -22,13 +22,13 @@ export type ShatinGeographyState = {
   buildings?: number
   logo?: string
 }
-export type ShatinGeographyOptions = {
+export type GeographyOptions = {
   api: PlatformClient
   projectId: string
   spatial?: ProjectSetup['geography']
   entrance: Enu
   rasterOpacity?: number
-  onState: (state: ShatinGeographyState) => void
+  onState: (state: GeographyState) => void
 }
 
 type GlobeData = {
@@ -103,7 +103,7 @@ function floodTextures(frame: RasterFrame, world: Matrix4, local: Matrix4, origi
   return { rectangle, urls }
 }
 
-export class ShatinCesiumContext {
+export class CesiumGeography {
   private aerial?: ImageryLayer
   private raster?: ImageryLayer
   private depthHighlight?: ImageryLayer
@@ -119,7 +119,7 @@ export class ShatinCesiumContext {
   constructor(private readonly widget: CesiumWidget, private readonly world: Matrix4, private readonly local: Matrix4,
               private readonly originHeight: number) {}
 
-  async open({ api, projectId, spatial, entrance, rasterOpacity = .55, onState }: ShatinGeographyOptions, signal: AbortSignal) {
+  async open({ api, projectId, spatial, entrance, rasterOpacity = .55, onState }: GeographyOptions, signal: AbortSignal) {
     this.rasterOpacity = rasterOpacity
     this.terrainDatum = undefined
     this.visualOffset = 0
@@ -223,7 +223,7 @@ export class ShatinCesiumContext {
     } finally { URL.revokeObjectURL(url) }
   }
 
-  setLayer(name: ShatinLayer, visible: boolean) {
+  setLayer(name: GeographyLayer, visible: boolean) {
     const scene = this.widget.scene
     if (name === 'aerial' && this.aerial) this.aerial.show = visible
     if (name === 'terrain' && this.terrain) scene.terrainProvider = visible ? this.terrain : this.flat

@@ -8,7 +8,7 @@ from pathlib import Path
 
 
 WORKSPACE = Path(__file__).resolve().parent.parent
-ADAPTER_CATALOG = WORKSPACE / "services/stub-tongyan-algo/app/fixture-adapters.json"
+ADAPTER_CATALOG = WORKSPACE / "services/is3-analysis-worker/legacy/app/fixture-adapters.json"
 
 
 def load(path):

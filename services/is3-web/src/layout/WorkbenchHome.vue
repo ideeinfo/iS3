@@ -13,7 +13,7 @@ import InteractivePreviewCanvas from '../components/InteractivePreviewCanvas.vue
 import { geographicAssets, checkGeographicScene, geographicOutlinePaths, type GeographicScene } from '../views/scenes/geographicScene'
 import { evaluateColorRules } from '../views/scenes/modelNormalization'
 import { projectSceneProfile } from '../views/scenes/sceneProfiles'
-import { buildFloodReplay, type ShatinFloodReplayFrame } from '../views/scenes/shatinFloodReplay'
+import { buildFloodReplay, type FloodReplayFrame } from '../views/scenes/floodReplay'
 import { readFloodScene, type Elevation } from '../views/scenes/floodScene'
 import type { Scene } from '../views/tasks/analysisWorkflow'
 import Flood3dViewport from '../views/scenes/Flood3dViewport.vue'
@@ -96,7 +96,7 @@ const savedNotice = ref(false)
 const prefs = reactive<HomePreviewPrefs>(DEFAULT_PREFS([]))
 
 // 栅格推演状态
-const replayFrames = shallowRef<ShatinFloodReplayFrame[]>([])
+const replayFrames = shallowRef<FloodReplayFrame[]>([])
 const replayPolicy = computed(() => project.setup?.flood?.replay)
 const replayIndex = ref(replayPolicy.value?.initialIndex ?? 0)
 const playing = ref(false)

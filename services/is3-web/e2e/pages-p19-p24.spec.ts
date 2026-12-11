@@ -48,7 +48,7 @@ async function installP22Contract(page: Page, site: 'fixed' | 'vehicle') {
   let state: 'new' | 'waitingFiles' | 'accepted' = 'new'
   let declaration = ''
   const calls: string[] = []
-  await page.route('**/poc/v1/**', async route => {
+  await page.route('**/{api,poc}/v1/**', async route => {
     const request = route.request()
     const url = new URL(request.url())
     if (isAccountRoute(url.pathname)) return route.fallback()
@@ -546,12 +546,12 @@ test('P24 keeps the apparatus menu and actual response clock distinct from the e
 test('P24 按真实 UTC 时间排序并可搜索整份当前会话记录', async ({ page, context }) => {
   await fixtureSession(context, ['project_admin'])
   const epoch = Date.parse('2026-11-25T12:00:00Z')
-  await page.route('**/poc/v1/project-audit-events*', route => route.fulfill({
+  await page.route('**/{api,poc}/v1/project-audit-events*', route => route.fulfill({
     json: { items: [], total: 0 },
     headers: { date: new Date(epoch + 20_000).toUTCString() },
   }))
   let requests = 0
-  await page.route('**/poc/v1/open/assets', route => route.fulfill({
+  await page.route('**/{api,poc}/v1/open/assets', route => route.fulfill({
     json: [],
     headers: { date: new Date(epoch + requests++ * 1000).toUTCString() },
   }))
@@ -585,7 +585,7 @@ test('P24 probes the configured batch and explains missing setup and role restri
     ? { ...setup, workflows: { ...setup.workflows, offline: { ...offline, transfer: { ...offline.transfer, batchId: id } } } }
     : fixtureSetup(session.projectId) }))
   const probes: string[] = []
-  await page.route('**/poc/v1/offline/imports/*', route => {
+  await page.route('**/{api,poc}/v1/offline/imports/*', route => {
     probes.push(new URL(route.request().url()).pathname)
     return route.fulfill({ json: { batchId: id, state: 'accepted', verifiedFiles: 3, missing: [] } })
   })

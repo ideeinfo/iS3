@@ -29,7 +29,7 @@ async function catalog(page: Page, additions: typeof files = {}) {
   await fixtureSession(page,['project_admin', 'viewer'])
   const assets = { ...files, ...additions }
   const requests: { id:string; range:string|undefined }[] = []
-  await page.route('**/poc/v1/**',async route=>{
+  await page.route('**/{api,poc}/v1/**',async route=>{
     const path = new URL(route.request().url()).pathname
     if (isAccountRoute(path)) return route.fallback()
     if (path.endsWith('/open/assets')) return route.fulfill({json:Object.entries(assets).map(([id,f])=>({

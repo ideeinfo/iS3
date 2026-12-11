@@ -44,7 +44,9 @@ interface BrowserSessionOptions {
   role?: Role
   account?: Role
   username?: string
+  password?: string
   project?: ProjectCase
+  projectId?: string
   clock?: string | null
   theme?: Theme
   locale?: Locale
@@ -69,13 +71,19 @@ export function api(origin: string, credentialVariable = 'IS3_TEST_SESSION_FILE'
 }
 
 export async function asBrowser(page: Page, entryUrl: string, options: BrowserSessionOptions = {}) {
-  const { role = 'project_admin', account = role, username = accounts[account], project = 'water' } = options
+  const { role = 'project_admin', account = role, project = 'water' } = options
+  const formal = !options.project && !options.username && account === 'project_admin'
+    ? process.env.IS3_E2E_ADMIN_USERNAME : undefined
+  const username = formal ?? options.username ?? accounts[account]
+  const password = options.password ?? requiredEnv(formal ? 'IS3_E2E_ADMIN_PASSWORD' : 'IS3_AUTH_SEED_PASSWORD')
+  const projectId = options.projectId ?? (formal ? process.env.IS3_E2E_ADMIN_PROJECT : projectIds[project])
   const origin = new URL(entryUrl).origin
-  const session = await accepted<Model<'AuthSession'>>(await page.request.post(`${origin}/poc/v1/auth/login`, {
-    data: { mode: 'password', username, password: requiredEnv('IS3_AUTH_SEED_PASSWORD'),
-      projectId: projectIds[project], role },
+  const session = await accepted<Model<'AuthSession'>>(await page.request.post(
+    `${origin}${formal || options.password ? '/api/v1' : '/poc/v1'}/auth/login`, {
+    data: { mode: 'password', username, password, projectId, role },
   }), 200)
-  expect(session).toMatchObject({ username, projectId: projectIds[project], role })
+  expect(session.username === username).toBe(true)
+  expect(session).toMatchObject({ role, ...(projectId ? { projectId } : {}) })
   await setPreferences(page, options, origin)
   return session
 }
@@ -90,7 +98,7 @@ async function setPreferences(page: Page | BrowserContext, options: BrowserSessi
     locale: options.locale ?? 'zh-CN', theme: options.theme ?? 'light' })
 }
 
-export const setupPath = /\/poc\/v1\/project-setup\/revisions\/[^/]+$/
+export const setupPath = /\/(?:api|poc)\/v1\/project-setup\/revisions\/[^/]+$/
 function activeFixture(projectId: string) {
   const catalog = JSON.parse(readFileSync(new URL('../../../samples/project-assets.json', import.meta.url), 'utf8'))
   const sample = catalog[projectId]
@@ -115,6 +123,7 @@ export function setupStateFixture(projectId: string) {
 }
 
 export function isAccountRoute(path: string) {
+  path = path.replace(/^\/api\/v1(?=\/)/, '/poc/v1')
   return setupPath.test(path) || path === '/poc/v1/project-setup' || path === '/poc/v1/projects' || path.startsWith('/poc/v1/auth/')
 }
 
@@ -126,14 +135,14 @@ export async function fixtureSession(page: Page | BrowserContext, roles: string[
     orgUnit: '验收测试组', role, allowedRoles, projectId: projectIds[project], projectIds: Object.values(projectIds), siteMode,
     telemetryReplayAvailable: role === 'iot_engineer' }
   await setPreferences(page, { clock })
-  await page.route('**/poc/v1/project-setup', route => route.fulfill({ json: setupStateFixture(session.projectId) }))
+  await page.route('**/{api,poc}/v1/project-setup', route => route.fulfill({ json: setupStateFixture(session.projectId) }))
   await page.route(setupPath, route => {
     const profile = fixtureSetup(session.projectId)
     return profile ? route.fulfill({ json: profile }) : route.fulfill({ status: 404, json: { code: 'NOT_FOUND' } })
   })
-  await page.route('**/poc/v1/auth/me', route => route.fulfill({ json: session }))
-  await page.route('**/poc/v1/projects', route => route.fulfill({ json: { items: projects } }))
-  await page.route('**/poc/v1/auth/login', async route => {
+  await page.route('**/{api,poc}/v1/auth/me', route => route.fulfill({ json: session }))
+  await page.route('**/{api,poc}/v1/projects', route => route.fulfill({ json: { items: projects } }))
+  await page.route('**/{api,poc}/v1/auth/login', async route => {
     const change = route.request().postDataJSON() as Partial<Model<'AuthLoginRequest'>>
     if (change.projectId) session.projectId = change.projectId
     if (change.role) {
@@ -178,7 +187,7 @@ export async function switchBrowserRole(page: Page, role: Role) {
   const option = page.getByTestId(`workspace-role-${role}`)
   await expect(option).toBeEnabled()
   const [changed] = await Promise.all([
-    page.waitForResponse(response => new URL(response.url()).pathname === '/poc/v1/auth/login'),
+    page.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/auth/login'),
     option.click(),
   ])
   expect(await accepted<Model<'AuthSession'>>(changed, 200)).toMatchObject({ role })
@@ -195,7 +204,7 @@ export async function switchBrowserProject(page: Page, target: ProjectCase) {
   const option = page.getByRole('option', { name, exact: true })
   await expect(option).toBeVisible()
   const [changed] = await Promise.all([
-    page.waitForResponse(response => new URL(response.url()).pathname === '/poc/v1/auth/login'),
+    page.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/auth/login'),
     option.click(),
   ])
   expect(await accepted<Model<'AuthSession'>>(changed, 200)).toMatchObject({ projectId: project.projectId })

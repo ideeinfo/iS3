@@ -1,0 +1,59 @@
+# 仅用于已有官方工程和数据卷的固定端升级。
+services:
+  api:
+    environment:
+      IS3_LEGACY_OFFICIAL_COMPATIBILITY: "true"
+      IS3_SEED_OFFICIAL_CASE_ROOT: /official-cases
+    volumes:
+      - type: bind
+        source: ${IS3_LEGACY_SAMPLE_DIR:?缺少历史示范样板路径}
+        target: /samples
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${IS3_LEGACY_OFFICIAL_DIR:?缺少历史官方工程路径}
+        target: /official-cases
+        read_only: true
+        bind:
+          create_host_path: false
+
+  analysis-worker:
+    environment:
+      IS3_ANALYSIS_COMPATIBILITY: "true"
+      IS3_PRO_STATE_DB: /var/lib/is3-pro/state.sqlite3
+    volumes:
+      - type: bind
+        source: ${IS3_LEGACY_SAMPLE_DIR:?缺少历史示范样板路径}
+        target: /samples
+        read_only: true
+        bind:
+          create_host_path: false
+    ports:
+      - "127.0.0.1:${IS3_ANALYSIS_PORT:-28384}:8081"
+
+volumes:
+  database:
+    external: true
+    name: ${IS3_LEGACY_DB_VOLUME:?缺少既有数据库卷名}
+  object_store:
+    external: true
+    name: ${IS3_LEGACY_S3_VOLUME:?缺少既有对象存储卷名}
+  uploads:
+    external: true
+    name: ${IS3_LEGACY_UPLOADS_VOLUME:?缺少历史上传卷名}
+  queue:
+    external: true
+    name: ${IS3_LEGACY_VALKEY_VOLUME:?缺少既有消息队列卷名}
+  mqtt_data:
+    external: true
+    name: ${IS3_LEGACY_MQTT_VOLUME:?缺少既有 MQTT 卷名}
+  mqtt_control:
+    external: true
+    name: ${IS3_LEGACY_MQTT_CONTROL_VOLUME:?缺少既有 MQTT 控制卷名}
+  gateway_spool:
+    external: true
+    name: ${IS3_LEGACY_GATEWAY_VOLUME:?缺少既有网关缓存卷名}
+  analysis_state:
+    external: true
+    name: ${IS3_LEGACY_ANALYSIS_VOLUME:?缺少既有分析状态卷名}

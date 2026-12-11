@@ -12,7 +12,7 @@ import type {
 } from './SceneEngineAdapter'
 import { FacilityDatumMismatch } from './SceneEngineAdapter'
 import { rasterTexture, ruleColor, sampleRaster } from './rasterGrid'
-import { ShatinCesiumContext, type ShatinGeographyOptions, type ShatinLayer } from './ShatinCesiumContext'
+import { CesiumGeography, type GeographyOptions, type GeographyLayer } from './CesiumGeography'
 import type { PlatformClient } from '../api/platformClient'
 import type { FacilityFrame, FacilityMarker } from '../views/scenes/useFacilityReplay'
 import type { SurveyedFacility } from '../views/scenes/sceneProfiles'
@@ -37,7 +37,7 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
   private readonly toLocal: Matrix4
   private widget?: CesiumWidget
   private creditContainer?: HTMLDivElement
-  private geography?: ShatinCesiumContext
+  private geography?: CesiumGeography
   private sceneRequest?: AbortController
   private appearance?: MutationObserver
   private markerBackground = Color.fromCssColorString('#152535')
@@ -73,7 +73,7 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
     this.toLocal = Matrix4.inverseTransformation(this.toWorld, new Matrix4())
   }
 
-  async openScene(options: OpenSceneOptions & { geography?: ShatinGeographyOptions }): Promise<void> {
+  async openScene(options: OpenSceneOptions & { geography?: GeographyOptions }): Promise<void> {
     await this.dispose()
     this.objects = options.allowedObjectIds ? new Set(options.allowedObjectIds.map(String)) : undefined
     const creditContainer = document.createElement('div')
@@ -110,7 +110,7 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
 
     try {
       if (options.geography) {
-        this.geography = new ShatinCesiumContext(widget, this.toWorld, this.toLocal, this.origin.height)
+        this.geography = new CesiumGeography(widget, this.toWorld, this.toLocal, this.origin.height)
         await this.geography.open(options.geography, request.signal)
       }
       if (request.signal.aborted) return
@@ -175,7 +175,7 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
 
   private async loadModel(options: OpenSceneOptions, widget: CesiumWidget, signal: AbortSignal) {
     const url = new URL(options.modelAssetUrl!, window.location.origin)
-    if (url.origin !== window.location.origin || !url.pathname.startsWith('/poc/v1/assets/')) {
+    if (url.origin !== window.location.origin || !/^\/(api|poc)\/v1\/assets\//.test(url.pathname)) {
       throw new Error('The model must be loaded through the authorized asset route')
     }
     const headers = new Headers()
@@ -301,7 +301,7 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
     }
   }
 
-  setGeographicLayer(name: ShatinLayer, visible: boolean) {
+  setGeographicLayer(name: GeographyLayer, visible: boolean) {
     this.geography?.setLayer(name, visible)
   }
 

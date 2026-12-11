@@ -51,7 +51,7 @@ test('P02 沙田与桥梁模型光照正常非纯黑、P16 通用多图层装配
   const bridgeSpatial = resolve(sampleRoot, 'case-spatial/bridge')
   const energySpatial = resolve(sampleRoot, 'case-spatial/siping')
 
-  await page.route('**/poc/v1/**', route => {
+  await page.route('**/{api,poc}/v1/**', route => {
     const url = new URL(route.request().url())
     if (isAccountRoute(url.pathname)) return route.fallback()
     const ctx = route.request().headers()['x-is3-session-context'] ?? ''

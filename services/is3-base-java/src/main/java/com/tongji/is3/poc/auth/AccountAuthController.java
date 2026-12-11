@@ -33,9 +33,9 @@ public class AccountAuthController {
                                                                  @RequestBody AccountSessions.LoginRequest body) {
         cookies.requireSameOriginForWrite(request);
         var session = sessions.login(body, cookies.token(request));
-        var cookie = cookies.cookie(request, session.token(), session.remaining());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-            .header(HttpHeaders.SET_COOKIE, cookie.toString()).body(withCapabilities(request, session.account()));
+            .header(HttpHeaders.SET_COOKIE, cookies.headers(request, session.token(), session.remaining()))
+            .body(withCapabilities(request, session.account()));
     }
 
     @GetMapping("/me")
@@ -66,8 +66,7 @@ public class AccountAuthController {
     public ResponseEntity<Void> authLogout(HttpServletRequest request) {
         cookies.requireSameOriginForWrite(request);
         sessions.logout(cookies.token(request));
-        var expired = cookies.cookie(request, "", Duration.ZERO);
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore())
-            .header(HttpHeaders.SET_COOKIE, expired.toString()).build();
+            .header(HttpHeaders.SET_COOKIE, cookies.headers(request, "", Duration.ZERO)).build();
     }
 }

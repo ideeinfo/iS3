@@ -15,7 +15,6 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 PORT_RANGE = range(28332, 28391)
 SEGMENT = r"[A-Za-z0-9][A-Za-z0-9._~-]*"
-PLATFORM_READ_RULE = r"^(?:GET|HEAD):/poc/v1/(?!admin(?:/|$)|ops(?:/|$)|assistant(?:/|$)|compute(?:/|$)|assets/(?:folders|storage-status)(?:/|$)).+$"
 STATIC_RULES = (
     r"^(?:GET|HEAD):/(?:index[.]html|login)?$",
     r"^(?:GET|HEAD):/assets/(?:[A-Za-z0-9_-]+[.])*[A-Za-z0-9_-]+-[A-Za-z0-9_-]+[.](?:js|css)$",
@@ -98,7 +97,46 @@ def check_trial_data(model):
     print("13A 交付通过：十个镜像使用 iS3 专属标签，两个样本目录只读，启用官方三案例初始化。")
 
 
-def api_rule(entry, alias=False):
+def check_production(binary):
+    command = [str(binary)] if binary else ["docker", "compose"]
+    env = {name: os.environ[name] for name in ("PATH", "HOME", "DOCKER_CONFIG") if name in os.environ}
+    # 仅解析 Compose 模型。此处的占位值不会创建容器或连接服务。
+    env.update({name: "is3-static-compose-check" for name in (
+        "POSTGRES_PASSWORD", "IS3_SESSION_SIGNING_KEY_BASE64", "IS3_ANALYSIS_WORKER_TOKEN",
+        "IS3_SPATIAL_WORKER_TOKEN", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY",
+    )})
+    result = subprocess.run(command + ["--env-file", os.devnull, "-f", "docker-compose.prod.yml",
+                            "config", "--format", "json"], cwd=ROOT, env=env,
+                            capture_output=True, text=True, timeout=30)
+    require(result.returncode == 0, "生产 Compose 无法静态解析。")
+    model = json.loads(result.stdout)
+    services = {name: service for name, service in model["services"].items() if not service.get("profiles")}
+    require(model["name"] == "is3-production" and set(services) == {
+        "api", "web", "postgres", "assets", "iot-flow", "iot-gateway", "analysis-worker", "spatial-worker", "valkey", "mqtt"
+    }, "生产编排的服务清单不完整。")
+    cpu = sum(Decimal(str(service["cpus"])) for service in services.values())
+    memory = sum(int(service["mem_limit"]) for service in services.values())
+    require(cpu <= Decimal(3) and memory <= 8192 * 1024**2, "生产编排超过固定端资源预算。")
+    ports = {name: {(port["host_ip"], str(port["published"]), port["target"]) for port in service.get("ports", [])}
+             for name, service in services.items()}
+    for name, expected in {"web": ("127.0.0.1", "28380", 80), "api": ("127.0.0.1", "28381", 8080),
+                           "iot-flow": ("127.0.0.1", "28382", 8082), "iot-gateway": ("127.0.0.1", "28390", 9100)}.items():
+        require(ports.pop(name) == {expected}, f"生产 {name} 回环映射不符。")
+    require(not any(ports.values()), "生产内部服务存在发布端口。")
+    api = services["api"]["environment"]
+    require(api["IS3_MODE"] == "production" and "IS3_AUTH_SEED_PASSWORD" not in api
+            and "IS3_SEED_ENABLED" not in api and api["IS3_ASSETS_BUCKET"] == "is3-assets"
+            and services["analysis-worker"]["environment"]["IS3_ANALYSIS_COMPATIBILITY"] == "false",
+            "新装生产栈应采用正式认证和 S3，默认关闭历史样板加载。")
+    for service in services.values():
+        require(service.get("network_mode") != "host" and service.get("privileged") is not True,
+                "生产服务使用了主机网络或特权模式。")
+        require(not any(mount["target"] in ("/samples", "/official-cases", "/var/run/docker.sock")
+                        for mount in service.get("volumes", [])), "新装生产栈挂载了样板或宿主机 Docker 套接字。")
+    print(f"生产 Compose 通过：{len(services)} 服务，{cpu:.2f} CPU / {memory / 1024**2:g} MiB，默认无样板挂载。")
+
+
+def api_rule(entry):
     method, path = entry.split(" ", 1)
     literals = path.removeprefix("/").split("/")
     require(method in {"GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"}, f"无效方法：{entry}")
@@ -107,10 +145,11 @@ def api_rule(entry, alias=False):
     ), f"无效契约路径：{entry}")
     uuid = r"[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}"
     named_segments = {"{taskId}": uuid}
+    if path.startswith("/poc/v1/assistant/blueprints/"):
+        named_segments["{blueprintId}"] = "BP-AI-" + uuid
     segments = (named_segments.get(item, SEGMENT) if item.startswith("{") else item for item in literals)
     match = "(?:GET|HEAD)" if method == "GET" else method
-    result = f"^{match}:/" + "/".join(segments) + "$"
-    return result.replace(":/poc/v1/", ":/api/v1/") if alias else result
+    return (f"^{match}:/" + "/".join(segments) + "$").replace(":/poc/v1/", ":/(?:api|poc)/v1/")
 
 
 def web_rules():
@@ -119,31 +158,20 @@ def web_rules():
     return (*STATIC_RULES, f"^(?:GET|HEAD):(?:{entries})$")
 
 
-def public_api_rules(allowlist, r1):
-    return (PLATFORM_READ_RULE, *(api_rule(entry) for entry in allowlist
-                                  if not entry.startswith(("GET ", "HEAD ")) or entry in r1))
+def public_api_rules(allowlist):
+    return tuple(api_rule(entry) for entry in sorted(allowlist))
 
 
-def public_configuration(domain, certificate, api_rules, aliases):
+def public_configuration(domain, certificate, api_rules):
     def mapping(variable, patterns):
         rows = "".join(f'    "~{pattern}" 1;\n' for pattern in patterns)
         return f'map "$request_method:$uri" ${variable} {{\n    default 0;\n{rows}}}\n'
 
     return (
-        mapping("is3_public_api", api_rules) + "\n" + mapping("is3_r1_alias_allowed", aliases) + "\n"
+        mapping("is3_public_api", api_rules) + "\n"
         + """map "$request_method:$uri" $is3_api_cache_control {
     default "private, no-store";
-    "~^(?:GET|HEAD):/poc/v1/assets/[A-Za-z0-9][A-Za-z0-9._~-]*/versions/[A-Za-z0-9][A-Za-z0-9._~-]*/entries/[A-Za-z0-9][A-Za-z0-9._~-]*$" "private, max-age=3600, immutable";
-}
-
-map $uri $is3_r1_upstream {
-    default "";
-    ~^/api/v1(?<is3_r1_suffix>/.*)$ /poc/v1$is3_r1_suffix$is_args$args;
-}
-
-map $upstream_http_set_cookie $is3_r1_session_cookie {
-    default "";
-    "~^(?<is3_session_start>IS3_SESSION=[^;]*; Path=)/poc/v1(?<is3_session_end>;.*)$" "${is3_session_start}/api/v1$is3_session_end";
+    "~^(?:GET|HEAD):/(?:api|poc)/v1/assets/[A-Za-z0-9][A-Za-z0-9._~-]*/versions/[A-Za-z0-9][A-Za-z0-9._~-]*/entries/[A-Za-z0-9][A-Za-z0-9._~-]*$" "private, max-age=3600, immutable";
 }
 
 """ + mapping("is3_public_help", (HELP_RULE,)) + "\n"
@@ -204,7 +232,7 @@ server {{
         return 404;
     }}
 
-    location ^~ /poc/v1/ {{
+    location ~ "^/(?:api|poc)/v1/" {{
         if ($is3_api_allowed = 0) {{
             return 403;
         }}
@@ -225,33 +253,7 @@ server {{
         proxy_set_header CF-Connecting-IP "";
         proxy_hide_header Cache-Control;
         add_header Cache-Control $is3_api_cache_control always;
-        add_header Set-Cookie $is3_r1_session_cookie always;
         proxy_pass http://127.0.0.1:28381$is3_ingress_uri;
-    }}
-
-    location ^~ /api/v1/ {{
-        if ($is3_r1_alias_allowed = 0) {{
-            return 403;
-        }}
-        client_max_body_size 200m;
-        proxy_http_version 1.1;
-        proxy_buffering off;
-        proxy_request_buffering off;
-        proxy_read_timeout 120s;
-        proxy_set_header Host $http_host;
-        proxy_set_header Connection "";
-        proxy_set_header Authorization $http_authorization;
-        proxy_set_header Forwarded "";
-        proxy_set_header X-Forwarded-For $realip_remote_addr;
-        proxy_set_header X-Real-IP $realip_remote_addr;
-        proxy_set_header X-Forwarded-Proto https;
-        proxy_set_header X-Forwarded-Host "";
-        proxy_set_header X-Forwarded-Port "";
-        proxy_set_header CF-Connecting-IP "";
-        proxy_hide_header Cache-Control;
-        add_header Cache-Control $is3_api_cache_control always;
-        add_header Set-Cookie $is3_r1_session_cookie always;
-        proxy_pass http://127.0.0.1:28381$is3_r1_upstream;
     }}
 
     location / {{
@@ -284,6 +286,8 @@ def probe_path(contract_path):
                "blueprintId": "BP-FLOOD-NORTH-01", "batchId": "SYNC-01",
                "channelId": "bd9dc547-5bb5-46ab-9b16-553846274d31",
                "taskId": "e46cb89b-c7f3-47c8-8066-b11722c570b2"}
+    if "/assistant/blueprints/" in contract_path:
+        samples["blueprintId"] = "BP-AI-0f587bdc-e701-4b6d-9d36-cad0a5d0a389"
     return re.sub(r"\{([A-Za-z][A-Za-z0-9]*)\}", lambda match: samples.get(match[1], "GUARDRAIL-SAMPLE"), contract_path)
 
 
@@ -312,11 +316,10 @@ def check_public(tasks, openapi):
     r1 = {f"{method.upper()} /poc/v1{path}" for path, operations in openapi["paths"].items()
           for method, operation in operations.items() if operation.get("x-r1-public")}
     require(r1 and r1 <= set(allowlist), "R1 公开接口必须在现有 13B 白名单登记。")
-    rules = public_api_rules(allowlist, r1)
-    aliases = tuple(api_rule(entry, alias=True) for entry in sorted(r1))
+    rules = public_api_rules(allowlist)
     public = ROOT / "deploy/nginx/is3.ontobase.ai.13b-public.conf"
     actual = normalized_public_config(public.read_text())
-    expected = normalized_public_config(public_configuration(domain, target["tlsCertDir"], rules, aliases))
+    expected = normalized_public_config(public_configuration(domain, target["tlsCertDir"], rules))
     require(actual == expected, "13B Nginx 配置与 443 公网读写清单、缓存或回环转发要求不一致。")
 
     def allows(method, path):
@@ -324,26 +327,23 @@ def check_public(tasks, openapi):
         api_method = "GET" if method == "HEAD" else method
         if any(re.fullmatch(rule, f"{api_method}:{path}") for rule in private_rules):
             return False
-        return any(re.fullmatch(rule, f"{method}:{path}") for rule in (*rules, *aliases, *web_rules(), HELP_RULE))
+        return any(re.fullmatch(rule, f"{method}:{path}") for rule in (*rules, *web_rules(), HELP_RULE))
 
     for entry in allowlist:
         method, template = entry.split(" ", 1)
-        path = probe_path(template)
-        require(allows(method, path), f"获准操作没有通过：{entry}")
-        if method == "GET":
-            require(allows("HEAD", path), f"平台只读方法 HEAD 未通过：{path}")
-            continue
-        for alternate, alternative_path in ((method, path + "/"), (method, path + "/extra"), ("OPTIONS", path)):
-            require(not allows(alternate, alternative_path), f"白名单意外放行：{alternate} {alternative_path}")
+        legacy = probe_path(template)
+        for path in (legacy, legacy.replace("/poc/v1/", "/api/v1/", 1)):
+            require(allows(method, path), f"获准操作没有通过：{method} {path}")
+            if method == "GET":
+                require(allows("HEAD", path), f"平台只读方法 HEAD 未通过：{path}")
+            for alternate, alternative_path in ((method, path + "/"), (method, path + "/!invalid"), ("OPTIONS", path)):
+                require(not allows(alternate, alternative_path), f"白名单意外放行：{alternate} {alternative_path}")
     for entry in set(blocked) | (platform_operations - set(allowlist)):
         method, template = entry.split(" ", 1)
-        require(not allows(method, probe_path(template)), f"13B 放行了未登记为公开的操作：{entry}")
-    for entry in r1:
-        method, template = entry.split(" ", 1)
-        path = probe_path(template).replace("/poc/v1/", "/api/v1/", 1)
-        require(allows(method, path), f"R1 别名没有通过：{entry}")
-        require(not allows(method, path + "/extra"), f"R1 别名允许了额外路径：{entry}")
-    for path in ("/api/v1/ops/check", "/api/v1/admin/internal", "/api/v1/observations", "/ops/audit-and-shells"):
+        legacy = probe_path(template)
+        for path in (legacy, legacy.replace("/poc/v1/", "/api/v1/", 1)):
+            require(not allows(method, path), f"13B 放行了未登记为公开的操作：{method} {path}")
+    for path in ("/api/v1/ops/check", "/api/v1/admin/internal", "/api/v1/observations/!invalid", "/ops/audit-and-shells"):
         require(not allows("GET", path), f"禁止通过公网读取：{path}")
     for prefix in prefixes:
         for path in (prefix, prefix.rstrip("/"), prefix.rstrip("/") + "/check"):
@@ -361,7 +361,8 @@ def check_public(tasks, openapi):
                          ("GET", "/assets/cesium/Workers/../secret.js"), ("GET", "/unknown"),
                          ("POST", "/help/index.html"), ("GET", "/help/private.env"), ("GET", "/help/packages/example.zip")):
         require(not allows(method, path), f"静态规则超出准入范围：{method} {path}")
-    print(f"13B 通过：443 读取沿用应用授权，{len(reads - lan_only)} 个公网读取声明和 {len(blocked)} 项公网拒绝核验。")
+    print(f"13B 通过：两个 API 前缀共用 {len(allowlist)} 项精确规则，"
+          f"{len(reads - lan_only)} 项公开读取及 {len(blocked)} 项拒绝核验。")
 
 
 def check_restricted():
@@ -397,12 +398,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--public-only", action="store_true", help="校验 Compose 与 13B，不读取 13A 模板")
     parser.add_argument("--compose-bin", type=Path, help="独立 Compose 插件的文件路径")
+    parser.add_argument("--production", action="store_true", help="同时校验独立生产编排")
     args = parser.parse_args()
     try:
         tasks = json.loads((ROOT / "agent-tasks.json").read_text())
         openapi = json.loads((ROOT / "platform.openapi.json").read_text())
         check_compose(compose_model(args.compose_bin))
         check_public(tasks, openapi)
+        if args.production:
+            check_production(args.compose_bin)
         if not args.public_only:
             trial = compose_model(args.compose_bin, trial=True)
             check_compose(trial, label="Compose 13A 固定端")

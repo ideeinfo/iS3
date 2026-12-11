@@ -12,5 +12,6 @@ services:
       context: .
       dockerfile: services/is3-analysis-worker/Dockerfile
     environment:
+      IS3_ANALYSIS_COMPATIBILITY: "true"
       IS3_ANALYSIS_WORKER_TOKEN: ${IS3_ANALYSIS_WORKER_TOKEN:?请设置算力节点服务令牌}
       IS3_SOLVER_PROFILES: ${IS3_SOLVER_PROFILES:-[]}

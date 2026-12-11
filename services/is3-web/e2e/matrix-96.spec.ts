@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
-import { expect, test } from '@playwright/test'
-import { asBrowser, setTheme, type Role } from './official-runtime'
+import { randomUUID } from 'node:crypto'
+import { expect, request, test, type APIRequestContext } from '@playwright/test'
+import { accepted, asBrowser, requiredEnv, setTheme, type Model, type Role } from './official-runtime'
 
 const { pages } = JSON.parse(readFileSync(new URL('../../../ui-routes-spec.json', import.meta.url), 'utf8')) as {
   pages: { pageId: string; routePath: string }[]
@@ -17,6 +18,42 @@ const colorPairs = [
   ['--success', '--panel'], ['--warning', '--panel'], ['--danger', '--panel'],
 ] as const
 
+const production = Boolean(process.env.IS3_E2E_ADMIN_USERNAME)
+const browserAccounts = new Map<Role, { username: string; password: string; projectId: string }>()
+const accountIds: string[] = []
+let administration: APIRequestContext | undefined
+
+test.beforeAll(async ({ baseURL }) => {
+  if (!production) return
+  administration = await request.newContext({ baseURL, ignoreHTTPSErrors: process.env.IS3_E2E_LOCAL_TLS === '1' })
+  const session = await accepted<Model<'AuthSession'>>(await administration.post('/api/v1/auth/login', { data: {
+    mode: 'password', username: requiredEnv('IS3_E2E_ADMIN_USERNAME'), password: requiredEnv('IS3_E2E_ADMIN_PASSWORD'),
+    projectId: process.env.IS3_E2E_ADMIN_PROJECT,
+  } }), 200)
+  for (const role of ['viewer', 'operator'] as const) {
+    const username = 'r5-matrix-' + role + '-' + randomUUID().slice(0, 8)
+    const password = 'Matrix5-' + randomUUID()
+    const user = await accepted<{ accountId: string }>(await administration.post('/api/v1/admin/users', { data: {
+      username, displayName: username, principalType: 'human', defaultRole: role,
+      allowedRoles: [role], initialPassword: password, projectIds: [session.projectId],
+    } }), 201)
+    accountIds.push(user.accountId)
+    browserAccounts.set(role, { username, password, projectId: session.projectId })
+  }
+})
+
+test.afterAll(async () => {
+  if (!administration) return
+  try {
+    for (const id of accountIds) {
+      const result = await administration.post('/api/v1/admin/users/' + id + '/status', { data: { status: 'disabled' } })
+      expect(result.status()).toBe(204)
+    }
+  } finally {
+    await administration.dispose()
+  }
+})
+
 function luminance(hex: string) {
   const digits = hex.replace(/^#/, '')
   const rgb = (digits.length === 3 ? digits.replace(/(.)/g, '$1$1') : digits).match(/.{2}/g)
@@ -32,8 +69,9 @@ for (const { pageId, routePath } of pages) {
   for (const theme of themes) {
     for (const locale of locales) {
       test(`${pageId} ${routePath} · ${theme} · ${locale}`, async ({ page, baseURL }) => {
-        await asBrowser(page, baseURL!, { theme, locale, role: pageRoles[pageId] ?? 'viewer',
-          project: pageId === 'P22' ? 'bridge' : 'water' })
+        const role = pageRoles[pageId] ?? 'viewer'
+        await asBrowser(page, baseURL!, { theme, locale, role,
+          ...(production ? { clock: null, ...browserAccounts.get(role) } : { project: pageId === 'P22' ? 'bridge' : 'water' }) })
         const errors: string[] = []
         const disallowed: string[] = []
         page.on('pageerror', error => errors.push(error.message))
@@ -43,7 +81,7 @@ for (const { pageId, routePath } of pages) {
           const url = new URL(request.url())
           const sameSite = url.origin === new URL(page.url()).origin
           if (url.protocol === 'blob:' && sameSite) return
-          const platform = url.pathname.startsWith('/poc/v1/')
+          const platform = /^\/(?:api|poc)\/v1\//.test(url.pathname)
           const cesium = /^\/assets\/cesium\/(Assets|ThirdParty|Widgets|Workers)\//u.test(url.pathname)
           if (!sameSite || (!platform && !cesium)) disallowed.push(url.pathname)
         })
@@ -90,8 +128,13 @@ for (const { pageId, routePath } of pages) {
 
         const chart = main.locator('[data-is3-chart]').first()
         if (pageId === 'P10') {
-          await main.getByTestId('p10-refresh').click()
-          await expect(chart).toBeVisible()
+          const refresh = main.getByTestId('p10-refresh')
+          if (production && await refresh.isDisabled()) {
+            await expect(refresh).toBeDisabled()
+          } else {
+            await refresh.click()
+            await expect(chart).toBeVisible()
+          }
         }
         if (await chart.count()) {
           const palette = () => root.evaluate(element => {

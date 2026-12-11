@@ -84,7 +84,7 @@ class AccessControlController {
     ResponseEntity<Void> changeOwnPassword(HttpServletRequest request, @RequestBody Password input) {
         directory.changePassword(SessionIdentity.require(request), input.currentPassword(), input.newPassword());
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore())
-            .header(HttpHeaders.SET_COOKIE, cookies.cookie(request, "", Duration.ZERO).toString()).build();
+            .header(HttpHeaders.SET_COOKIE, cookies.headers(request, "", Duration.ZERO)).build();
     }
 
     @PutMapping("/project-members/{accountId}/roles")

@@ -195,7 +195,7 @@ async function verifyVehicle(page: Page, fixed: APIRequestContext, fixedUrl: str
     await page.getByTestId('p22-prepare').click()
     await expect(page.getByTestId('p22-package')).toContainText('OFF-01')
     await expect(page.getByTestId('p22-package')).toContainText('BRIDGE v1')
-    const declaration = page.waitForResponse(res => res.request().method() === 'POST' && new URL(res.url()).pathname === '/poc/v1/offline/imports')
+    const declaration = page.waitForResponse(res => res.request().method() === 'POST' && new URL(res.url()).pathname === '/api/v1/offline/imports')
     await page.getByTestId('p22-declare').click()
     const declared = await declaration
     const before = await accepted<Model<'SyncState'>>(declared, 202)
@@ -210,7 +210,7 @@ async function verifyVehicle(page: Page, fixed: APIRequestContext, fixedUrl: str
     await expect(page.locator('[data-sha-matches=true]')).toBeVisible()
     const [uploaded] = await Promise.all([
       page.waitForResponse(response => response.request().method() === 'PUT'
-        && new URL(response.url()).pathname === '/poc/v1/offline/imports/SYNC-01/files/BRIDGE/versions/1'),
+        && new URL(response.url()).pathname === '/api/v1/offline/imports/SYNC-01/files/BRIDGE/versions/1'),
       page.getByTestId('p22-upload').click(),
     ])
     expect(await accepted<Model<'SyncState'>>(uploaded, 200))

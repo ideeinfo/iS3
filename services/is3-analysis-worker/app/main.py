@@ -158,6 +158,12 @@ def create_app(token=None, solver_profiles=None, legacy=None):
         if not worker_token or auth_header is None or not hmac.compare_digest(auth_header.credentials.encode(), worker_token.encode()):
             raise HTTPException(401,"计算节点需要有效的服务认证")
 
+    @service.get("/health/ready")
+    def ready():
+        if not worker_token:
+            raise HTTPException(503, "尚未设置计算节点服务令牌")
+        return {"status": "ready"}
+
     @service.get("/internal/analysis/v1/status",dependencies=[Depends(authenticated)])
     def status():
         return telemetry.status()

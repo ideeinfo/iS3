@@ -1,0 +1,11 @@
+[Unit]
+Description=每日 iS3 生产数据备份
+
+[Timer]
+OnCalendar=*-*-* 18:00:00 UTC
+RandomizedDelaySec=10min
+Persistent=true
+Unit=is3-backup.service
+
+[Install]
+WantedBy=timers.target

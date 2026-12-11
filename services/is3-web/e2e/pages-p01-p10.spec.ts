@@ -59,24 +59,24 @@ async function expectFullWidthWithCollapsedWings(page: Page, id: 'p02' | 'p09') 
 
 type Handler = (route: Route, url: URL) => Promise<unknown> | undefined
 async function platform(page: Page, handler: Handler) {
-  await page.route('**/poc/v1/**', async route => {
+  await page.route('**/{api,poc}/v1/**', async route => {
     const request = route.request()
     const url = new URL(request.url())
     if (isAccountRoute(url.pathname)) return route.fallback()
     expect(request.headers().authorization).toBeUndefined()
     const intercepted = handler(route, url)
     if (intercepted) { await intercepted; return }
-    if (request.method() === 'GET' && url.pathname === '/poc/v1/models/jobs') { await route.fulfill({ json: [] }); return }
-    if (url.pathname === '/poc/v1/iot/templates' && request.method() === 'GET') { await route.fulfill({ json: [] }); return }
-    if (url.pathname === '/poc/v1/iot/twin-bindings') { await route.fulfill({ json: { bindings: [], products: [] } }); return }
-    if (url.pathname === '/poc/v1/measurement-points') { await route.fulfill({json:pointPageFixture(facilities)}); return }
-    if (url.pathname === '/poc/v1/objects') { await route.fulfill({ json: facilities }); return }
-    if (url.pathname === '/poc/v1/open/assets') {
+    if (request.method() === 'GET' && url.pathname === '/api/v1/models/jobs') { await route.fulfill({ json: [] }); return }
+    if (url.pathname === '/api/v1/iot/templates' && request.method() === 'GET') { await route.fulfill({ json: [] }); return }
+    if (url.pathname === '/api/v1/iot/twin-bindings') { await route.fulfill({ json: { bindings: [], products: [] } }); return }
+    if (url.pathname === '/api/v1/measurement-points') { await route.fulfill({json:pointPageFixture(facilities)}); return }
+    if (url.pathname === '/api/v1/objects') { await route.fulfill({ json: facilities }); return }
+    if (url.pathname === '/api/v1/open/assets') {
       expect(url.searchParams.has('assetId')).toBe(false)
       await route.fulfill({ json: fixtureAssets('water') })
       return
     }
-    if (url.pathname === '/poc/v1/assets/DISPLAY/versions/1/content') {
+    if (url.pathname === '/api/v1/assets/DISPLAY/versions/1/content') {
       await route.fulfill({ body: geometry, headers: { 'Content-Length': String(geometry.length) } })
       return
     }
@@ -245,10 +245,10 @@ test('P03 publishes a template group and resolves instance cards by string objec
   let groupPublished = false
   await fixtureSession(page, ['project_admin', 'viewer'])
   await platform(page, (route, url) => {
-    if (url.pathname === '/poc/v1/dictionaries') {
+    if (url.pathname === '/api/v1/dictionaries') {
       return route.fulfill({ json: [entranceDictionary, { ...entranceDictionary, version: '2' }] })
     }
-    if (url.pathname === '/poc/v1/twins/groups') {
+    if (url.pathname === '/api/v1/twins/groups') {
       if (route.request().method() === 'GET') return route.fulfill({json: groupPublished ? [
         { groupId: 'TWIN-ENT-GROUP', modelId: 'DISPLAY', modelVersion: '1' }] : []})
       expect(route.request().postDataJSON()).toMatchObject({ templateCode: 'TPL-FLOOD-ENTRANCE', mainDictCode: 'facility_entrance', mainDictVersion: '2',
@@ -256,9 +256,9 @@ test('P03 publishes a template group and resolves instance cards by string objec
       groupPublished = true
       return route.fulfill({ status: 201, json: { groupId: 'TWIN-ENT-GROUP', state: 'published', instanceCount: 1 } })
     }
-    if (url.pathname === '/poc/v1/models/jobs' && route.request().method() === 'GET')
+    if (url.pathname === '/api/v1/models/jobs' && route.request().method() === 'GET')
       return route.fulfill({json:[{jobId:'DISPLAY-1',modelId:'DISPLAY',version:'1',sourceFormat:'gltf',state:'published'}]})
-    if (url.pathname === '/poc/v1/twins/groups/TWIN-ENT-GROUP/instances') {
+    if (url.pathname === '/api/v1/twins/groups/TWIN-ENT-GROUP/instances') {
       return route.fulfill({ json: { groupId: 'TWIN-ENT-GROUP', templateCode: 'TPL-FLOOD-ENTRANCE',
         instances: [{ objectId: 'ENT-01', label: 'Entrance', customModelId: 'BIM-ENT-NORTH-01', subTypes: ['mon_water_depth'] }] } })
     }
@@ -337,20 +337,20 @@ test('P03 assembles a group from catalog data in a project without a twin preset
   let submitted: unknown
   await platform(page, (route, url) => {
     const method = route.request().method()
-    if (url.pathname === '/poc/v1/objects') return route.fulfill({ json: [
+    if (url.pathname === '/api/v1/objects') return route.fulfill({ json: [
       { objectId: 'CAB-FRAME', parentId: null, kind: 'assembly', name: 'Carrier frame' },
       { objectId: 'VIB-B7', parentId: 'CAB-FRAME', kind: 'point', name: 'Vibration point' },
     ] })
-    if (url.pathname === '/poc/v1/models/jobs') return route.fulfill({ json: [
+    if (url.pathname === '/api/v1/models/jobs') return route.fulfill({ json: [
       { jobId: 'LIFT-JOB', modelId: 'LIFT-MODEL', version: 'r3', state: 'published', sourceFormat: 'gltf' },
     ] })
-    if (url.pathname === '/poc/v1/dictionaries') return route.fulfill({ json: [{ ...entranceDictionary, dictCode: 'lift_geometry', version: '7' }] })
-    if (url.pathname === '/poc/v1/twins/groups' && method === 'POST') {
+    if (url.pathname === '/api/v1/dictionaries') return route.fulfill({ json: [{ ...entranceDictionary, dictCode: 'lift_geometry', version: '7' }] })
+    if (url.pathname === '/api/v1/twins/groups' && method === 'POST') {
       submitted = route.request().postDataJSON()
       published = true
       return route.fulfill({ status: 201, json: { groupId, state: 'published', instanceCount: 1 } })
     }
-    if (url.pathname === '/poc/v1/twins/groups') return route.fulfill({ json: published ? [{ groupId, modelId: 'LIFT-MODEL', modelVersion: 'r3' }] : [] })
+    if (url.pathname === '/api/v1/twins/groups') return route.fulfill({ json: published ? [{ groupId, modelId: 'LIFT-MODEL', modelVersion: 'r3' }] : [] })
     if (url.pathname.endsWith('/'+groupId+'/instances')) return route.fulfill({ json: { groupId, templateCode: 'LIFT-SAFETY',
       instances: [{ objectId: 'VIB-B7', label: 'Vibration point', customModelId: 'LIFT-SENSOR-NODE', subTypes: ['vibration_rms'] }] } })
   })
@@ -488,7 +488,7 @@ test('P05 and P08 exercise workbook parsing, registry conflicts, template previe
   const packets: { deviceId: string; seq: number; payload: { depth_mm: number | null } }[] = []
   await platform(page, (route, url) => {
     const req = route.request()
-    if (url.pathname === '/poc/v1/objects') return route.fulfill({ json: registryReady ? facilities : facilities.filter(item => item.objectId !== 'ENT-01' && item.objectId !== 'PT-01') })
+    if (url.pathname === '/api/v1/objects') return route.fulfill({ json: registryReady ? facilities : facilities.filter(item => item.objectId !== 'ENT-01' && item.objectId !== 'PT-01') })
     if (url.pathname.endsWith('/REG-FACILITY/versions/1')) {
       if (req.method() === 'PUT') expect(req.postDataJSON()).toEqual(registryTemplate)
       return route.fulfill({ status: req.method() === 'PUT' ? 201 : 200, json: registryTemplate })
@@ -629,7 +629,7 @@ test('P06 links objects by the configured data field and keeps each project’s 
   const session = await fixtureSession(page, ['viewer'], 'fixed', 'bridge')
   const reads: string[] = []
   await platform(page, (route, url) => {
-    if (url.pathname === '/poc/v1/objects') return route.fulfill({ json: [
+    if (url.pathname === '/api/v1/objects') return route.fulfill({ json: [
       { objectId: 'INVERTER-H7', parentId: null, kind: 'facility', name: '南侧逆变单元' },
       { objectId: 'INVERTER-J8', parentId: null, kind: 'facility', name: '北侧逆变单元' },
     ] })
@@ -689,7 +689,7 @@ test('P08 reads both channels, non-default offset and times across midnight from
   let count = 0
   await platform(page, (route, url) => {
     const request = route.request()
-    if (url.pathname === '/poc/v1/objects') return route.fulfill({ json: [
+    if (url.pathname === '/api/v1/objects') return route.fulfill({ json: [
       { objectId: 'ACC-H7', parentId: null, kind: 'point', name: '振动 Z' },
       { objectId: 'ACC-J8', parentId: null, kind: 'monitor_point', name: '振动 X' },
     ] })
@@ -1014,11 +1014,11 @@ test('P05 selects the actual registered template version and requests an explici
   const templateId = 'REG-PUMP-QA'
   let versions = ['7']
   await page.route(setupPath, route => route.fulfill({ json: { ...setup, registry: { templateId } } }))
-  await page.route('**/poc/v1/project-setup', route => route.fulfill({ json: {
+  await page.route('**/{api,poc}/v1/project-setup', route => route.fulfill({ json: {
     ...state, registryTemplates: versions.map(version => ({ templateId, version })),
   } }))
-  await page.route('**/poc/v1/objects', route => route.fulfill({ json: facilities }))
-  await page.route('**/poc/v1/registry-templates/**', route => route.fulfill({ json: {
+  await page.route('**/{api,poc}/v1/objects', route => route.fulfill({ json: facilities }))
+  await page.route('**/{api,poc}/v1/registry-templates/**', route => route.fulfill({ json: {
     ...JSON.parse(sample('requests/saveRegistryTemplate.json').toString()), templateId, version: '7',
   } }))
   await page.goto('/data/registry')
@@ -1143,7 +1143,7 @@ test('P02 publishes a selected facility model version and P09 flags old model co
   let publications = 0
   await fixtureSession(page, ['project_admin', 'iot_engineer', 'viewer'])
   await page.route(setupPath, route => route.fulfill({ json: configuration }))
-  await page.route('**/poc/v1/project-setup', route => route.fulfill({ json: state }))
+  await page.route('**/{api,poc}/v1/project-setup', route => route.fulfill({ json: state }))
   await platform(page, (route, url) => {
     if (url.pathname.endsWith('/objects')) return route.fulfill({ json: objects })
     if (url.pathname.endsWith('/open/assets')) return route.fulfill({ json: [

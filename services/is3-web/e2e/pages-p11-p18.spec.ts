@@ -221,7 +221,7 @@ async function routeStory(context: BrowserContext, options: {
     }
     return answer(route, { code: 'NOT_FOUND' }, 404)
   }
-  await context.route('**/poc/v1/**', routePlatform)
+  await context.route('**/{api,poc}/v1/**', routePlatform)
   return calls
 }
 
@@ -249,7 +249,7 @@ test('P11 uses platform commands and samples every energy object', async ({ page
 
 test('P11 按完整结果排序，分页后搜索会返回第一页', async ({ page, context }) => {
   await routeStory(context)
-  await page.route('**/poc/v1/services', route => route.fulfill({
+  await page.route('**/{api,poc}/v1/services', route => route.fulfill({
     json: Array.from({ length: 12 }, (_, index) => ({
       serviceId: `CAT-${String(12 - index).padStart(2, '0')}`,
       serviceVersion: 'demo.1', mode: 'fixture', requiredInputs: [],
@@ -307,7 +307,7 @@ test('P12 collects the main run and requires BOUND and ROOM for its child', asyn
   await page.getByTestId('runs-start-water').click()
   await expect(page.getByTestId('runs-compute-state')).toHaveAttribute('data-state', 'succeeded')
   await expect(page.getByTestId('runs-compute-state')).toHaveText('计算完成')
-  await page.route('**/poc/v1/runs/R-W01/collect', route => route.fulfill({ json: {
+  await page.route('**/{api,poc}/v1/runs/R-W01/collect', route => route.fulfill({ json: {
     runId: 'R-W01', taskId: null, compute: 'succeeded', ingest: 'failed', display: 'unmapped', missing: [], resultIds: [],
   } }), { times: 1 })
   await page.getByTestId('runs-collect').click()
@@ -330,7 +330,7 @@ test('P12 collects the main run and requires BOUND and ROOM for its child', asyn
   let attempts = 0
   const saved: string[] = []
   page.on('download', file => saved.push(file.suggestedFilename()))
-  await page.route('**/poc/v1/assets/INSIDE/versions/1/content', route => {
+  await page.route('**/{api,poc}/v1/assets/INSIDE/versions/1/content', route => {
     const body = [source.subarray(0, -1), changed, source][attempts++]
     return route.fulfill({ contentType: 'application/octet-stream', body, headers: { 'Content-Length': String(body.length) } })
   })
@@ -376,7 +376,7 @@ test('P12 成果文件跨页排序、检索和下载时保留原始摘要', asyn
     file: { ...reference.files[0].file, assetId: `PART-${String(10 - index).padStart(2, '0')}` },
   }))
   const fullManifest = { ...reference, files: [...reference.files, ...supplemental] }
-  await page.route('**/poc/v1/results/RES-W01/manifest', route => route.fulfill({ json: fullManifest }))
+  await page.route('**/{api,poc}/v1/results/RES-W01/manifest', route => route.fulfill({ json: fullManifest }))
   await page.goto('/tasks/runs')
   await page.getByTestId('runs-start-water').click()
   await expect(page.getByTestId('runs-compute-state')).toHaveAttribute('data-state', 'succeeded')
@@ -416,7 +416,7 @@ test('P14 selects the configured result even when received second and reports a 
   await routeStory(context, { collected: true })
   let ids = ['RES-AUX', 'RES-W01']
   const requested: string[] = []
-  await page.route('**/poc/v1/runs/R-W01', route => route.fulfill({ json: {
+  await page.route('**/{api,poc}/v1/runs/R-W01', route => route.fulfill({ json: {
     runId: 'R-W01', taskId: null, compute: 'succeeded', ingest: 'ready',
     display: 'unmapped', missing: [], resultIds: ids,
   } }))
@@ -445,8 +445,8 @@ test('P13 uses the manifest direction, frame count and project reporting precisi
   source.index.positive = 'up'
   source.files.push({ ...source.files[1], simulationTime: '2028-08-01T04:22:00Z' })
   await page.route(setupPath, route => route.fulfill({ json: setup }))
-  await page.route('**/poc/v1/results/RES-B01/manifest', route => route.fulfill({ json: source }))
-  await page.route('**/poc/v1/results/RES-B01/values?**', route => {
+  await page.route('**/{api,poc}/v1/results/RES-B01/manifest', route => route.fulfill({ json: source }))
+  await page.route('**/{api,poc}/v1/results/RES-B01/values?**', route => {
     const query = new URL(route.request().url()).searchParams
     return route.fulfill({ json: { resultId: source.resultId, objectId: source.objectId,
       simulationTime: query.get('simulationTime'), quantity: source.quantity, gridVersion: source.gridVersion,
@@ -480,11 +480,11 @@ test('P13 preserves the source metres and original snapshot after a derived run'
   await switchBrowserProject(page, 'water')
   let finishReplay!: () => void
   const releaseReplay = new Promise<void>(resolve => { finishReplay = resolve })
-  await page.route('**/poc/v1/runs/R-W02/replay', async route => {
+  await page.route('**/{api,poc}/v1/runs/R-W02/replay', async route => {
     await releaseReplay
     await route.fallback()
   })
-  const replayRequest = page.waitForRequest(url => new URL(url.url()).pathname === '/poc/v1/runs/R-W02/replay')
+  const replayRequest = page.waitForRequest(url => new URL(url.url()).pathname === '/api/v1/runs/R-W02/replay')
   try {
     await page.getByTestId('fem-recompute').click()
     await replayRequest
@@ -547,15 +547,15 @@ test('P15 uses the active project plan query, preserves its date and offset, and
     condition: 'Level > 0.90 m', source: 'Response procedure', bodyText: 'Verify gauge and drainage pump.',
     validFrom: asOf, validUntil: '2028-03-11T00:30:00+05:30',
   }
-  await context.route('**/poc/v1/project-setup', route => route.fulfill({ json: session.projectId === projectIds.bridge
+  await context.route('**/{api,poc}/v1/project-setup', route => route.fulfill({ json: session.projectId === projectIds.bridge
     ? { ...setupStateFixture(projectIds.bridge), dutyWorkflow: { ...original, query, referencePlans: [record],
       hazards: [{ code: query.hazard, labelZh: '自定义泵站灾种', labelEn: 'Pump hazard', aliases: ['pump failure'] }] } }
     : { generation: 0, currentVersion: null, canReadDocument: false, capabilities: [], history: [] } }))
-  await context.route('**/poc/v1/objects', route => route.fulfill({ json: session.projectId === projectIds.bridge
+  await context.route('**/{api,poc}/v1/objects', route => route.fulfill({ json: session.projectId === projectIds.bridge
     ? [{ objectId: 'SUM-17', kind: 'facility', name: 'Sump at pump 17' }] : [] }))
-  await context.route('**/poc/v1/plans', route => route.fulfill({ json: session.projectId === projectIds.bridge ? [record] : [] }))
+  await context.route('**/{api,poc}/v1/plans', route => route.fulfill({ json: session.projectId === projectIds.bridge ? [record] : [] }))
   const searches: typeof query[] = []
-  await context.route('**/poc/v1/plans/search', async route => {
+  await context.route('**/{api,poc}/v1/plans/search', async route => {
     const body = route.request().postDataJSON() as typeof query
     searches.push(body)
     await route.fulfill({ json: Date.parse(body.asOf) < Date.parse(record.validUntil)
@@ -820,7 +820,7 @@ test('P16 核对三个跨日源帧，并在成果缺帧时锁定发布', async (
   const source = manifests['RES-W01']
   const files = times.map((simulationTime, index) => ({ ...source.files[index % 2], simulationTime }))
   let complete = false
-  await page.route('**/poc/v1/results/RES-W01/manifest', route =>
+  await page.route('**/{api,poc}/v1/results/RES-W01/manifest', route =>
     route.fulfill({ json: { ...source, files: complete ? files : files.slice(0, 2) } }))
   await page.goto('/scenes/studio')
   await expect(page.getByTestId('p16-publish-state')).toContainText('2028-03-11 00:13')
@@ -828,7 +828,7 @@ test('P16 核对三个跨日源帧，并在成果缺帧时锁定发布', async (
   await expect(page.getByTestId('p16-publish')).toBeDisabled()
 
   complete = true
-  await page.route('**/poc/v1/runs/R-W01/display-checks', async route => {
+  await page.route('**/{api,poc}/v1/runs/R-W01/display-checks', async route => {
     const samples = route.request().postDataJSON().samples
     expect(samples.map((sample: { simulationTime: string }) => sample.simulationTime)).toEqual(times)
     expect(samples.map((sample: { displayValue: number }) => sample.displayValue)).toEqual([0.14, 0.31, 0.14])
@@ -879,7 +879,7 @@ test('P17 三维场景直接点选同版计算区和两栋建筑', async ({ page
   let releaseSlow: () => void
   const slow = new Promise<void>(resolve => { releaseSlow = resolve })
   let statusA: 'slow' | 'ready' | 'denied' | 'missing' = 'slow'
-  await page.route('**/poc/v1/assets/GIS-AERIAL/versions/1/content', route => route.fulfill({
+  await page.route('**/{api,poc}/v1/assets/GIS-AERIAL/versions/1/content', route => route.fulfill({
     contentType: 'application/octet-stream', body: fixture('files/case-spatial/shatin/aerial-wgs84.webp'),
   }))
   await page.route(/\/poc\/v1\/(?:project-setup|objects|spatial-results|assets\/(?:PROJECT-SETUP|QA-[^/]+))(?:[/?]|$)/, async route => {
@@ -1132,11 +1132,11 @@ test('P17 切换指标后定位另一个构件并复用模型视口', async ({ p
   const version = setupStateFixture(projectIds.energy).currentVersion
   await page.route(`**/project-setup/revisions/${version}`, route => route.fulfill({ json: setup }))
   const manifest = manifests['RES-ENERGY-01']
-  await page.route('**/poc/v1/results?**', route => new URL(route.request().url()).searchParams.get('resultId') === resultId
+  await page.route('**/{api,poc}/v1/results?**', route => new URL(route.request().url()).searchParams.get('resultId') === resultId
     ? route.fulfill({ json: [{ resultId, runId: 'R-ENERGY-SECONDARY', gridVersion: manifest.gridVersion, unit: manifest.unit }] })
     : route.fallback())
-  await page.route(`**/poc/v1/results/${resultId}/manifest`, route => route.fulfill({ json: { ...manifest, resultId } }))
-  await page.route(`**/poc/v1/results/${resultId}/values?**`, route => route.fulfill({ json: {
+  await page.route(`**/{api,poc}/v1/results/${resultId}/manifest`, route => route.fulfill({ json: { ...manifest, resultId } }))
+  await page.route(`**/{api,poc}/v1/results/${resultId}/values?**`, route => route.fulfill({ json: {
     resultId, objectId: second.id, quantity: manifest.quantity, displayValue: 93, displayUnit: 'kWh/m²',
   } }))
   await page.goto('/scenes/cockpit')
@@ -1158,17 +1158,17 @@ test('P17 切换指标后定位另一个构件并复用模型视口', async ({ p
 
 test('P17 同址测点优先显示选中标签并使用独立观测', async ({ page, context }) => {
   await routeStory(context, { collected: true, readOnly: true })
-  await page.route('**/poc/v1/objects', route => route.fulfill({ json: [
+  await page.route('**/{api,poc}/v1/objects', route => route.fulfill({ json: [
     { objectId: 'ENT-01', parentId: 'FAC-001', kind: 'entrance', name: '北入口-01' },
     { objectId: 'PT-01', parentId: 'ENT-01', kind: 'point', name: '主水尺' },
     { objectId: 'PT-02', parentId: 'ENT-01', kind: 'point', name: '备用水尺' },
   ] }))
-  await page.route('**/poc/v1/measurement-points?**', route=>route.fulfill({json:pointPageFixture([
+  await page.route('**/{api,poc}/v1/measurement-points?**', route=>route.fulfill({json:pointPageFixture([
     { objectId: 'ENT-01', parentId: 'FAC-001', kind: 'entrance', name: '北入口-01' },
     { objectId: 'PT-01', parentId: 'ENT-01', kind: 'point', name: '主水尺' },
     { objectId: 'PT-02', parentId: 'ENT-01', kind: 'point', name: '备用水尺' },
   ])}))
-  await page.route('**/poc/v1/observations?**', route => route.fulfill({
+  await page.route('**/{api,poc}/v1/observations?**', route => route.fulfill({
     json: new URL(route.request().url()).searchParams.get('pointId') === 'PT-01'
       ? [{ pointId: 'PT-01', sampledAt: firstFrame, value: 0.12, unit: 'm' }] : [],
   }))
@@ -1238,8 +1238,8 @@ test('P17 工程图层关闭后仍绘制区域底图，影像缺失时可退回�
 
 test('P17 分别提示缺少成果和未发布场景，按岗位定位对应运行', async ({ page, context }) => {
   const calls = await routeStory(context, { roles: ['operator', 'project_admin', 'viewer'] })
-  await page.route('**/poc/v1/results?*', route => route.fulfill({ json: [] }))
-  await page.route('**/poc/v1/scenes?*', route => route.fulfill({
+  await page.route('**/{api,poc}/v1/results?*', route => route.fulfill({ json: [] }))
+  await page.route('**/{api,poc}/v1/scenes?*', route => route.fulfill({
     json: [{ sceneId: 'SC-W', version: '2', state: 'published' }],
   }))
   await page.goto('/scenes/cockpit')
@@ -1282,7 +1282,7 @@ test('P17 成果就绪时仍须发布场景草稿，管理员可进入场景装�
 test('P17 清单缺时次时指出已接收成果缺少源帧', async ({ page, context }) => {
   await routeStory(context, { roles: ['operator'], collected: true })
   const { files, ...manifest } = manifests['RES-W01']
-  await page.route('**/poc/v1/results/RES-W01/manifest', route => route.fulfill({ json: { ...manifest, files: files.slice(0, 1) } }))
+  await page.route('**/{api,poc}/v1/results/RES-W01/manifest', route => route.fulfill({ json: { ...manifest, files: files.slice(0, 1) } }))
   await page.goto('/scenes/cockpit')
   const diagnostics = page.getByTestId('p17-replay-diagnostics')
   await expect(diagnostics).toContainText('已接收成果缺少源帧')
@@ -1293,7 +1293,7 @@ test('P17 清单缺时次时指出已接收成果缺少源帧', async ({ page, c
 
 test('P17 未接收防洪成果时仍可定位测绘设施并重试模型读取', async ({ page, context }) => {
   await routeStory(context, { readOnly: true })
-  await page.route('**/poc/v1/results?*', route => route.fulfill({ json: [] }))
+  await page.route('**/{api,poc}/v1/results?*', route => route.fulfill({ json: [] }))
   let interrupted = true
   await page.route('**/assets/SHATIN-NS23-GLB/versions/1/content', route =>
     interrupted ? route.fulfill({ status: 503, json: { message: '模型暂时不可用' } }) : route.fallback())
@@ -1320,7 +1320,7 @@ test('P17 未接收防洪成果时仍可定位测绘设施并重试模型读取'
 test('P17 设施模拟只为匹配的有效通道显示分区关联和模型标记', async ({ page, context }) => {
   await routeStory(context, { readOnly: true })
   const facility = (fixtureSetup(projectIds.water) as ProjectSetup).profile.surveyedFacility!
-  await page.route('**/poc/v1/iot/facility-zone-bindings', route => route.fulfill({
+  await page.route('**/{api,poc}/v1/iot/facility-zone-bindings', route => route.fulfill({
     json: { facilityId: facility.id, model: facility.model, source: facility.replay, revision: 1, canWrite: false, choices: [],
       links: [{ zoneId: 'NW', channel: { pointId: 'P-SIM-NW', deviceId: 'SIM-FACILITY', wireChannel: 'north' } },
         { zoneId: 'MID' }, { zoneId: 'SE' }] },
@@ -1352,7 +1352,7 @@ test('P09 保存设施分区后独立回读，冲突时保留选择', async ({ p
   let links: { zoneId: string; channel: typeof channel }[] = []
   let conflict = true
   let readOnly = false
-  await page.route('**/poc/v1/iot/facility-zone-bindings', async route => {
+  await page.route('**/{api,poc}/v1/iot/facility-zone-bindings', async route => {
     if (route.request().method() === 'PUT') {
       expect(route.request().headers()['idempotency-key']).toBeTruthy()
       expect(route.request().postDataJSON()).toEqual({ facilityId: facility.id, source: facility.replay,
@@ -1662,8 +1662,8 @@ test('P17 和 P18 使用工程场景名、台账对象名和跨日时刻', async
   const source = manifests['RES-W01']
   const files = source.files.map((file, i) => ({ ...file, simulationTime: times[i] }))
   await page.route(setupPath, route => route.fulfill({ json: setup }))
-  await page.route('**/poc/v1/results/RES-W01/manifest', route => route.fulfill({ json: { ...source, files } }))
-  await page.route('**/poc/v1/objects', route => route.fulfill({ json: [
+  await page.route('**/{api,poc}/v1/results/RES-W01/manifest', route => route.fulfill({ json: { ...source, files } }))
+  await page.route('**/{api,poc}/v1/objects', route => route.fulfill({ json: [
     { objectId: flood.scene.objectId, parentId: null, kind: 'entrance', name: '南岸出水口' },
   ] }))
 
@@ -1724,7 +1724,7 @@ test('P18 sends time and entrance selection to all four panels in another browse
 
   delivery = null
   const missing = second.waitForResponse(response =>
-    new URL(response.url()).pathname === '/poc/v1/publications/PUB-01' && response.request().method() === 'GET',
+    new URL(response.url()).pathname === '/api/v1/publications/PUB-01' && response.request().method() === 'GET',
   )
   await second.getByTestId('p18-load-evidence').click()
   expect((await missing).status()).toBe(404)

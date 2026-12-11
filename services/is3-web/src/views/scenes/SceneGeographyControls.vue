@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { geographicAssets } from './geographicScene'
-import type { ShatinGeographyState } from '../../adapters/ShatinCesiumContext'
+import type { GeographyState } from '../../adapters/CesiumGeography'
 import { useWorkbench } from '../../workbench/context'
 
-const props = defineProps<{ geography: ShatinGeographyState; ready: boolean; perspective?: 'local' | 'earth' | 'facility'; flight?: 'local' | 'earth' | 'facility' }>()
+const props = defineProps<{ geography: GeographyState; ready: boolean; perspective?: 'local' | 'earth' | 'facility'; flight?: 'local' | 'earth' | 'facility' }>()
 defineEmits<{ local: []; earth: []; retry: [] }>()
 const { project, t } = useWorkbench()
 const spatial = computed(() => geographicAssets(project.setup))

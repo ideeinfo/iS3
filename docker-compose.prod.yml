@@ -1,0 +1,305 @@
+name: is3-production
+
+x-runtime: &runtime
+  init: true
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+x-image-labels: &image-labels
+  org.opencontainers.image.revision: ${IS3_RELEASE_REVISION:-source}
+
+x-s3-client: &s3-client
+  S3_ENDPOINT: http://assets:8333
+  IS3_ASSETS_BUCKET: ${IS3_ASSETS_BUCKET:-is3-assets}
+  AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:?请设置对象存储访问标识}
+  AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?请设置对象存储访问密钥}
+  AWS_EC2_METADATA_DISABLED: "true"
+
+services:
+  api:
+    <<: *runtime
+    image: ${IS3_API_IMAGE:-is3-platform-api:source}
+    build:
+      context: .
+      dockerfile: services/is3-base-java/Dockerfile
+      labels: *image-labels
+    cpus: 0.65
+    mem_limit: 1536m
+    environment:
+      <<: *s3-client
+      JAVA_TOOL_OPTIONS: "-XX:+UseZGC -XX:+ZGenerational -Xms256m -Xmx1g -XX:SoftMaxHeapSize=768m -XX:ZUncommitDelay=60"
+      IS3_MODE: production
+      IS3_SITE: fixed
+      IS3_BOOTSTRAP_ADMIN_USERNAME: ${IS3_BOOTSTRAP_ADMIN_USERNAME:-}
+      IS3_BOOTSTRAP_ADMIN_PASSWORD: ${IS3_BOOTSTRAP_ADMIN_PASSWORD:-}
+      IS3_SESSION_SIGNING_KEY_BASE64: ${IS3_SESSION_SIGNING_KEY_BASE64:?请设置会话签名密钥}
+      IS3_OIDC_ENCRYPTION_KEY_BASE64: ${IS3_OIDC_ENCRYPTION_KEY_BASE64:-${IS3_SESSION_SIGNING_KEY_BASE64}}
+      IS3_NOTIFICATIONS_CHANNELS: ${IS3_NOTIFICATIONS_CHANNELS:-[]}
+      IS3_AI_EMBEDDING_PROVIDER: ${IS3_AI_EMBEDDING_PROVIDER:-cloudflare_ai}
+      IS3_AI_EMBEDDING_MODEL: ${IS3_AI_EMBEDDING_MODEL:-@cf/baai/bge-m3}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-is3}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-is3}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?请设置数据库密码}
+      SPRING_DATA_REDIS_URL: redis://valkey:6379
+      MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
+      MANAGEMENT_ENDPOINT_HEALTH_GROUP_READINESS_INCLUDE: readinessState,db
+      IOT_PY_SERVICE_URL: http://iot-flow:8082
+      IS3_ANALYSIS_WORKER_URL: http://analysis-worker:8081
+      IS3_ANALYSIS_WORKER_TOKEN: ${IS3_ANALYSIS_WORKER_TOKEN:?请设置计算节点令牌}
+      IS3_SPATIAL_WORKER_URL: http://spatial-worker:8085/internal/v1/region-statistics
+      IS3_SPATIAL_WORKER_TOKEN: ${IS3_SPATIAL_WORKER_TOKEN:?请设置空间节点令牌}
+      PRO_ALGO_URL: ${PRO_ALGO_URL:-http://analysis-worker:8081/mock/pro/v1}
+      IS3_PRO_WORKER_TOKEN: ${IS3_PRO_WORKER_TOKEN:-}
+      SUITGP_BASE_URL: ${SUITGP_BASE_URL:-}
+    volumes:
+      - uploads:/tmp/is3-uploaded-assets
+    networks:
+      default:
+        aliases: [is3-base-api]
+    ports:
+      - "127.0.0.1:${IS3_API_PORT:-28381}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      assets:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      iot-flow:
+        condition: service_healthy
+      analysis-worker:
+        condition: service_healthy
+      spatial-worker:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, curl, -fsS, http://127.0.0.1:8080/actuator/health/readiness]
+      interval: 5s
+      timeout: 4s
+      retries: 18
+      start_period: 40s
+
+  web:
+    <<: *runtime
+    image: ${IS3_WEB_IMAGE:-is3-platform-web:source}
+    build:
+      context: .
+      dockerfile: services/is3-web/Dockerfile
+      labels: *image-labels
+    cpus: 0.10
+    mem_limit: 192m
+    ports:
+      - "127.0.0.1:${IS3_WEB_PORT:-28380}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:80/]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  postgres:
+    <<: *runtime
+    image: ${IS3_POSTGRES_IMAGE:-is3-postgres:source}
+    build:
+      context: ./infra/postgres
+      labels: *image-labels
+    cpus: 0.75
+    mem_limit: 2304m
+    shm_size: 256m
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-is3}
+      POSTGRES_USER: ${POSTGRES_USER:-is3}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请设置数据库密码}
+      TZ: UTC
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  assets:
+    <<: *runtime
+    image: ${IS3_S3_IMAGE:-chrislusf/seaweedfs:3.88}
+    cpus: 0.25
+    mem_limit: 768m
+    entrypoint: [/bin/sh, -ec]
+    command:
+      - |
+        umask 077
+        case "$$AWS_ACCESS_KEY_ID:$$AWS_SECRET_ACCESS_KEY" in
+          *[!A-Za-z0-9_:-]*) echo '对象存储密钥只接受字母、数字、下划线和连字符' >&2; exit 1 ;;
+        esac
+        test "$${#AWS_ACCESS_KEY_ID}" -ge 16 && test "$${#AWS_SECRET_ACCESS_KEY}" -ge 32
+        printf '{"identities":[{"name":"is3","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","List","Tagging","Write"]}]}\n' \
+          "$$AWS_ACCESS_KEY_ID" "$$AWS_SECRET_ACCESS_KEY" > /tmp/is3-s3.json
+        exec weed server -s3 -dir=/data -s3.port=8333 -s3.config=/tmp/is3-s3.json
+    environment: *s3-client
+    volumes:
+      - object_store:/data
+    healthcheck:
+      test: [CMD-SHELL, "wget -S -O /dev/null http://127.0.0.1:8333/ 2>&1 | grep -Eq 'HTTP/1\\.[01] (200|403)'"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  iot-flow:
+    <<: *runtime
+    image: ${IS3_IOT_FLOW_IMAGE:-is3-iot-flow:source}
+    build:
+      context: ./services/iot-py-service
+      labels: *image-labels
+    cpus: 0.20
+    mem_limit: 1024m
+    environment:
+      IS3_IOT_PROJECT_ID: ${IS3_IOT_PROJECT_ID:-PRJ-WORKSPACE}
+      IS3_GATEWAY_ID: ${IS3_GATEWAY_ID:-GW-FIXED-01}
+      IS3_SITE: fixed
+      MQTT_BROKER_URL: ${MQTT_BROKER_URL:-mqtt://mosquitto-mqtt:1883}
+      IS3_MQTT_ALLOWED_BROKERS: ${IS3_MQTT_ALLOWED_BROKERS:-}
+      IS3_MQTT_CONTROL_DIR: /var/lib/is3-mqtt-control
+      VALKEY_URL: redis://valkey:6379
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: ${POSTGRES_DB:-is3}
+      PGUSER: ${POSTGRES_USER:-is3}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?请设置数据库密码}
+      IS3_IOT_ADAPTER_TOKEN: ${IS3_IOT_ADAPTER_TOKEN:-}
+    volumes:
+      - mqtt_control:/var/lib/is3-mqtt-control
+    ports:
+      - "127.0.0.1:${IS3_IOT_PORT:-28382}:8082"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8082/health/ready', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+
+  iot-gateway:
+    <<: *runtime
+    image: ${IS3_IOT_GATEWAY_IMAGE:-is3-iot-gateway:source}
+    build:
+      context: ./services/iot-cpp-gateway
+      labels: *image-labels
+    cpus: 0.15
+    mem_limit: 512m
+    environment:
+      IS3_IOT_PROJECT_ID: ${IS3_IOT_PROJECT_ID:-PRJ-WORKSPACE}
+      IS3_GATEWAY_ID: ${IS3_GATEWAY_ID:-GW-FIXED-01}
+      IS3_SITE: fixed
+      MQTT_BROKER_URL: ${MQTT_BROKER_URL:-mqtt://mosquitto-mqtt:1883}
+      IS3_MQTT_ALLOWED_BROKERS: ${IS3_MQTT_ALLOWED_BROKERS:-}
+      IS3_MQTT_CONTROL_DIR: /var/lib/is3-mqtt-control
+      PY_CONTROL_URL: http://iot-flow:8082/internal/v1
+      RING_BUFFER_MB: "128"
+    volumes:
+      - gateway_spool:/var/lib/is3-gateway
+      - mqtt_control:/var/lib/is3-mqtt-control
+    ports:
+      - "127.0.0.1:${IS3_GATEWAY_PORT:-28390}:9100"
+    depends_on:
+      mqtt:
+        condition: service_started
+      iot-flow:
+        condition: service_healthy
+
+  analysis-worker:
+    <<: *runtime
+    image: ${IS3_ANALYSIS_IMAGE:-is3-analysis-worker:source}
+    build:
+      context: .
+      dockerfile: services/is3-analysis-worker/Dockerfile
+      labels: *image-labels
+    cpus: 0.40
+    mem_limit: 768m
+    environment:
+      IS3_ANALYSIS_WORKER_TOKEN: ${IS3_ANALYSIS_WORKER_TOKEN:?请设置计算节点令牌}
+      IS3_ANALYSIS_COMPATIBILITY: "false"
+      IS3_SOLVER_PROFILES: ${IS3_SOLVER_PROFILES:-[]}
+    volumes:
+      - analysis_state:/var/lib/is3-pro
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/health/ready', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+
+  spatial-worker:
+    <<: *runtime
+    image: ${IS3_SPATIAL_IMAGE:-is3-spatial-worker:source}
+    build:
+      context: ./services/is3-spatial-worker
+      labels: *image-labels
+    cpus: 0.30
+    mem_limit: 384m
+    pids_limit: 64
+    environment:
+      IS3_SPATIAL_WORKER_TOKEN: ${IS3_SPATIAL_WORKER_TOKEN:?请设置空间节点令牌}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8085/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+
+  valkey:
+    <<: *runtime
+    image: valkey/valkey:8-alpine
+    cpus: 0.12
+    mem_limit: 320m
+    command: [valkey-server, --appendonly, "yes", --maxmemory, 192mb]
+    volumes:
+      - queue:/data
+    healthcheck:
+      test: [CMD, valkey-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mqtt:
+    <<: *runtime
+    image: eclipse-mosquitto:2
+    cpus: 0.08
+    mem_limit: 128m
+    networks:
+      default:
+        aliases: [mosquitto-mqtt]
+    volumes:
+      - ./infra/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mqtt_data:/mosquitto/data
+
+  s3-archive:
+    profiles: [maintenance]
+    image: ${IS3_ARCHIVE_IMAGE:-is3-s3-archive:source}
+    build:
+      context: ./deploy/production/archive
+      labels: *image-labels
+    environment: *s3-client
+    cpus: 0.20
+    mem_limit: 256m
+    volumes:
+      - type: bind
+        source: ${IS3_BACKUP_DIR:-/var/backups/is3}
+        target: /backups
+        bind:
+          create_host_path: false
+
+volumes:
+  database:
+  object_store:
+  uploads:
+  queue:
+  mqtt_data:
+  mqtt_control:
+  gateway_spool:
+  analysis_state:

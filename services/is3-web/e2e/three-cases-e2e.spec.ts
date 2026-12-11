@@ -144,7 +144,7 @@ test('Case 3 · Sha Tin gauges, regional and secondary simulation, evacuation ev
     await page.goto('/duty/issuance?publication=PUB-01')
     await page.getByTestId('p21-version').fill('1')
     const readBack = page.waitForResponse(response => response.request().method() === 'GET'
-      && new URL(response.url()).pathname === '/poc/v1/publications/PUB-01/versions/1/details')
+      && new URL(response.url()).pathname === '/api/v1/publications/PUB-01/versions/1/details')
     await page.getByTestId('p21-load').click()
     const detail = await readBack
     expect(detail.status()).toBe(200)

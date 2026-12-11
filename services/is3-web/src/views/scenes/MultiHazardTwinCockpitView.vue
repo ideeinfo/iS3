@@ -24,7 +24,7 @@ import { projectSceneProfile, registrationLayers } from './sceneProfiles'
 import { useFacilityReplay, type FacilityMarker } from './useFacilityReplay'
 import SceneLayerProvenance from './SceneLayerProvenance.vue'
 import { findSceneVersion, hasReadyResult, levelAt, metre, readElevation, readFloodScene, type Elevation } from './floodScene'
-import { buildFloodReplay, type ShatinFloodReplayFrame } from './shatinFloodReplay'
+import { buildFloodReplay, type FloodReplayFrame } from './floodReplay'
 
 const { api, auth, t, signal, project, sessionKey, busy, error, perform, explain, manifest, observation } = useAnalysisWorkflow()
 const { monitoring } = useWorkbench()
@@ -230,7 +230,7 @@ const viewportScene = computed(() => scene.value ?? flood.value?.scene)
 const elevation = ref<Elevation>()
 const series = ref<Observation[]>([])
 const twinLabel = ref('')
-const replayFrames = shallowRef<ShatinFloodReplayFrame[]>([])
+const replayFrames = shallowRef<FloodReplayFrame[]>([])
 const replayIssues = ref<{ result?: 'uncollected' | 'missing-source'; sceneUnpublished?: boolean }>()
 const canCollectReplay = computed(() => auth.session?.role === 'operator')
 const canPublishReplay = computed(() => auth.session?.role === 'project_admin')
@@ -337,12 +337,12 @@ const facilityMarkers = computed<FacilityMarker[]>(() => microZones.value.flatMa
   return [{ pointId: zone.link.pointId, zoneId: zone.id, zoneObjectId: zone.zoneObjectId, label: tag + ' · ' + metre(zone.value),
     position: [center[0] / zone.ring.length, center[1] / zone.ring.length, zone.value + 0.06] }]
 }))
-const readyFrame = shallowRef<ShatinFloodReplayFrame>()
-const failedFrame = shallowRef<ShatinFloodReplayFrame>()
+const readyFrame = shallowRef<FloodReplayFrame>()
+const failedFrame = shallowRef<FloodReplayFrame>()
 const viewAngle = ref(-12)
 const showGisBasemap = ref(true)
 const showGisFootprints = ref(true)
-const frame = computed<ShatinFloodReplayFrame | undefined>(() => replayFrames.value[frameIndex.value])
+const frame = computed<FloodReplayFrame | undefined>(() => replayFrames.value[frameIndex.value])
 const shownFrame = computed(() => frame.value === readyFrame.value ? readyFrame.value : undefined)
 const frameFailed = computed(() => !!frame.value && frame.value === failedFrame.value)
 const observedDepth = computed(() => shownFrame.value ? observed(series.value, shownFrame.value.simulationTime) : null)
@@ -402,13 +402,13 @@ function togglePlayback() {
   if (!error.value && !frameFailed.value) playing.value = true
 }
 
-function showFrame(ready: ShatinFloodReplayFrame) {
+function showFrame(ready: FloodReplayFrame) {
   if (ready !== frame.value) return
   readyFrame.value = ready
   failedFrame.value = undefined
 }
 
-function stopOnFailedFrame(failed: ShatinFloodReplayFrame) {
+function stopOnFailedFrame(failed: FloodReplayFrame) {
   if (failed !== frame.value) return
   failedFrame.value = failed
   readyFrame.value = undefined

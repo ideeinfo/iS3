@@ -5,25 +5,25 @@ import type { Scene } from '../tasks/analysisWorkflow'
 import type { Elevation } from './floodScene'
 import type { BuiltinCesiumAdapter } from '../../adapters/BuiltinCesiumAdapter'
 import { FacilityDatumMismatch, type IotMarker, type SceneCameraView } from '../../adapters/SceneEngineAdapter'
-import type { ShatinGeographyState } from '../../adapters/ShatinCesiumContext'
+import type { GeographyState } from '../../adapters/CesiumGeography'
 import { PlatformError } from '../../api/platformClient'
 import type { FacilityFrame, FacilityMarker } from './useFacilityReplay'
 import type { SurveyedFacility } from './sceneProfiles'
-import type { ShatinFloodReplayFrame } from './shatinFloodReplay'
+import type { FloodReplayFrame } from './floodReplay'
 import { useWorkbench } from '../../workbench/context'
 import FloatingGlassWing from '../../components/FloatingGlassWing.vue'
 import FloodGridPreview from './FloodGridPreview.vue'
-import ShatinSceneControls from './ShatinSceneControls.vue'
+import SceneGeographyControls from './SceneGeographyControls.vue'
 import type { SpatialTarget } from './spatialResultGeometry'
 
-const props = defineProps<{ scene: Scene; markers?: IotMarker[]; selectedPointId?: string; entranceName?: string; elevation?: Elevation; frame?: ShatinFloodReplayFrame; highlight: boolean; playing: boolean; pointId?: string; resultId?: string; facility?: SurveyedFacility; facilityFrame?: FacilityFrame; facilityMarkers?: FacilityMarker[]; selectedFacilityZone?: string; spatialTargets?: SpatialTarget[]; spatialSelection?: string }>()
+const props = defineProps<{ scene: Scene; markers?: IotMarker[]; selectedPointId?: string; entranceName?: string; elevation?: Elevation; frame?: FloodReplayFrame; highlight: boolean; playing: boolean; pointId?: string; resultId?: string; facility?: SurveyedFacility; facilityFrame?: FacilityFrame; facilityMarkers?: FacilityMarker[]; selectedFacilityZone?: string; spatialTargets?: SpatialTarget[]; spatialSelection?: string }>()
 const emit = defineEmits<{
   selectPoint: [pointId: string]
   selectEntrance: []
   selectSpatial: [key: string]
   selectFacilityZone: [zoneId: string]
-  frameReady: [frame: ShatinFloodReplayFrame]
-  frameError: [frame: ShatinFloodReplayFrame]
+  frameReady: [frame: FloodReplayFrame]
+  frameError: [frame: FloodReplayFrame]
   cameraMotion: [moving: boolean]
   earthOverview: []
   facilityView: [active: boolean]
@@ -37,7 +37,7 @@ const flight = ref<Perspective>()
 const facilityState = ref<'loading' | 'ready' | 'failed' | 'denied' | 'datum-mismatch'>()
 const wetZones = ref(0)
 let facilityRequest: AbortController | undefined
-const geography = shallowRef<ShatinGeographyState>({ status: 'loading' })
+const geography = shallowRef<GeographyState>({ status: 'loading' })
 const visible = reactive({ aerial: true, terrain: true, surroundings: true, raster: true, depthHighlight: true, gauge: true })
 const panelCollapsed = ref(window.matchMedia('(max-width: 560px)').matches)
 const layersActive = ref(false)
@@ -131,7 +131,7 @@ async function open(previousView?: SceneCameraView) {
   if (!container || lifetime.signal.aborted) return
   try {
     const [{ BuiltinCesiumAdapter: Adapter }, { sceneOverview }] = await Promise.all([
-      import('../../adapters/BuiltinCesiumAdapter'), import('../../adapters/ShatinCesiumContext'),
+      import('../../adapters/BuiltinCesiumAdapter'), import('../../adapters/CesiumGeography'),
     ])
     if (lifetime.signal.aborted) return
     await engine?.dispose()
@@ -245,12 +245,12 @@ onBeforeUnmount(() => {
     :data-geography="geography.status" :data-buildings="geography.buildings" :data-perspective="perspective" :data-flight="flight" :data-facility-state="facilityState" :data-wet-zones="wetZones">
     <div v-if="status !== 'unavailable'" ref="host" class="cesium-host"
       @pointerdown="fitInitialRegion = false" @wheel="fitInitialRegion = false"></div>
-    <ShatinSceneControls :geography="geography" :ready="status === 'ready'" :perspective="perspective" :flight="flight"
+    <SceneGeographyControls :geography="geography" :ready="status === 'ready'" :perspective="perspective" :flight="flight"
       @local="changePerspective('local')" @earth="changePerspective('earth')" @retry="retry">
       <template v-if="facility" #facility>
         <ElButton size="small" :aria-pressed="perspective === 'facility'" @click="changePerspective('facility')">{{ t(facility.buttonZh, facility.buttonEn) }}</ElButton>
       </template>
-    </ShatinSceneControls>
+    </SceneGeographyControls>
     <div v-if="facility && perspective === 'facility'" class="facility-info" role="status">
       <strong>{{ t(facility.nameZh, facility.nameEn) }}</strong>
       <span v-if="facilityState === 'ready'">{{ t(facility.sourceZh, facility.sourceEn) }}</span>

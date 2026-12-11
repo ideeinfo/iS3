@@ -70,7 +70,7 @@ test('第 4.5 节设施分区对象闭环：P05 台账范围 → P09 绑定与�
     { sourceZoneId: 'SE', zoneObjectId: 'NS23-ZONE-SE' },
   ]
 
-  await page.route('**/poc/v1/**', async route => {
+  await page.route('**/{api,poc}/v1/**', async route => {
     const req = route.request()
     const url = new URL(req.url())
     const path = url.pathname.replace('/poc/v1', '')

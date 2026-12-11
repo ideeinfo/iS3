@@ -347,7 +347,8 @@ class RunLifecycleTest {
         try {
             var shatin = officialSession(OfficialProjects.SHATIN, "ENT-01");
             var service = new PlanSearchService(jdbc, json, transactionManager, runs, results,
-                new DemoClockProvider(clock, "sandbox", ""), setups, "sandbox", graph);
+                new DemoClockProvider(clock, "sandbox", ""), setups,
+                new com.tongji.is3.poc.registry.OfficialHistory(jdbc, "sandbox", false), graph);
             PlanQuery query = input("searchPlans", PlanQuery.class);
             query = new PlanQuery(query.eventId(), query.objectId(), query.hazard(), query.asOf(), null);
             var match = service.search(shatin, query, null);

@@ -19,7 +19,7 @@ import java.util.UUID;
 @Service
 class AccessDirectory {
     private static final TypeReference<List<String>> STRINGS = new TypeReference<>() {};
-    private static final String ADMIN_LOCK = "is3:access-directory";
+    static final String ADMIN_LOCK = "is3:access-directory";
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
     private final AuditEventStore audit;

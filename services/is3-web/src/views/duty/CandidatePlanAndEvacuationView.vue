@@ -6,7 +6,7 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { RasterFrame } from '../../adapters/SceneEngineAdapter'
 import { useWorkbench } from '../../workbench/context'
-import ShatinEvidenceMap from './ShatinEvidenceMap.vue'
+import EvidenceMap from './EvidenceMap.vue'
 import { evidenceRaster, sourceFrames, useDutyWorkflow } from './dutyEvidence'
 import { keyFor, usePageActions, type Model } from './workbenchActions'
 
@@ -142,7 +142,7 @@ function createDraft() {
         </fieldset></section>
       </FloatingGlassWing>
       <section class="panel evidence-map-panel"><div class="panel-title"><h2>{{ duty?.mapAsset ? t('疏散路线叠加','Evacuation route overlay') : t('匹配范围','Matching scope') }}</h2><span class="badge">{{ planQuery.objectId }}</span></div>
-        <div v-if="duty?.mapAsset" class="evidence-map-wrapper" :data-route="displayedRoute" data-testid="p20-map"><ShatinEvidenceMap :asset="duty.mapAsset" interactive :route="displayedRoute" :raster="raster" /></div>
+        <div v-if="duty?.mapAsset" class="evidence-map-wrapper" :data-route="displayedRoute" data-testid="p20-map"><EvidenceMap :asset="duty.mapAsset" interactive :route="displayedRoute" :raster="raster" /></div>
         <dl v-else class="values"><dt>{{ t('对象','Object') }}</dt><dd>{{ planQuery.objectId }}</dd><dt>{{ t('成果','Result') }}</dt><dd>{{ planQuery.resultId || '—' }}</dd><dt>{{ t('灾情','Hazard') }}</dt><dd>{{ planQuery.hazard }}</dd></dl>
         <p v-if="raster"  class="hint"><span class="badge warning">{{ t('受阻筛查参考', 'Access screening threshold') }} · {{ duty?.triage?.threshold }} {{ duty?.triage?.unit }}</span></p>
         <p v-if="duty?.routes?.length" class="hint">{{ t('折线来自受控步行路网样本，末端圆点为示例目标。', 'Lines use the controlled pedestrian network sample. The endpoint dot marks the example destination.') }}</p></section>

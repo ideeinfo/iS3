@@ -3,8 +3,8 @@ import { fixtureSession, fixtureSetup, setupPath } from './official-runtime'
 
 test('配置文件须显式填写业务标签与设施锚点，修正后才可预检', async ({ page }) => {
   await fixtureSession(page, ['project_admin'], 'fixed', 'water')
-  await page.route('**/poc/v1/open/assets', route => route.fulfill({ json: [] }))
-  await page.route('**/poc/v1/project-setup/preview', route => route.fulfill({ json: { valid: true, issues: [], capabilities: ['scene'] } }))
+  await page.route('**/{api,poc}/v1/open/assets', route => route.fulfill({ json: [] }))
+  await page.route('**/{api,poc}/v1/project-setup/preview', route => route.fulfill({ json: { valid: true, issues: [], capabilities: ['scene'] } }))
   await page.goto('/projects/list')
   const editor = page.getByTestId('p01-setup')
   await editor.getByRole('button', { name: '查看配置' }).click()
@@ -47,7 +47,7 @@ test('桥梁工程读取已发布修订，缺失和损坏配置不会回落到�
     if (response === 'missing') return route.fulfill({ status: 404, json: { code: 'NOT_FOUND' } })
     return route.fulfill({ json: response === 'ok' ? { ...setup, runs: [replacement] } : { schemaVersion: 5 } })
   })
-  await page.route('**/poc/v1/runs{,?*}', route => route.fulfill({ json: { items: [], nextCursor: null } }))
+  await page.route('**/{api,poc}/v1/runs{,?*}', route => route.fulfill({ json: { items: [], nextCursor: null } }))
   await page.goto('/tasks/runs')
   await expect(page.getByTestId('runs-tree')).toContainText('CONFIG-FILE-ONLY')
   await expect(page.getByTestId('runs-tree')).not.toContainText('R-B01')
@@ -75,7 +75,7 @@ test('空白工程支持非案例坐标范围、跨会话服务端草稿、预�
     updatedAt: string
   } | null = null
 
-  await page.route('**/poc/v1/projects', route => route.fulfill({
+  await page.route('**/{api,poc}/v1/projects', route => route.fulfill({
     json: {
       items: [{
         projectId: activeProjectId,
@@ -86,7 +86,7 @@ test('空白工程支持非案例坐标范围、跨会话服务端草稿、预�
       }],
     },
   }))
-  await page.route('**/poc/v1/auth/me', route => route.fulfill({
+  await page.route('**/{api,poc}/v1/auth/me', route => route.fulfill({
     json: {
       accountId: 'POC-INTEGRATOR',
       username: 'wd.zhang@tongji.edu.cn',
@@ -99,11 +99,11 @@ test('空白工程支持非案例坐标范围、跨会话服务端草稿、预�
       siteMode: 'fixed',
     },
   }))
-  await page.route('**/poc/v1/objects', route => route.fulfill({
+  await page.route('**/{api,poc}/v1/objects', route => route.fulfill({
     json: [{ objectId: `AREA-${activeProjectId}`, parentId: null, kind: 'area', name: '南京河西总区' }],
   }))
-  await page.route('**/poc/v1/open/assets', route => route.fulfill({ json: [] }))
-  await page.route('**/poc/v1/project-setup', route => route.fulfill({
+  await page.route('**/{api,poc}/v1/open/assets', route => route.fulfill({ json: [] }))
+  await page.route('**/{api,poc}/v1/project-setup', route => route.fulfill({
     json: {
       generation,
       currentVersion,
@@ -116,7 +116,7 @@ test('空白工程支持非案例坐标范围、跨会话服务端草稿、预�
     const doc = currentVersion ? publishedDocs.get(currentVersion) : undefined
     return route.fulfill(doc ? { json: doc } : { status: 404, json: { code: 'NOT_FOUND' } })
   })
-  await page.route('**/poc/v1/project-setup/draft', async route => {
+  await page.route('**/{api,poc}/v1/project-setup/draft', async route => {
     const method = route.request().method()
     if (method === 'GET') {
       return route.fulfill({
@@ -141,7 +141,7 @@ test('空白工程支持非案例坐标范围、跨会话服务端草稿、预�
     savedDraft = null
     return route.fulfill({ json: { hasDraft: false, currentGeneration: generation, stale: false } })
   })
-  await page.route('**/poc/v1/project-setup/preview', route => {
+  await page.route('**/{api,poc}/v1/project-setup/preview', route => {
     const body = route.request().postDataJSON() as { version: string; configuration?: Record<string, unknown> }
     return route.fulfill({
       json: {
@@ -154,7 +154,7 @@ test('空白工程支持非案例坐标范围、跨会话服务端草稿、预�
       },
     })
   })
-  await page.route('**/poc/v1/project-setup/publications', route => {
+  await page.route('**/{api,poc}/v1/project-setup/publications', route => {
     const body = route.request().postDataJSON() as { version: string; configuration?: Record<string, unknown> }
     if (body.configuration) publishedDocs.set(body.version, body.configuration)
     currentVersion = body.version

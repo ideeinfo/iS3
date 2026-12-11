@@ -33,7 +33,7 @@ test.describe('V1.0.6 全平台新建入口、标准数据模板、admin 顶部�
       siteMode: 'fixed',
     })
 
-    await page.route('**/poc/v1/**', async route => {
+    await page.route('**/{api,poc}/v1/**', async route => {
       const req = route.request()
       const url = new URL(req.url())
       const path = url.pathname

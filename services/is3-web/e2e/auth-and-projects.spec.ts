@@ -98,14 +98,14 @@ test('登录守卫、帐号快捷填入、项目和岗位切换、头像偏好�
 test('工作台按职责显示获授权岗位，窄屏换行，切岗失败时保留原岗位', async ({ page }) => {
   const grants = ['project_admin', 'iot_engineer', 'adapter', 'operator', 'viewer']
   const session = await fixtureSession(page, grants)
-  await page.route('**/poc/v1/**', async route => {
+  await page.route('**/{api,poc}/v1/**', async route => {
     const path = new URL(route.request().url()).pathname
     return isAccountRoute(path) ? route.fallback() : route.fulfill({ json: [] })
   })
   let releaseRejection = () => {}
   const rejection = new Promise<void>(resolve => { releaseRejection = resolve })
   const attempts: unknown[] = []
-  await page.route('**/poc/v1/auth/login', async route => {
+  await page.route('**/{api,poc}/v1/auth/login', async route => {
     attempts.push(route.request().postDataJSON())
     if (attempts.length > 1) return route.fallback()
     await rejection
@@ -157,7 +157,7 @@ test('工作台按职责显示获授权岗位，窄屏换行，切岗失败时�
 
 test('只有一个授权岗位时，顶栏直接显示当前岗位', async ({ page }) => {
   await fixtureSession(page, ['viewer'])
-  await page.route('**/poc/v1/**', async route => {
+  await page.route('**/{api,poc}/v1/**', async route => {
     const path = new URL(route.request().url()).pathname
     return isAccountRoute(path) ? route.fallback() : route.fulfill({ json: [] })
   })

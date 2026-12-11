@@ -6,13 +6,13 @@ import { computed, nextTick, onUnmounted, reactive, ref, shallowRef, watch } fro
 import { Check, MapPin, Play, RotateCcw } from 'lucide-vue-next'
 import { PlatformError } from '../../api/platformClient'
 import type { BuiltinCesiumAdapter } from '../../adapters/BuiltinCesiumAdapter'
-import type { ShatinGeographyState } from '../../adapters/ShatinCesiumContext'
+import type { GeographyState } from '../../adapters/CesiumGeography'
 import { platformRasterSource } from '../../adapters/platformRasterSource'
 import { sampleRaster } from '../../adapters/rasterGrid'
 import type { RasterFrame, SceneCameraView } from '../../adapters/SceneEngineAdapter'
 import type { components } from '../../generated/platform.openapi'
 import { useWorkbench } from '../../workbench/context'
-import ShatinSceneControls from './ShatinSceneControls.vue'
+import SceneGeographyControls from './SceneGeographyControls.vue'
 import CompositeSceneStudio from './CompositeSceneStudio.vue'
 import { projectSceneProfile } from './sceneProfiles'
 import { findSceneVersion } from './floodScene'
@@ -62,7 +62,7 @@ const availableFrames = computed(() => new Set(sourceManifest.value?.files.map(f
 const missingFrames = computed(() => sourceManifest.value ? times.value.filter(frame => !availableFrames.value.has(frame.instant)) : [])
 const scene = ref<Scene>()
 const engine = shallowRef<BuiltinCesiumAdapter>()
-const geography = shallowRef<ShatinGeographyState>({ status: 'loading' })
+const geography = shallowRef<GeographyState>({ status: 'loading' })
 const resultsReady = ref(false)
 const contextReady = computed(() => renderStatus.value === 'ready')
 const displayed = ref<Record<string, Display>>({})
@@ -203,7 +203,7 @@ async function openScene(configuration: Scene, withResults: boolean, previousVie
     }))
     north.telemetryReady ||= observations.value[times.value[0].source] != null
     const [{ BuiltinCesiumAdapter: Adapter }, { sceneOverview }] = await Promise.all([
-      import('../../adapters/BuiltinCesiumAdapter'), import('../../adapters/ShatinCesiumContext'),
+      import('../../adapters/BuiltinCesiumAdapter'), import('../../adapters/CesiumGeography'),
     ])
     if (lifetime.signal.aborted) return
     sourceManifest.value = withResults ? await api.json<Manifest>('/results/{resultId}/manifest', {
@@ -469,7 +469,7 @@ watch(layers, applyLayerVisibility)
         <div class="viewport" data-testid="p16-viewport" :class="{ busy }"
           :data-geography="geography.status" :data-buildings="geography.buildings">
           <div ref="host" class="scene-host"></div>
-          <ShatinSceneControls :geography="geography" :ready="contextReady"
+          <SceneGeographyControls :geography="geography" :ready="contextReady"
             @local="overview && engine?.restoreView(overview)" @earth="engine?.viewEarth()" @retry="retryContext" />
           <div v-if="renderStatus !== 'ready'" class="viewport-status">
             {{ renderStatus === 'loading' ? t('正在加载模型和网格…', 'Loading model and grid…')

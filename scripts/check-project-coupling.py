@@ -8,7 +8,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = ROOT / 'scripts/project-coupling-baseline.json'
 SOURCES = ('services/is3-web/src', 'services/is3-base-java/src/main/java',
-           'services/stub-tongyan-algo/app', 'services/iot-py-service', 'services/iot-cpp-gateway/src')
+           'services/is3-analysis-worker/legacy/app', 'services/iot-py-service', 'services/iot-cpp-gateway/src')
 # Seeds and official import adapters register sample assets. They do not select the current project.
 SEED_FILES = {'OfficialProjects.java', 'RegistryDemoBootstrap.java', 'OfficialCaseRegistry.java'}
 BUSINESS = r"""(?:['"](?:water|bridge|energy|default|PRJ-SHATIN|PRJ-BRIDGE|PRJ-SIPING|TJ-DEMO)['"]|OfficialProjects\.(?:SHATIN|BRIDGE|SIPING))"""

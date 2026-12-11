@@ -168,7 +168,7 @@ services:
 
   stub-tongyan-algo:
     <<: *runtime
-    build: ./services/stub-tongyan-algo
+    build: ./services/is3-analysis-worker/legacy
     cpus: 0.55
     mem_limit: 1536m
     environment:

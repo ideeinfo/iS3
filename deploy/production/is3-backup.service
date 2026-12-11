@@ -1,0 +1,11 @@
+[Unit]
+Description=iS3 生产数据库与对象存储备份
+After=docker.service
+Requires=docker.service
+ConditionPathExists=/etc/is3/production/current
+
+[Service]
+Type=oneshot
+UMask=0077
+TimeoutStartSec=45min
+ExecStart=/etc/is3/production/current/deploy/production/backup.sh /etc/is3/production/runtime.env /var/backups/is3 is3-production /etc/is3/production/runtime.yml
