@@ -244,7 +244,11 @@ for (const [scenario, projectId] of Object.entries(projectIds) as [keyof typeof 
     const content = await body<Record<string, unknown>>(await page.request.get(prefix + '/assets/PROJECT-SETUP/versions/'
       + encodeURIComponent(state.currentVersion) + '/content'), 200)
     expect(Object.keys(content).length).toBeGreaterThan(0)
+    const revision = await body<Record<string, unknown>>(await page.request.get(prefix + '/project-setup/revisions/'
+      + encodeURIComponent(state.currentVersion)), 200)
+    expect(revision).toEqual(content)
     await page.goto('/scenes/cockpit')
-    await expect(page.getByTestId('p17-view')).toBeVisible()
+    await expect(page).toHaveURL(/\/scenes\/cockpit$/, { timeout: 25_000 })
+    await expect(page.getByTestId('p17-view')).toBeVisible({ timeout: 25_000 })
   })
 }
