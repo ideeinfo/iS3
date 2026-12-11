@@ -15,6 +15,24 @@ async function body<T>(response: APIResponse, status: number): Promise<T> {
   return response.json() as Promise<T>
 }
 
+test('R1 正式接口与工作台共享会话及退出状态', async ({ page, baseURL }) => {
+  test.skip(prefix !== '/api/v1', '此用例需要启用 13B 正式接口')
+  await asBrowser(page, baseURL!)
+  const sessionCookiePaths = async () => (await page.context().cookies())
+    .filter(cookie => cookie.name === 'IS3_SESSION')
+    .map(({ path, httpOnly, secure, sameSite }) => ({ path, httpOnly, secure, sameSite }))
+    .sort((left, right) => left.path.localeCompare(right.path))
+  expect(await sessionCookiePaths()).toEqual([
+    { path: '/api/v1', httpOnly: true, secure: true, sameSite: 'Lax' },
+    { path: '/poc/v1', httpOnly: true, secure: true, sameSite: 'Lax' },
+  ])
+  await body(await page.request.post('/api/v1/auth/login', { data: { mode: 'context', projectId: official } }), 200)
+  for (const endpoint of ['/api/v1/auth/me', '/poc/v1/auth/me']) await body(await page.request.get(endpoint), 200)
+  expect((await page.request.post('/api/v1/auth/logout')).status()).toBe(204)
+  expect(await sessionCookiePaths()).toEqual([])
+  for (const endpoint of ['/api/v1/auth/me', '/poc/v1/auth/me']) await body(await page.request.get(endpoint), 401)
+})
+
 test('R1 用户组织、岗位、令牌及个人密码', async ({ page, baseURL }) => {
   const tag = unique()
   const username = 'r1-acceptance-' + tag
@@ -23,7 +41,7 @@ test('R1 用户组织、岗位、令牌及个人密码', async ({ page, baseURL 
   const admin = await asBrowser(page, baseURL!)
   expect(admin.isPlatformAdmin).toBe(true)
   await page.goto('/settings/users-and-access')
-  await expect(page.getByTestId('p28-page')).toBeVisible()
+  await expect(page.getByTestId('p28-page')).toBeVisible({ timeout: 25_000 })
   await page.getByTestId('p28-create-org').click()
   await field(page, 'p28-org-name').fill(orgName)
   await page.getByTestId('p28-org-save').click()

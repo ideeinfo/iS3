@@ -139,6 +139,11 @@ map $uri $is3_r1_upstream {
     ~^/api/v1(?<is3_r1_suffix>/.*)$ /poc/v1$is3_r1_suffix$is_args$args;
 }
 
+map $upstream_http_set_cookie $is3_r1_session_cookie {
+    default "";
+    "~^(?<is3_session_start>IS3_SESSION=[^;]*; Path=)/poc/v1(?<is3_session_end>;.*)$" "${is3_session_start}/api/v1$is3_session_end";
+}
+
 """ + mapping("is3_public_help", (HELP_RULE,)) + "\n"
         + mapping("is3_public_static", web_rules()) + f"""
 geo $realip_remote_addr $is3_lan_peer {{
@@ -218,6 +223,7 @@ server {{
         proxy_set_header CF-Connecting-IP "";
         proxy_hide_header Cache-Control;
         add_header Cache-Control $is3_api_cache_control always;
+        add_header Set-Cookie $is3_r1_session_cookie always;
         proxy_pass http://127.0.0.1:28381$is3_ingress_uri;
     }}
 
@@ -242,6 +248,7 @@ server {{
         proxy_set_header CF-Connecting-IP "";
         proxy_hide_header Cache-Control;
         add_header Cache-Control $is3_api_cache_control always;
+        add_header Set-Cookie $is3_r1_session_cookie always;
         proxy_pass http://127.0.0.1:28381$is3_r1_upstream;
     }}
 
