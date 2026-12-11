@@ -596,3 +596,85 @@ MagicPath 项目 `476186867658797056`，驾驶舱组件 `476278195646242816`，�
 MagicPath 项目 `476186867658797056` 驾驶舱组件 `476278195646242816` 修订 `476924995294072832`。设计验证覆盖七帧地图纹理、图层开关联动、深浅双主题、中英双语、只读与窄屏权限恢复。实现改动涉及 `ui-routes-spec.json`、`rasterGrid.ts`、`ShatinCesiumContext.ts`、`BuiltinCesiumAdapter.ts`、`Flood3dViewport.vue`、`FloodGridPreview.vue`、`MultiHazardTwinCockpitView.vue`、`pages-p11-p18.spec.ts`。 [设计核验](</Users/diwei/项目2026/iS3/todo/UI重构与登录及多项目架构升级_20261125/验收证据/沙田深水范围逐帧核验/MagicPath设计核验.log>) · [变更文件摘要](</Users/diwei/项目2026/iS3/todo/UI重构与登录及多项目架构升级_20261125/验收证据/沙田深水范围逐帧核验/变更文件摘要.json>)
 
 固定端 `linux/amd64` Web 镜像 `sha256:8cabc8daac4f3e99d2d72dc8bd423074a685b9a5ceb3f9283388b1a55cdfd5b9`，回退备份 `/opt/is3-poc-platform/.step13a/trial.EXCC7pkN/shatin-depth-contrast.flm6Yu67/before`。14 项专项、156 项全量浏览器用例、60 项接口契约与部署预检通过。沙田图解及离线部署包已同步 08:30、08:50、09:00 的画面与图层操作。 [部署与回退](</Users/diwei/项目2026/iS3/todo/UI重构与登录及多项目架构升级_20261125/验收证据/沙田深水范围逐帧核验/目标机发布与回退.json>) · [全量验收](</Users/diwei/项目2026/iS3/todo/UI重构与登录及多项目架构升级_20261125/验收证据/沙田深水范围逐帧核验/全量浏览器复验.log>) · [沙田图解](</Users/diwei/项目2026/iS3/todo/UI重构与登录及多项目架构升级_20261125/三案例独立部署图解/01-香港沙田防洪.html>)
+
+## iS3 正式版 R1 发布验收
+
+2026 年 12 月 11 日（上海时间），固定端 `192.168.2.153` 完成 R1 发布。公网经 Cloudflare 接入 443。内网以相同站点名直接连接 153。 [iS3 工作台](https://is3.ontobase.ai)
+
+### 实施与设计登记
+
+- Flyway V23 增加组织、账号属性、工程岗位覆盖与数据库 SoD 约束、服务令牌、OIDC 配置，以及工程、对象和文件的生命周期字段。存量工程成员的岗位覆盖为 NULL 时继承账号岗位。
+- 权限中心支持组织和账号管理、启停与密码重置、个人改密、工程岗位矩阵、服务令牌签发与吊销。身份提供方配置可保存并脱敏回读，Discovery 可在线测试。
+- 工程支持编辑、归档与恢复。三个官方工程受保护锁约束。对象支持直接新增、编辑、调父和软归档恢复。文件支持虚拟文件夹、移动改名、引用预检和回收站恢复。
+- 新上传写入 SeaweedFS 的 `is3-assets`。支持读取 `upload:`、`sample:` 与 `s3:` 键。正式 OpenAPI 3.1、Casbin 和 13B 同步到位，公开接口按工程成员与岗位授权。
+- 主要改动见 `services/is3-base-java/src/main/resources/db/migration/V23__rbac_lifecycle_crud_and_s3_storage.sql`、后端 `auth/`、`registry/` 与 `adapter/data/`、`contracts/openapi.yaml`、`platform.openapi.json`、`deploy/compose.r1.yml`、`deploy/nginx/is3.ontobase.ai.13b-public.conf`。前端涉及 `UsersAndAccessControlView.vue`、`ReferenceBlockDialog.vue`、P01/P05/P06 页面、`GlobalAppShell.vue`、`routes.ts`、`ui-routes-spec.json` 和在线帮助。
+
+| 页面 | MagicPath 组件 | 审定修订 | 预览 |
+| --- | --- | --- | --- |
+| P28 用户与访问控制 | `481809379889385472` | `481924891600367616` | [预览](https://designs.magicpath.ai/v1/sparkling-sand-6484) |
+| P01 项目与坐标基准 | `476272713627996160` | `481810020854546432` | [预览](https://designs.magicpath.ai/v1/fancy-room-7515) |
+| P05 工程对象台账 | `476186984314974208` | `481810045592543232` | [预览](https://designs.magicpath.ai/v1/brightly-gulf-6809) |
+| P06 文件与数据管理 | `476274176001445888` | `481810070640922624` | [预览](https://designs.magicpath.ai/v1/rapidly-lake-4033) |
+
+四项采用原 MagicPath 项目 `476186867658797056` 的指定修订。P01 官方工程保护响应按实施契约使用 `403 PROTECTED_PROJECT`。 [原始画布](https://www.magicpath.ai/files/476186867658797056)
+
+### 自动化验证
+
+| 项目 | 结果 |
+| --- | --- |
+| Java 21 / Maven `package` | 146 项通过，失败、异常、跳过均为 0。包含 6 项 R1 专项，使用 PostgreSQL/AGE 和 SeaweedFS 实例，覆盖 SoD、组织及对象环路、引用拦截、官方工程保护、令牌、OIDC 脱敏和 S3 读写迁移。当前工作树实际发现 146 项，交接中记录的 181 项未在此基线复现。 |
+| `npm run typecheck && npm run build` | 均通过。Vite 保留三维和图表分包体积提示。 |
+| `python3 scripts/verify.py` | 全部通过，核对 28 页、31 项 MagicPath 定稿、155 项平台与专业接口操作。 |
+| 本地 Playwright | 28 页 × 中英双语 × 深浅主题的 112 项全通过，另通过 3 项官方工程回读与 2 项 R1 核心闭环。 |
+| 13B 网关 | `check-deploy-guardrails.py` 的 13B 校验通过，覆盖 54 项公网读取声明与 9 项拒绝项。153 的候选及生效配置均通过 `nginx -t`。 |
+
+### 153 版本与公网业务实测
+
+| 发布项 | 线上值 |
+| --- | --- |
+| 应用分支 | `upgrade/overall-implementation` |
+| API 与 Web 应用提交 | `2480360ba868b6c77733e433f6896f2125e64bb9` |
+| 13B 会话补丁提交 | `25887307166d5a7b2b2335cfb23ab26bf5ab90fa` |
+| API 镜像 | `is3-r1-rbac-s3-api:20261211` · `sha256:6c94b36ec27ac6f358305fcb6ff70cca13690e25be09debd33aff20c64cc00bc` |
+| Web 镜像 | `is3-r1-rbac-s3-web:20261211` · `sha256:3eb94efa030a9b94edac2f12a837adaaf888684ffe74b0692e6855a945368e55` |
+| 数据库与健康 | `is3_poc` · Flyway `23` · API 健康为 `UP` |
+| 对象存储 | SeaweedFS S3 · `is3-assets` |
+
+镜像用独立的 153 暂存目录接收完整后端工作树并执行 Maven 构建，通过 Compose 的 API 和 Web `latest` 引用运行。容器内 API JAR 为 `/app/is3-base-api.jar`。公网测试直连 Cloudflare 公网地址 `104.21.2.71`，内网测试直连 `192.168.2.153`，两处均校验同名站点的 TLS。
+
+| 验收项 | 公网实测 |
+| --- | --- |
+| P28 用户与访问控制 | 新建部门和账号、分配工程岗位、验证 `400 SOD_VIOLATION`、非管理员访问分流、个人改密后会话失效、令牌签发和吊销均通过。使用 Google 的发现文档完成 OIDC Discovery，并恢复此前的配置。 |
+| P01 工程生命周期 | 测试工程新建、编辑、归档、恢复通过。对官方工程执行归档请求返回 `403 PROTECTED_PROJECT`。 |
+| P05 对象生命周期 | 直接新增与编辑、调父环路返回 `400 CYCLE_DETECTED`、被下级引用时返回 `409 REFERENCED_OBJECT`、停用与恢复通过。 |
+| P06 文件目录与回收站 | 虚拟目录、上传回读、移动改名、软删除和恢复通过。活动配置引用预检返回 `409 ASSET_IN_USE`。 |
+| S3 分片与直接落盘 | 测试工程 `PRJ-R1-S3-C975A352` 上传 4 个分片、2 个文件，落盘 3 个对象（含目录清单）。两文件公网下载后 SHA-256 一致。153 从 SeaweedFS 直接读取清单，摘要为 `9ad0979502842251303bf484e93fab406524e37e265608439df3ab7567e2bc61`，与数据库键名一致。 |
+| 历史文件 | 从公网回读沙田工程一份 `upload:` 资产，HTTP 200，摘要和登记值一致。S3 迁移线上预检 215 条候选，写入 0 条。 |
+| 会话与公网门禁 | 新会话在 `/poc/v1` 和 `/api/v1` 均可访问，退出后两个前缀均返回 401。未登录访问用户列表返回 401。公网 `/ops/audit-and-shells` 返回 404，受限 API 与未准入方法返回 403。 |
+| 内网 443 | P28 完整渲染，两个 API 前缀登录后均返回 200。审计与诊断页 HTTP 200，匿名用户接口返回 401。 |
+
+公网 Playwright 6 项全通过，覆盖会话共享与退出、P28、P01/P05/P06、三个官方工程。沙田、桥梁和四平路均使用只读账号回读活动配置、既有版本内容并打开 P17 驾驶舱。发布前后数据库对照如下，三个官方工程均为 `active` 且保持保护锁。验收用的两个工程已归档，账号已停用，令牌已吊销，临时部门已清理。
+
+| 官方工程 | 对象 | 资产版本 | 运行 | 发布 | 活动配置版本 | 代次 |
+| --- | ---: | ---: | ---: | ---: | --- | ---: |
+| `PRJ-SHATIN` | 9 | 48 | 3 | 4 | `facility-model-edaa9f69-71ac-4900-8847-37d66c85ff1a` | 10 |
+| `PRJ-BRIDGE` | 7 | 22 | 4 | 0 | `explicit.2` | 4 |
+| `PRJ-SIPING` | 10 | 21 | 1 | 0 | `explicit.2` | 4 |
+
+首轮切换时 Web 就绪探测过早，网关返回 502。第二轮内网探针通过，整机容器比对检测到同主机其他 Compose 项目的容器变化，发布脚本再次回退。增加 Web 就绪等待并将容器核对范围修正为 iS3 Compose 项目后，同一套镜像完成切换。随后修复了公网首次回归发现的会话 Cookie 路径问题，13B 网关同步签发和清除两个路径限定的 Cookie。以上记录均保留在 153 发布目录。
+
+### 备份与回退
+
+- V22 回退基线为应用提交 `6f1f87a7dc37ba236dbb8547b6c95468c51a1942`、Flyway `22`、`is3-v22-ux-ai-api:20261210` 与 `is3-v22-ux-ai-web:20261210`。
+- 153 在切换前通过数据库容器内的 `POSTGRES_USER` 与 `POSTGRES_DB` 完成 `is3_poc` 逻辑备份。文件 `/tmp/is3_v22_pre_r1_20261211.sql` 为 535891 字节，权限为 `0600`，SHA-256 为 `53806987f39787a5651dcc39548c5b43737ec320a28ca041ac82458e96ff9967`，已复核。
+- 已演练应用回退。脚本恢复 V22 镜像和旧 13B 配置，保留 Flyway 23 增量结构与 S3 数据。两次切换重试前均已确认回退后的 API 健康。完整数据库恢复以发布前 SQL 为恢复点，会影响发布后的写入，本次未执行。
+
+```bash
+ssh -o BatchMode=yes root@192.168.2.153 \
+  'sha256sum -c /opt/is3-poc-platform/.r1-release.NLGrB4/backup.sha256'
+
+ssh -o BatchMode=yes root@192.168.2.153 \
+  'bash /opt/is3-poc-platform/.r1-release.NLGrB4/rollback.sh'
+```
+
+在线操作手册已补充 R1 帐号、工程、对象和文件章节。离线 ZIP 已验证完整性和 R1 章节锚点，SHA-256 为 `6f58bd9c63f4aa56e253544c0cacf5575239027a06a0844badec24efa2d89a20`。 [在线手册](https://is3.ontobase.ai/help/%E5%8A%9F%E8%83%BD%E4%B8%8E%E5%88%97%E8%A1%A8%E6%93%8D%E4%BD%9C.html#r1-access-lifecycle) · [离线操作手册](</Volumes/DATA/项目2026/iS3/todo/iS3正式版R1用户组织权限RBAC与全站完整CRUD及S3存储实施计划_20261211/iS3正式版R1离线操作手册_20261211.zip>)
