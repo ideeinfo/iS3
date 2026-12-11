@@ -45,7 +45,7 @@ class GeneratedPlatformContractTest {
                 }
             })
         );
-        assertThat(expected).hasSize(198)
+        assertThat(expected).hasSize(200)
             .containsEntry("submitAnalysisTask", "POST /poc/v1/compute/tasks")
             .containsEntry("getAnalysisWorkerStatus", "GET /poc/v1/compute/workers")
             .containsEntry("streamAssistantChat", "POST /poc/v1/assistant/chat")
@@ -95,6 +95,8 @@ class GeneratedPlatformContractTest {
             .containsEntry("getProjectSetup","GET /poc/v1/project-setup")
             .containsEntry("previewProjectSetup","POST /poc/v1/project-setup/preview")
             .containsEntry("publishProjectSetup","POST /poc/v1/project-setup/publications")
+            .containsEntry("previewFloodGridSetup", "POST /poc/v1/project-setup/flood-grid/preview")
+            .containsEntry("publishFloodGridSetup", "POST /poc/v1/project-setup/flood-grid/publications")
             .containsEntry("listRuns", "GET /poc/v1/runs")
             .containsEntry("listModelJobs", "GET /poc/v1/models/jobs")
             .containsEntry("listTwinGroups", "GET /poc/v1/twins/groups")
