@@ -8,7 +8,7 @@
 <div><a href="index.html#blueprint-dag">蓝图 DAG 图解</a> <a href="功能与列表操作.html">功能与列表操作</a> <button type="button" data-help-theme>深色</button></div>
 </div></header>
 <div class="guide-content"><h1>正式版操作手册</h1><p class="guide-intro">新建工程、管理权限和数据、发布三维场景，并按岗位完成监测、分析与应急协同。</p></div>
-<nav class="guide-cases" aria-label="案例"><a class="guide-case-link" href="01-香港沙田防洪.html"><strong>香港沙田防洪</strong><span>从表单和时次表到北入口水深复核</span></a><a class="guide-case-link" href="02-城市桥梁监测.html"><strong>城市桥梁监测</strong><span>桥梁合模、裂缝和节点位移</span></a><a class="guide-case-link" href="03-四平路建筑能耗.html"><strong>四平路建筑能耗</strong><span>四栋建筑、电表和单位面积能耗</span></a></nav>
+<nav class="guide-cases" aria-label="案例"><a class="guide-case-link" href="01-香港沙田防洪.html"><strong>香港沙田防洪</strong><span>从区域底图与台账到北入口和 NS23</span></a><a class="guide-case-link" href="02-城市桥梁监测.html"><strong>城市桥梁监测</strong><span>桥梁合模、裂缝和节点位移</span></a><a class="guide-case-link" href="03-四平路建筑能耗.html"><strong>四平路建筑能耗</strong><span>四栋建筑、电表和单位面积能耗</span></a></nav>
 <main class="guide-content"><section class="step" id="production-workflows">
 <h2>工作台操作指南</h2>
 <ul>
@@ -19,24 +19,24 @@
 <li><a href="功能与列表操作.html#foundation-scene">数字孪生</a></li>
 <li><a href="功能与列表操作.html#foundation-duty">应急协同</a></li>
 <li><a href="功能与列表操作.html#foundation-ops">系统管理</a></li>
-</ul></section><div class="guide-preview-grid"><article class="step"><a href="01-香港沙田防洪.html"><img src="images/rebuild-water-form-cockpit.png" alt="香港沙田防洪驾驶舱实测"></a><h2>香港沙田防洪</h2><p>从表单和时次表到北入口水深复核</p><p><a href="01-香港沙田防洪.html">打开完整步骤</a></p></article><article class="step"><a href="02-城市桥梁监测.html"><img src="images/rebuild-bridge-18-cockpit-c01.png" alt="城市桥梁监测驾驶舱实测"></a><h2>城市桥梁监测</h2><p>桥梁合模、裂缝和节点位移</p><p><a href="02-城市桥梁监测.html">打开完整步骤</a></p></article><article class="step"><a href="03-四平路建筑能耗.html"><img src="images/rebuild-energy-18-cockpit-spl_093.png" alt="四平路建筑能耗驾驶舱实测"></a><h2>四平路建筑能耗</h2><p>四栋建筑、电表和单位面积能耗</p><p><a href="03-四平路建筑能耗.html">打开完整步骤</a></p></article></div><section class="step"><h2>开始前</h2>
+</ul></section><div class="guide-preview-grid"><article class="step"><a href="01-香港沙田防洪.html"><img src="images/rebuild-water-full-ns23.png" alt="香港沙田防洪驾驶舱实测"></a><h2>香港沙田防洪</h2><p>从区域底图与台账到北入口和 NS23</p><p><a href="01-香港沙田防洪.html">打开完整步骤</a></p></article><article class="step"><a href="02-城市桥梁监测.html"><img src="images/rebuild-bridge-18-cockpit-c01.png" alt="城市桥梁监测驾驶舱实测"></a><h2>城市桥梁监测</h2><p>桥梁合模、裂缝和节点位移</p><p><a href="02-城市桥梁监测.html">打开完整步骤</a></p></article><article class="step"><a href="03-四平路建筑能耗.html"><img src="images/rebuild-energy-18-cockpit-spl_093.png" alt="四平路建筑能耗驾驶舱实测"></a><h2>四平路建筑能耗</h2><p>四栋建筑、电表和单位面积能耗</p><p><a href="03-四平路建筑能耗.html">打开完整步骤</a></p></article></div><section class="step"><h2>开始前</h2>
 <p>用已开通的个人账号登录 <a href="/login">iS3 工作台</a>，在顶部选工程和已授予的岗位。复建案例使用「工程与数据管理员」岗位，每个案例建一个工程。查看已有工程时，打开对应案例的「打开原始工程并核对配置」。人工上报报文请使用内网或已有沙箱。</p>
 <p>建工程、管理台账、登记产品、试采激活、报文上报和时序回读见<a href="功能与列表操作.html#workspace-roles">岗位职责与交接</a>。</p>
 <section class="step" id="zero-json-quickstart"><h2>真实新建项目快速上手（零 JSON 主路径）</h2>
-<p>创建自己的真实工程项目时，<strong>全程无需手工编写或上传任何 JSON 文件</strong>，只需按以下 4 步通过界面完成：</p>
+<p>沙田防洪案例在 153 实测从空白工程完成，<strong>用户上传的 JSON 文件数为 0</strong>。以下是工作台的常用配置入口。</p>
 <ol>
 <li><strong>建项目与获取底图</strong>：在「时空基座 → 项目管理」新建并切换工程，系统会按工程经纬度预填范围。在「在线获取真实地形与卫星影像」卡片勾选资料，点击「拉取并登记为本工程受控资产」。工程自有的裸地高程和高精度正射可在「数据基座 → 文件与数据管理」登记。</li>
 <li><strong>逐个上传三维模型</strong>：在「时空基座 → 底图与模型」点击「+ 上传三维模型 / 3D Tiles」，直接上传单个 <code>.glb / .gltf / .fbx</code> 或 3D Tiles 目录（倾斜摄影 OSGB ZIP 可在同页一键转换为 3D Tiles），编号、版本与格式均自动识别。</li>
 <li><strong>建台账与接物联</strong>：在「数据基座 → 工程对象」直接新增对象或导入 Excel/CSV 台账；依次在「物联基座 → 物联产品」「物联基座 → 设备管理」「物联基座 → 测点绑定」「物联基座 → 物联任务」按向导配置设备与实时采集。</li>
 <li><strong>装配场景与配置外部资源</strong>：依次在「数字孪生 → 孪生体配置」「数字孪生 → 场景视图配置」「数字孪生 → 综合态势」装配并发布场景；外部数据源（CDSE / 天地图）与五大 AI 模型（OpenAI / Gemini / DeepSeek / Qwen / Cloudflare）均在「系统管理」独立菜单可视化配置。详见<a href="功能与列表操作.html#v22-unified-upload-and-settings">统一文件上传、在线 GIS、OSGB 转换与外部数据源 / 五大 AI 配置</a>。</li>
 </ol>
-<p>按<a href="功能与列表操作.html#project-workflow">业务台账和三维发布步骤</a>可核对字段、配准值和发布后的场景。复建沙田按<a href="01-香港沙田防洪.html#step-02">准备表格和原始资料</a>，通过表单完成配置和场景发布。</p></section></section><section id="download-water" class="step guide-download-card">
-<div><h2>香港沙田防洪配置数据包</h2><p>工程台账 CSV、水深时次 CSV/Excel、北入口 GLB 和两份 5 米水深 ASC</p></div>
+<p>按<a href="功能与列表操作.html#project-workflow">业务台账和三维发布步骤</a>可核对字段、配准值和发布后的场景。复建沙田按<a href="01-香港沙田防洪.html#step-02">准备表格和原始资料</a>，通过表单、CSV 和原生资料完成地理、物联、分析及设施复演。</p></section></section><section id="download-water" class="step guide-download-card">
+<div><h2>香港沙田防洪配置数据包</h2><p>台账、时次和水尺 CSV、5 米测绘 DTM、正射、三维模型及 NS23 设施复演表</p></div>
 <a class="guide-download" href="packages/is3-water-inputs-configuration.zip" download="is3-water-inputs-configuration.zip"
-data-download-asset="CASE-GUIDE-WATER-INPUTS" data-download-version="1-9fbb7a6c60ff" data-project="PRJ-SHATIN"
-data-sha256="9fbb7a6c60ff1fe79102bf94585b3ce6b8af52b7bae162fe1391550274d754d2" data-bytes="149954">下载配置 ZIP</a>
+data-download-asset="CASE-GUIDE-WATER-INPUTS" data-download-version="2-babbfa7198ec" data-project="PRJ-SHATIN"
+data-sha256="babbfa7198ec5fe94c4b8554bc7eb6c8c8dfc6f8d323007bb6514e7328bba10b" data-bytes="1028329">下载配置 ZIP</a>
 <div class="guide-hash"><p>在线下载需要登录工作台，并切换到本案例的示范项目 <code>PRJ-SHATIN</code>。</p>
-149,954 B · SHA-256 <code>9fbb7a6c60ff1fe79102bf94585b3ce6b8af52b7bae162fe1391550274d754d2</code><p class="guide-status" data-download-status role="status"></p></div>
+1,028,329 B · SHA-256 <code>babbfa7198ec5fe94c4b8554bc7eb6c8c8dfc6f8d323007bb6514e7328bba10b</code><p class="guide-status" data-download-status role="status"></p></div>
 </section><section id="download-bridge" class="step guide-download-card">
 <div><h2>城市桥梁监测配置数据包</h2><p>原始桥梁与裂缝测点 FBX、正射影像和地形</p></div>
 <a class="guide-download" href="packages/is3-bridge-configuration.zip" download="is3-bridge-configuration.zip"

@@ -3,6 +3,7 @@ from hashlib import sha256
 from html.parser import HTMLParser
 from io import BytesIO
 import json
+import csv
 from pathlib import Path
 import re
 import runpy
@@ -172,7 +173,8 @@ class CaseGuideDelivery(unittest.TestCase):
     def test_shatin_workbench_download_carries_only_tabular_and_native_inputs(self):
         html = (HELP / "01-香港沙田防洪.html").read_text(encoding="utf-8")
         for phrase in ("导入 CSV / Excel", "批量选择 ASC", "发布工程配置", "开始计算", "接收成果",
-                       "0.140 m", "0.310 m", "第 284 行、第 381 列", "选取的 JSON 文件数为 0"):
+                       "0.140 m", "0.310 m", "0.120 m", "第 284 行第 381 列", "用户选择及提交的 JSON 文件均为 0",
+                       "COPERNICUS-DEM", "SENTINEL2-RGB", "31.79 m³", "19.65 m³", "GUIDE-WATER-TWINS"):
             self.assertIn(phrase, html)
         for obsolete_action in ("导入字典 JSON", "导入工程配置 JSON", "02-assets.zip", "27 个"):
             self.assertNotIn(obsolete_action, html)
@@ -184,18 +186,32 @@ class CaseGuideDelivery(unittest.TestCase):
         catalog = json.loads((SAMPLES / "project-assets.json").read_text(encoding="utf-8"))
         original = next(item for item in reversed(catalog["PRJ-SHATIN"]["scopedAssets"])
                         if item["assetId"] == "CASE-GUIDE-WATER")
-        with ZipFile(archive) as inputs, ZipFile(SAMPLES / "files" / original["file"]) as baseline:
+        with ZipFile(archive) as inputs, ZipFile(SAMPLES / "files" / original["file"]) as baseline, \
+                ZipFile(BytesIO(baseline.read("02-assets.zip"))) as native:
             self.assertIsNone(inputs.testzip())
-            self.assertEqual(set(inputs.namelist()), {"沙田工程台账.csv", "北入口.glb", "水深时次.csv", "水深时次.xlsx",
-                                                     "depth-0815.asc", "depth-0830.asc", "资料来源及许可.md"})
+            self.assertEqual(set(inputs.namelist()), {
+                "沙田工程台账.csv", "北入口.glb", "水深时次.csv", "depth-0815.asc", "depth-0830.asc",
+                "沙田测绘DTM-5m.tif", "沙田正射.webp", "沙田周边建筑.glb", "NS23-隧道.glb", "NS23分区复演.csv",
+                "北入口水尺报文.csv", "备用水尺报文.csv", "资料来源及许可.md",
+            })
             self.assertEqual(inputs.read("北入口.glb")[:4], b"glTF")
             table = inputs.read("水深时次.csv").decode("utf-8-sig").splitlines()
             self.assertEqual(table, ["simulation_time,file_name", "2026-11-16T08:15:00+08:00,depth-0815.asc",
                                      "2026-11-16T08:30:00+08:00,depth-0830.asc"])
-            with ZipFile(BytesIO(inputs.read("水深时次.xlsx"))) as workbook:
-                cells = workbook.read("xl/worksheets/sheet1.xml").decode()
-                for value in ("simulation_time", "file_name", "depth-0815.asc", "depth-0830.asc"):
-                    self.assertIn(value, cells)
+            for filename, reference in {
+                "沙田测绘DTM-5m.tif": "elevation-source.tif", "沙田正射.webp": "aerial-wgs84.webp",
+                "沙田周边建筑.glb": "reference-buildings.glb", "NS23-隧道.glb": "ns23/ns23.glb",
+            }.items():
+                self.assertEqual(inputs.read(filename), native.read(reference))
+            frames = list(csv.DictReader(inputs.read("NS23分区复演.csv").decode("utf-8-sig").splitlines()))
+            self.assertEqual(len(frames), 30)
+            self.assertEqual(len({frame["time"] for frame in frames}), 10)
+            peak = [row for row in frames if row["time"] == "2026-11-16T08:50:00+08:00"]
+            self.assertEqual(next(row["depth_m"] for row in peak if row["zone_id"] == "NW"), "0.3762")
+            self.assertAlmostEqual(sum(float(row["volume_m3"]) for row in peak), 31.7894)
+            for filename, values in (("北入口水尺报文.csv", ["120", ""]), ("备用水尺报文.csv", ["100", "130"])):
+                frames = list(csv.DictReader(inputs.read(filename).decode("utf-8-sig").splitlines()))
+                self.assertEqual([frame["value"] for frame in frames], values)
             for filename in ("depth-0815.asc", "depth-0830.asc"):
                 self.assertEqual(inputs.read(filename), baseline.read("gis/" + filename))
 
