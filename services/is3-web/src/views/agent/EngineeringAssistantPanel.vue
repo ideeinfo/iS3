@@ -245,7 +245,9 @@ function inspect() {
   const value = selectedEntry.value
   if (!value || value.state !== 'dryRunPassed') return
   void act(async signal => {
-    const found = await api.json<Review>('/blueprints/dry-run', { method: 'POST', signal, body: value.draft })
+    const found = await api.json<Review>('/assistant/blueprints/{blueprintId}/review', {
+      params: { blueprintId: value.draft.blueprintId }, signal,
+    })
     if (String(selectedEntry.value?.draft.blueprintId) === String(value.draft.blueprintId)) review.value = found
     confirmations.value = []
   })
@@ -254,7 +256,7 @@ function approve() {
   const value = selectedEntry.value
   if (!value || !canApprove.value) return
   void act(async signal => {
-    await api.json('/blueprints/{blueprintId}/commit', { method: 'POST', signal,
+    await api.json('/assistant/blueprints/{blueprintId}/approval', { method: 'POST', signal,
       params: { blueprintId: value.draft.blueprintId },
       body: { version: value.draft.version, resolvedConfirmations: confirmations.value },
       idempotencyKey: 'Approve-' + value.draft.blueprintId })

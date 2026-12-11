@@ -54,6 +54,15 @@ public class BlueprintCompiler {
         return previewResult(draft, plan, identity, identity.principal());
     }
 
+    DryRunBlueprint200Response reviewSubmitted(SessionIdentity identity, String blueprintId, String version) {
+        requireHuman(identity);
+        StoredBlueprint stored = load(identity.projectId(), blueprintId, version);
+        if (stored == null || stored.plan() == null || !"dryRunPassed".equals(stored.state())) {
+            throw conflict("蓝图当前版本未通过预检或已提交");
+        }
+        return previewResult(stored.draft(), stored.plan(), identity, stored.creator());
+    }
+
     @Transactional
     public DryRunBlueprint200Response dryRun(SessionIdentity identity, TwinBlueprint draft) {
         if (!identity.roles().contains("config_assistant") && identity.roles().stream().noneMatch(REVIEWERS::contains)) {

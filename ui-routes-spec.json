@@ -876,6 +876,8 @@
         "indexAssistantKnowledge",
         "previewAssistantBlueprint",
         "submitAssistantBlueprint",
+        "reviewAssistantBlueprint",
+        "approveAssistantBlueprint",
         "listAssistantBlueprints",
         "getMcpCapabilityManifest",
         "dryRunBlueprint",

@@ -7,6 +7,8 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.tongji.is3.poc.adapter.data.IntegrationConfigService.AiConnection;
 import com.tongji.is3.poc.auth.SessionIdentity;
 import com.tongji.is3.poc.common.PlatformException;
+import com.tongji.is3.poc.generated.model.CommitBlueprint201Response;
+import com.tongji.is3.poc.generated.model.CommitBlueprintRequest;
 import com.tongji.is3.poc.generated.model.DryRunBlueprint200Response;
 import com.tongji.is3.poc.generated.model.Scene;
 import com.tongji.is3.poc.generated.model.TwinBlueprint;
@@ -100,9 +102,7 @@ class AssistantBlueprints {
     public DryRunBlueprint200Response submit(SessionIdentity identity, TwinBlueprint draft) {
         requireDrafter(identity);
         requireGenerated(draft);
-        String state = jdbc.queryForObject("SELECT status FROM project WHERE project_id=? FOR NO KEY UPDATE",
-            String.class, identity.projectId());
-        if (!"active".equals(state)) throw new PlatformException(409, "PROJECT_INACTIVE", "归档工程不能提交蓝图");
+        requireActiveProject(identity);
         var drafter = new SessionIdentity(identity.projectId(), identity.principal(), Set.of("config_assistant"),
             identity.objectIds(), true, identity.projectIds());
         var preview = compiler.dryRun(drafter, draft);
@@ -110,6 +110,39 @@ class AssistantBlueprints {
             throw new PlatformException(422, "AI_BLUEPRINT_BLOCKED", "蓝图有预检阻断项", preview.pendingConfirmations());
         }
         return preview;
+    }
+
+    DryRunBlueprint200Response review(SessionIdentity identity, String blueprintId) {
+        requireAssistantDraft(identity, blueprintId, "1");
+        return compiler.reviewSubmitted(identity, blueprintId, "1");
+    }
+
+    void requireApprovalScope(SessionIdentity identity, String blueprintId, String version) {
+        requireAssistantDraft(identity, blueprintId, version);
+        compiler.requireCommitScope(identity, blueprintId, version);
+    }
+
+    @Transactional
+    CommitBlueprint201Response approve(SessionIdentity identity, String blueprintId, CommitBlueprintRequest request) {
+        requireActiveProject(identity);
+        requireApprovalScope(identity, blueprintId, request.version());
+        return compiler.commit(identity, blueprintId, request);
+    }
+
+    private void requireAssistantDraft(SessionIdentity identity, String id, String version) {
+        if (!identity.allObjects()) throw new PlatformException(403, "FORBIDDEN_SCOPE", "复核需要工程级授权");
+        if (!"1".equals(version) || !id.matches("BP-AI-[0-9a-f-]{36}") || !Boolean.TRUE.equals(jdbc.queryForObject("""
+            SELECT EXISTS (SELECT 1 FROM twin_blueprint WHERE (project_id,blueprint_id,version)=(?,?,?)
+              AND created_role='config_assistant')
+            """, Boolean.class, identity.projectId(), id, version))) {
+            throw new PlatformException(404, "AI_BLUEPRINT_NOT_FOUND", "未找到本工程已提交的助手蓝图");
+        }
+    }
+
+    private void requireActiveProject(SessionIdentity identity) {
+        String state = jdbc.queryForObject("SELECT status FROM project WHERE project_id=? FOR NO KEY UPDATE",
+            String.class, identity.projectId());
+        if (!"active".equals(state)) throw new PlatformException(409, "PROJECT_INACTIVE", "归档工程不能提交蓝图");
     }
 
     List<Entry> queue(SessionIdentity identity) {

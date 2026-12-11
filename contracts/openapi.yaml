@@ -5923,6 +5923,223 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/TwinBlueprint'
+  /assistant/blueprints/{blueprintId}/review:
+    get:
+      operationId: reviewAssistantBlueprint
+      summary: 读取已提交的工程助手蓝图及复核项
+      x-roles:
+      - project_admin
+      - iot_engineer
+      x-r1-public: true
+      tags:
+      - assistant
+      responses:
+        '200':
+          description: 读取已提交的工程助手蓝图及复核项
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  blueprintId:
+                    type: string
+                    minLength: 1
+                  version:
+                    type: string
+                    minLength: 1
+                  state:
+                    type: string
+                    enum:
+                    - dryRunPassed
+                    - blocked
+                  matchedModelObjects:
+                    type: integer
+                    minimum: 0
+                  pendingConfirmations:
+                    type: array
+                    items:
+                      type: string
+                  reviewAction:
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      allowed:
+                        type: boolean
+                      reason:
+                        type: string
+                        enum:
+                        - eligible
+                        - independentReviewerRequired
+                        - projectScopeRequired
+                        - reviewerRoleRequired
+                        - blocked
+                        - committed
+                        - stale
+                    required:
+                    - allowed
+                    - reason
+                  resourceGraph:
+                    $ref: '#/components/schemas/BlueprintResourceGraph'
+                required:
+                - blueprintId
+                - version
+                - state
+                - matchedModelObjects
+                - pendingConfirmations
+        '401':
+          description: 需要有效会话
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 岗位或工程范围不允许此操作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 找不到所请求的资料
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 资源处于冲突状态
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: 数据或参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 依赖暂不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-browser-only: true
+      parameters:
+      - name: blueprintId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^BP-AI-[0-9a-f-]{36}$
+  /assistant/blueprints/{blueprintId}/approval:
+    post:
+      operationId: approveAssistantBlueprint
+      summary: 由独立工程复核人批准并保存场景草稿
+      x-roles:
+      - project_admin
+      - iot_engineer
+      x-r1-public: true
+      tags:
+      - assistant
+      responses:
+        '201':
+          description: 由独立工程复核人批准并保存场景草稿
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  blueprintId:
+                    type: string
+                    minLength: 1
+                  state:
+                    type: string
+                    enum:
+                    - committed
+                  parallelBranches:
+                    type: array
+                    items:
+                      type: string
+                  sceneId:
+                    type: string
+                    minLength: 1
+                  resourceGraph:
+                    $ref: '#/components/schemas/BlueprintResourceGraph'
+                required:
+                - blueprintId
+                - state
+                - parallelBranches
+                - sceneId
+        '401':
+          description: 需要有效会话
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 岗位或工程范围不允许此操作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 找不到所请求的资料
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 资源处于冲突状态
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: 数据或参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 依赖暂不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-browser-only: true
+      parameters:
+      - name: blueprintId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^BP-AI-[0-9a-f-]{36}$
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        description: 按项目、调用身份和操作查重。相同键及相同请求恢复原记录，不同内容返回409。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                version:
+                  type: string
+                  minLength: 1
+                resolvedConfirmations:
+                  type: array
+                  items:
+                    type: string
+              required:
+              - version
+              - resolvedConfirmations
 components:
   schemas:
     AuthLoginRequest:

@@ -322,6 +322,8 @@
         "previewAssistantBlueprint",
         "listAssistantBlueprints",
         "submitAssistantBlueprint",
+        "reviewAssistantBlueprint",
+        "approveAssistantBlueprint",
         "commitBlueprint",
         "getFacilityZoneMappings",
         "publishFacilityZoneMappings"
@@ -582,6 +584,8 @@
     "policyMode": "platform_reads_match_lan_existing_write_allowlist",
     "preflightScript": "scripts/check-deploy-guardrails.py",
     "publicAllowlist13B": [
+      "GET /poc/v1/assistant/blueprints/{blueprintId}/review",
+      "POST /poc/v1/assistant/blueprints/{blueprintId}/approval",
       "GET /poc/v1/assistant/blueprints",
       "GET /poc/v1/assistant/knowledge",
       "GET /poc/v1/assistant/models",

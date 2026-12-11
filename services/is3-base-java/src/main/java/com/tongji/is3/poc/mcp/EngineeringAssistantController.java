@@ -2,6 +2,9 @@ package com.tongji.is3.poc.mcp;
 
 import com.tongji.is3.poc.adapter.data.IntegrationConfigService;
 import com.tongji.is3.poc.auth.SessionIdentity;
+import com.tongji.is3.poc.common.HttpCommandExecutor;
+import com.tongji.is3.poc.generated.model.CommitBlueprint201Response;
+import com.tongji.is3.poc.generated.model.CommitBlueprintRequest;
 import com.tongji.is3.poc.generated.model.DryRunBlueprint200Response;
 import com.tongji.is3.poc.generated.model.TwinBlueprint;
 import jakarta.servlet.http.HttpServletRequest;
@@ -22,13 +25,15 @@ class EngineeringAssistantController {
     private final AssistantKnowledge knowledge;
     private final AssistantBlueprints blueprints;
     private final IntegrationConfigService integrations;
+    private final HttpCommandExecutor commands;
 
     EngineeringAssistantController(EngineeringAssistant assistant, AssistantKnowledge knowledge, AssistantBlueprints blueprints,
-                                   IntegrationConfigService integrations) {
+                                   IntegrationConfigService integrations, HttpCommandExecutor commands) {
         this.assistant = assistant;
         this.knowledge = knowledge;
         this.blueprints = blueprints;
         this.integrations = integrations;
+        this.commands = commands;
     }
 
     @GetMapping("/models")
@@ -67,6 +72,21 @@ class EngineeringAssistantController {
     @GetMapping("/blueprints")
     List<AssistantBlueprints.Entry> listAssistantBlueprints(HttpServletRequest request) {
         return blueprints.queue(SessionIdentity.require(request));
+    }
+
+    @GetMapping("/blueprints/{blueprintId}/review")
+    DryRunBlueprint200Response reviewAssistantBlueprint(HttpServletRequest request, @PathVariable String blueprintId) {
+        return blueprints.review(SessionIdentity.require(request), blueprintId);
+    }
+
+    @PostMapping("/blueprints/{blueprintId}/approval")
+    ResponseEntity<CommitBlueprint201Response> approveAssistantBlueprint(HttpServletRequest request, @PathVariable String blueprintId,
+                                                                         @Valid @RequestBody CommitBlueprintRequest input) {
+        var reviewer = SessionIdentity.require(request);
+        blueprints.requireApprovalScope(reviewer, blueprintId, input.version());
+        return commands.execute(request, "approveAssistantBlueprint", CommitBlueprint201Response.class,
+            CommitBlueprint201Response::blueprintId, () -> ResponseEntity.status(HttpStatus.CREATED)
+                .body(blueprints.approve(reviewer, blueprintId, input)));
     }
 
     record Model(String provider, String model, boolean configured, boolean enabled, boolean preferred) {}

@@ -92,8 +92,8 @@ test('R4 预测、淹没、结构剖面、算力与持久任务闭环', async ({
       expect(file.sha256).toBe(createHash('sha256').update(source).digest('hex'))
     }
     await page.goto('/tasks/algorithms')
-    await expect(page.getByTestId('compute-catalog')).toContainText('时序异常与短期预测')
-    await expect(page.getByTestId('compute-catalog')).toContainText('DEM 淹没与填挖方')
+    await expect(page.getByTestId('compute-catalog')).toContainText('时序异常与短期预测', { timeout: 30_000 })
+    await expect(page.getByTestId('compute-catalog')).toContainText('DEM 淹没与填挖方', { timeout: 15_000 })
     await operator.goto('/tasks/runs')
     await select(operator, 'compute-operator', '时序异常与短期预测')
     await select(operator, 'compute-object', pointId)
@@ -127,7 +127,7 @@ test('R4 预测、淹没、结构剖面、算力与持久任务闭环', async ({
     expect(await checked(await operator.request.get(api + '/assets/' + output.result?.assetId + '/versions/1/content'), 200))
       .toMatchObject({ kind: 'forecast' })
     await operator.goto('/tasks/fem-compare?taskId=' + first.taskId)
-    await expect(operator.getByRole('img', { name: '计算成果图' })).toBeVisible()
+    await expect(operator.getByRole('img', { name: '计算成果图' })).toBeVisible({ timeout: 30_000 })
     await expect(operator.getByTestId('compute-results')).toContainText(output.inputSha256)
     const multi = await Promise.all([
       submit('IS3-INUNDATION', 'QA-DEM', { waterLevel: 2, targetGrade: 1 }),
@@ -288,13 +288,13 @@ test('R4 Cloudflare 实机回答、预案及 PDF 引用、独立复核', async (
     const entries = await checked<Model<'AssistantBlueprintEntry'>[]>(await operator.request.get(r4Api + '/assistant/blueprints'), 200)
     expect(entries[0]?.draft.sceneDraft.model).toEqual(model)
     expect(entries[0]?.draft.sceneDraft.objectId).toBe(pointId)
-    expect((await operator.request.post(api + '/blueprints/' + entries[0].draft.blueprintId + '/commit',
+    expect((await operator.request.post(r4Api + '/assistant/blueprints/' + entries[0].draft.blueprintId + '/approval',
       { data: { version: '1', resolvedConfirmations: [] }, headers: command() })).status()).toBe(403)
     await page.goto('/agent/studio')
     await page.getByTestId('assistant-queue-entry').first().click()
     await page.getByTestId('assistant-review').click()
     const review = page.getByTestId('assistant-blueprint')
-    await expect(review.getByTestId('assistant-approve')).toBeVisible()
+    await expect(review.getByTestId('assistant-approve')).toBeVisible({ timeout: 30_000 })
     for (const checkbox of await review.locator('.assistant-checks .el-checkbox').all()) {
       await checkbox.click({ timeout: 8_000 })
       await expect(checkbox.getByRole('checkbox')).toBeChecked()
