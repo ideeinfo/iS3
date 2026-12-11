@@ -1,0 +1,107 @@
+{
+  "blueprintId": "BP-AI-0d8c7b47-fb28-4d9e-af54-8c52799d1241",
+  "version": "1",
+  "intentSummary": "基于已发布场景创建独立审批的监测场景草稿",
+  "mcpSources": [
+    "is3_config_mcp",
+    "suitgp_bim_mcp"
+  ],
+  "dictionaries": [],
+  "modelJobs": [],
+  "iotTasks": [],
+  "twinGroups": [],
+  "sceneDraft": {
+    "sceneId": "SC-AI-0d8c7b47-fb28-4d9e-af54-8c52799d1241",
+    "version": "1",
+    "model": {
+      "assetId": "DISPLAY",
+      "version": "1"
+    },
+    "gridVersion": "G-W1",
+    "layers": [
+      "terrain",
+      "displayModel",
+      "depthRaster",
+      "observations"
+    ],
+    "breaksM": [
+      0.05,
+      0.15,
+      0.3,
+      0.5
+    ],
+    "colorRamp": [
+      "#DBEFF5",
+      "#A7D9ED",
+      "#5AA9CB",
+      "#2879A9",
+      "#174D79"
+    ],
+    "noData": -9999,
+    "rawUnit": "m",
+    "timeField": "simulationTime",
+    "objectId": "ENT-01",
+    "view": {
+      "crs": "DEMO-ENU",
+      "eye": [
+        100,
+        -550,
+        220
+      ],
+      "target": [
+        270,
+        -295,
+        3.2
+      ],
+      "fovDeg": 45
+    },
+    "scopeObjectIds": [
+      "AREA-01",
+      "ENT-01"
+    ],
+    "layerBindings": [
+      {
+        "layerId": "displayModel",
+        "mode": "originalModel",
+        "asset": {
+          "assetId": "DISPLAY",
+          "version": "1"
+        }
+      },
+      {
+        "layerId": "depthRaster",
+        "mode": "groundRaster",
+        "resultId": "RES-W01",
+        "gridVersion": "G-W1"
+      },
+      {
+        "layerId": "observations",
+        "mode": "pointSeries",
+        "pointId": "PT-01"
+      }
+    ],
+    "engineMode": "suitgp",
+    "conditionRules": [
+      {
+        "expr": "${depth} < 0.15",
+        "color": "#5AA9CB"
+      },
+      {
+        "expr": "${depth} >= 0.15 && ${depth} < 0.30",
+        "color": "#2879A9"
+      },
+      {
+        "expr": "${depth} >= 0.30",
+        "color": "#D93026"
+      }
+    ],
+    "suitgp": {
+      "suitgpProjectId": "SUITGP-PRJ-DEMO-01",
+      "viewPositionId": "VP-NORTH-ENTRANCE",
+      "useUE": false
+    }
+  },
+  "needsHumanConfirm": [
+    "确认发布场景的对象与图层"
+  ]
+}

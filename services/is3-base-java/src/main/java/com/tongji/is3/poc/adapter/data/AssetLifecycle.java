@@ -175,6 +175,10 @@ class AssetLifecycle {
                 JOIN target t ON (z.project_id,z.asset_id,z.asset_version)=(t.project_id,t.asset_id,t.version)
             UNION SELECT 'zoneBindings',z.facility_id,z.facility_id FROM iot_facility_zone_binding_set z
                 JOIN target t ON (z.project_id,z.asset_id,z.asset_version)=(t.project_id,t.asset_id,t.version)
+            UNION SELECT 'analysisInput',a.task_id::text,a.operator_id FROM analysis_task a
+                JOIN target t ON (a.project_id,a.input_asset_id,a.input_version)=(t.project_id,t.asset_id,t.version)
+            UNION SELECT 'analysisResult',a.task_id::text,a.operator_id FROM analysis_task a
+                JOIN target t ON (a.project_id,a.result_asset_id,a.result_version)=(t.project_id,t.asset_id,t.version)
             ORDER BY type,ref
             """, (rs, row) -> new Reference(rs.getString(1), rs.getString(2), rs.getString(3)),
             project, id, version, id, version);

@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 PORT_RANGE = range(28332, 28391)
 SEGMENT = r"[A-Za-z0-9][A-Za-z0-9._~-]*"
-PLATFORM_READ_RULE = r"^(?:GET|HEAD):/poc/v1/(?!admin(?:/|$)|ops(?:/|$)|assets/(?:folders|storage-status)(?:/|$)).+$"
+PLATFORM_READ_RULE = r"^(?:GET|HEAD):/poc/v1/(?!admin(?:/|$)|ops(?:/|$)|assistant(?:/|$)|compute(?:/|$)|assets/(?:folders|storage-status)(?:/|$)).+$"
 STATIC_RULES = (
     r"^(?:GET|HEAD):/(?:index[.]html|login)?$",
     r"^(?:GET|HEAD):/assets/(?:[A-Za-z0-9_-]+[.])*[A-Za-z0-9_-]+-[A-Za-z0-9_-]+[.](?:js|css)$",
@@ -105,7 +105,9 @@ def api_rule(entry, alias=False):
     require(path.startswith("/poc/v1/") and all(
         re.fullmatch(r"[A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)?|\{[A-Za-z][A-Za-z0-9]*\}", segment) for segment in literals
     ), f"无效契约路径：{entry}")
-    segments = (SEGMENT if item.startswith("{") else item for item in literals)
+    uuid = r"[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}"
+    named_segments = {"{taskId}": uuid}
+    segments = (named_segments.get(item, SEGMENT) if item.startswith("{") else item for item in literals)
     match = "(?:GET|HEAD)" if method == "GET" else method
     result = f"^{match}:/" + "/".join(segments) + "$"
     return result.replace(":/poc/v1/", ":/api/v1/") if alias else result
@@ -272,7 +274,7 @@ def normalized_config(config):
 def normalized_public_config(config):
     config = normalized_config(config)
     # API 白名单的所有匹配项都返回 1，顺序不影响边界。其余映射仍保留顺序校验。
-    return re.sub(r'(map "\$request_method:\$uri" \$is3_public_api \{\n)([^}]+)(\n\})',
+    return re.sub(r'(map "\$request_method:\$uri" \$is3_public_api \{\n)((?:[^\n]+\n)*?[^\n]+)(\n\})',
                   lambda match: match[1] + "\n".join(sorted(match[2].splitlines())) + match[3], config, count=1)
 
 
@@ -280,7 +282,8 @@ def probe_path(contract_path):
     samples = {"runId": "R-W01", "resultId": "RES-W01", "assetId": "DISPLAY", "version": "1",
                "groupId": "TWIN-ENT-GROUP", "sceneId": "SC-W", "publicationId": "PUB-01",
                "blueprintId": "BP-FLOOD-NORTH-01", "batchId": "SYNC-01",
-               "channelId": "bd9dc547-5bb5-46ab-9b16-553846274d31"}
+               "channelId": "bd9dc547-5bb5-46ab-9b16-553846274d31",
+               "taskId": "e46cb89b-c7f3-47c8-8066-b11722c570b2"}
     return re.sub(r"\{([A-Za-z][A-Za-z0-9]*)\}", lambda match: samples.get(match[1], "GUARDRAIL-SAMPLE"), contract_path)
 
 

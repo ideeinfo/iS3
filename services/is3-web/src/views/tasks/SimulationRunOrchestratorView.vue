@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductionComputePanel from './ProductionComputePanel.vue'
 import ManifestFilesTable from '../../components/ManifestFilesTable.vue'
 import RoleActionGuard from '../../components/RoleActionGuard.vue'
 import SpatialRunPanel from './SpatialRunPanel.vue'
@@ -340,6 +341,7 @@ async function downloadFile(file: FileMeta, fileName: string) {
 
 <template>
   <section class="suite-page" data-testid="page-P12">
+    <ProductionComputePanel mode="tasks" />
     <div>
       <ElSegmented :model-value="spatialView ? 'spatial' : 'simulation'" :options="viewOptions"
         :aria-label="t('任务视图', 'Task view')" data-testid="run-view" @change="changeView" />

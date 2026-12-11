@@ -4805,7 +4805,9 @@
         "x-roles": [
           "viewer",
           "worker",
-          "operator"
+          "operator",
+          "project_admin",
+          "iot_engineer"
         ],
         "parameters": [
           {
@@ -14087,7 +14089,9 @@
         ],
         "summary": "列出工程文件或回收站",
         "x-roles": [
-          "project_admin"
+          "project_admin",
+          "iot_engineer",
+          "operator"
         ],
         "x-r1-public": true,
         "parameters": [
@@ -18055,6 +18059,1753 @@
               },
               "example": {
                 "reference": "RCPT-20261211-01"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assistant/models": {
+      "get": {
+        "operationId": "listAssistantModels",
+        "summary": "列出助手可用的模型配置",
+        "x-roles": [
+          "project_admin",
+          "iot_engineer",
+          "operator",
+          "authorizer",
+          "viewer"
+        ],
+        "x-r1-public": true,
+        "tags": [
+          "assistant"
+        ],
+        "responses": {
+          "200": {
+            "description": "列出助手可用的模型配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssistantModel"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位或工程范围不允许此操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到所请求的资料",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源处于冲突状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "数据或参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "依赖暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-browser-only": true
+      }
+    },
+    "/assistant/chat": {
+      "post": {
+        "operationId": "streamAssistantChat",
+        "summary": "以事件流返回模型回答、工具及工程资料引用",
+        "x-roles": [
+          "project_admin",
+          "iot_engineer",
+          "operator",
+          "authorizer",
+          "viewer"
+        ],
+        "x-r1-public": true,
+        "tags": [
+          "assistant"
+        ],
+        "responses": {
+          "200": {
+            "description": "以事件流返回模型回答、工具及工程资料引用",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string",
+                  "description": "事件依次包含 model、tool、source、delta、blueprint，以及 done 或 failure。"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位或工程范围不允许此操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到所请求的资料",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源处于冲突状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "数据或参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "依赖暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-browser-only": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantChatRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assistant/knowledge": {
+      "get": {
+        "operationId": "getAssistantKnowledgeStatus",
+        "summary": "查询工程知识索引状态",
+        "x-roles": [
+          "project_admin",
+          "iot_engineer",
+          "operator",
+          "authorizer",
+          "viewer"
+        ],
+        "x-r1-public": true,
+        "tags": [
+          "assistant"
+        ],
+        "responses": {
+          "200": {
+            "description": "查询工程知识索引状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantKnowledgeStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位或工程范围不允许此操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到所请求的资料",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源处于冲突状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "数据或参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "依赖暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-browser-only": true
+      }
+    },
+    "/assistant/knowledge/index": {
+      "post": {
+        "operationId": "indexAssistantKnowledge",
+        "summary": "索引工程预案或已登记的 PDF",
+        "x-roles": [
+          "operator",
+          "project_admin",
+          "iot_engineer"
+        ],
+        "x-r1-public": true,
+        "tags": [
+          "assistant"
+        ],
+        "responses": {
+          "200": {
+            "description": "索引工程预案或已登记的 PDF",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantKnowledgeIndexResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位或工程范围不允许此操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到所请求的资料",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源处于冲突状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "数据或参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "依赖暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-browser-only": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantKnowledgeIndexRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assistant/blueprints/preview": {
+      "post": {
+        "operationId": "previewAssistantBlueprint",
+        "summary": "只读预检模型生成的工程蓝图",
+        "x-roles": [
+          "operator",
+          "project_admin",
+          "iot_engineer"
+        ],
+        "x-r1-public": true,
+        "tags": [
+          "assistant"
+        ],
+        "responses": {
+          "200": {
+            "description": "只读预检模型生成的工程蓝图",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "blueprintId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "version": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "dryRunPassed",
+                        "blocked"
+                      ]
+                    },
+                    "matchedModelObjects": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "pendingConfirmations": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "reviewAction": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "allowed": {
+                          "type": "boolean"
+                        },
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "eligible",
+                            "independentReviewerRequired",
+                            "projectScopeRequired",
+                            "reviewerRoleRequired",
+                            "blocked",
+                            "committed",
+                            "stale"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "allowed",
+                        "reason"
+                      ]
+                    },
+                    "resourceGraph": {
+                      "$ref": "#/components/schemas/BlueprintResourceGraph"
+                    }
+                  },
+                  "required": [
+                    "blueprintId",
+                    "version",
+                    "state",
+                    "matchedModelObjects",
+                    "pendingConfirmations"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位或工程范围不允许此操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到所请求的资料",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源处于冲突状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "数据或参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "依赖暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-browser-only": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TwinBlueprint"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assistant/blueprints": {
+      "get": {
+        "operationId": "listAssistantBlueprints",
+        "summary": "查询提交人工复核的助手蓝图",
+        "x-roles": [
+          "operator",
+          "project_admin",
+          "iot_engineer"
+        ],
+        "x-r1-public": true,
+        "tags": [
+          "assistant"
+        ],
+        "responses": {
+          "200": {
+            "description": "查询提交人工复核的助手蓝图",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssistantBlueprintEntry"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位或工程范围不允许此操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到所请求的资料",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源处于冲突状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "数据或参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "依赖暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-browser-only": true
+      },
+      "post": {
+        "operationId": "submitAssistantBlueprint",
+        "summary": "提交通过预检的助手蓝图供独立复核",
+        "x-roles": [
+          "operator",
+          "project_admin",
+          "iot_engineer"
+        ],
+        "x-r1-public": true,
+        "tags": [
+          "assistant"
+        ],
+        "responses": {
+          "201": {
+            "description": "提交通过预检的助手蓝图供独立复核",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "blueprintId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "version": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "dryRunPassed",
+                        "blocked"
+                      ]
+                    },
+                    "matchedModelObjects": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "pendingConfirmations": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "reviewAction": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "allowed": {
+                          "type": "boolean"
+                        },
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "eligible",
+                            "independentReviewerRequired",
+                            "projectScopeRequired",
+                            "reviewerRoleRequired",
+                            "blocked",
+                            "committed",
+                            "stale"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "allowed",
+                        "reason"
+                      ]
+                    },
+                    "resourceGraph": {
+                      "$ref": "#/components/schemas/BlueprintResourceGraph"
+                    }
+                  },
+                  "required": [
+                    "blueprintId",
+                    "version",
+                    "state",
+                    "matchedModelObjects",
+                    "pendingConfirmations"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位或工程范围不允许此操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到所请求的资料",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源处于冲突状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "数据或参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "依赖暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-browser-only": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TwinBlueprint"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/compute/operators": {
+      "get": {
+        "operationId": "listAnalysisOperators",
+        "summary": "列出工程可用的版本化算子",
+        "x-roles": [
+          "project_admin",
+          "iot_engineer",
+          "operator",
+          "authorizer",
+          "viewer"
+        ],
+        "x-r1-public": true,
+        "tags": [
+          "compute"
+        ],
+        "responses": {
+          "200": {
+            "description": "列出工程可用的版本化算子",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ComputeOperator"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位或工程范围不允许此操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到所请求的资料",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源处于冲突状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "数据或参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "依赖暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "registerAnalysisOperator",
+        "summary": "登记授权求解器的算子版本",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "tags": [
+          "compute"
+        ],
+        "responses": {
+          "201": {
+            "description": "登记授权求解器的算子版本",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComputeOperator"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位或工程范围不允许此操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到所请求的资料",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源处于冲突状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "数据或参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "依赖暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-browser-only": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComputeRegistration"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/compute/profiles": {
+      "get": {
+        "operationId": "listAnalysisProfiles",
+        "summary": "列出可登记的执行配置",
+        "x-roles": [
+          "project_admin"
+        ],
+        "x-r1-public": true,
+        "tags": [
+          "compute"
+        ],
+        "responses": {
+          "200": {
+            "description": "列出可登记的执行配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ComputeProfile"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位或工程范围不允许此操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到所请求的资料",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源处于冲突状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "数据或参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "依赖暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/compute/tasks": {
+      "get": {
+        "operationId": "listAnalysisTasks",
+        "summary": "查询最近的工程计算任务",
+        "x-roles": [
+          "project_admin",
+          "iot_engineer",
+          "operator",
+          "authorizer",
+          "viewer"
+        ],
+        "x-r1-public": true,
+        "tags": [
+          "compute"
+        ],
+        "responses": {
+          "200": {
+            "description": "查询最近的工程计算任务",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ComputeTask"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位或工程范围不允许此操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到所请求的资料",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源处于冲突状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "数据或参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "依赖暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "submitAnalysisTask",
+        "summary": "固定输入版本并提交计算任务",
+        "x-roles": [
+          "operator"
+        ],
+        "x-r1-public": true,
+        "tags": [
+          "compute"
+        ],
+        "responses": {
+          "202": {
+            "description": "固定输入版本并提交计算任务",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComputeTask"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位或工程范围不允许此操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到所请求的资料",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源处于冲突状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "数据或参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "依赖暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComputeTaskSubmission"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/compute/tasks/{taskId}": {
+      "get": {
+        "operationId": "getAnalysisTask",
+        "summary": "读取工程计算任务",
+        "x-roles": [
+          "project_admin",
+          "iot_engineer",
+          "operator",
+          "authorizer",
+          "viewer"
+        ],
+        "x-r1-public": true,
+        "tags": [
+          "compute"
+        ],
+        "responses": {
+          "200": {
+            "description": "读取工程计算任务",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComputeTask"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位或工程范围不允许此操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到所请求的资料",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源处于冲突状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "数据或参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "依赖暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/compute/tasks/{taskId}/attempts": {
+      "get": {
+        "operationId": "listAnalysisAttempts",
+        "summary": "查询任务的历史执行尝试",
+        "x-roles": [
+          "project_admin",
+          "iot_engineer",
+          "operator",
+          "authorizer",
+          "viewer"
+        ],
+        "x-r1-public": true,
+        "tags": [
+          "compute"
+        ],
+        "responses": {
+          "200": {
+            "description": "查询任务的历史执行尝试",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ComputeAttempt"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位或工程范围不允许此操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到所请求的资料",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源处于冲突状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "数据或参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "依赖暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/compute/tasks/{taskId}/result": {
+      "get": {
+        "operationId": "getAnalysisTaskResult",
+        "summary": "校验并读取存储的计算成果",
+        "x-roles": [
+          "project_admin",
+          "iot_engineer",
+          "operator",
+          "authorizer",
+          "viewer"
+        ],
+        "x-r1-public": true,
+        "tags": [
+          "compute"
+        ],
+        "responses": {
+          "200": {
+            "description": "校验并读取存储的计算成果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "description": "计算节点保存的版本化工程结果",
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    },
+                    "unit": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位或工程范围不允许此操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到所请求的资料",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源处于冲突状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "数据或参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "依赖暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/compute/tasks/{taskId}/retry": {
+      "post": {
+        "operationId": "retryAnalysisTask",
+        "summary": "重试失败的计算任务",
+        "x-roles": [
+          "operator"
+        ],
+        "x-r1-public": true,
+        "tags": [
+          "compute"
+        ],
+        "responses": {
+          "202": {
+            "description": "重试失败的计算任务",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComputeTask"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位或工程范围不允许此操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到所请求的资料",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源处于冲突状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "数据或参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "依赖暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/compute/workers": {
+      "get": {
+        "operationId": "getAnalysisWorkerStatus",
+        "summary": "查询算力实测指标及工程队列",
+        "x-roles": [
+          "project_admin",
+          "operator"
+        ],
+        "x-r1-public": true,
+        "tags": [
+          "compute"
+        ],
+        "responses": {
+          "200": {
+            "description": "查询算力实测指标及工程队列",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComputeQueueStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "需要有效会话",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位或工程范围不允许此操作",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到所请求的资料",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "资源处于冲突状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "数据或参数校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "依赖暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
               }
             }
           }
@@ -26823,6 +28574,607 @@
         },
         "required": [
           "reference"
+        ]
+      },
+      "AssistantChatRequest": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1500
+          },
+          "provider": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "focus": {
+            "type": "string",
+            "enum": [
+              "chat",
+              "observations",
+              "knowledge",
+              "blueprint"
+            ]
+          },
+          "objectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "zh-CN",
+              "en"
+            ]
+          },
+          "history": {
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "properties": {
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "user",
+                    "assistant"
+                  ]
+                },
+                "content": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1800
+                }
+              },
+              "required": [
+                "role",
+                "content"
+              ]
+            }
+          }
+        },
+        "required": [
+          "question"
+        ]
+      },
+      "AssistantModel": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "configured": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "preferred": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "provider",
+          "model",
+          "configured",
+          "enabled",
+          "preferred"
+        ]
+      },
+      "AssistantBlueprintEntry": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "$ref": "#/components/schemas/TwinBlueprint"
+          },
+          "createdBy": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "approvedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "dryRunPassed",
+              "committed",
+              "rejected"
+            ]
+          }
+        },
+        "required": [
+          "draft",
+          "createdBy",
+          "state"
+        ]
+      },
+      "AssistantKnowledgeIndexRequest": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "plan",
+              "pdf"
+            ]
+          },
+          "sourceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "objectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "AssistantKnowledgeStatus": {
+        "type": "object",
+        "properties": {
+          "indexedSources": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "embeddingModel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "ready": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "indexedSources",
+          "embeddingModel",
+          "ready"
+        ]
+      },
+      "AssistantKnowledgeIndexResult": {
+        "type": "object",
+        "properties": {
+          "written": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "indexedSources": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "more": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "written",
+          "indexedSources",
+          "more"
+        ]
+      },
+      "ComputeAssetVersion": {
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        },
+        "required": [
+          "assetId",
+          "version"
+        ]
+      },
+      "ComputeOperator": {
+        "type": "object",
+        "properties": {
+          "operatorId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "titleEn": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "profileId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "transport": {
+            "type": "string",
+            "enum": [
+              "builtin",
+              "http",
+              "docker"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "descriptionEn": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "operatorId",
+          "version",
+          "title",
+          "titleEn",
+          "inputSchema",
+          "transport"
+        ]
+      },
+      "ComputeRegistration": {
+        "type": "object",
+        "properties": {
+          "operatorId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "titleEn": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "profileId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "operatorId",
+          "version",
+          "title",
+          "titleEn",
+          "profileId",
+          "inputSchema"
+        ]
+      },
+      "ComputeProfile": {
+        "type": "object",
+        "properties": {
+          "profileId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "transport": {
+            "type": "string",
+            "enum": [
+              "http",
+              "docker"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        },
+        "required": [
+          "profileId",
+          "transport",
+          "label"
+        ]
+      },
+      "ComputeTaskSubmission": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "objectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "operatorId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "operatorVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "input": {
+            "$ref": "#/components/schemas/ComputeAssetVersion"
+          },
+          "parameters": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "requestId",
+          "objectId",
+          "operatorId",
+          "operatorVersion",
+          "input",
+          "parameters"
+        ]
+      },
+      "ComputeTask": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "objectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "operatorId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "operatorVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "profileId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "input": {
+            "$ref": "#/components/schemas/ComputeAssetVersion"
+          },
+          "inputSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "parameters": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "result": {
+            "$ref": "#/components/schemas/ComputeAssetVersion"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed"
+            ]
+          },
+          "errorCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "createdBy": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "availableAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "taskId",
+          "projectId",
+          "objectId",
+          "operatorId",
+          "operatorVersion",
+          "input",
+          "inputSha256",
+          "parameters",
+          "status",
+          "attempts",
+          "createdBy",
+          "createdAt",
+          "availableAt"
+        ]
+      },
+      "ComputeAttempt": {
+        "type": "object",
+        "properties": {
+          "attempt": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "succeeded",
+              "failed",
+              "interrupted"
+            ]
+          },
+          "errorCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        },
+        "required": [
+          "attempt",
+          "startedAt"
+        ]
+      },
+      "ComputeQueueStatus": {
+        "type": "object",
+        "properties": {
+          "worker": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "healthy",
+                  "unavailable",
+                  "unconfigured"
+                ]
+              },
+              "cpuPercent": {
+                "type": "number"
+              },
+              "cpuCapacity": {
+                "type": "number"
+              },
+              "memoryBytes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "memoryLimitBytes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "diskFreeBytes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "diskTotalBytes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "running": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "finishedLastHour": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "counts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "running",
+                    "succeeded",
+                    "failed"
+                  ]
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "state",
+                "count"
+              ]
+            }
+          }
+        },
+        "required": [
+          "worker",
+          "counts"
         ]
       }
     }

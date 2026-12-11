@@ -1,0 +1,8 @@
+{
+  "question": "查询所选测点最新位移和采样时间。",
+  "provider": "cloudflare_ai",
+  "focus": "observations",
+  "objectId": "POINT-SURVEY-1",
+  "locale": "zh-CN",
+  "history": []
+}

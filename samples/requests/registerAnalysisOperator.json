@@ -1,0 +1,21 @@
+{
+  "operatorId": "SURVEY-PROFILE",
+  "version": "1",
+  "title": "测量剖面",
+  "titleEn": "Survey profile",
+  "profileId": "survey-v1",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "window": {
+        "type": "integer",
+        "minimum": 3,
+        "maximum": 24
+      }
+    },
+    "required": [
+      "window"
+    ],
+    "additionalProperties": false
+  }
+}

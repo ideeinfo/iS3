@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductionComputePanel from './ProductionComputePanel.vue'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { projectClock } from '../../workbench/projectTime'
@@ -116,6 +117,7 @@ function handoff() {
 
 <template>
   <section class="suite-page" data-testid="page-P14">
+    <ProductionComputePanel mode="workers" />
     <header><p>{{ t('用已接收的专业成果核对边缘评估指标。', 'Check the edge assessment against collected professional results.') }}</p></header>
     <p class="suite-banner suite-warn" data-testid="edge-hardware-boundary">{{ t('PoC 受控算力样本。物理加速板卡直通待机房实联验收。', 'Controlled compute sample. Physical accelerator passthrough awaits on-site acceptance.') }}</p>
     <p v-if="error" class="suite-banner suite-error" role="alert">{{ error }}</p>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductionComputePanel from './ProductionComputePanel.vue'
 import ViewportTable from '../../components/ViewportTable.vue'
 import ManifestFilesTable from '../../components/ManifestFilesTable.vue'
 import RoleActionGuard from '../../components/RoleActionGuard.vue'
@@ -103,6 +104,7 @@ onMounted(() => { void perform(load) })
 
 <template>
   <section class="suite-page" data-testid="page-P11">
+    <ProductionComputePanel mode="catalog" />
     <RoleActionGuard
       :required-roles="['operator']"
       action-label-zh="在线试调算法服务并接收成果"

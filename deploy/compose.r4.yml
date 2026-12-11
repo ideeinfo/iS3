@@ -1,0 +1,16 @@
+# 将既有专业侧兼容入口交由分析节点，业务 API 仅使用固定端私有接口。
+services:
+  is3-base-api:
+    environment:
+      IS3_ANALYSIS_WORKER_URL: http://stub-tongyan-algo:8081
+      IS3_ANALYSIS_WORKER_TOKEN: ${IS3_ANALYSIS_WORKER_TOKEN:?请设置算力节点服务令牌}
+      IS3_AI_EMBEDDING_PROVIDER: ${IS3_AI_EMBEDDING_PROVIDER:-cloudflare_ai}
+      IS3_AI_EMBEDDING_MODEL: ${IS3_AI_EMBEDDING_MODEL:-@cf/baai/bge-m3}
+
+  stub-tongyan-algo:
+    build:
+      context: .
+      dockerfile: services/is3-analysis-worker/Dockerfile
+    environment:
+      IS3_ANALYSIS_WORKER_TOKEN: ${IS3_ANALYSIS_WORKER_TOKEN:?请设置算力节点服务令牌}
+      IS3_SOLVER_PROFILES: ${IS3_SOLVER_PROFILES:-[]}

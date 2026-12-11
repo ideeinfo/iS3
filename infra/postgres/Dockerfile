@@ -1,3 +1,4 @@
+ARG IS3_POSTGRES_VECTOR_BASE=spatial-postgres
 FROM curlimages/curl:8.14.1 AS trusted-certs
 
 FROM postgres:16-bookworm AS pg16
@@ -29,8 +30,14 @@ RUN archive="apache-age-${AGE_VERSION}-src.tar.gz" \
     && make -C age -j2 PG_CONFIG=/usr/lib/postgresql/16/bin/pg_config \
     && make -C age install PG_CONFIG=/usr/lib/postgresql/16/bin/pg_config DESTDIR=/extensions
 
-FROM pg16
+FROM pg16 AS spatial-postgres
 RUN apt-get update && apt-get install -y --no-install-recommends postgresql-16-postgis-3 \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=extensions /extensions/ /
 CMD ["postgres", "-c", "shared_preload_libraries=timescaledb", "-c", "timescaledb.telemetry_level=off"]
+
+FROM ${IS3_POSTGRES_VECTOR_BASE}
+ARG PGVECTOR_PACKAGE_VERSION=1.0.0-1.pgdg12+1
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends "postgresql-16-pgvector=${PGVECTOR_PACKAGE_VERSION}" \
+    && rm -rf /var/lib/apt/lists/*

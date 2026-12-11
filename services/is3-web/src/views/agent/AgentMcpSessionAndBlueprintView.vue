@@ -6,6 +6,7 @@ import RoleActionGuard from '../../components/RoleActionGuard.vue'
 import DataTemplateBar from '../../components/DataTemplateBar.vue'
 import { keyFor, usePageActions, type Model } from '../duty/workbenchActions'
 import BlueprintDagCanvas from './BlueprintDagCanvas.vue'
+import EngineeringAssistantPanel from './EngineeringAssistantPanel.vue'
 
 type Preview = operations['dryRunBlueprint']['responses'][200]['content']['application/json']
 type Committed = operations['commitBlueprint']['responses'][201]['content']['application/json']
@@ -172,6 +173,7 @@ function blockerLabel(item: string) {
 
 <template>
   <section class="view blueprint-view">
+    <EngineeringAssistantPanel />
     <Teleport defer to="#is3-page-actions">
       <DataTemplateBar category="blueprint" />
     </Teleport>

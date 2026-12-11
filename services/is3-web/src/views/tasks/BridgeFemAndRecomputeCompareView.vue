@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductionComputePanel from './ProductionComputePanel.vue'
 import { computed, ref } from 'vue'
 import RoleActionGuard from '../../components/RoleActionGuard.vue'
 import type { RunPlan } from '../../stores/projectSetup'
@@ -97,6 +98,7 @@ function sourceReadout(value: Sample) {
 
 <template>
   <section class="suite-page" data-testid="page-P13">
+    <ProductionComputePanel mode="results" />
     <RoleActionGuard
       :required-roles="['operator']"
       action-label-zh="发起结构有限元派生复算"

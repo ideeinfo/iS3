@@ -49,6 +49,11 @@ public class BlueprintCompiler {
         this.audit = audit;
     }
 
+    DryRunBlueprint200Response previewUnsubmitted(SessionIdentity identity, TwinBlueprint draft) {
+        var plan = evidence.compile(identity, draft, false);
+        return previewResult(draft, plan, identity, identity.principal());
+    }
+
     @Transactional
     public DryRunBlueprint200Response dryRun(SessionIdentity identity, TwinBlueprint draft) {
         if (!identity.roles().contains("config_assistant") && identity.roles().stream().noneMatch(REVIEWERS::contains)) {

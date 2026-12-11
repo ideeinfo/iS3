@@ -501,6 +501,9 @@
       "refPrototype": "第5.3节统一模拟算法接入网关",
       "layoutZones": "左栏算法领域筛选（二维水工栅格/室内进水曲线/结构有限元/桥梁裂缝/建筑能耗） + 中栏已登记服务版本卡片（标明内置基准算子 vs 同岩实服及输入契约） + 右栏通过平台运行接口触发算子试调与动态注册契约预览抽屉。算子目录支持领域筛选、关键字搜索、编号/名称/版本排序和分页。试调成果文件支持独立搜索、排序和分页。",
       "boundOperations": [
+        "listAnalysisOperators",
+        "listAnalysisProfiles",
+        "registerAnalysisOperator",
         "listServices",
         "createEvent",
         "createRun",
@@ -528,6 +531,11 @@
       "refPrototype": "05_14套既有专业工作台参考原型/tasks.html（图3.5-1）",
       "layoutZones": "左栏试验事件与可展开的父子运行树（R-W01 → R-S01/R-S02） + 中栏正交三态看板（compute / ingest / displayState） + 右栏次生进水缺件补齐向导（BOUND/ROOM）与 Manifest 文件 SHA-256 核验补取面板。成果清单支持搜索、排序和分页，清单导出保留原始文件记录。推演运行支持从驾驶舱按 runId 打开对应任务。 「区域空间计算」可按已发布区域提交任务，完成后通过对象选择显示范围、地面高程、可选水深以及计算所用资料版本。",
       "boundOperations": [
+        "listAnalysisOperators",
+        "listAnalysisTasks",
+        "submitAnalysisTask",
+        "getAnalysisTask",
+        "retryAnalysisTask",
         "createEvent",
         "createRun",
         "getRun",
@@ -557,6 +565,8 @@
       "refPrototype": "05_14套既有专业工作台参考原型/displace.html（图6.3-1 · 装置2-4/2-5）",
       "layoutZones": "工程构件与节点映射、位移及原值对照、同项目快照回放与派生复算。",
       "boundOperations": [
+        "listAnalysisTasks",
+        "getAnalysisTaskResult",
         "sampleResult",
         "replayRun",
         "createRun",
@@ -583,6 +593,10 @@
       "refPrototype": "05_14套既有专业工作台参考原型/edge.html（图7.3-1 · 装置2-5-3）",
       "layoutZones": "顶部仿真计算队列与板卡槽位状态栏（显式标示“PoC受控调度样本 vs 物理板卡直通待机房实联”） + 左栏 2-5-3 边缘触发事件流 + 中栏重点结构快速评估视口 + 右栏运行成果摘要与转交研判入口",
       "boundOperations": [
+        "getAnalysisWorkerStatus",
+        "listAnalysisTasks",
+        "listAnalysisAttempts",
+        "retryAnalysisTask",
         "getRun",
         "getManifest",
         "sampleResult"
@@ -856,6 +870,13 @@
       "refPrototype": "第2.2节双 MCP 逆向合成蓝图与人工门禁",
       "layoutZones": "左栏 MCP 能力注册清单（getMcpCapabilityManifest 展示我方/城建/同岩三方 MCP）与会话流 + 中栏 TwinBlueprint 声明式草案树与 dryRunBlueprint 冲突预检沙盒 + 右栏 AI 只读隔离警示与人工批准提交（commitBlueprint）门禁卡",
       "boundOperations": [
+        "listAssistantModels",
+        "streamAssistantChat",
+        "getAssistantKnowledgeStatus",
+        "indexAssistantKnowledge",
+        "previewAssistantBlueprint",
+        "submitAssistantBlueprint",
+        "listAssistantBlueprints",
         "getMcpCapabilityManifest",
         "dryRunBlueprint",
         "commitBlueprint"
@@ -974,6 +995,7 @@
       "refPrototype": "V22 系统管理多厂商 AI 模型配置页（OpenAI / Gemini / DeepSeek / Qwen / Cloudflare）",
       "layoutZones": "顶部当前默认 AI 模型状态与快速切换栏 + 五大 AI 模型厂商独立配置卡片（OpenAI、Google Gemini、DeepSeek、通义千问 Qwen、Cloudflare Workers AI），支持自定义 Base URL、推荐模型下拉/自定义、脱敏密钥、设为默认与连通性测试。",
       "boundOperations": [
+        "listAssistantModels",
         "listIntegrations",
         "saveIntegration",
         "testIntegration"
@@ -1186,7 +1208,13 @@
       "routePath": "/tasks/algorithms",
       "componentId": "476275437434191872",
       "revisionId": "478356004682211328",
-      "previewUrl": "https://designs.magicpath.ai/v1/steadily-space-6923"
+      "previewUrl": "https://designs.magicpath.ai/v1/steadily-space-6923",
+      "r4InteractionDesign": {
+        "componentId": "481981623370395648",
+        "revisionId": "481981623370395649",
+        "previewUrl": "https://designs.magicpath.ai/v1/nice-creek-1582",
+        "section": "算子目录与授权求解器注册"
+      }
     },
     {
       "pageId": "P12",
@@ -1199,6 +1227,12 @@
         "revisionId": "481362522008596481",
         "previewUrl": "https://designs.magicpath.ai/v1/sparkling-morning-1053",
         "section": "提交区域计算并按对象核查成果"
+      },
+      "r4InteractionDesign": {
+        "componentId": "481981623370395648",
+        "revisionId": "481981623370395649",
+        "previewUrl": "https://designs.magicpath.ai/v1/nice-creek-1582",
+        "section": "动态任务表单与入库状态"
       }
     },
     {
@@ -1206,14 +1240,26 @@
       "routePath": "/tasks/fem-compare",
       "componentId": "476276800113229824",
       "revisionId": "478475046881468416",
-      "previewUrl": "https://designs.magicpath.ai/v1/proudly-grass-2364?fixture=portability"
+      "previewUrl": "https://designs.magicpath.ai/v1/proudly-grass-2364?fixture=portability",
+      "r4InteractionDesign": {
+        "componentId": "481981623370395648",
+        "revisionId": "481981623370395649",
+        "previewUrl": "https://designs.magicpath.ai/v1/nice-creek-1582",
+        "section": "通用工程剖面与数据来源"
+      }
     },
     {
       "pageId": "P14",
       "routePath": "/tasks/edge-monitor",
       "componentId": "476276806232707072",
       "revisionId": "476533197908361216",
-      "previewUrl": "https://designs.magicpath.ai/v1/sharp-door-1892?fixture=portability"
+      "previewUrl": "https://designs.magicpath.ai/v1/sharp-door-1892?fixture=portability",
+      "r4InteractionDesign": {
+        "componentId": "481981623370395648",
+        "revisionId": "481981623370395649",
+        "previewUrl": "https://designs.magicpath.ai/v1/nice-creek-1582",
+        "section": "实测算力、队列与失败重试"
+      }
     },
     {
       "pageId": "P15",
@@ -1312,7 +1358,13 @@
       "routePath": "/agent/studio",
       "componentId": "476187041512697856",
       "revisionId": "478110331126820864",
-      "previewUrl": "https://designs.magicpath.ai/v1/crisp-field-3385"
+      "previewUrl": "https://designs.magicpath.ai/v1/crisp-field-3385",
+      "r4InteractionDesign": {
+        "componentId": "481981631889022976",
+        "revisionId": "481990662263279616",
+        "previewUrl": "https://designs.magicpath.ai/v1/smart-week-5480",
+        "section": "工程对话、知识引用与独立审批"
+      }
     },
     {
       "pageId": "P24",
@@ -1340,7 +1392,13 @@
       "routePath": "/settings/ai-models",
       "componentId": "481784294969315328",
       "revisionId": "481784294969315329",
-      "previewUrl": "https://designs.magicpath.ai/v1/ai-model-providers-p27"
+      "previewUrl": "https://designs.magicpath.ai/v1/ai-model-providers-p27",
+      "r4InteractionDesign": {
+        "componentId": "481981631889022976",
+        "revisionId": "481990662263279616",
+        "previewUrl": "https://designs.magicpath.ai/v1/smart-week-5480",
+        "section": "模型状态与助手联动"
+      }
     },
     {
       "pageId": "P28",

@@ -1,38 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
-import { asBrowser } from './official-runtime'
+import { asBrowser, modelGlb } from './official-runtime'
 
 function input(page: Page, testId: string) {
   return page.locator(`input[data-testid="${testId}"], [data-testid="${testId}"] input`)
-}
-
-function modelGlb() {
-  const points = [0, 0, 0, 10, 0, 0, 0, 10, 0, 0, 0, 10]
-  const indices = [0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3]
-  const binary = Buffer.alloc(72)
-  points.forEach((value, index) => binary.writeFloatLE(value, index * 4))
-  indices.forEach((value, index) => binary.writeUInt16LE(value, 48 + index * 2))
-  const document = Buffer.from(JSON.stringify({
-    asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }],
-    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],
-    buffers: [{ byteLength: binary.length }],
-    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 48, target: 34962 },
-      { buffer: 0, byteOffset: 48, byteLength: 24, target: 34963 }],
-    accessors: [{ bufferView: 0, componentType: 5126, count: 4, type: 'VEC3', min: [0, 0, 0], max: [10, 10, 10] },
-      { bufferView: 1, componentType: 5123, count: 12, type: 'SCALAR' }],
-  }))
-  const json = Buffer.alloc(Math.ceil(document.length / 4) * 4, 0x20)
-  document.copy(json)
-  const header = Buffer.alloc(20)
-  header.write('glTF')
-  header.writeUInt32LE(2, 4)
-  header.writeUInt32LE(header.length + json.length + 8 + binary.length, 8)
-  header.writeUInt32LE(json.length, 12)
-  header.write('JSON', 16)
-  const binHeader = Buffer.alloc(8)
-  binHeader.writeUInt32LE(binary.length, 0)
-  binHeader.writeUInt32LE(0x004e4942, 4)
-  return Buffer.concat([header, json, binHeader, binary])
 }
 
 test('R2 空白工程上传 GLB 后通过界面配准、发布并在驾驶舱加载场景', async ({ page, baseURL }) => {

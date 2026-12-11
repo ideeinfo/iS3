@@ -423,18 +423,70 @@ public class IntegrationConfigService {
         for (String p : PROVIDERS) {
             if ("ai_provider".equals(CATEGORIES.get(p))) {
                 DbRow row = rows.get(p);
-                if (row != null && row.isDefault()) {
+                if (row != null && row.isDefault() && row.enabled()
+                    && isProviderConfigured(p, resolveEffectiveConfig(p, row), resolveEffectiveSecret(p, row))) {
                     return p;
                 }
             }
         }
         for (String p : List.of("cloudflare_ai", "openai", "gemini", "deepseek", "qwen")) {
             DbRow row = rows.get(p);
-            if (isProviderConfigured(p, resolveEffectiveConfig(p, row), resolveEffectiveSecret(p, row))) {
+            if ((row == null || row.enabled()) && isProviderConfigured(p, resolveEffectiveConfig(p, row), resolveEffectiveSecret(p, row))) {
                 return p;
             }
         }
         return "cloudflare_ai";
+    }
+
+    public AiConnection assistantConnection(String requestedProvider) {
+        Map<String, DbRow> rows = loadDbRows();
+        String provider = requestedProvider == null || requestedProvider.isBlank()
+            ? resolveEffectiveDefaultAi(rows) : normalizeProvider(requestedProvider);
+        if (!"ai_provider".equals(CATEGORIES.get(provider))) {
+            throw new PlatformException(422, "INVALID_AI_PROVIDER", "所选配置不是 AI 模型服务商");
+        }
+        DbRow row = rows.get(provider);
+        var config = resolveEffectiveConfig(provider, row);
+        String secret = resolveEffectiveSecret(provider, row);
+        if (row != null && !row.enabled() || !isProviderConfigured(provider, config, secret)) {
+            throw new PlatformException(422, "AI_PROVIDER_UNAVAILABLE", "该模型服务尚未配置或已停用");
+        }
+        String endpoint;
+        if (provider.equals("cloudflare_ai")) {
+            String id = config.get("accountId");
+            if (!id.matches("[a-fA-F0-9]{32}")) {
+                throw new PlatformException(422, "INVALID_AI_ENDPOINT", "Cloudflare 账户标识格式无效");
+            }
+            endpoint = DEFAULT_ENDPOINTS.get(provider) + "/accounts/" + id + "/ai/v1";
+        } else {
+            endpoint = stripTrailingSlash(config.get("baseUrl"));
+            String environment = switch (provider) {
+                case "openai" -> envOpenaiBaseUrl;
+                case "gemini" -> envGeminiBaseUrl;
+                case "deepseek" -> envDeepseekBaseUrl;
+                case "qwen" -> envQwenBaseUrl;
+                default -> "";
+            };
+            if (!endpoint.equals(DEFAULT_ENDPOINTS.get(provider)) && !endpoint.equals(stripTrailingSlash(environment))) {
+                throw new PlatformException(422, "INVALID_AI_ENDPOINT", "模型代理须先在部署环境中登记");
+            }
+            if (provider.equals("gemini") && !endpoint.endsWith("/openai")) endpoint += "/openai";
+        }
+        java.net.URI uri;
+        try {
+            uri = java.net.URI.create(endpoint);
+            if (!("https".equals(uri.getScheme()) || "http".equals(uri.getScheme())) || uri.getHost() == null
+                || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null) {
+                throw new IllegalArgumentException("Invalid endpoint");
+            }
+        } catch (IllegalArgumentException invalid) {
+            throw new PlatformException(422, "INVALID_AI_ENDPOINT", "模型服务地址格式无效");
+        }
+        return new AiConnection(provider, uri, config.get("model"), secret);
+    }
+
+    public record AiConnection(String provider, java.net.URI endpoint, String model, String credential) {
+        @Override public String toString() { return provider + "/" + model; }
     }
 
     private IntegrationConfigItem toPublicItem(String provider, DbRow row, boolean isDefault) {

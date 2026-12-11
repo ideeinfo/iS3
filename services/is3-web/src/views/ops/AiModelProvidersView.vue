@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElAlert, ElButton, ElCard, ElForm, ElFormItem, ElInput, ElMessage, ElOption, ElSelect, ElSwitch, ElTag } from 'element-plus'
 import type { components } from '../../generated/platform.openapi'
 import { useWorkbench } from '../../workbench/context'
@@ -9,6 +10,7 @@ type IntegrationList = components['schemas']['IntegrationConfigList']
 type IntegrationTestResult = components['schemas']['IntegrationTestResult']
 
 const { api, auth, sessionKey, t } = useWorkbench()
+const router = useRouter()
 const canManage = computed(() => auth.session?.role === 'project_admin')
 const loading = ref(false)
 const loadError = ref('')
@@ -249,7 +251,7 @@ async function testProvider(provider: string) {
 
             <ElFormItem
               v-else
-              :label="t('接口地址 (Base URL，支持自定义代理)', 'API Base URL (custom proxy supported)')"
+              :label="t('接口地址（代理须在部署环境登记）', 'API Base URL (proxy registered by deployment)')"
             >
               <ElInput
                 v-model="drafts[String(item.provider)].baseUrl"
@@ -258,6 +260,10 @@ async function testProvider(provider: string) {
                 :data-testid="`p27-${item.provider}-base-url`"
               />
             </ElFormItem>
+            <ElButton v-if="item.configured && item.enabled" link type="primary" data-testid="p27-open-assistant"
+              @click="router.push({ path: '/agent/studio', query: { provider: String(item.provider) } })">
+              {{ t('在工程助手中使用', 'Use in the engineering assistant') }}
+            </ElButton>
 
             <ElFormItem :label="t('默认模型（可下拉选择或直接输入自定义模型名）', 'Default Model (select or type custom model)')">
               <ElSelect

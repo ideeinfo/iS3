@@ -1,0 +1,60 @@
+[
+  {
+    "operatorId": "IS3-FORECAST", "version": "1", "transport": "builtin",
+    "title": "时序异常与短期预测", "titleEn": "Time-series anomalies and forecasting",
+    "description": "CSV 表头：sampledAt（含时区）、value。以输入序列的单位预测。",
+    "descriptionEn": "CSV columns: sampledAt (with timezone), value. Forecasts retain the input unit.",
+    "inputSchema": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "horizon": {"type": "integer", "title": "预测步数", "titleEn": "Forecast steps", "minimum": 1, "maximum": 72, "default": 12},
+        "outlierSigma": {"type": "number", "title": "离群阈值", "titleEn": "Outlier threshold", "minimum": 1, "maximum": 12, "default": 3.5},
+        "unit": {"type": "string", "title": "输入单位", "titleEn": "Input unit", "maxLength": 24, "default": "m"}
+      }
+    }
+  },
+  {
+    "operatorId": "IS3-SURFACE", "version": "1", "transport": "builtin",
+    "title": "测点插值与等值面", "titleEn": "Point interpolation and contours",
+    "description": "CSV 表头：x、y、value。x 和 y 须使用同一米制平面坐标系。",
+    "descriptionEn": "CSV columns: x, y, value. Use a common projected coordinate system in meters.",
+    "inputSchema": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "cells": {"type": "integer", "title": "每轴网格点数", "titleEn": "Grid points per axis", "minimum": 8, "maximum": 64, "default": 24},
+        "power": {"type": "number", "title": "反距离权重指数", "titleEn": "Inverse distance power", "minimum": 1, "maximum": 4, "default": 2},
+        "levels": {"type": "array", "title": "等值层级", "titleEn": "Contour levels", "items": {"type": "number"}, "maxItems": 12},
+        "unit": {"type": "string", "title": "输入单位", "titleEn": "Input unit", "maxLength": 24, "default": "m"}
+      }
+    }
+  },
+  {
+    "operatorId": "IS3-INUNDATION", "version": "1", "transport": "builtin",
+    "title": "DEM 淹没与填挖方", "titleEn": "DEM inundation and earthworks",
+    "description": "使用米制 ESRI ASCII DEM。入水点从左上角以零为起点计数。",
+    "descriptionEn": "Use an ESRI ASCII DEM in meters. The water source uses zero-based row and column from the upper left.",
+    "inputSchema": {
+      "type": "object", "additionalProperties": false, "required": ["waterLevel"],
+      "properties": {
+        "waterLevel": {"type": "number", "title": "初始水位（m）", "titleEn": "Initial water level (m)", "minimum": -10000, "maximum": 10000},
+        "sourceRow": {"type": "integer", "title": "入水点行", "titleEn": "Source row", "minimum": 0, "default": 0},
+        "sourceColumn": {"type": "integer", "title": "入水点列", "titleEn": "Source column", "minimum": 0, "default": 0},
+        "steps": {"type": "integer", "title": "计算步数", "titleEn": "Simulation steps", "minimum": 1, "maximum": 72, "default": 1},
+        "risePerStep": {"type": "number", "title": "每步水位变化（m）", "titleEn": "Water level change per step (m)", "minimum": -100, "maximum": 100, "default": 0},
+        "targetGrade": {"type": "number", "title": "设计地面高程（m）", "titleEn": "Target ground elevation (m)", "minimum": -10000, "maximum": 10000}
+      }
+    }
+  },
+  {
+    "operatorId": "IS3-PROFILE", "version": "1", "transport": "builtin",
+    "title": "多测点结构剖面", "titleEn": "Structural profiles",
+    "description": "CSV 表头：station（m）、pointId、displacement、可选 baseline。位移和基准须采用同一单位。",
+    "descriptionEn": "CSV columns: station (m), pointId, displacement, optional baseline. Use the same unit for displacement and baseline.",
+    "inputSchema": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "unit": {"type": "string", "title": "输入单位", "titleEn": "Input unit", "maxLength": 24, "default": "mm"}
+      }
+    }
+  }
+]

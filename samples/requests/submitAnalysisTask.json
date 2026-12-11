@@ -1,0 +1,15 @@
+{
+  "requestId": "83bdcb13-7e16-4b68-a441-6fd27b27227c",
+  "objectId": "POINT-SURVEY-1",
+  "operatorId": "IS3-FORECAST",
+  "operatorVersion": "1",
+  "input": {
+    "assetId": "OBSERVATIONS",
+    "version": "1"
+  },
+  "parameters": {
+    "horizon": 12,
+    "outlierSigma": 3.5,
+    "unit": "mm"
+  }
+}

@@ -113,6 +113,9 @@ class ObjectLifecycle {
             SELECT 'businessRun',r.run_id,r.run_id FROM business_run r
                 JOIN target t ON (r.project_id,r.object_id)=(t.project_id,t.object_id)
             UNION
+            SELECT 'analysisTask',a.task_id::text,a.operator_id FROM analysis_task a
+                JOIN target t ON (a.project_id,a.object_id)=(t.project_id,t.object_id)
+            UNION
             SELECT 'publication',p.publication_id,p.publication_id FROM publication p JOIN event_record e USING(project_id,event_id)
                 JOIN target t ON (e.project_id,e.object_id)=(t.project_id,t.object_id)
             UNION

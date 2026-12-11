@@ -71,21 +71,33 @@ export class PlatformClient {
   }
 
   async subscribe(route: PlatformPath, signal: AbortSignal, onEvent: (name: string) => void): Promise<void> {
-    const { response, trace, context } = await this.send(route, { headers: { Accept: 'text/event-stream' }, signal })
+    return this.events(route, { signal }, name => onEvent(name))
+  }
+
+  async events(route: PlatformPath, options: RequestOptions, onEvent: (name: string, data: unknown) => void): Promise<void> {
+    const { response, trace, context } = await this.send(route, {
+      ...options, headers: { ...options.headers, Accept: 'text/event-stream' },
+    })
     this.onTrace?.(trace)
     const reader = response.body?.pipeThrough(new TextDecoderStream()).getReader()
     if (!reader) throw new Error('流式接口没有返回数据通道。')
     let pending = ''
     try {
-      while (!signal.aborted) {
+      while (!options.signal?.aborted) {
         const { done, value } = await reader.read()
         if (done) return
         this.checkContext(context)
         const frames = (pending + value).split(/\r?\n\r?\n/)
         pending = frames.pop() ?? ''
+        if (pending.length > 512 * 1024) throw new Error('流式事件超过允许大小。')
         for (const frame of frames) {
-          const event = frame.split(/\r?\n/).find(line => line.startsWith('event:'))
-          if (event) onEvent(event.slice(6).trim())
+          const rows = frame.split(/\r?\n/)
+          const event = rows.find(line => line.startsWith('event:'))
+          if (!event) continue
+          const data = rows.filter(line => line.startsWith('data:')).map(line => line.slice(5).replace(/^ /, '')).join('\n')
+          let parsed: unknown = data
+          try { parsed = JSON.parse(data) } catch { /* SSE 同样允许直接发送文本。 */ }
+          onEvent(event.slice(6).trim(), parsed)
         }
       }
     } finally {
