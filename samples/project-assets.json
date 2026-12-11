@@ -254,6 +254,15 @@
         "byteSize": 8965219,
         "sha256": "321e8b3d48d1552978d66e8ead55e95e9c9eb8fa413f46955b85eecec7a24f36",
         "scope": "sandbox"
+      },
+      {
+        "assetId": "CASE-GUIDE-WATER-INPUTS",
+        "version": "1-9fbb7a6c60ff",
+        "mediaType": "application/zip",
+        "sha256": "9fbb7a6c60ff1fe79102bf94585b3ce6b8af52b7bae162fe1391550274d754d2",
+        "byteSize": 149954,
+        "file": "case-guides/is3-water-inputs-9fbb7a6c60ff.zip",
+        "scope": "sandbox"
       }
     ],
     "setupUpgrades": [

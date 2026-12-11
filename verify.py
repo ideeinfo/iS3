@@ -81,6 +81,8 @@ def test_project_assets(require_official_files=True):
         require(all((ref['assetId'],ref['version']) in versions for ref in data_refs+regional_refs),
                 project+' 对象数据、台账样例或区域地理资料版本缺失')
         required=geo|{archive_id,'PROJECT-SETUP'}|({'DISPLAY'} if object_id else set())
+        if project=='PRJ-SHATIN':
+            required.add('CASE-GUIDE-WATER-INPUTS')
         require(required|{ref['assetId'] for ref in data_refs+regional_refs}==set(scoped),project+' 资产清单与工程配置不符')
         require(setup['schemaVersion']==2 and setup['profile']['caseId']==case.lower() and setup['runs'] and setup['iot']['points'],
                 project+' 当前样例修订缺少场景、运行或测点')

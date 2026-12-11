@@ -15,8 +15,6 @@ from zipfile import ZipFile
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
-from prepare_shatin_guide_files import prepare_files
-
 guide = runpy.run_path(str(SCRIPTS / "build-case-guides.py"))
 provision = runpy.run_path(str(SCRIPTS / "provision-case-guide-downloads.py"))["provision"]
 HELP = guide["HELP"]
@@ -120,6 +118,17 @@ class CaseGuideDelivery(unittest.TestCase):
             packages = Path(tmp)
             inventory = {}
             for key, (filename, *_) in guide["CASES"].items():
+                if key == "water":
+                    catalog_row = next(item for item in reversed(catalog["PRJ-SHATIN"]["scopedAssets"])
+                                       if item["assetId"] == "CASE-GUIDE-WATER")
+                    item = dict(catalog_row, projectId="PRJ-SHATIN", filename="is3-water-configuration.zip")
+                    inventory[key] = item
+                    (packages / item["filename"]).symlink_to(SAMPLES / "files" / item["file"])
+                    self.assertEqual((HELP / filename).read_text(), guide["case_page"](key, packages, item))
+                    offline = guide["case_page"](key, packages, item, offline=True)
+                    self.assertFalse(References(offline).downloads)
+                    self.assertIn('href="packages/is3-water-inputs-configuration.zip"', offline)
+                    continue
                 asset_id = f"CASE-GUIDE-{key.upper()}"
                 card = cards[asset_id]
                 project = card["data-project"]
@@ -134,8 +143,7 @@ class CaseGuideDelivery(unittest.TestCase):
                 offline = guide["case_page"](key, packages, item, offline=True)
                 self.assertFalse(References(offline).downloads)
                 self.assertIn(f'href="packages/{card["download"]}"', offline)
-                result_text = "配置与资产引用通过预检" if key == "water" else "配置已生效"
-                for text in ("预检配置", "发布配置", result_text, "初始成员仅有创建者"):
+                for text in ("预检配置", "发布配置", "配置已生效", "初始成员仅有创建者"):
                     self.assertIn(text, offline)
                 product_help = offline.split('id="step-06"', 1)[1].split("</section>", 1)[0]
                 sampling_help = offline.split('id="step-07"', 1)[1].split("</section>", 1)[0]
@@ -161,55 +169,35 @@ class CaseGuideDelivery(unittest.TestCase):
             self.assertIn('href="packages/is3-pump-configuration.zip"', offline_home)
             self.assertNotIn("登记完毕后系统预检并发布", offline_home)
 
-    def test_shatin_mixed_guide_matches_prepared_files_and_preserves_analytic_data(self):
+    def test_shatin_workbench_download_carries_only_tabular_and_native_inputs(self):
         html = (HELP / "01-香港沙田防洪.html").read_text(encoding="utf-8")
-        step = html.split('id="step-02"', 1)[1].split("</section>", 1)[0]
-        self.assertNotIn("导入示例数据包 (ZIP)", html)
-        for label in ("检索候选数据", "导入工程配置 JSON", "洪水核值场景", "发布修订"):
-            self.assertIn(label, step)
-        card = References(html).downloads["CASE-GUIDE-WATER"]
+        for phrase in ("导入 CSV / Excel", "批量选择 ASC", "发布工程配置", "开始计算", "接收成果",
+                       "0.140 m", "0.310 m", "第 284 行、第 381 列", "选取的 JSON 文件数为 0"):
+            self.assertIn(phrase, html)
+        for obsolete_action in ("导入字典 JSON", "导入工程配置 JSON", "02-assets.zip", "27 个"):
+            self.assertNotIn(obsolete_action, html)
+        item = guide["shatin_input_item"]()
+        card = References(html).downloads[item["assetId"]]
+        archive = SAMPLES / "files" / item["file"]
+        self.assertEqual((int(card["data-bytes"]), card["data-sha256"], card["data-download-version"]),
+                         (archive.stat().st_size, sha256(archive.read_bytes()).hexdigest(), item["version"]))
         catalog = json.loads((SAMPLES / "project-assets.json").read_text(encoding="utf-8"))
-        assets = catalog[card["data-project"]]["scopedAssets"]
-        package = SAMPLES / "files" / next(
-            item["file"] for item in assets
-            if item["assetId"] == "CASE-GUIDE-WATER" and item["version"] == card["data-download-version"]
-        )
-        project_id = "CASE-WATER-TEST"
-        with TemporaryDirectory() as tmp, ZipFile(package) as outer:
-            destination = Path(tmp) / "shatin-files"
-            entries = prepare_files(package, project_id, destination)
-            with ZipFile(BytesIO(outer.read("02-assets.zip"))) as inner:
-                manifest = {entry["assetId"]: entry for entry in json.loads(inner.read("assets.json"))["assets"]}
-                setup = json.loads(inner.read("project-setup.json"))
-                original_globe = json.loads(inner.read("globe.json"))
-            documented = re.findall(
-                r"<td><code>([^<]+)</code></td><td><code>([^<]+)</code></td>"
-                r"<td><code>([^<]+)</code></td><td><code>([^<]+)</code></td>", step
-            )
-            self.assertEqual(len(entries), 27)
-            self.assertEqual(documented, [tuple(entry[k] for k in ("path", "assetId", "version", "mediaType"))
-                                          for entry in entries])
-            self.assertEqual(set(manifest) - {entry["assetId"] for entry in entries},
-                             {"PROJECT-SETUP", "GIS-AERIAL", "GIS-NATIVE-IMAGE", "GIS-NATIVE-FOOTPRINTS", "GIS-DTM-ASC"})
-            for entry in entries:
-                payload = (destination / entry["path"]).read_bytes()
-                self.assertEqual(sha256(payload).hexdigest(), entry["sha256"])
-                self.assertEqual(len(payload), entry["byteSize"])
-                if manifest[entry["assetId"]].get("bindProject"):
-                    self.assertEqual(json.loads(payload)["projectId"], project_id)
-                else:
-                    self.assertEqual(entry["sha256"], manifest[entry["assetId"]]["sha256"])
-            globe = json.loads((destination / "globe.json").read_bytes())
-            self.assertEqual(globe["bounds"], original_globe["bounds"])
-            for coordinate in globe["bounds"]:
-                self.assertIn(guide["code"](coordinate), step)
-            self.assertEqual(globe["imagery"]["assetId"], "GIS-AERIAL")
-            self.assertEqual(globe["imagery"]["source"], "https://dataspace.copernicus.eu/")
-            self.assertEqual(globe["verticalDatum"], "HKPD")
-            rebuilt = json.loads((destination / "project-setup.json").read_bytes())
-            self.assertEqual(rebuilt["flood"], setup["flood"])
-            self.assertEqual(rebuilt["geography"]["image"], {"assetId": "GIS-MAP", "version": "1"})
-            self.assertIn("Copernicus", rebuilt["geography"]["attribution"]["labelZh"])
+        original = next(item for item in reversed(catalog["PRJ-SHATIN"]["scopedAssets"])
+                        if item["assetId"] == "CASE-GUIDE-WATER")
+        with ZipFile(archive) as inputs, ZipFile(SAMPLES / "files" / original["file"]) as baseline:
+            self.assertIsNone(inputs.testzip())
+            self.assertEqual(set(inputs.namelist()), {"沙田工程台账.csv", "北入口.glb", "水深时次.csv", "水深时次.xlsx",
+                                                     "depth-0815.asc", "depth-0830.asc", "资料来源及许可.md"})
+            self.assertEqual(inputs.read("北入口.glb")[:4], b"glTF")
+            table = inputs.read("水深时次.csv").decode("utf-8-sig").splitlines()
+            self.assertEqual(table, ["simulation_time,file_name", "2026-11-16T08:15:00+08:00,depth-0815.asc",
+                                     "2026-11-16T08:30:00+08:00,depth-0830.asc"])
+            with ZipFile(BytesIO(inputs.read("水深时次.xlsx"))) as workbook:
+                cells = workbook.read("xl/worksheets/sheet1.xml").decode()
+                for value in ("simulation_time", "file_name", "depth-0815.asc", "depth-0830.asc"):
+                    self.assertIn(value, cells)
+            for filename in ("depth-0815.asc", "depth-0830.asc"):
+                self.assertEqual(inputs.read(filename), baseline.read("gis/" + filename))
 
     def test_all_published_illustrations_are_readable_by_web_server(self):
         for page in HELP.glob("*.html"):
