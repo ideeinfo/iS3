@@ -752,3 +752,38 @@ ssh -o BatchMode=yes root@192.168.2.153 \
 ssh -o BatchMode=yes root@192.168.2.153 \
   'bash /opt/is3-poc-platform/.r3-release.vxXI1T/rollback.sh'
 ```
+
+## 正式版 R4 发布验收记录（2026-12-11）
+
+| 项目 | 验收记录 |
+| --- | --- |
+| 应用与网关提交 | `13c83c2995f2fbedf9c1095b68006021430d72a7`，公网独立审批修复 `c76f67c6790d1cedfce9e616ffd5a67b22aff6ef` |
+| Flyway | `30`。V29 持久化算子、任务、租约与重试记录，V30 增加工程知识索引与向量检索。 |
+| API | `is3-r4-intelligence-api:20261211-2` · `sha256:22c26c1be580a19626a3acfd4c28faeb93a2bd6870504be4821cdd8783d1d1ce` |
+| Web | `is3-r4-intelligence-web:20261211-2` · `sha256:23bbf31b648012b4f212060dd094e17e3218e800cd926104f38e71a91a26dfdf` |
+| 计算节点 | `is3-r4-intelligence-compute:20261211` · `sha256:52ef422664f5cc5c6479f47f65b6ebbb7e8adbdb6d6698b06c33bd7790fd3852` |
+| PostgreSQL | `is3-r4-intelligence-postgres:20261211` · `sha256:80df9718970e0304ce1c0d7e7476d3a5989bec580a000997feb22ee688a2bd97`，pgvector `1.0.0` |
+| P11–P14 设计 | 组件 `481981623370395648`，修订 `481981623370395649`。[真实算子、运行记录和监控](https://designs.magicpath.ai/v1/nice-creek-1582) |
+| P23/P27 设计 | 组件 `481981631889022976`，修订 `481990662263279616`。[模型接入、工程问答与独立复核](https://designs.magicpath.ai/v1/smart-week-5480) |
+
+### 自动化与公网 443
+
+- Java 首轮 162 项中 161 项通过，本机缺少 Apache AGE 的 1 项随后在具备 AGE 的隔离 PostgreSQL 通过。审批及权限专项 32 项通过。Python 算子与计算节点协议 8 项通过。前端类型检查、生产构建、28 页中英文及浅深色 112 项通过。静态校验覆盖 206 项接口操作，13B 核验 82 项公网读取和 9 项拒绝规则。
+- 真实计算验收覆盖时序短期预测、测点插值与等值面、DEM 淹没与填挖方、结构多测点剖面、Worker 资源指标、失败重试、文件引用保护、S3 成果回读和受控 Docker 求解器。模型通道按授权使用 Cloudflare Workers AI 实机，OpenAI、Gemini、DeepSeek、Qwen 通过受控协议验收。
+- 公网 Playwright 最终 5 项全部通过。R4 两条端到端用例分别验证计算与 S3 成果，以及 Cloudflare 查数 `0.415 m`、预案原文、PDF 页码、只读蓝图预检、蓝图提交、提交人审批返回 403、独立账号复核和审批。三个官方工程的只读交互、活动配置及驾驶舱通过，发布前后项目、对象、运行及资源对照一致。测试工程已归档，测试账号已停用。 [公网工作台](https://is3.ontobase.ai)
+- 首次切换后立即探测网关时发生 403，稍后内网及公网各项探测通过。公网首次蓝图审批仍调用旧的内网接口，修复后新增精确的复核与审批入口，并恢复计算节点和向量模型的运行参数。一次浏览器复验在 P27 跳转等待时超时，随后最终 5 项复验全部通过。
+
+### 备份与回退
+
+发布前通过 153 PostgreSQL 容器环境变量备份数据库。文件 `/tmp/is3_v28_pre_r4_20261211.sql`，大小 1146819 字节，权限 `0600`，SHA-256 `36e297651a767f805db001156d9cfa520c54bc3785cdb148a04a0eb6ccf6e603`。回退审批修复可恢复 R4 首版应用及 13B 配置。回退 R4 可恢复 R3 API、Web、计算节点及网关，保留已迁移的数据库结构。数据库还原使用发布前备份，恢复点以备份时刻为准。
+
+```bash
+ssh -o BatchMode=yes root@192.168.2.153 \
+  'sha256sum -c /opt/is3-poc-platform/.r4-release.KVQ4iq/backup.sha256'
+
+ssh -o BatchMode=yes root@192.168.2.153 \
+  'flock /var/lock/is3-r1-20261211.lock /opt/is3-poc-platform/.r4-review.O8SdJF/manage.sh rollback'
+
+ssh -o BatchMode=yes root@192.168.2.153 \
+  'flock /var/lock/is3-r1-20261211.lock /opt/is3-poc-platform/.r4-release.KVQ4iq/rollback.sh'
+```
