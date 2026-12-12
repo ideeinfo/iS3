@@ -6,7 +6,7 @@ function load(src){
  const js=ts.transpileModule(data,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
  const ex={};new Function('exports','require',js)(ex,name=>load(path.resolve(path.dirname(src),name)));return ex
 }
-const {readAsciiGrid,sampleRaster}=load(base+'/adapters/rasterGrid')
+const {readAsciiGrid,sampleRaster,depthHighlightMask}=load(base+'/adapters/rasterGrid')
 const {buildFloodReplay}=load(base+'/views/scenes/floodReplay')
 for (const time of ['0815','0830']) {
  const grid=readAsciiGrid(fs.readFileSync('samples/files/depth-'+time+'.asc','utf8'))
@@ -15,6 +15,7 @@ for (const time of ['0815','0830']) {
    const expected = time === '0815' ? [0.14,641550,350] : [0.31,926400,61675]
    assert.equal(f.displayValue, expected[0])
    assert.equal(f.floodedAreaM2, expected[thresholdM === 0 ? 1 : 2])
+   assert.equal(depthHighlightMask(grid,thresholdM).filter(Boolean).length * grid.cellSize ** 2, f.floodedAreaM2)
    console.log(time, f.displayValue, thresholdM, f.floodedAreaM2)
  }
 }

@@ -121,7 +121,7 @@ export function rasterTexture(frame: RasterFrame): HTMLCanvasElement {
 
 export function depthHighlightMask(grid: RasterGrid, threshold: number): Uint8Array {
   const { values, noData, columns } = grid
-  const mask = Uint8Array.from(values, depth => depth !== noData && depth >= threshold ? 1 : 0)
+  const mask = Uint8Array.from(values, depth => depth !== noData && depth > 0 && depth >= threshold ? 1 : 0)
   for (let index = 0; index < mask.length; index++) {
     if (!mask[index]) continue
     const column = index % columns

@@ -5,7 +5,7 @@ import type { components } from '../src/generated/platform.openapi'
 import { depthHighlightMask, rasterPosition, readAsciiGrid, sampleRaster } from '../src/adapters/rasterGrid'
 import type { RasterFrame } from '../src/adapters/SceneEngineAdapter'
 import type { ProjectSetup } from '../src/stores/projectSetup'
-import { buildFloodReplay } from '../src/views/scenes/shatinFloodReplay'
+import { buildFloodReplay } from '../src/views/scenes/floodReplay'
 import { fixtureSession, fixtureSetup, isAccountRoute, pointPageFixture, projectIds, requiredEnv, setLocale, setTheme, setupPath, setupStateFixture, switchBrowserProject, switchBrowserRole, switchCockpitView } from './official-runtime'
 
 type Run = components['schemas']['RunRequest']
@@ -885,7 +885,7 @@ test('P17 三维场景直接点选同版计算区和两栋建筑', async ({ page
   await page.route('**/{api,poc}/v1/assets/GIS-AERIAL/versions/1/content', route => route.fulfill({
     contentType: 'application/octet-stream', body: fixture('files/case-spatial/shatin/aerial-wgs84.webp'),
   }))
-  await page.route(/\/poc\/v1\/(?:project-setup|objects|spatial-results|assets\/(?:PROJECT-SETUP|QA-[^/]+))(?:[/?]|$)/, async route => {
+  await page.route(/\/(?:api|poc)\/v1\/(?:project-setup|objects|spatial-results|assets\/(?:PROJECT-SETUP|QA-[^/]+))(?:[/?]|$)/, async route => {
     const { pathname, searchParams } = new URL(route.request().url())
     if (pathname.endsWith('/project-setup')) return route.fulfill({
       json: { ...setupStateFixture(projectIds.water), currentVersion: 'qa-current' },
@@ -1194,7 +1194,7 @@ test('P17 同址测点优先显示选中标签并使用独立观测', async ({ p
 
 test('P17 工程图层关闭后仍绘制区域底图，影像缺失时可退回地球并恢复', async ({ page, context }) => {
   await routeStory(context, { collected: true })
-  const regionalPhotos = (url: URL) => waterRegionalPaths.has(url.pathname)
+  const regionalPhotos = (url: URL) => waterRegionalPaths.has(url.pathname.replace(/^\/api\//, '/poc/'))
   await page.route(regionalPhotos, route => route.fulfill({ status: 503, body: '' }))
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/scenes/cockpit')
