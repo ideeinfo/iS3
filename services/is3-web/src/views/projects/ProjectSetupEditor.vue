@@ -204,6 +204,9 @@ function applyDocument(doc: ProjectSetup | undefined, revisionText?: string) {
 }
 
 const draftLoadedFor = ref('')
+const draftConflict = ref(false)
+let draftRead = 0
+const draftQuery = () => ({ expectedDraftRevision: draftState.value?.draftRevision ?? 0 })
 
 async function loadServerDraft(force = false) {
   if (!canEdit.value || !auth.session?.allowedRoles.includes('project_admin')) {
@@ -213,10 +216,14 @@ async function loadServerDraft(force = false) {
   const key = `${activeProject.value?.projectId ?? ''}:${state.value?.generation ?? 0}`
   if (!force && draftLoadedFor.value === key) return
   draftLoadedFor.value = key
+  const read = ++draftRead
   try {
     const loaded = await api.json<SetupDraftState>('/project-setup/draft', { signal: signal.signal })
-    if (signal.signal.aborted) return
+    if (signal.signal.aborted || read !== draftRead || draftLoadedFor.value !== key) return
+    draftConflict.value = false
+    error.value = ''
     draftState.value = loaded
+    if (force && !loaded.hasDraft) applyDocument(project.setupDocument)
     if (loaded.hasDraft && loaded.configuration) {
       try {
         const parsed = checkProjectSetup(loaded.configuration)
@@ -228,8 +235,11 @@ async function loadServerDraft(force = false) {
         // Keep active baseline if stored draft is incompatible
       }
     }
-  } catch {
-    // Graceful degradation when draft endpoint is mocked out in isolated unit tests
+  } catch (e) {
+    if (!signal.signal.aborted && read === draftRead) {
+      draftLoadedFor.value = ''
+      error.value = failure(e)
+    }
   }
 }
 
@@ -238,6 +248,8 @@ watch(
   () => {
     draftMessage.value = ''
     draftLoadedFor.value = ''
+    draftConflict.value = false
+    draftRead++
     draftState.value = undefined
     applyDocument(project.setupDocument)
     if (expanded.value || (state.value && !state.value.currentVersion)) {
@@ -268,6 +280,10 @@ watch(expanded, async value => {
 })
 
 function failure(e: unknown) {
+  if (e instanceof PlatformError && e.code === 'DRAFT_CONFLICT') {
+    draftConflict.value = true
+    return t('草稿已由其他人更新。本地修改已保留，请先复制需要保留的内容，再读取最新草稿。', 'The draft changed. Local edits are intact. Copy your changes before reloading.')
+  }
   if (e instanceof ProjectSetupFieldError) return t('缺少有效的工程配置字段', 'Invalid project configuration field') + ' · ' + e.field
   return e instanceof PlatformError ? [e.message, ...e.fields].join(' · ') : t('操作失败，请重试。', 'Operation failed. Try again.')
 }
@@ -356,7 +372,7 @@ async function saveDraft() {
   draftMessage.value = ''
   try {
     const saved = await api.json<SetupDraftState>('/project-setup/draft', {
-      method: 'PUT',
+      method: 'PUT', query: draftQuery(),
       body: {
         baseGeneration: state.value?.generation ?? 0,
         revisionVersion: version.value.trim(),
@@ -381,16 +397,16 @@ async function resetDraft() {
   busy.value = true
   error.value = ''
   try {
-    const cleared = await api.json<SetupDraftState>('/project-setup/draft', { method: 'DELETE', signal: signal.signal })
-    if (!signal.signal.aborted) draftState.value = cleared
-  } catch {
-    // Allow local reset even if no server draft existed
-  } finally {
+    const cleared = await api.json<SetupDraftState>('/project-setup/draft', { method: 'DELETE', query: draftQuery(), signal: signal.signal })
     if (!signal.signal.aborted) {
+      draftState.value = cleared
       applyDocument(project.setupDocument)
       draftMessage.value = t('草稿已重置为当前生效基线。', 'Draft reset to active baseline.')
-      busy.value = false
     }
+  } catch (e) {
+    if (!signal.signal.aborted) error.value = failure(e)
+  } finally {
+    busy.value = false
   }
 }
 
@@ -434,7 +450,7 @@ async function publish(previous?: string) {
   error.value = ''
   const body = previous ? { version: previous, expectedGeneration: state.value?.generation ?? 0 } : change()
   try {
-    await api.json('/project-setup/publications', { method: 'POST', body, signal: signal.signal })
+    await api.json('/project-setup/publications', { method: 'POST', query: draftQuery(), body, signal: signal.signal })
     rollbackPreview.value = undefined
     draftState.value = undefined
     await project.reloadSetup()
@@ -660,6 +676,8 @@ function actionLabel(action: string) {
         </div>
       </ElForm>
 
+      <ElButton v-if="draftConflict" :disabled="busy" @click="loadServerDraft(true)">{{ t('放弃本地修改并读取最新草稿', 'Discard local edits and reload latest draft') }}</ElButton>
+      <small v-if="draftState?.hasDraft">{{ t('修订', 'Revision') }} {{ draftState.draftRevision }} · {{ draftState.updatedBy }} · {{ draftState.updatedAt }}</small>
       <ElAlert v-if="draftMessage" :title="draftMessage" type="info" :closable="false" data-testid="setup-draft-notice" />
       <ElAlert v-if="importError || error" :title="importError || error" type="error" :closable="false" role="alert" />
       <ElAlert v-if="report?.valid" :title="t('配置与资产引用通过预检。', 'Configuration and asset references passed validation.')" type="success" :closable="false" />

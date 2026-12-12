@@ -62,6 +62,11 @@ final class FloodSiteSetup {
         if (terrain == null || image == null)
             throw invalid("请选择同一范围已成功拉取的在线地形和在线影像", "site.onlineTerrain");
         var grid = terrainGrid(identity, terrain, "site.onlineTerrain");
+        var range = grid.path("ellipsoidRangeM");
+        if (range.size() != 2 || !range.get(0).isNumber() || !range.get(1).isNumber()
+            || range.get(0).asDouble() < -327.67 || range.get(1).asDouble() > 327.67
+            || range.get(0).asDouble() > range.get(1).asDouble())
+            throw invalid("在线地形超出可用范围，请重新获取完整地形", "site.onlineTerrain");
         requireMedia(identity, image, "site.onlineImagery", "image/png");
         JsonNode terrainExtent = jobExtent(identity, terrain, "dem", "site.onlineTerrain");
         JsonNode imageExtent = jobExtent(identity, image, "sentinel2", "site.onlineImagery");

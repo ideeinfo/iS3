@@ -111,7 +111,7 @@ public class TwinIotUnifyService {
                 continue;
             }
             var converted = convert(template, payload, sampledAt, latest.get(key));
-            results.add(observation(binding.pointId(), template, sampledAt, utc(clock.instant()), converted));
+            results.add(observation(binding.pointId(), template, sampledAt, utc(clock.instant()), converted, message));
             latest.merge(key, sampledAt, (first, second) -> first.isAfter(second) ? first : second);
         }
         String id = "IOT-P-" + UUID.randomUUID();
@@ -225,7 +225,7 @@ public class TwinIotUnifyService {
         if (preview) return response;
         // Only the gateway ingestion controller accepts a supplied receipt timestamp.
         OffsetDateTime received = utc(receivedAt == null ? clock.instant() : receivedAt.toInstant());
-        Observation result = observation(binding.pointId(), binding.template(), sampledAt, received, conversion);
+        Observation result = observation(binding.pointId(), binding.template(), sampledAt, received, conversion, message);
         jdbc.update("""
             INSERT INTO observation (project_id, device_id, channel, sampled_at, seq, point_id, received_at, raw_hash,
               raw_json, raw_value, raw_unit, value_si, unit_si, quality, template_id, template_ver, channel_id, binding_revision)
@@ -248,19 +248,33 @@ public class TwinIotUnifyService {
     }
 
     public List<Observation> query(SessionIdentity identity, String pointId, OffsetDateTime from, OffsetDateTime to) {
+        return query(identity, pointId, from, to, null, null, false);
+    }
+
+    public List<Observation> query(SessionIdentity identity, String pointId, OffsetDateTime from, OffsetDateTime to,
+                                   String device, String channel, boolean includeExcluded) {
         identity.requireObject(identity.projectId(), pointId);
-        return jdbc.query("""
+        if (from == null || to == null || from.isAfter(to)) throw invalid("观测时间范围无效");
+        var observations = jdbc.query("""
             SELECT point_id, sampled_at::timestamptz AS sampled, received_at::timestamptz AS received,
-                   raw_value, raw_unit, value_si, unit_si, quality, template_ver
+                   CASE WHEN NOT manually_excluded THEN raw_value END AS raw_value, raw_unit,
+                   CASE WHEN NOT manually_excluded THEN value_si END AS value_si, unit_si, quality, template_ver,
+                   device_id, channel, seq, manually_excluded
             FROM observation
             WHERE project_id=? AND point_id=? AND sampled_at::timestamptz BETWEEN ?::timestamptz AND ?::timestamptz
-              AND NOT manually_excluded
-            ORDER BY sampled_at::timestamptz, device_id, channel, seq
+              AND (? OR NOT manually_excluded)
+              AND device_id=COALESCE(?::text,device_id) AND channel=COALESCE(?::text,channel)
+            ORDER BY sampled_at::timestamptz, device_id, channel, seq DESC LIMIT 10001
             """, (result, index) -> new Observation(result.getString("point_id"),
             result.getObject("sampled", OffsetDateTime.class), result.getObject("received", OffsetDateTime.class),
             result.getBigDecimal("raw_value"), result.getString("raw_unit"), result.getBigDecimal("value_si"),
             result.getString("unit_si"), Observation.QualityEnum.fromValue(result.getString("quality")),
-            result.getString("template_ver")), identity.projectId(), pointId, from, to);
+            result.getString("template_ver"), result.getString("device_id"), result.getString("channel"),
+            result.getInt("seq"), result.getBoolean("manually_excluded")),
+            identity.projectId(), pointId, from, to, includeExcluded, device, channel);
+        if (observations.size() > 10000)
+            throw new PlatformException(413, "OBSERVATION_LIMIT", "观测超过一万条，请缩短时间范围或使用时序分页");
+        return observations;
     }
 
     @Transactional(readOnly = true)
@@ -686,7 +700,7 @@ public class TwinIotUnifyService {
     }
 
     private static Observation observation(String point, Template template, OffsetDateTime sampled, OffsetDateTime received,
-                                           IotPythonClient.Conversion conversion) {
+                                           IotPythonClient.Conversion conversion, Raw message) {
         Observation.QualityEnum quality = switch (conversion.outcome()) {
             case "stored" -> Observation.QualityEnum.GOOD;
             case "late" -> Observation.QualityEnum.LATE;
@@ -698,7 +712,7 @@ public class TwinIotUnifyService {
             throw new PlatformException(503, "DEPENDENCY_UNAVAILABLE", "物联管控服务返回的数值与状态不一致");
         }
         return new Observation(point, sampled, received, conversion.rawValue(), template.sourceUnit(), conversion.valueSi(),
-            template.targetUnit(), quality, template.version());
+            template.targetUnit(), quality, template.version(), message.deviceId(), message.channel(), message.seq(), false);
     }
 
     private String encode(Object value) {

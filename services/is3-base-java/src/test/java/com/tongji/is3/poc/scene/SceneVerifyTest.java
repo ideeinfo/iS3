@@ -87,6 +87,7 @@ class SceneVerifyTest {
             new ClassPathResource("db/migration/V13__project_setup_publication.sql"),
             new ClassPathResource("db/migration/V14__asset_filename.sql"),
             new ClassPathResource("db/migration/V20_1__project_setup_draft.sql"),
+            new ClassPathResource("db/migration/V31__draft_revision_and_summary.sql"),
             new ClassPathResource("db/migration/V24__project_configuration_domains.sql")).execute(dataSource);
         jdbc = new JdbcTemplate(dataSource);
         com.tongji.is3.poc.registry.StepTwoDatabase.applyPublicationMigration(jdbc);

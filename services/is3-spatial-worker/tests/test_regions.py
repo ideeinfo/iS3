@@ -1,6 +1,8 @@
 import base64
 import json
 import unittest
+from unittest.mock import patch
+import app.main as worker
 
 import numpy as np
 from rasterio.io import MemoryFile
@@ -102,6 +104,34 @@ class SpatialRegionsTest(unittest.TestCase):
         explicit = process_dem_raster(dem_bytes, ProcessDemRequest(verticalDatum="EGM2008", geoidOffsetM=12.34))
         self.assertEqual(explicit["geoidSource"], "explicit")
         self.assertAlmostEqual(explicit["geoidOffsetM"], 12.34, places=3)
+
+    def test_centimetre_grid_never_silently_clips(self):
+        for height in [-500, -327.68, 327.68, 500]:
+            with self.assertRaisesRegex(InvalidInput, "超出"):
+                worker._encode_height_cm(np.array([height]))
+        self.assertEqual(worker._encode_height_cm(np.array([-327.67, 0, 327.67])).tolist(),
+                         [-32767, 0, 32767])
+
+    def test_dem_requires_whole_tile_and_valid_height(self):
+        for height in (100, 500):
+            with MemoryFile() as mem:
+                with mem.open(driver="GTiff", width=100, height=100, count=1, dtype="float32",
+                              crs="EPSG:4326", transform=from_origin(114, 23, .01, .01)) as ds:
+                    ds.write(np.full((100, 100), height, dtype="float32"), 1)
+                if height == 500:
+                    with self.assertRaisesRegex(InvalidInput, "超出"):
+                        process_dem_raster(mem.read(), ProcessDemRequest(verticalDatum="WGS84"))
+                with patch.object(worker.rasterio, "open", side_effect=lambda url: mem.open()):
+                    def fetch(west):
+                        return worker._fetch_online_dem_sync(worker.OnlineGisFetchDemRequest(
+                            bbox=[west, 22.1, 114.15, 22.3], geoidOffsetM=0))
+                    with self.assertRaisesRegex(InvalidInput, "覆盖不足"):
+                        fetch(113.95)
+                    if height == 500:
+                        with self.assertRaisesRegex(InvalidInput, "超出"):
+                            fetch(114.01)
+                    else:
+                        self.assertEqual(fetch(114.01)["ellipsoidRangeM"], [100, 100])
 
     def test_process_dem_keeps_a_detailed_survey_grid(self):
         transform = from_origin(114.18, 22.39, .00005, .00005)

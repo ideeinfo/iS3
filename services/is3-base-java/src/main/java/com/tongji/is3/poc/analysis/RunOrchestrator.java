@@ -335,6 +335,10 @@ public class RunOrchestrator {
             var outcome = flood.calculate(run.project(), snapshot.run(), snapshot.floodPlan(), snapshot.inputFiles());
             queue.complete(lease, () -> {
                 flood.saveSummary(run.project(), run.runId(), outcome);
+                jdbc.update("""
+                    INSERT INTO flood_run_summary(project_id,run_id,asset_id,version) VALUES (?,?,?,?)
+                    ON CONFLICT (project_id,run_id) DO NOTHING
+                    """, run.project(), run.runId(), run.runId() + "-SUMMARY", FloodGridAnalysis.VERSION);
                 advanceCompute(run, FloodGridAnalysis.taskId(snapshot.run()), "succeeded", List.of(outcome.manifest()));
             });
         } catch (PlatformException failure) {

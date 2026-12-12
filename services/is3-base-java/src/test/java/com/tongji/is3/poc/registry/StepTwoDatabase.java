@@ -49,6 +49,8 @@ public final class StepTwoDatabase implements AutoCloseable {
             jdbc = new JdbcTemplate(dataSource);
             applyPublicationMigration(jdbc);
             applyR1Lifecycle(jdbc);
+            new ResourceDatabasePopulator(new ClassPathResource("db/migration/V31__draft_revision_and_summary.sql"))
+                .execute(dataSource);
             manager = new DataSourceTransactionManager(dataSource);
         } catch (RuntimeException exception) {
             close();

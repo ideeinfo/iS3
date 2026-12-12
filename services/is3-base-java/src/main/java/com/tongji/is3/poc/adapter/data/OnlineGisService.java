@@ -141,7 +141,7 @@ public class OnlineGisService {
             String jobId = batchId + "-DEM";
             String demAssetId = firstNonBlank(request.demAssetId(), "COPERNICUS-DEM");
             String demVersion = firstNonBlank(request.demVersion(), "1");
-            insertJob(jobId, identity, "copernicus-dem", "dem", bboxJson, "{}");
+            insertJob(jobId, identity, "copernicus-dem", "dem", bboxJson, json.valueToTree(request).toString());
             try {
                 ObjectNode body = json.createObjectNode();
                 ArrayNode bboxArr = body.putArray("bbox");
@@ -183,7 +183,7 @@ public class OnlineGisService {
             String jobId = batchId + "-S2";
             String imgAssetId = firstNonBlank(request.imageryAssetId(), "SENTINEL2-RGB");
             String imgVersion = firstNonBlank(request.imageryVersion(), "1");
-            insertJob(jobId, identity, "cdse-sentinel2", "sentinel2", bboxJson, "{}");
+            insertJob(jobId, identity, "cdse-sentinel2", "sentinel2", bboxJson, json.valueToTree(request).toString());
             try {
                 var cdse = integrations.resolveCdseCredentials();
                 if (!cdse.isConfigured()) {

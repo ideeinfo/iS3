@@ -59,6 +59,11 @@ public class FloodGridAnalysis {
         for (var frame : request.frames()) {
             var asset = assets.requireAsset(identity, frame.asset().assetId(), frame.asset().version());
             var raster = read(asset);
+            try {
+                raster.depthSummary(request.thresholdM());
+            } catch (IllegalArgumentException error) {
+                throw invalid(frame.asset().assetId() + " · " + error.getMessage(), "frames");
+            }
             var grid = grid(raster, request);
             requireSameGrid(first, grid);
             first = grid;

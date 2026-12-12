@@ -138,6 +138,8 @@ public class ProjectController implements ProjectsApi {
     @Transactional
     public ProjectSummary updateProject(@PathVariable String projectId, @RequestBody JsonNode input) {
         var identity = lockProject(projectId);
+        if (!"active".equals(summary(projectId).status()))
+            throw new PlatformException(409, "PROJECT_ARCHIVED", "工程已归档，请先恢复工程");
         String name = required(input.path("name").textValue(), "name", 160);
         String nameEn = input.hasNonNull("nameEn") ? required(input.get("nameEn").textValue(), "nameEn", 160) : null;
         String description = input.path("description").textValue();

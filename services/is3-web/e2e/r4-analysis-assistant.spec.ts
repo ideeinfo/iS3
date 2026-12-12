@@ -216,8 +216,11 @@ test('R4 Cloudflare 实机回答、预案及 PDF 引用、独立复核', async (
     } }), 200)
     await checked(await engineer.request.post(api + '/iot/bindings', { headers: command(), data: { previewId: prepared.previewId } }), 201)
     const row = Buffer.from('sampledAt,deviceId,channel,seq,payload\n' + sampledAt + ',' + deviceId + ',h,1,"{""depth_mm"":415}"\n')
+    const preflight = await checked<{ bindingDigest: string }>(await engineer.request.post(api + '/monitoring/series/imports', {
+      params: { pointId, dryRun: true }, headers: { 'Content-Type': 'application/octet-stream' }, data: row,
+    }), 200)
     await checked(await engineer.request.post(api + '/monitoring/series/imports', {
-      params: { pointId, dryRun: false, expectedSha256: createHash('sha256').update(row).digest('hex') },
+      params: { pointId, dryRun: false, expectedBindingDigest: preflight.bindingDigest, expectedSha256: createHash('sha256').update(row).digest('hex') },
       headers: { 'Content-Type': 'application/octet-stream' }, data: row,
     }), 200)
     await checked(await operator.request.post(api + '/plans', { data: {

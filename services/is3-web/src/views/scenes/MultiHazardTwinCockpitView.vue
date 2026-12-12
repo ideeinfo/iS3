@@ -11,7 +11,8 @@ import type { components } from '../../generated/platform.openapi'
 import { platformRasterSource } from '../../adapters/platformRasterSource'
 import type { ListedObject } from '../projects/projectCatalog'
 import { useWorkbench } from '../../workbench/context'
-import { observed, useAnalysisWorkflow, type Manifest, type Observation, type Sample, type Scene } from '../tasks/analysisWorkflow'
+import { frameObservation, type FrameSource } from '../iot/frameObservation'
+import { useAnalysisWorkflow, type Manifest, type Observation, type Sample, type Scene } from '../tasks/analysisWorkflow'
 import GeographicProjectView from './GeographicProjectView.vue'
 import SpatialObjectDetails from './SpatialObjectDetails.vue'
 import SpatialLayersCockpit from './SpatialLayersCockpit.vue'
@@ -26,7 +27,7 @@ import SceneLayerProvenance from './SceneLayerProvenance.vue'
 import { findSceneVersion, hasReadyResult, levelAt, metre, readElevation, readFloodScene, type Elevation } from './floodScene'
 import { buildFloodReplay, type FloodReplayFrame } from './floodReplay'
 
-const { api, auth, t, signal, project, sessionKey, busy, error, perform, explain, manifest, observation } = useAnalysisWorkflow()
+const { api, auth, t, signal, project, sessionKey, busy, error, perform, explain, manifest } = useAnalysisWorkflow()
 const { monitoring } = useWorkbench()
 const { alerts } = monitoring
 const alertPoint = ref('')
@@ -195,8 +196,6 @@ function selectEntrance() {
   selectedPoint.value = ''
   selected.value = entranceId.value
 }
-const pointMeasurements = ref<Observation[]>([])
-const pointReadStatus = ref<'idle' | 'loading' | 'ready' | 'unavailable'>('idle')
 
 const route = useRoute()
 const router = useRouter()
@@ -228,7 +227,6 @@ const result = ref<Manifest>()
 const scene = ref<Scene>()
 const viewportScene = computed(() => scene.value ?? flood.value?.scene)
 const elevation = ref<Elevation>()
-const series = ref<Observation[]>([])
 const twinLabel = ref('')
 const replayFrames = shallowRef<FloodReplayFrame[]>([])
 const replayIssues = ref<{ result?: 'uncollected' | 'missing-source'; sceneUnpublished?: boolean }>()
@@ -244,8 +242,6 @@ const facilityReplayConfigured = computed(() => !!facility.value?.replay)
 const facilityLinks = shallowRef<components['schemas']['FacilityZoneBindingState']['links']>([])
 const facilityMapping = shallowRef<components['schemas']['FacilityZoneMappingState']>()
 const selectedFacilityZoneId = ref('')
-const facilityZoneObs = ref<Observation[]>([])
-const facilityZoneObsStatus = ref<'idle' | 'loading' | 'ready' | 'unavailable'>('idle')
 watch([microActive, () => api.sessionContext(), () => facility.value?.id, () => facility.value?.replay?.assetId,
   () => facility.value?.replay?.version, () => facility.value?.model.assetId, () => facility.value?.model.version],
 async ([active], _, cleanup) => {
@@ -298,27 +294,48 @@ watch(microZones, zones => {
   }
 }, { immediate: true })
 const activeFacilityZone = computed(() => microZones.value.find(z => z.id === selectedFacilityZoneId.value) ?? microZones.value[0])
-watch([microActive, () => activeFacilityZone.value?.link?.pointId, () => microData.value?.frames], async ([active, ptId, frames], _, clean) => {
-  facilityZoneObs.value = []
-  facilityZoneObsStatus.value = 'idle'
-  if (!active || !ptId || !frames?.length) return
-  const req = new AbortController()
-  clean(() => req.abort())
-  facilityZoneObsStatus.value = 'loading'
-  try {
-    const values = await api.json<Observation[]>('/observations', {
-      query: { pointId: ptId, from: frames[0].time, to: frames[frames.length - 1].time },
-      signal: req.signal,
-    })
-    if (!req.signal.aborted) { facilityZoneObs.value = values; facilityZoneObsStatus.value = 'ready' }
-  } catch {
-    if (!req.signal.aborted) facilityZoneObsStatus.value = 'unavailable'
-  }
-}, { immediate: true })
-const activeZoneMeasured = computed(() => {
-  const t0 = microFrame.value?.time
-  if (!t0) return undefined
-  return facilityZoneObs.value.find(row => Date.parse(row.sampledAt) === Date.parse(t0))
+function sourceFor(id?: string): FrameSource | undefined {
+  if (!id) return
+  const matches = bindings.value.filter(b => String(b.pointId) === String(id) && b.status === 'active')
+  if (matches.length === 1) return { deviceId: matches[0].deviceId, channel: matches[0].channelCode }
+  const setup = project.setup?.iot
+  const point = setup?.points[id]
+  if (point) return { deviceId: point.deviceId, channel: point.channel || setup?.channel }
+}
+
+function useFrameReading(target: () => { id?: string; time?: string; source?: FrameSource; extrapolated?: boolean }, fixed = false) {
+  const text = ref('')
+  watch([sessionKey, target], async ([, { id, time, source, extrapolated }], _, clean) => {
+    text.value = '—'
+    if (!id || !time) return
+    const request = new AbortController()
+    clean(() => request.abort())
+    text.value = t('读取中', 'Loading')
+    try {
+      const rows = await api.json<Observation[]>('/observations', {
+        query: { pointId: id, from: time, to: time, ...source, includeExcluded: true }, signal: request.signal,
+      })
+      if (request.signal.aborted) return
+      const sample = frameObservation(rows, time, source)
+      text.value = sample === 'ambiguous' ? t('多个来源，请核对通道绑定', 'Multiple sources. Check channel binding.')
+        : !sample && extrapolated ? t('超出原始帧范围，暂无实测', 'Outside source frames. No observation.')
+        : !sample ? t('当前时段无记录', 'No observation for this time')
+        : sample.manuallyExcluded ? t('已剔除', 'Excluded')
+        : sample.quality === 'missing' || sample.value == null ? t('缺测', 'Missing')
+        : fixed ? metre(sample.value) : sample.value + ' ' + sample.unit
+    } catch (failure) {
+      if (request.signal.aborted) return
+      text.value = failure instanceof PlatformError && failure.status === 403
+        ? t('请切换至本工程只读巡检员岗位', 'Switch to the project viewer role')
+        : t('暂无法读取', 'Unavailable')
+    }
+  }, { immediate: true, flush: 'sync' })
+  return text
+}
+const activeZoneMeasured = useFrameReading(() => {
+  const link = activeFacilityZone.value?.link
+  return { id: microActive.value ? link?.pointId : undefined, time: microFrame.value?.time,
+    source: { deviceId: link?.deviceId, channel: link?.wireChannel } }
 })
 function zoneBoundaryText(source?: string) {
   switch (source) {
@@ -345,31 +362,14 @@ const showGisFootprints = ref(true)
 const frame = computed<FloodReplayFrame | undefined>(() => replayFrames.value[frameIndex.value])
 const shownFrame = computed(() => frame.value === readyFrame.value ? readyFrame.value : undefined)
 const frameFailed = computed(() => !!frame.value && frame.value === failedFrame.value)
-const observedDepth = computed(() => shownFrame.value ? observed(series.value, shownFrame.value.simulationTime) : null)
+const observedDepth = useFrameReading(() => ({ id: flood.value?.pointId, time: shownFrame.value?.simulationTime,
+  source: sourceFor(flood.value?.pointId), extrapolated: shownFrame.value?.extrapolated }), true)
 const level = computed(() => levelAt(shownFrame.value, elevation.value))
 const above = computed(() => level.value == null || !elevation.value ? undefined : Math.max(0, level.value - elevation.value.sillM))
 const selectedMetric = computed(() => samples.value[selectedObject.value])
-const pointTimes = computed(() => flood.value?.times ?? result.value?.files.map(entry => entry.simulationTime)
-  ?? (project.setup?.iot?.sampledAt ? [project.setup.iot.sampledAt] : []))
-watch([selectedPoint, pointTimes], async ([id, times], _, clean) => {
-  const request = new AbortController()
-  clean(() => request.abort())
-  pointMeasurements.value = []
-  pointReadStatus.value = 'idle'
-  if (!id || !times.length) return
-  pointReadStatus.value = 'loading'
-  try {
-    const values = await api.json<Observation[]>('/observations', { query: {
-      pointId: id, from: times[0], to: times[times.length - 1],
-    }, signal: request.signal })
-    if (!request.signal.aborted) { pointMeasurements.value = values; pointReadStatus.value = 'ready' }
-  } catch { if (!request.signal.aborted) pointReadStatus.value = 'unavailable' }
-})
-const pointReading = computed(() => {
-  const time = shownFrame.value?.simulationTime ?? (metricTime.value || undefined)
-  return time ? pointMeasurements.value.find(row => Date.parse(row.sampledAt) === Date.parse(time))
-    : pointMeasurements.value[pointMeasurements.value.length - 1]
-})
+const pointReading = useFrameReading(() => ({ id: selectedPoint.value, source: sourceFor(selectedPoint.value),
+  extrapolated: shownFrame.value?.extrapolated,
+  time: isFlood.value ? shownFrame.value?.simulationTime : metricTime.value || project.setup?.iot?.sampledAt }))
 
 const projectTime = computed(() => {
   const timeZone = (isFlood.value ? replayPolicy.value?.timeZone : metricBinding.value?.timeZone) ?? 'UTC'
@@ -432,7 +432,6 @@ function resetFloodReplay() {
   result.value = undefined
   replayFrames.value = []
   elevation.value = undefined
-  series.value = []
   twinLabel.value = ''
 }
 
@@ -456,8 +455,8 @@ async function loadResults() {
       replayIssues.value = { result: collected ? undefined : 'uncollected', sceneUnpublished }
       return
     }
-    const [configuration, heights, measured, objects, published] = await Promise.all([
-      readFloodScene(api, signal, config), readElevation(api, signal, config), observation(config.pointId, timeRange),
+    const [configuration, heights, objects, published] = await Promise.all([
+      readFloodScene(api, signal, config), readElevation(api, signal, config),
       api.json<ListedObject[]>('/objects', { signal }), manifest(resultId),
     ])
     if (!current()) return
@@ -483,7 +482,6 @@ async function loadResults() {
     result.value = published
     scene.value = configuration
     elevation.value = heights
-    series.value = measured
     twinLabel.value = objects.find(item => String(item.objectId) === entranceId.value)?.name ?? ''
     if (!selectedPoint.value) selected.value = entranceId.value
     replayFrames.value = timeline
@@ -867,9 +865,7 @@ watch([alertPoint, spatialPoints, isSpatialLayers], ([id, candidates, spatial]) 
           <div class="facility-data-block" data-testid="p17-zone-measured-block">
             <ElTag size="small" type="success">{{ t('实测观测 · 物联通道', 'Measured observation') }}</ElTag>
             <span>
-              {{ activeZoneMeasured ? `${activeZoneMeasured.value} ${activeZoneMeasured.unit}`
-                : facilityZoneObsStatus === 'loading' ? t('读取实测中…', 'Loading observations…')
-                : t('当前时段无实测记录', 'No measured observation at this time') }}
+              {{ activeZoneMeasured }}
             </span>
             <small class="suite-muted" v-if="activeFacilityZone.link">
               <code>{{ activeFacilityZone.link.pointId }}</code> · <code>{{ activeFacilityZone.link.deviceId }} / {{ activeFacilityZone.link.wireChannel }}</code>
@@ -893,9 +889,7 @@ watch([alertPoint, spatialPoints, isSpatialLayers], ([id, candidates, spatial]) 
               <dt>{{ t('空间位置', 'Spatial location') }}</dt><dd>{{ activePoint.coord?.crs || markerLocationStatus }}</dd>
               <dt>{{ t('关联构件', 'Linked component') }}</dt><dd>{{ activePoint.element }}</dd>
               <dt>{{ t('实测记录', 'Observation') }}</dt><dd data-testid="p17-point-reading">
-                {{ pointReading?.value != null ? pointReading.value + ' ' + pointReading.unit
-                  : pointReadStatus === 'loading' ? t('读取中', 'Loading')
-                  : pointReadStatus === 'unavailable' ? t('暂无法读取', 'Unavailable') : t('当前时段无记录', 'No observation for this time') }}</dd>
+                {{ pointReading }}</dd>
               <template v-if="!isFlood && selectedMetric">
                 <dt>{{ t(metricBinding?.metricLabelZh ?? '计算成果', metricBinding?.metricLabelEn ?? 'Result') }}</dt>
                 <dd>{{ selectedMetric.displayValue?.toFixed(metricBinding?.decimals ?? 2) ?? '—' }} {{ selectedMetric.displayUnit }}</dd>
@@ -908,7 +902,7 @@ watch([alertPoint, spatialPoints, isSpatialLayers], ([id, candidates, spatial]) 
             <strong>{{ entranceText }} · {{ entranceId }}</strong>
             <dl>
               <dt>{{ t('模拟净水深', 'Simulated depth') }}</dt><dd data-testid="p17-simulated">{{ metre(shownFrame?.displayValue) }}</dd>
-              <dt>{{ t('实测净水深', 'Observed depth') }}</dt><dd data-testid="p17-measured">{{ metre(observedDepth) }}</dd>
+              <dt>{{ t('实测净水深', 'Observed depth') }}</dt><dd data-testid="p17-measured">{{ observedDepth }}</dd>
               <dt>{{ t('入口外水位', 'Outside water level') }}</dt><dd>{{ metre(level) }}</dd>
               <dt>{{ t('门槛高程', 'Sill elevation') }}</dt><dd>{{ metre(elevation?.sillM) }}</dd>
               <dt>{{ t('越槛高度', 'Depth above sill') }}</dt><dd>{{ above === 0 ? t('未越槛', 'Below sill') : metre(above) }}</dd>

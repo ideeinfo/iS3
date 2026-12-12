@@ -191,7 +191,10 @@ async function routeStory(context: BrowserContext, options: {
     if (path === '/plans' && method === 'GET') return answer(route, session.projectId === projectIds.water
       ? fixtureSetup(projectIds.water)?.workflows?.duty?.referencePlans ?? []
       : [])
-    if (path === '/observations') return answer(route, [{ pointId: 'PT-01', sampledAt: firstFrame, value: 0.12, unit: 'm' }])
+    if (path === '/observations') return answer(route, [
+      { pointId: 'PT-01', deviceId: 'DEV-02', channel: 'h', sequence: 1, sampledAt: firstFrame, value: 0.45, unit: 'm', quality: 'good' },
+      { pointId: 'PT-01', deviceId: 'DEV-01', channel: 'h', sequence: 2, sampledAt: lastFrame, value: null, unit: 'm', quality: 'missing' },
+      { pointId: 'PT-01', deviceId: 'DEV-01', channel: 'h', sequence: 1, sampledAt: firstFrame, value: 0.12, unit: 'm', quality: 'good' }])
     if (path === '/iot/twin-bindings') return answer(route, { bindings: [], products: [] })
     if (path === '/twins/groups/TWIN-ENT-GROUP/instances') return answer(route, { instances: [{ objectId: 'ENT-01', label: '北入口' }] })
     if (path === '/scenes/SC-W/versions') return answer(route, scene, 201)
@@ -1094,7 +1097,7 @@ test('P17 picks precise RGB values and distinguishes flood observations from mod
   await page.getByRole('button', { name: '08:30', exact: true }).click()
   await expect(details).toContainText('3.510 m')
   await expect(details).toContainText('0.110 m')
-  await expect(page.getByTestId('p17-measured')).toHaveText('—')
+  await expect(page.getByTestId('p17-measured')).toHaveText('Missing')
   await switchCockpitView(page, 'ortho')
   await expect(page.getByTestId('p17-ortho-viewport')).toBeVisible()
   await expect(page.getByTestId('p17-water-viewport')).toBeHidden()
@@ -1102,7 +1105,7 @@ test('P17 picks precise RGB values and distinguishes flood observations from mod
   await expect(page.getByTestId('p17-ortho-viewport')).toHaveCount(0)
   await expect(page.getByTestId('p17-water-viewport')).toBeVisible()
   await expect(details).toContainText('3.510 m')
-  await expect(page.getByTestId('p17-measured')).toHaveText('—')
+  await expect(page.getByTestId('p17-measured')).toHaveText('Missing')
   expect(await waterCanvas?.evaluate(element => element.isConnected)).toBe(true)
   await switchBrowserProject(page, 'bridge')
   const compositeBridge = page.locator('[data-asset="BRIDGE-CRACK-FBX"][data-base-asset="BRIDGE-FBX"][data-composite="true"]')
@@ -1170,7 +1173,7 @@ test('P17 同址测点优先显示选中标签并使用独立观测', async ({ p
   ])}))
   await page.route('**/{api,poc}/v1/observations?**', route => route.fulfill({
     json: new URL(route.request().url()).searchParams.get('pointId') === 'PT-01'
-      ? [{ pointId: 'PT-01', sampledAt: firstFrame, value: 0.12, unit: 'm' }] : [],
+      ? [{ pointId: 'PT-01', deviceId: 'DEV-01', channel: 'h', sequence: 1, sampledAt: firstFrame, value: 0.12, unit: 'm', quality: 'good' }] : [],
   }))
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/scenes/cockpit')
@@ -1566,7 +1569,7 @@ test('P17 从地图页眉启动沙田 08:30 后播放，同步取值、暂停、
   const measured = page.getByTestId('p17-measured')
   const simulated = page.getByTestId('p17-simulated')
   await expect(simulated).toHaveText('0.310 m')
-  await expect(measured).toHaveText('—')
+  await expect(measured).toHaveText('缺测')
   await expect(page.getByTestId('p17-details')).toContainText('3.510 m')
   await expect(page.getByTestId('p17-flooded-area')).toHaveText('6.17 ha')
   const reads = () => calls.filter(call => /^\/assets\/W(15|30)\/versions\/1\/content$/.test(call.path)).length
@@ -1583,7 +1586,7 @@ test('P17 从地图页眉启动沙田 08:30 后播放，同步取值、暂停、
   await expect(axis).toContainText('外推模拟')
   await expect(simulated).toHaveText('0.367 m')
   await expect(page.getByTestId('p17-flooded-area')).toHaveText('12.90 ha')
-  await expect(measured).toHaveText('—')
+  await expect(measured).toHaveText('超出原始帧范围，暂无实测')
   await play.click()
   for (const [time, depth, area] of [['08:40', '0.423', '20.80'], ['08:45', '0.480', '29.05'],
     ['08:50', '0.537', '37.40'], ['08:55', '0.593', '45.16'], ['09:00', '0.650', '51.55']]) {
@@ -1591,7 +1594,7 @@ test('P17 从地图页眉启动沙田 08:30 后播放，同步取值、暂停、
     await expect(axis).toHaveAttribute('data-frame', time)
     await expect(simulated).toHaveText(depth + ' m')
     await expect(page.getByTestId('p17-flooded-area')).toHaveText(area + ' ha')
-    await expect(measured).toHaveText('—')
+    await expect(measured).toHaveText('超出原始帧范围，暂无实测')
   }
   await expect(play).toHaveText('播放模拟')
   await expect(page.getByTestId('p17-details')).toContainText('3.850 m')

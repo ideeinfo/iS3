@@ -27,7 +27,7 @@ export function buildFloodReplay(sources: RasterFrame[], times: string[], entran
     const { grid } = raster
     let floodedCells = 0
     for (const depth of grid.values) {
-      if (depth !== grid.noData && depth >= policy.thresholdM) floodedCells++
+      if (depth !== grid.noData && depth > 0 && depth >= policy.thresholdM) floodedCells++
     }
     return { simulationTime, extrapolated, raster, thresholdM: policy.thresholdM, floodedAreaM2: floodedCells * grid.cellSize ** 2,
       displayValue: sampleRaster(grid, ...entrance)?.value ?? null }

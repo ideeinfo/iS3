@@ -197,15 +197,30 @@ class EngineeringAssistant {
         var items = jdbc.query("""
             SELECT o.sampled_at,o.value_si,o.unit_si,o.quality,o.device_id,o.channel
             FROM observation o JOIN facility f ON (o.project_id,o.point_id)=(f.project_id,f.object_id)
-            WHERE o.project_id=? AND o.point_id=? AND f.archived_at IS NULL AND NOT o.manually_excluded AND o.value_si IS NOT NULL
+            WHERE o.project_id=? AND o.point_id=? AND f.archived_at IS NULL AND NOT o.manually_excluded
             ORDER BY o.sampled_at DESC,o.seq DESC,o.device_id,o.channel LIMIT 12
-            """, (row, index) -> new Reading(row.getObject(1, OffsetDateTime.class), row.getDouble(2),
+            """, (row, index) -> new Reading(row.getObject(1, OffsetDateTime.class), row.getObject(2, Double.class),
                 row.getString(3), row.getString(4), row.getString(5), row.getString(6)), actor.projectId(), point);
         var evidence = json.createObjectNode().put("pointId", point);
         evidence.set("observations", json.valueToTree(items));
         if (!items.isEmpty()) {
             Reading recent = items.getFirst();
-            String excerpt = recent.time() + " · " + recent.value() + " " + recent.unit();
+            evidence.set("lastReport", json.valueToTree(recent));
+            var lastValid = jdbc.query("""
+                SELECT sampled_at,value_si,unit_si,quality,device_id,channel FROM observation
+                WHERE project_id=? AND point_id=? AND device_id=? AND channel=?
+                    AND NOT manually_excluded AND value_si IS NOT NULL
+                ORDER BY sampled_at DESC,seq DESC LIMIT 1
+                """, (row,i) -> new Reading(row.getObject(1, OffsetDateTime.class), row.getDouble(2),
+                    row.getString(3), row.getString(4), row.getString(5), row.getString(6)),
+                actor.projectId(), point, recent.deviceId(), recent.channel()).stream().findFirst();
+            evidence.set("lastValid", json.valueToTree(lastValid.orElse(null)));
+            String excerpt = recent.time() + " · " + recent.deviceId() + "/" + recent.channel() + " · "
+                + (recent.value() == null ? "缺测" : recent.value() + " " + recent.unit());
+            if (recent.value() == null && lastValid.isPresent()) {
+                var reading = lastValid.get();
+                excerpt += "，最近有效值 " + reading.time() + " · " + reading.value() + " " + reading.unit();
+            }
             var citation = new AssistantKnowledge.Citation("observation", point, null, point, point,
                 recent.time().toString(), null, excerpt, 1.0);
             evidence.put("citation", publish(out, references, citation));
@@ -293,7 +308,7 @@ class EngineeringAssistant {
 
     record ChatRequest(String question, String provider, String focus, String objectId, String locale, List<Turn> history) {}
     record Turn(String role, String content) {}
-    private record Reading(OffsetDateTime time, double value, String unit, String quality, String deviceId, String channel) {}
+    private record Reading(OffsetDateTime time, Double value, String unit, String quality, String deviceId, String channel) {}
     private static final class StreamEnded extends RuntimeException {}
     private record Events(SseEmitter emitter, AtomicBoolean closed) {
         void send(String name, Object value) {

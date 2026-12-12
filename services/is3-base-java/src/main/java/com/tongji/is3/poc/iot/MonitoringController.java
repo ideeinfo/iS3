@@ -64,8 +64,9 @@ class MonitoringController {
                                                       @RequestParam(defaultValue = "auto") String resolution,
                                                       @RequestParam(defaultValue = "0") int offset,
                                                       @RequestParam(defaultValue = "1000") int limit,
-                                                      @RequestParam(defaultValue = "false") boolean includeExcluded) {
-        return series.page(SessionIdentity.require(request), pointId, from, to, resolution, offset, limit, includeExcluded);
+                                                      @RequestParam(defaultValue = "false") boolean includeExcluded,
+                                                      @RequestParam(defaultValue = "UTC") String timeZone) {
+        return series.page(SessionIdentity.require(request), pointId, from, to, resolution, offset, limit, includeExcluded, timeZone);
     }
 
     @PutMapping("/series/quality")
@@ -77,18 +78,20 @@ class MonitoringController {
     @PostMapping(path = "/series/imports", consumes = MediaType.APPLICATION_OCTET_STREAM_VALUE)
     MonitoringSeries.HistoryResult importMonitoringHistory(HttpServletRequest request, @RequestParam String pointId,
                                                           @RequestParam(defaultValue = "true") boolean dryRun,
-                                                          @RequestParam(required = false) String expectedSha256) throws IOException {
+                                                          @RequestParam(required = false) String expectedSha256,
+                                                          @RequestParam(required = false) String expectedBindingDigest) throws IOException {
         var identity = SessionIdentity.require(request);
         var bytes = request.getInputStream().readNBytes(MonitoringSeries.MAX_IMPORT_BYTES + 1);
-        return series.importData(identity, pointId, dryRun, expectedSha256, bytes);
+        return series.importData(identity, pointId, dryRun, expectedSha256, expectedBindingDigest, bytes);
     }
 
     @GetMapping("/series/export")
     ResponseEntity<byte[]> exportMonitoringSeries(HttpServletRequest request, @RequestParam String pointId,
                                                    @RequestParam OffsetDateTime from, @RequestParam OffsetDateTime to,
                                                    @RequestParam(defaultValue = "auto") String resolution,
-                                                   @RequestParam(defaultValue = "csv") String format) throws IOException {
-        var bytes = series.export(SessionIdentity.require(request), pointId, from, to, resolution, format);
+                                                   @RequestParam(defaultValue = "csv") String format,
+                                                   @RequestParam(defaultValue = "UTC") String timeZone) throws IOException {
+        var bytes = series.export(SessionIdentity.require(request), pointId, from, to, resolution, format, timeZone);
         String mime = "csv".equals(format) ? "text/csv; charset=UTF-8" :
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.parseMediaType(mime))

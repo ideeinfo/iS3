@@ -445,11 +445,33 @@ class ProjectSetupRegistryTest {
             .contains("geography.extent.mode", "geography.extent.bounds", "geography.extent.radiusM", "geography.extent.elevationStatus");
     }
 
+    @Test void concurrentEditsNeverDiscardAnotherRevision() throws Exception {
+        try (var db = new StepTwoDatabase()) {
+            var registry = prepare(db);
+            var other = new SessionIdentity(actor.projectId(), "second-admin", actor.roles(), Set.of(), true);
+            var first = new SetupDraftRequest(0L, "a.1", base);
+            var second = new SetupDraftRequest(0L, "b.1", base);
+            var a = db.transaction(() -> registry.saveDraft(actor, first, 0L));
+            assertThatThrownBy(() -> db.transaction(() -> registry.saveDraft(other, second, 0L)))
+                .isInstanceOfSatisfying(PlatformException.class, e -> assertThat(e.code()).isEqualTo("DRAFT_CONFLICT"));
+            var b = db.transaction(() -> registry.saveDraft(other, second, a.draftRevision()));
+            assertThat(b.draftRevision()).isGreaterThan(a.draftRevision());
+            assertThatThrownBy(() -> db.transaction(() -> registry.deleteDraft(actor, a.draftRevision())))
+                .isInstanceOf(PlatformException.class);
+            assertThatThrownBy(() -> db.transaction(() -> registry.publish(actor,
+                new SetupChange(0L, "a.1", base), a.draftRevision()))).isInstanceOf(PlatformException.class);
+            assertThat(registry.getDraft(other).revisionVersion()).isEqualTo("b.1");
+            db.transaction(() -> registry.deleteDraft(other, b.draftRevision()));
+            var c = db.transaction(() -> registry.saveDraft(actor, first, 0L));
+            assertThat(c.draftRevision()).isGreaterThan(b.draftRevision());
+        }
+    }
+
     @Test void serverDraftPersistsDetectsStaleGenerationAndClearsOnPublish() throws Exception {
         try (var db = new StepTwoDatabase()) {
             var registry = prepare(db);
             assertThat(registry.getDraft(actor).hasDraft()).isFalse();
-            var saved = registry.saveDraft(actor, new SetupDraftRequest(0L, "spatial.1", base));
+            var saved = registry.saveDraft(actor, new SetupDraftRequest(0L, "spatial.1", base), 0L);
             assertThat(saved.hasDraft()).isTrue();
             assertThat(saved.stale()).isFalse();
             assertThat(saved.revisionVersion()).isEqualTo("spatial.1");
@@ -470,15 +492,15 @@ class ProjectSetupRegistryTest {
             assertThat(preview.changes()).extracting(com.tongji.is3.poc.generated.model.SetupDifference::id)
                 .contains("GIS/extent");
 
-            registry.publish(actor, new SetupChange(0L, "spatial.1", withExtent));
+            registry.publish(actor, new SetupChange(0L, "spatial.1", withExtent), saved.draftRevision());
             assertThat(registry.getDraft(actor).hasDraft()).isFalse();
 
-            var staleDraft = registry.saveDraft(actor, new SetupDraftRequest(0L, "spatial.2", base));
+            var staleDraft = registry.saveDraft(actor, new SetupDraftRequest(0L, "spatial.2", base), 0L);
             assertThat(staleDraft.hasDraft()).isTrue();
             assertThat(staleDraft.stale()).isTrue();
             assertThat(staleDraft.currentGeneration()).isEqualTo(1L);
 
-            var cleared = registry.deleteDraft(actor);
+            var cleared = registry.deleteDraft(actor, staleDraft.draftRevision());
             assertThat(cleared.hasDraft()).isFalse();
             assertThat(cleared.stale()).isFalse();
         }

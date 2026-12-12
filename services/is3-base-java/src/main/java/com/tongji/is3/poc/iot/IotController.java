@@ -110,8 +110,9 @@ public class IotController implements IotApi, ObservationsApi {
     }
 
     @Override
-    public ResponseEntity<List<Observation>> queryObservations(String pointId, OffsetDateTime from, OffsetDateTime to) {
-        return ResponseEntity.ok(service.query(SessionIdentity.require(request), pointId, from, to));
+    public ResponseEntity<List<Observation>> queryObservations(String pointId, OffsetDateTime from, OffsetDateTime to,
+            String deviceId, String channel, Boolean includeExcluded) {
+        return ResponseEntity.ok(service.query(SessionIdentity.require(request), pointId, from, to, deviceId, channel, Boolean.TRUE.equals(includeExcluded)));
     }
 
     @Override

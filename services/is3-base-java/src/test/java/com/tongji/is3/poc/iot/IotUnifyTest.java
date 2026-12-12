@@ -170,15 +170,25 @@ class IotUnifyTest {
             %s,%s,%s,2,"{""depth_mm"":500}"
             """.formatted(time, wire.deviceId(), wire.channel(), time.plusSeconds(1), wire.deviceId(), wire.channel()))
             .getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        var check = transaction(() -> series.importData(iot, wire.pointId(), true, null, csv));
+        var check = transaction(() -> series.importData(iot, wire.pointId(), true, null, null, csv));
         assertThat(check.issues()).isEmpty();
         assertThat(check.accepted()).isEqualTo(2);
         assertThat(count("observation")).isZero();
-        assertThat(transaction(() -> series.importData(iot, wire.pointId(), false, check.sha256(), csv)).accepted()).isEqualTo(2);
-        assertThat(transaction(() -> series.importData(iot, wire.pointId(), false, check.sha256(), csv)).duplicates()).isEqualTo(2);
+        assertThatThrownBy(() -> transaction(() -> series.importData(iot, wire.pointId(), false, check.sha256(), "old", csv)))
+            .isInstanceOf(PlatformException.class).hasMessageContaining("重新预检");
+        assertThat(transaction(() -> series.importData(iot, wire.pointId(), false, check.sha256(), check.bindingDigest(), csv)).accepted()).isEqualTo(2);
+        assertThat(transaction(() -> series.importData(iot, wire.pointId(), false, check.sha256(), check.bindingDigest(), csv)).duplicates()).isEqualTo(2);
         var correction = new MonitoringSeries.Correction(wire.pointId(), wire.deviceId(), wire.channel(),
             time.plusSeconds(1), 2, 0L, true, "现场复核毛刺");
         transaction(() -> { series.correct(iot, correction); return null; });
+        var daily = series.page(viewer, wire.pointId(), time, time.plusMinutes(1), "day", 0, 10, false, "Asia/Shanghai");
+        assertThat(daily.items().getFirst().sampledAt().getHour()).isEqualTo(16);
+        assertThat(service.query(viewer, wire.pointId(), time, time.plusMinutes(1), "OTHER", wire.channel(), true)).isEmpty();
+        var included = service.query(viewer, wire.pointId(), time, time.plusMinutes(1), wire.deviceId(), wire.channel(), true);
+        assertThat(included).hasSize(2);
+        assertThat(included.getFirst().deviceId()).isEqualTo(wire.deviceId());
+        assertThat(included.getLast().manuallyExcluded()).isTrue();
+        assertThat(included.getLast().value()).isNull();
         var bucket = series.page(viewer, wire.pointId(), time, time.plusMinutes(1), "minute", 0, 10, false);
         assertThat(bucket.items()).singleElement().satisfies(row -> {
             assertThat(row.count()).isEqualTo(1);

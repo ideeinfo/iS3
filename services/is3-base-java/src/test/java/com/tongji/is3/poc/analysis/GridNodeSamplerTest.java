@@ -45,6 +45,21 @@ class GridNodeSamplerTest {
     }
 
     @Test
+    void matchesBothFloodThresholdsAndDecimalGridLines() throws IOException {
+        for (String time : new String[]{"0815", "0830"}) {
+            try (var reader = Files.newBufferedReader(Path.of("../../samples/files/depth-" + time + ".asc"))) {
+                var grid = GridNodeSampler.readAsc(reader);
+                assertThat(grid.depthSummary(d("0")).deepAreaM2()).isEqualTo(time.equals("0815") ? 641550 : 926400);
+                assertThat(grid.depthSummary(d("0.30")).deepAreaM2()).isEqualTo(time.equals("0815") ? 350 : 61675);
+            }
+        }
+        var grid = GridNodeSampler.readAsc(new StringReader(
+            "ncols 4\nnrows 1\nxllcorner 0\nyllcorner 0\ncellsize 0.1\nNODATA_value -9999\n0 -1 2 3\n"));
+        assertCell(grid, "0.3", "0.05", 1, 4, "3");
+        assertThatThrownBy(() -> grid.depthSummary(BigDecimal.ZERO)).hasMessageContaining("第 1 行第 2 列");
+    }
+
+    @Test
     void boundaryInclusionAndMalformedDataAreExplicit() throws IOException {
         String tinyAsc = """
             ncols 2

@@ -35,7 +35,7 @@ final class FacilityReplayTable {
             boolean wet = row.wetAreaM2().signum() > 0;
             if (row.wetAreaM2().compareTo(row.areaM2().add(new BigDecimal("0.001"))) > 0
                 || wet && (!validRing(row.wetRing(), 3) || row.depthM().signum() == 0)
-                || !wet && (!row.wetRing().isEmpty() || row.volumeM3().signum() > 0)) {
+                || !wet && (!row.wetRing().isEmpty() || row.volumeM3().signum() > 0 || row.depthM().signum() > 0)) {
                 throw invalid("分区 " + zoneId + " 的水面面积、坐标或体积不一致");
             }
             var time = row.simulationTime();
@@ -72,10 +72,29 @@ final class FacilityReplayTable {
     }
 
     private static boolean validRing(List<List<BigDecimal>> ring, int minimum) {
-        return ring.size() >= minimum && ring.size() <= 128
+        if (!(ring.size() >= minimum && ring.size() <= 128
             && ring.stream().allMatch(pair -> pair.size() == 2 && pair.stream().allMatch(value ->
                 value != null && Double.isFinite(value.doubleValue()) && Math.abs(value.doubleValue()) <= 100000))
-            && ring.stream().distinct().count() >= minimum;
+            && ring.stream().distinct().count() >= minimum)) return false;
+        int n = ring.size();
+        if (ring.getFirst().equals(ring.getLast())) n--;
+        double area = 0;
+        for (int i = 0; i < n; i++) {
+            var a = ring.get(i);
+            var b = ring.get((i + 1) % n);
+            double x = a.get(0).doubleValue(), y = a.get(1).doubleValue();
+            double u = b.get(0).doubleValue(), v = b.get(1).doubleValue();
+            if (x == u && y == v) return false;
+            area += x * v - y * u;
+            for (int k = i + 2; k < n; k++) {
+                if (i == 0 && k == n - 1) continue;
+                var c = ring.get(k);
+                var d = ring.get((k + 1) % n);
+                if (java.awt.geom.Line2D.linesIntersect(x, y, u, v, c.get(0).doubleValue(), c.get(1).doubleValue(),
+                    d.get(0).doubleValue(), d.get(1).doubleValue())) return false;
+            }
+        }
+        return Math.abs(area) > 1e-8;
     }
 
     private static PlatformException invalid(String message) {

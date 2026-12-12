@@ -107,6 +107,13 @@ def estimate_geoid_offset_m(lon: float, lat: float, vertical_datum: str, explici
     return round(float(approx), 3), "estimated-egm2008"
 
 
+def _encode_height_cm(values):
+    scaled = np.rint(values * 100.0)
+    if np.any(~np.isfinite(scaled)) or np.any(np.abs(scaled) > 32767):
+        raise InvalidInput("椭球高超出厘米格网可用范围（±327.67 米），不能截断地形，请改用适用的高程资料")
+    return scaled.astype("<i2")
+
+
 def process_dem_raster(source: bytes, spec: ProcessDemRequest):
     with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", PROJ_NETWORK="OFF"), ExitStack() as stack:
         memory = stack.enter_context(MemoryFile(source))
@@ -159,8 +166,7 @@ def process_dem_raster(source: bytes, spec: ProcessDemRequest):
         ellip_max = round(float(ellipsoid_arr[valid_mask].max()), 4)
 
         cm = np.full((out_h, out_w), -32768, dtype="<i2")
-        clipped = np.clip(np.round(ellipsoid_arr[valid_mask] * 100.0), -32767, 32767).astype("<i2")
-        cm[valid_mask] = clipped
+        cm[valid_mask] = _encode_height_cm(ellipsoid_arr[valid_mask])
         heights_cm_b64 = base64.b64encode(cm.tobytes()).decode("ascii")
 
         return {
@@ -655,6 +661,10 @@ def _fetch_online_dem_sync(spec: OnlineGisFetchDemRequest):
     ):
         with rasterio.open(url) as src:
             win = from_bounds(w, s, e, n, transform=src.transform)
+            if (win.col_off < -1e-7 or win.row_off < -1e-7
+                    or win.col_off + win.width > src.width + 1e-7
+                    or win.row_off + win.height > src.height + 1e-7):
+                raise InvalidInput("范围跨越地形瓦片，当前瓦片覆盖不足，请缩小范围后重新拉取")
             win = win.intersection(Window(0, 0, src.width, src.height))
             if win.width < 1 or win.height < 1:
                 raise InvalidInput("指定范围超出该 DEM 瓦片覆盖区")
@@ -673,7 +683,7 @@ def _fetch_online_dem_sync(spec: OnlineGisFetchDemRequest):
     ellip_max = round(float(ellip[valid].max()), 4)
 
     cm = np.full((out_h, out_w), -32768, dtype="<i2")
-    cm[valid] = np.clip(np.round(ellip[valid] * 100.0), -32767, 32767).astype("<i2")
+    cm[valid] = _encode_height_cm(ellip[valid])
 
     return {
         "kind": "dem_terrain_grid",

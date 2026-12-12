@@ -57,13 +57,19 @@ public class MonitoringSeries {
 
     SeriesPage page(SessionIdentity identity, String point, OffsetDateTime from, OffsetDateTime to, String granularity,
                     int offset, int limit, boolean includeExcluded) {
+        return page(identity, point, from, to, granularity, offset, limit, includeExcluded, "UTC");
+    }
+
+    SeriesPage page(SessionIdentity identity, String point, OffsetDateTime from, OffsetDateTime to, String granularity,
+                    int offset, int limit, boolean includeExcluded, String timeZone) {
         if (offset < 0 || limit < 1 || limit > 1000) throw invalid("分页上限为一千条");
         String effective = resolution(from, to, granularity);
-        return new SeriesPage(effective, rows(identity, point, from, to, effective, offset, limit, includeExcluded));
+        return new SeriesPage(effective, rows(identity, point, from, to, effective, offset, limit, includeExcluded, timeZone));
     }
 
     private List<SeriesRow> rows(SessionIdentity identity, String point, OffsetDateTime from, OffsetDateTime to,
-                                 String granularity, int offset, int limit, boolean includeExcluded) {
+                                 String granularity, int offset, int limit, boolean includeExcluded, String timeZone) {
+        if (!java.time.ZoneId.getAvailableZoneIds().contains(timeZone)) throw invalid("请选择有效的工程时区");
         identity.requireObject(identity.projectId(), point);
         if ("raw".equals(granularity)) {
             return jdbc.query("""
@@ -79,7 +85,7 @@ public class MonitoringSeries {
                 identity.projectId(), point, from, to, includeExcluded, limit, offset);
         }
         return jdbc.query("""
-            SELECT public.time_bucket(?::interval,sampled_at) AS bucket,device_id,channel,unit_si,
+            SELECT date_trunc(?::text,sampled_at,?::text) AS bucket,device_id,channel,unit_si,
                    count(value_si),avg(value_si),min(value_si),max(value_si)
             FROM observation WHERE project_id=? AND point_id=? AND sampled_at>=? AND sampled_at<=?
               AND NOT manually_excluded AND value_si IS NOT NULL
@@ -87,7 +93,7 @@ public class MonitoringSeries {
             """, (row, i) -> new SeriesRow(row.getObject(1, OffsetDateTime.class), row.getString(2), row.getString(3),
             row.getString(4), row.getLong(5), null, row.getObject(6, Double.class), row.getObject(7, Double.class),
             row.getObject(8, Double.class), null, null, false, 0, null),
-            INTERVALS.get(granularity), identity.projectId(), point, from, to, limit, offset);
+            granularity, timeZone, identity.projectId(), point, from, to, limit, offset);
     }
 
     @Transactional
@@ -114,12 +120,22 @@ public class MonitoringSeries {
     }
 
     @Transactional
-    public HistoryResult importData(SessionIdentity identity, String point, boolean preview, String expectedHash, byte[] source) {
+    public HistoryResult importData(SessionIdentity identity, String point, boolean preview, String expectedHash, String expectedBindingDigest, byte[] source) {
         identity.requireObject(identity.projectId(), point);
         if (source.length > MAX_IMPORT_BYTES) throw new PlatformException(413, "SERIES_IMPORT_LIMIT", "CSV 文件最大为 1 MiB");
         String hash = digest(source);
         if (!preview && !hash.equals(expectedHash)) {
             throw new PlatformException(409, "SERIES_IMPORT_CHANGED", "上传文件已变更，请重新预检");
+        }
+        var bindings = jdbc.query("""
+            SELECT jsonb_build_array(device_id,channel,channel_id,binding_revision,valid_from,valid_to,
+              template_id,template_ver)::text FROM channel_binding WHERE project_id=? AND point_id=?
+            ORDER BY device_id,channel,valid_from FOR SHARE
+            """, (rs, index) -> rs.getString(1), identity.projectId(), point);
+        String bindingDigest = digest((identity.projectId() + "\n" + point + "\n" + String.join("\n", bindings))
+            .getBytes(StandardCharsets.UTF_8));
+        if (!preview && !bindingDigest.equals(expectedBindingDigest)) {
+            throw new PlatformException(409, "SERIES_BINDING_CHANGED", "工程、测点或通道绑定已变更，请重新预检");
         }
         var sheet = CsvRecords.read(source, 1000, HISTORY_HEADER.size(), MonitoringSeries::invalid);
         if (sheet.size() < 2 || !sheet.getFirst().stream().map(String::strip).toList().equals(HISTORY_HEADER)) {
@@ -170,7 +186,7 @@ public class MonitoringSeries {
             audit.append(identity.projectId(), point, identity.principal(), "monitoring.history.import",
                 json.createObjectNode().put("sha256", hash).put("inserted", accepted).put("duplicates", repeated));
         }
-        return new HistoryResult(hash, preview, accepted, repeated, List.copyOf(issues));
+        return new HistoryResult(hash, bindingDigest, preview, accepted, repeated, List.copyOf(issues));
     }
 
     private Raw readHistory(List<String> cells) throws JsonProcessingException {
@@ -187,8 +203,13 @@ public class MonitoringSeries {
 
     byte[] export(SessionIdentity identity, String point, OffsetDateTime from, OffsetDateTime to,
                   String granularity, String format) throws IOException {
+        return export(identity, point, from, to, granularity, format, "UTC");
+    }
+
+    byte[] export(SessionIdentity identity, String point, OffsetDateTime from, OffsetDateTime to,
+                  String granularity, String format, String timeZone) throws IOException {
         String effective = resolution(from, to, granularity);
-        var values = rows(identity, point, from, to, effective, 0, MAX_EXPORT_ROWS + 1, false);
+        var values = rows(identity, point, from, to, effective, 0, MAX_EXPORT_ROWS + 1, false, timeZone);
         if (values.size() > MAX_EXPORT_ROWS) {
             throw new PlatformException(413, "SERIES_EXPORT_LIMIT", "导出最多五万行，请缩短时间或选择更长聚合粒度");
         }
@@ -279,7 +300,7 @@ public class MonitoringSeries {
     record Correction(String pointId, String deviceId, String channel, OffsetDateTime sampledAt, Integer sequence,
                       Long expectedRevision, Boolean excluded, String reason) {}
     record HistoryIssue(int line, String message) {}
-    record HistoryResult(String sha256, boolean dryRun, int accepted, int duplicates, List<HistoryIssue> issues) {}
+    record HistoryResult(String sha256, String bindingDigest, boolean dryRun, int accepted, int duplicates, List<HistoryIssue> issues) {}
     private record HistoryKey(String deviceId, String channel, OffsetDateTime timestamp, int sequence) {}
     private record HistoryRow(int line, Raw sample) {}
 }

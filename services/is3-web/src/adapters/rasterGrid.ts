@@ -29,14 +29,38 @@ export function readAsciiGrid(source: string): RasterGrid {
     values.set(cells, row * columns)
   }
   return {
-    xul: required('xllcorner'), yul: required('yllcorner') + rows * cellSize,
+    xul: required('xllcorner'), yul: upperEdge(required('yllcorner'), rows, cellSize),
     rows, columns, cellSize, noData: required('nodata_value'), values,
   }
 }
 
+function decimalParts(values: number[]) {
+  const parts = values.map(value => {
+    const [mantissa, exp = '0'] = String(value).split('e')
+    return { value: BigInt(mantissa.replace('.', '')), power: Number(exp) - (mantissa.split('.')[1]?.length ?? 0) }
+  })
+  const scale = Math.min(...parts.map(part => part.power))
+  return { scale, values: parts.map(part => part.value * 10n ** BigInt(part.power - scale)) }
+}
+
+function upperEdge(bottom: number, rows: number, step: number) {
+  const { scale, values: [base, size] } = decimalParts([bottom, step])
+  return Number(String(base + BigInt(rows) * size) + 'e' + scale)
+}
+
+function gridIndex(a: number, b: number, step: number) {
+  const index = (a - b) / step
+  if (!Number.isFinite(index) || step <= 0) return NaN
+  const tolerance = 4 * Number.EPSILON * (Math.abs(a) + Math.abs(b) + step) / step
+  if (Math.abs(index - Math.round(index)) > tolerance) return Math.floor(index)
+  const { values: [left, right, size] } = decimalParts([a, b, step])
+  return left < right ? -1 : Number((left - right) / size)
+}
+
 export function sampleRaster(grid: RasterGrid, easting: number, northing: number) {
-  const column = Math.floor((easting - grid.xul) / grid.cellSize)
-  const row = Math.floor((grid.yul - northing) / grid.cellSize)
+  // 只在接近格线时以十进制复核，避免 0.3 / 0.1 被向下取到左格。
+  const column = gridIndex(easting, grid.xul, grid.cellSize)
+  const row = gridIndex(grid.yul, northing, grid.cellSize)
   if (!Number.isFinite(row) || !Number.isFinite(column) || column < 0 || column >= grid.columns || row < 0 || row >= grid.rows) {
     return undefined
   }

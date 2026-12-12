@@ -3583,6 +3583,11 @@ paths:
         schema:
           type: boolean
           default: false
+      - name: timeZone
+        in: query
+        schema:
+          type: string
+          default: UTC
       responses:
         '200':
           description: 查询原始观测或分、时、日的均值和极值
@@ -3685,6 +3690,12 @@ paths:
         schema:
           type: string
           pattern: ^[a-f0-9]{64}$
+      - name: expectedBindingDigest
+        in: query
+        description: 确认导入时必须提交本次预检返回的工程、测点和通道绑定摘要
+        schema:
+          type: string
+          pattern: ^[a-f0-9]{64}$
       responses:
         '200':
           description: 预检或原子补录历史 UTF-8 CSV
@@ -3783,6 +3794,11 @@ paths:
           - csv
           - xlsx
           default: csv
+      - name: timeZone
+        in: query
+        schema:
+          type: string
+          default: UTC
       responses:
         '200':
           description: 导出指定时段的 CSV 或 Excel
@@ -8177,6 +8193,9 @@ components:
         sha256:
           type: string
           pattern: ^[a-f0-9]{64}$
+        bindingDigest:
+          type: string
+          pattern: ^[a-f0-9]{64}$
         dryRun:
           type: boolean
         accepted:
@@ -8191,6 +8210,7 @@ components:
             $ref: '#/components/schemas/MonitoringHistoryIssue'
       required:
       - sha256
+      - bindingDigest
       - dryRun
       - accepted
       - duplicates

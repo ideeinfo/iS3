@@ -461,8 +461,13 @@ public class ProjectSetupRegistry {
     }
     @Transactional
     public SetupState publish(SessionIdentity identity, SetupChange change) {
+        return publish(identity, change, null);
+    }
+
+    @Transactional
+    public SetupState publish(SessionIdentity identity, SetupChange change, Long expectedDraftRevision) {
         String project=identity.projectId();
-        jdbc.queryForObject("SELECT project_id FROM project WHERE project_id=? FOR UPDATE",String.class,project);
+        lockWritableProject(project);
         Head before=head(project);
         JsonNode proposed=candidate(identity,change);
         boolean alreadyCurrent = change.version().equals(before.version());
@@ -471,6 +476,7 @@ public class ProjectSetupRegistry {
         if (!issues.isEmpty()) throw new PlatformException(422,"INVALID_SETUP",issues.getFirst().message(),
             issues.stream().map(SetupIssue::field).toList());
         if (alreadyCurrent) return state(identity);
+        long draftRevision = checkDraft(project, expectedDraftRevision);
         if (assets.projectSetup(project,change.version()).isEmpty()) {
             try {
                 assets.uploadAsset(identity,ASSET,change.version(),new ByteArrayResource(json.writeValueAsBytes(proposed)),
@@ -487,7 +493,8 @@ public class ProjectSetupRegistry {
             INSERT INTO project_setup_publication (project_id,generation,asset_id,version,author,published_at)
             VALUES (?,?,?,?,?,?)
             """, project,generation,ASSET,change.version(),identity.principal(),clock.instant().toString());
-        jdbc.update("DELETE FROM project_setup_draft WHERE project_id=?", project);
+        if (draftRevision > 0) jdbc.update("DELETE FROM project_setup_draft WHERE project_id=? AND draft_revision=?",
+            project, draftRevision);
         var detail=json.createObjectNode().put("version",change.version()).put("generation",generation);
         if (before.version()!=null) detail.put("previousVersion",before.version());
         audit.append(project,ASSET,identity.principal(),"publishProjectSetup",detail);
@@ -500,7 +507,7 @@ public class ProjectSetupRegistry {
         String project = identity.projectId();
         Head current = head(project);
         var rows = jdbc.query("""
-            SELECT base_generation, revision_version, draft_json, updated_by, updated_at
+            SELECT base_generation, revision_version, draft_json, updated_by, updated_at, draft_revision
             FROM project_setup_draft WHERE project_id=?
             """, (row, index) -> {
             long baseGen = row.getLong("base_generation");
@@ -509,14 +516,14 @@ public class ProjectSetupRegistry {
             String updatedBy = row.getString("updated_by");
             String updatedAt = row.getTimestamp("updated_at").toInstant().toString();
             return new SetupDraftState(true, current.generation(), baseGen, baseGen != current.generation(),
-                rev, config, updatedBy, updatedAt);
+                rev, config, updatedBy, updatedAt, row.getLong("draft_revision"));
         }, project);
         return rows.stream().findFirst()
-            .orElseGet(() -> new SetupDraftState(false, current.generation(), null, false, null, null, null, null));
+            .orElseGet(() -> new SetupDraftState(false, current.generation(), null, false, null, null, null, null, 0L));
     }
 
     @Transactional
-    public SetupDraftState saveDraft(SessionIdentity identity, SetupDraftRequest request) {
+    public SetupDraftState saveDraft(SessionIdentity identity, SetupDraftRequest request, Long expectedDraftRevision) {
         if (!identity.allObjects()) throw new PlatformException(403, "FORBIDDEN_SCOPE", "保存草稿需要工程级授权");
         if (request == null || request._configuration() == null || request.baseGeneration() == null || request.baseGeneration() < 0) {
             throw new PlatformException(422, "INVALID_SETUP", "请提供有效的草稿配置对象与基线代次", List.of("configuration"));
@@ -536,11 +543,14 @@ public class ProjectSetupRegistry {
             throw invalidDocument();
         }
         String project = identity.projectId();
+        lockWritableProject(project);
+        checkDraft(project, expectedDraftRevision);
         Instant now = clock.instant();
         jdbc.update("""
             INSERT INTO project_setup_draft (project_id, base_generation, revision_version, draft_json, updated_by, updated_at)
             VALUES (?, ?, ?, ?, ?, ?)
             ON CONFLICT (project_id) DO UPDATE SET
+              draft_revision = excluded.draft_revision,
               base_generation = excluded.base_generation,
               revision_version = excluded.revision_version,
               draft_json = excluded.draft_json,
@@ -553,15 +563,33 @@ public class ProjectSetupRegistry {
     }
 
     @Transactional
-    public SetupDraftState deleteDraft(SessionIdentity identity) {
+    public SetupDraftState deleteDraft(SessionIdentity identity, Long expectedDraftRevision) {
         if (!identity.allObjects()) throw new PlatformException(403, "FORBIDDEN_SCOPE", "重置草稿需要工程级授权");
         String project = identity.projectId();
-        int removed = jdbc.update("DELETE FROM project_setup_draft WHERE project_id=?", project);
+        lockWritableProject(project);
+        long revision = checkDraft(project, expectedDraftRevision);
+        int removed = jdbc.update("DELETE FROM project_setup_draft WHERE project_id=? AND draft_revision=?", project, revision);
         if (removed > 0) {
             audit.append(project, ASSET, identity.principal(), "deleteProjectSetupDraft", json.createObjectNode());
         }
         Head current = head(project);
-        return new SetupDraftState(false, current.generation(), null, false, null, null, null, null);
+        return new SetupDraftState(false, current.generation(), null, false, null, null, null, null, 0L);
+    }
+
+    private void lockWritableProject(String project) {
+        String status = jdbc.queryForObject("SELECT status FROM project WHERE project_id=? FOR UPDATE", String.class, project);
+        if (!"active".equals(status)) throw new PlatformException(409, "PROJECT_ARCHIVED", "工程已归档，请先恢复工程");
+    }
+
+    private long checkDraft(String project, Long expected) {
+        long current = jdbc.queryForObject("""
+            SELECT COALESCE((SELECT draft_revision FROM project_setup_draft WHERE project_id=?),0)
+            """, Long.class, project);
+        if (current != (expected == null ? 0 : expected)) {
+            throw new PlatformException(409, "DRAFT_CONFLICT", "草稿已由其他人更新，请核对后再保存",
+                List.of("expectedDraftRevision"));
+        }
+        return current;
     }
 
     @SuppressWarnings("unchecked")

@@ -1518,6 +1518,33 @@
               "type": "string",
               "format": "date-time"
             }
+          },
+          {
+            "name": "deviceId",
+            "in": "query",
+            "required": false,
+            "description": "限定设备标识",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "required": false,
+            "description": "限定物联通道",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "includeExcluded",
+            "in": "query",
+            "required": false,
+            "description": "回读被剔除观测的质量状态，数值返回空",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -8044,7 +8071,19 @@
         "x-roles": [
           "project_admin"
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "expectedDraftRevision",
+            "in": "query",
+            "required": false,
+            "description": "读到的草稿修订号。无草稿时传 0，过期写入返回 409。",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "发布配置或恢复历史修订",
@@ -10444,7 +10483,19 @@
         "x-roles": [
           "project_admin"
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "expectedDraftRevision",
+            "in": "query",
+            "required": false,
+            "description": "读到的草稿修订号。无草稿时传 0，过期写入返回 409。",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -10495,6 +10546,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "草稿已由其他人更新，请重新核对",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -10515,7 +10576,19 @@
         "x-roles": [
           "project_admin"
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "expectedDraftRevision",
+            "in": "query",
+            "required": false,
+            "description": "读到的草稿修订号。无草稿时传 0，过期写入返回 409。",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "重置后的服务端配置草稿状态",
@@ -10539,6 +10612,16 @@
           },
           "403": {
             "description": "当前身份没有操作权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "草稿已由其他人更新，请重新核对",
             "content": {
               "application/json": {
                 "schema": {
@@ -16585,6 +16668,16 @@
               "type": "boolean",
               "default": false
             }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "required": false,
+            "description": "聚合时按工程时区划分日界，未设置时使用 UTC",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
           }
         ],
         "responses": {
@@ -16766,6 +16859,15 @@
               "type": "string",
               "pattern": "^[a-f0-9]{64}$"
             }
+          },
+          {
+            "in": "query",
+            "name": "expectedBindingDigest",
+            "description": "确认导入时必须提交本次预检返回的工程、测点和通道绑定摘要",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
           }
         ],
         "responses": {
@@ -16920,6 +17022,16 @@
                 "xlsx"
               ],
               "default": "csv"
+            }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "required": false,
+            "description": "聚合时按工程时区划分日界，未设置时使用 UTC",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
             }
           }
         ],
@@ -20716,6 +20828,18 @@
           "templateVersion": {
             "type": "string",
             "minLength": 1
+          },
+          "deviceId": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "sequence": {
+            "type": "integer"
+          },
+          "manuallyExcluded": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -26152,6 +26276,11 @@
           },
           "updatedAt": {
             "type": "string"
+          },
+          "draftRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           }
         }
       },
@@ -29149,6 +29278,10 @@
             "items": {
               "$ref": "#/components/schemas/MonitoringHistoryIssue"
             }
+          },
+          "bindingDigest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
           }
         },
         "required": [
@@ -29156,7 +29289,8 @@
           "dryRun",
           "accepted",
           "duplicates",
-          "issues"
+          "issues",
+          "bindingDigest"
         ]
       },
       "EmergencyEvent": {

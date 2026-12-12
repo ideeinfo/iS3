@@ -344,6 +344,7 @@ const frequencyChart = computed<EChartsOption>(() => ({
       <ElRadioButton value="spectrum" :disabled="!canRead">{{ t('频谱诊断', 'Spectrum diagnostics') }}</ElRadioButton>
     </ElRadioGroup>
     <MonitoringSeriesPanel v-if="selectedTool === 'series'" :points="supportedPoints"
+      :time-zone="project.setup?.flood?.replay?.timeZone || signalConfig?.timeZone || project.setup?.profile.resultBinding?.timeZone || 'Asia/Shanghai'"
       :initial-point="point" :initial-from="from" :initial-to="to" @changed="refresh" />
     <MonitoringRulesPanel v-else-if="selectedTool === 'rules'" :points="supportedPoints" />
     <ElEmpty v-else-if="!canRead" :description="t('当前账号没有查看监测时序的权限。', 'This account cannot read monitoring time series.')" />

@@ -39,16 +39,16 @@ public class ProjectSetupController implements ProjectSetupApi {
     @Override public ResponseEntity<SetupCheck> previewProjectSetup(SetupChange change) {
         return ResponseEntity.ok(registry.preview(SessionIdentity.require(request),change));
     }
-    @Override public ResponseEntity<SetupState> publishProjectSetup(SetupChange change) {
-        return ResponseEntity.ok(registry.publish(SessionIdentity.require(request),change));
+    @Override public ResponseEntity<SetupState> publishProjectSetup(SetupChange change, Long expectedDraftRevision) {
+        return ResponseEntity.ok(registry.publish(SessionIdentity.require(request), change, expectedDraftRevision));
     }
     @Override public ResponseEntity<SetupDraftState> getProjectSetupDraft() {
         return ResponseEntity.ok(registry.getDraft(SessionIdentity.require(request)));
     }
-    @Override public ResponseEntity<SetupDraftState> saveProjectSetupDraft(SetupDraftRequest setupDraftRequest) {
-        return ResponseEntity.ok(registry.saveDraft(SessionIdentity.require(request), setupDraftRequest));
+    @Override public ResponseEntity<SetupDraftState> saveProjectSetupDraft(SetupDraftRequest setupDraftRequest, Long expectedDraftRevision) {
+        return ResponseEntity.ok(registry.saveDraft(SessionIdentity.require(request), setupDraftRequest, expectedDraftRevision));
     }
-    @Override public ResponseEntity<SetupDraftState> deleteProjectSetupDraft() {
-        return ResponseEntity.ok(registry.deleteDraft(SessionIdentity.require(request)));
+    @Override public ResponseEntity<SetupDraftState> deleteProjectSetupDraft(Long expectedDraftRevision) {
+        return ResponseEntity.ok(registry.deleteDraft(SessionIdentity.require(request), expectedDraftRevision));
     }
 }

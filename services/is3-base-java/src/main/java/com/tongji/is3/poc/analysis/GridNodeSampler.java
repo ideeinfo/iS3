@@ -79,11 +79,13 @@ public final class GridNodeSampler {
         long aboveThreshold = 0;
         double sum = 0;
         double max = 0;
-        for (var row : values) {
-            for (var raw : row) {
+        for (int row = 0; row < values.length; row++) {
+            for (int column = 0; column < values[row].length; column++) {
+                var raw = values[row][column];
                 if (raw.compareTo(noData) == 0 || raw.signum() == 0) continue;
                 double depth = raw.doubleValue();
-                if (!(depth > 0 && depth <= 12000)) throw new IllegalArgumentException("Invalid flood depth");
+                if (!(depth > 0 && depth <= 12000)) throw new IllegalArgumentException(
+                    "第 " + (row + 1) + " 行第 " + (column + 1) + " 列水深超出 0 至 12000 米范围");
                 wet++;
                 if (raw.compareTo(threshold) >= 0) aboveThreshold++;
                 sum += depth;

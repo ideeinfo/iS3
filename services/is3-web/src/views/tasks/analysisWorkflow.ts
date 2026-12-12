@@ -1,4 +1,5 @@
 import { onBeforeUnmount, ref } from 'vue'
+import { frameObservation } from '../iot/frameObservation'
 import { PlatformError } from '../../api/platformClient'
 import type { components, operations } from '../../generated/platform.openapi'
 import { useWorkbench } from '../../workbench/context'
@@ -92,6 +93,7 @@ export function useAnalysisWorkflow() {
 }
 
 export function observed(series: Observation[], frame: string) {
-  return series.find(point => Date.parse(point.sampledAt) === Date.parse(frame))?.value ?? null
+  const row = frameObservation(series, frame)
+  return !row || row === 'ambiguous' || row.manuallyExcluded || row.quality === 'missing' ? null : row.value
 }
 

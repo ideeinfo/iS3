@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ElAlert, ElButton, ElCard, ElDialog, ElForm, ElFormItem, ElInput, ElOption, ElSelect, ElTable, ElTableColumn, ElUpload } from 'element-plus'
 import type { UploadFile } from 'element-plus'
 import type { EChartsOption } from 'echarts'
+import { projectInstant, projectTimestamp } from './projectTimestamp'
 import { PlatformError } from '../../api/platformClient'
 import WorkChart from '../../components/WorkChart.vue'
 import type { components } from '../../generated/platform.openapi'
@@ -14,9 +15,11 @@ type Page = components['schemas']['MonitoringSeriesPage']
 type History = components['schemas']['MonitoringHistoryResult']
 type Resolution = 'auto' | Page['resolution']
 
-const props = defineProps<{ points: ListedObject[]; initialPoint?: string; initialFrom?: string; initialTo?: string }>()
+const props = defineProps<{ points: ListedObject[]; initialPoint?: string; initialFrom?: string; initialTo?: string; timeZone?: string }>()
 const emit = defineEmits<{ changed: [] }>()
 const { api, auth, sessionKey, t } = useWorkbench()
+const zone = computed(() => props.timeZone || 'Asia/Shanghai')
+const stamp = (value: number) => projectTimestamp(value, zone.value).replace('T', ' ')
 const from = ref(localTime(props.initialFrom, -3600000))
 const to = ref(localTime(props.initialTo, 0))
 const selectedPoint = ref(props.initialPoint || '')
@@ -48,57 +51,75 @@ const chart = computed<EChartsOption>(() => {
     if (!channels.has(key)) channels.set(key, [])
     channels.get(key)!.push([Date.parse(row.sampledAt), row.mean ?? row.value ?? null])
   }
-  return { animation: false, legend: { show: channels.size > 1 }, tooltip: { trigger: 'axis' }, grid: { left: 66, right: 30 },
-    xAxis: { type: 'time' }, yAxis: { type: 'value', scale: true },
+  return { animation: false, legend: { show: channels.size > 1 }, useUTC: true, tooltip: { trigger: 'axis', axisPointer: { label: { formatter: item => stamp(Number(item.value)) } } }, grid: { left: 66, right: 30 },
+    xAxis: { type: 'time', axisLabel: { formatter: (time: number) => stamp(time).slice(5, 16) } }, yAxis: { type: 'value', scale: true },
     series: [...channels].map(([name, data]) => ({ type: 'line', name, data, showSymbol: false })) }
 })
 let request: AbortController | undefined
-watch(sessionKey, () => {
-  request?.abort(); result.value = undefined; file.value = undefined; fileRevision.value++; importPreview.value = undefined
-  correction.value = false; error.value = ''; status.value = ''; offset.value = 0
+function cancel() {
+  request?.abort()
+  outstanding.value = false
+  correction.value = false
+  reason.value = ''; selectedRow.value = undefined
+  importPreview.value = undefined
+  error.value = ''; status.value = ''
+}
+function begin() {
+  request?.abort()
+  const controller = new AbortController()
+  request = controller
+  outstanding.value = true
+  error.value = ''
+  return controller.signal
+}
+onBeforeUnmount(cancel)
+watch([sessionKey, selectedPoint, from, to, resolution, zone], ([key, point], [previousKey, previousPoint]) => {
+  cancel()
+  result.value = undefined; offset.value = 0
+  if (key !== previousKey || point !== previousPoint) { file.value = undefined; fileRevision.value++ }
+}, { flush: 'sync' })
+watch([zone, () => props.initialFrom, () => props.initialTo], () => {
+  from.value = localTime(props.initialFrom, -3600000)
+  to.value = localTime(props.initialTo, 0)
 })
 watch(() => props.points, points => {
   if (!points.some(item => String(item.objectId) === String(selectedPoint.value))) selectedPoint.value = String(points[0]?.objectId ?? '')
 }, { immediate: true })
-watch(selectedPoint, () => { result.value = undefined; offset.value = 0; importPreview.value = undefined })
 
 function localTime(value: string | undefined, delta: number) {
   const parsed = value ? Date.parse(value) : NaN
-  const date = new Date(Number.isFinite(parsed) ? parsed : Date.now() + delta)
-  const wallTime = new Date(date.getTime() - date.getTimezoneOffset() * 60000)
-  return wallTime.toISOString().slice(0, 16)
+  return projectTimestamp(Number.isFinite(parsed) ? parsed : Date.now() + delta, zone.value).slice(0, 16)
 }
 function params() {
-  const a = new Date(from.value)
-  const b = new Date(to.value)
+  const a = projectInstant(from.value, zone.value)
+  const b = projectInstant(to.value, zone.value)
   if (!selectedPoint.value || Number.isNaN(a.getTime()) || Number.isNaN(b.getTime()) || a >= b) {
     throw new Error(t('请选择测点与有效的起止时间。', 'Choose a point and an increasing time range.'))
   }
-  return { pointId: selectedPoint.value, from: a.toISOString(), to: b.toISOString(), resolution: resolution.value }
+  return { pointId: selectedPoint.value, from: a.toISOString(), to: b.toISOString(), timeZone: zone.value, resolution: resolution.value }
 }
 
 async function load(start = 0) {
-  request?.abort()
-  const controller = new AbortController()
-  request = controller
-  error.value = ''; outstanding.value = true
+  const signal = begin()
   try {
     const values = params()
     const data = await api.json<Page>('/monitoring/series', {
-      query: { ...values, offset: start, limit: pageSize, includeExcluded: values.resolution === 'raw' }, signal: controller.signal,
+      query: { ...values, offset: start, limit: pageSize, includeExcluded: values.resolution === 'raw' }, signal,
     })
-    if (!controller.signal.aborted) { result.value = data; offset.value = start }
+    if (!signal.aborted) { result.value = data; offset.value = start }
   } catch (failure) {
-    if (!controller.signal.aborted) error.value = failure instanceof Error ? failure.message : t('读取失败。', 'Read failed.')
+    if (!signal.aborted) error.value = failure instanceof Error ? failure.message : t('读取失败。', 'Read failed.')
   } finally {
-    if (!controller.signal.aborted) outstanding.value = false
+    if (!signal.aborted) outstanding.value = false
   }
 }
 
 async function download(format: 'csv' | 'xlsx') {
+  if (outstanding.value) return
+  const signal = begin()
   try {
-    error.value = ''
-    const blob = await api.blob('/monitoring/series/export', { query: { ...params(), format } })
+    const blob = await api.blob('/monitoring/series/export', { query: { ...params(), format }, signal })
+    if (signal.aborted) return
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.download = 'observations.' + format
@@ -106,7 +127,9 @@ async function download(format: 'csv' | 'xlsx') {
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 0)
   } catch (failure) {
-    error.value = failure instanceof Error ? failure.message : t('导出失败。', 'Export failed.')
+    if (!signal.aborted) error.value = failure instanceof Error ? failure.message : t('导出失败。', 'Export failed.')
+  } finally {
+    if (!signal.aborted) outstanding.value = false
   }
 }
 
@@ -117,45 +140,52 @@ function edit(row: Row) {
 async function saveCorrection() {
   const row = selectedRow.value
   if (!row || row.sequence == null || !reason.value.trim()) return
-  outstanding.value = true; error.value = ''
+  const signal = begin()
   try {
-    await api.json<void>('/monitoring/series/quality', { method: 'PUT', body: {
+    await api.json<void>('/monitoring/series/quality', { method: 'PUT', signal, body: {
       pointId: selectedPoint.value, deviceId: row.deviceId, channel: row.channel, sampledAt: row.sampledAt,
       sequence: row.sequence, expectedRevision: row.correctionRevision, excluded: !row.manuallyExcluded, reason: reason.value,
     } })
+    if (signal.aborted) return
     correction.value = false
     status.value = row.manuallyExcluded ? t('观测已恢复。', 'Sample restored.') : t('已记录原因并剔除毛刺。', 'Spike excluded with reason.')
     emit('changed')
     await load(offset.value)
   } catch (failure) {
+    if (signal.aborted) return
     error.value = failure instanceof Error ? failure.message : t('质量修订失败。', 'Correction failed.')
   } finally {
-    outstanding.value = false
+    if (!signal.aborted) outstanding.value = false
   }
 }
 
 function chooseFile(upload: UploadFile) {
+  cancel()
   file.value = upload.raw
   importPreview.value = undefined
 }
 async function importHistory(dryRun: boolean) {
   if (!file.value || !selectedPoint.value) return
   if (!dryRun && (!importPreview.value || importPreview.value.issues.length)) return
-  outstanding.value = true; error.value = ''; status.value = ''
+  const signal = begin(); status.value = ''
   try {
     const data = await api.json<History>('/monitoring/series/imports', {
-      method: 'POST', binary: file.value, query: { pointId: selectedPoint.value, dryRun,
+      method: 'POST', signal, binary: file.value, query: { pointId: selectedPoint.value, dryRun,
+        expectedBindingDigest: dryRun ? undefined : importPreview.value?.bindingDigest,
         expectedSha256: dryRun ? undefined : importPreview.value?.sha256 },
     })
+    if (signal.aborted) return
     if (dryRun) { importPreview.value = data; return }
     status.value = t(`已补录 ${data.accepted} 条，重复 ${data.duplicates} 条。`, `Imported ${data.accepted}; ${data.duplicates} duplicates.`)
     file.value = undefined; fileRevision.value++; importPreview.value = undefined
     emit('changed')
     await load()
   } catch (failure) {
+    if (signal.aborted) return
+    importPreview.value = undefined
     error.value = failure instanceof PlatformError ? failure.message : t('CSV 导入失败。', 'CSV import failed.')
   } finally {
-    outstanding.value = false
+    if (!signal.aborted) outstanding.value = false
   }
 }
 </script>
@@ -165,10 +195,10 @@ async function importHistory(dryRun: boolean) {
     <ElCard shadow="never">
       <template #header>
         <div class="series-heading">
-          <h2>{{ t('时序数据', 'Time series') }}</h2>
+          <h2>{{ t('时序数据', 'Time series') }} · {{ zone }}</h2>
           <div>
-            <ElButton size="small" :disabled="!selectedPoint" data-testid="r3-export-csv" @click="download('csv')">{{ t('导出 CSV', 'Export CSV') }}</ElButton>
-            <ElButton size="small" :disabled="!selectedPoint" data-testid="r3-export-xlsx" @click="download('xlsx')">{{ t('导出 Excel', 'Export Excel') }}</ElButton>
+            <ElButton size="small" :disabled="!selectedPoint || outstanding" data-testid="r3-export-csv" @click="download('csv')">{{ t('导出 CSV', 'Export CSV') }}</ElButton>
+            <ElButton size="small" :disabled="!selectedPoint || outstanding" data-testid="r3-export-xlsx" @click="download('xlsx')">{{ t('导出 Excel', 'Export Excel') }}</ElButton>
           </div>
         </div>
       </template>
@@ -192,7 +222,7 @@ async function importHistory(dryRun: boolean) {
       <template v-if="result">
         <WorkChart v-if="result.items.length" :option="chart" class="series-chart" :label="t('时序观测图', 'Observation chart')" />
         <ElTable :data="result.items" :empty-text="t('时段内没有观测。', 'No samples in this range.')" data-testid="r3-series-table">
-          <ElTableColumn prop="sampledAt" :label="t('观测时间', 'Sample time')" min-width="175" />
+          <ElTableColumn :label="t('观测时间', 'Sample time')" min-width="175"><template #default="{ row }">{{ stamp(Date.parse(row.sampledAt)) }}</template></ElTableColumn>
           <ElTableColumn :label="t('通道', 'Channel')" min-width="120"><template #default="{ row }">{{ row.deviceId }} / {{ row.channel }}</template></ElTableColumn>
           <ElTableColumn v-if="result.resolution === 'raw'" prop="value" :label="t('数值', 'Value')" width="82" />
           <template v-else>

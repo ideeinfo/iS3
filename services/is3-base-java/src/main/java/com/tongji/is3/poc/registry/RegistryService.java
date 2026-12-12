@@ -330,10 +330,12 @@ public class RegistryService {
     }
 
     void lockProject(String project) {
-        if (jdbc.query("""
-            SELECT project_id FROM project WHERE project_id = ? FOR NO KEY UPDATE
-            """, (row, index) -> row.getString(1), project).isEmpty()) {
-            throw new PlatformException(403, "FORBIDDEN_SCOPE", "项目不在会话授权范围内");
+        var statuses = jdbc.query("""
+            SELECT status FROM project WHERE project_id = ? FOR NO KEY UPDATE
+            """, (row, index) -> row.getString(1), project);
+        if (statuses.isEmpty()) throw new PlatformException(403, "FORBIDDEN_SCOPE", "项目不在会话授权范围内");
+        if (!"active".equals(statuses.getFirst())) {
+            throw new PlatformException(409, "PROJECT_ARCHIVED", "工程已归档，请先恢复工程");
         }
     }
 

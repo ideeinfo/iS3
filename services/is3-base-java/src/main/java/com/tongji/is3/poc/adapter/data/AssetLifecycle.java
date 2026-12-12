@@ -161,6 +161,8 @@ class AssetLifecycle {
                 JOIN target t ON (h.project_id,h.asset_id,h.version)=(t.project_id,t.asset_id,t.version)
             UNION SELECT 'runInput',r.run_id,r.run_id FROM run_input r
                 JOIN target t ON (r.project_id,r.asset_id,r.asset_ver)=(t.project_id,t.asset_id,t.version)
+            UNION SELECT 'runSummary',r.run_id,r.run_id FROM flood_run_summary r
+                JOIN target t ON (r.project_id,r.asset_id,r.version)=(t.project_id,t.asset_id,t.version)
             UNION SELECT 'runResult',r.result_id,r.result_id FROM result_frame r
                 JOIN target t ON (r.project_id,r.asset_id,r.asset_ver)=(t.project_id,t.asset_id,t.version)
             UNION SELECT 'runResult',r.result_id,r.result_id FROM result_record r JOIN target t USING(project_id)

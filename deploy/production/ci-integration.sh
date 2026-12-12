@@ -35,3 +35,16 @@ export IS3_TEST_OFFICIAL_ROOT="$target/registry-fixture"
 python3 scripts/prepare-ci-registry-fixture.py "$IS3_TEST_OFFICIAL_ROOT"
 mvn -B -f services/is3-base-java/pom.xml clean test
 python3 scripts/check-junit-reports.py
+node scripts/check-engineering-values.cjs
+# 仅归档用例名和结果，避免收集测试进程环境及输出。
+python3 - <<'PY'
+import json
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+cases = []
+for report in sorted(Path("services/is3-base-java/target/surefire-reports").glob("TEST-*.xml")):
+    cases.extend({"class": case.attrib["classname"], "name": case.attrib["name"], "result": "passed"}
+                 for case in ET.parse(report).getroot().findall("testcase"))
+print(json.dumps(cases, ensure_ascii=False))
+PY
