@@ -25,7 +25,11 @@ assert.equal(sampleRaster(small, 0.29999999999999993, 0.05).col, 3)
 assert.equal(sampleRaster(small, 0.4, 0.05), undefined)
 const vertical = readAsciiGrid('ncols 1\nnrows 3\nxllcorner 0\nyllcorner -0.1\ncellsize 0.1\nNODATA_value -9999\n0\n1\n-9999\n')
 assert.equal(sampleRaster(vertical, 0, 0).value, null)
-const {projectInstant} = load(base + '/views/iot/projectTimestamp')
+const {bindingInterval,projectInstant} = load(base + '/views/iot/projectTimestamp')
+assert.equal(bindingInterval('0001-01-01T00:00:00Z', null, 'Asia/Shanghai', '初始', '至今'), '初始 → 至今')
+assert.equal(bindingInterval('2026-11-16T00:10:00Z', '2026-11-16T00:35:00Z', 'Asia/Shanghai', '初始', '至今'),
+  '2026-11-16 08:10:00 → 2026-11-16 08:35:00')
+assert.equal(bindingInterval(null, null, 'UTC', 'Initial', 'Present'), '')
 for (const tz of ['Asia/Shanghai','UTC']) {
   process.env.TZ = tz
   assert.equal(projectInstant('2026-11-16T08:10', 'Asia/Shanghai').toISOString(), '2026-11-16T00:10:00.000Z')

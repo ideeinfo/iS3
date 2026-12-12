@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ElAlert, ElButton, ElCard, ElDialog, ElForm, ElFormItem, ElInput, ElOption, ElSelect, ElTable, ElTableColumn, ElUpload } from 'element-plus'
 import type { UploadFile } from 'element-plus'
 import type { EChartsOption } from 'echarts'
-import { projectInstant, projectTimestamp } from './projectTimestamp'
+import { bindingInterval, projectInstant, projectTimestamp } from './projectTimestamp'
 import { PlatformError } from '../../api/platformClient'
 import RoleActionGuard from '../../components/RoleActionGuard.vue'
 import WorkChart from '../../components/WorkChart.vue'
@@ -22,9 +22,7 @@ const { api, auth, sessionKey, t } = useWorkbench()
 const zone = computed(() => props.timeZone || 'Asia/Shanghai')
 const stamp = (value: number) => projectTimestamp(value, zone.value).replace('T', ' ')
 function interval(start?: string | null, end?: string | null) {
-  if (!start) return ''
-  const first = start.startsWith('0001-') ? t('初始', 'Initial') : stamp(Date.parse(start))
-  return `\${first} → \${end ? stamp(Date.parse(end)) : t('至今', 'Present')}`
+  return bindingInterval(start, end, zone.value, t('初始', 'Initial'), t('至今', 'Present'))
 }
 const from = ref(localTime(props.initialFrom, -3600000))
 const to = ref(localTime(props.initialTo, 0))

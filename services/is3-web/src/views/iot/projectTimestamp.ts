@@ -22,3 +22,10 @@ export function projectInstant(local: string, zone: string) {
   }
   return new Date(matches.size === 1 ? [...matches][0] : NaN)
 }
+
+export function bindingInterval(start: string | null | undefined, end: string | null | undefined,
+  zone: string, initial: string, present: string) {
+  if (!start) return ''
+  const local = (value: string) => projectTimestamp(Date.parse(value), zone).replace('T', ' ')
+  return (start.startsWith('0001-') ? initial : local(start)) + ' → ' + (end ? local(end) : present)
+}
