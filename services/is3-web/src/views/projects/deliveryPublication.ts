@@ -2,12 +2,12 @@ import type { PlatformClient } from '../../api/platformClient'
 import type { components } from '../../generated/platform.openapi'
 import { checkProjectSetup, replayService, type RunPlan } from '../../stores/projectSetup'
 import type { DeliveryData } from './deliveryTables'
+import { sha256Hex, uploadDeliveryFile, type DeliveryFile } from './deliveryUpload'
 
 type Project = components['schemas']['ProjectSummary']
 type Ref = components['schemas']['AssetRef']
 type Meta = components['schemas']['FileMeta']
 type Translate = (zh:string, en:string) => string
-export type DeliveryFile = { ref: Ref; contents: Blob; name:string; meta:Meta }
 
 export async function prepareDelivery(project: Project, data: DeliveryData, sources: Record<string, File>,
     t: Translate) {
@@ -21,8 +21,7 @@ export async function prepareDelivery(project: Project, data: DeliveryData, sour
   const verticalDatum = project.spatial.verticalDatum
   if (!spatialRef || !verticalDatum) throw Error(t('请先登记坐标与高程基准', 'Register spatial and height datums first'))
   async function register(id:string, contents:Blob, name:string, mediaType:string) {
-    const hash = await crypto.subtle.digest('SHA-256', await contents.arrayBuffer())
-    const sha256 = Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('')
+    const sha256 = await sha256Hex(contents)
     const ref = { assetId:id + '-' + sha256.slice(0,16), version }
     const meta:Meta = { ...ref, byteSize:contents.size, mediaType, sha256 }
     files.push({ ref, contents, name, meta })
@@ -121,8 +120,9 @@ export async function prepareDelivery(project: Project, data: DeliveryData, sour
 export async function publishDelivery(api: PlatformClient, plan: Awaited<ReturnType<typeof prepareDelivery>>,
   signal:AbortSignal, progress:(n:number)=>void, t:Translate) {
   for (const [i,f] of plan.files.entries()) {
-    const saved = await api.uploadAsset(f.ref, f.contents, { scope:'project',mediaType:f.meta.mediaType,fileName:f.name,signal })
-    if (saved.sha256 !== f.meta.sha256 || saved.byteSize !== f.meta.byteSize || saved.mediaType !== f.meta.mediaType)
+    const saved = await uploadDeliveryFile(api,f,signal)
+    if (!saved || String(saved.assetId) !== String(f.ref.assetId) || saved.version !== f.ref.version ||
+        saved.sha256 !== f.meta.sha256 || saved.byteSize !== f.meta.byteSize || saved.mediaType !== f.meta.mediaType)
       throw Error(t('文件摘要或格式不一致', 'Asset does not match its digest or format') + ' · ' + f.name)
     progress(i+1)
   }

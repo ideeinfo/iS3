@@ -72,3 +72,56 @@ assert.deepEqual(checked.daily.map(d=>[d.day,d.pointId,d.valid,d.kWh,d.missing])
  ['2026-11-15','M',1,1,0],['2026-11-15','N',1,2,0],['2026-11-16','M',0,0,1],['2026-11-16','N',1,0,0]])
 assert.throws(()=>inspectDelivery('energy',objects,{...energy,readings:energy.readings.concat(energy.readings)},t),/重复/)
 console.log('桥梁漏点、期次交换、毫米换算、建筑强度、同刻分表、日界与缺测核对通过')
+
+async function checkDeliveryUpload() {
+  const { uploadDeliveryFile } = load(base+'/views/projects/deliveryUpload')
+  const size = 1024 * 1024
+  const contents = new Blob([Buffer.alloc(size,1), Buffer.alloc(size,2), Buffer.from('尾片')])
+  const ref = { assetId:'MODEL', version:'1' }
+  const digest = b => require('node:crypto').createHash('sha256').update(b).digest('hex')
+  const meta = { ...ref, mediaType:'application/octet-stream', byteSize:contents.size, sha256:digest(new Uint8Array(await contents.arrayBuffer())) }
+  const file = { ref, contents, name:'结构.fbx', meta }
+  const requests=[], received=[]
+  let previous, exists=false, denied=false
+  const api = {
+    uploadAsset:async (_ref, input) => { assert.equal(input.size,1); return meta },
+    json:async (route, options) => {
+      requests.push(options.method ?? 'GET')
+      if(route==='/open/assets') return exists?[meta]:[]
+      if(route==='/assets/upload-sessions'){
+        assert.equal(options.body.files[0].logicalPath,file.name)
+        assert.equal(options.body.chunkSize,size)
+        assert.equal(options.body.scope,'project')
+        return {sessionId:'A',files:[{fileKey:'f',totalChunks:3}],chunkSize:size}
+      }
+      if(options.method==='DELETE')return
+      if(route.endsWith('/commit')){
+        assert.equal(digest(Buffer.concat(received)),meta.sha256)
+        return {asset:meta}
+      }
+      assert.equal(options.method,'PUT')
+      if(denied) throw Object.assign(new Error('校验未通过'),{status:422})
+      const part=Buffer.from(await options.binary.arrayBuffer())
+      assert.equal(digest(part),options.headers['X-IS3-Chunk-Sha256'])
+      const index=options.params.chunkIndex
+      if(index===1 && !previous){ previous=part; throw new TypeError('连接中断') }
+      if(index===1)assert.deepEqual(part,previous)
+      assert.equal(received.length,index)
+      received.push(part)
+    },
+  }
+  const signal=new AbortController().signal
+  assert.equal(await uploadDeliveryFile(api,{...file,contents:new Blob(['1'])},signal),meta)
+  assert.equal(await uploadDeliveryFile(api,file,signal),meta)
+  assert.deepEqual(requests,['GET','POST','PUT','PUT','PUT','PUT','POST'])
+  requests.length=0
+  exists=true
+  assert.equal(await uploadDeliveryFile(api,file,signal),meta)
+  assert.deepEqual(requests,['GET'])
+  requests.length=0
+  exists=false; denied=true
+  await assert.rejects(uploadDeliveryFile(api,file,signal),/校验未通过/)
+  assert.deepEqual(requests,['GET','POST','PUT','DELETE'])
+  console.log('小文件直传、大文件逐片校验、断网重试、原件复用、拒绝时终止会话通过')
+}
+checkDeliveryUpload().catch(e=>{console.error(e.message);process.exitCode=1})
