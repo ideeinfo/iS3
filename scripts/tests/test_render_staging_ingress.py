@@ -1,6 +1,7 @@
 import importlib.util
 from pathlib import Path
 import unittest
+import re
 
 
 WORKSPACE = Path(__file__).resolve().parents[2]
@@ -25,7 +26,18 @@ class StagingIngressTest(unittest.TestCase):
             self.production.split("geo $realip_remote_addr $is3_lan_peer")[0],
         )
         self.assertIn("map $request_method $is3_lan_peer {\n    default 0;\n}", staging)
-        self.assertIn('Cache-Control "private, no-store"', staging)
+        self.assertIn("add_header Cache-Control $is3_api_cache_control always;", staging)
+        cache = staging.split('map "$request_method:$uri" $is3_api_cache_control {', 1)[1].split('}', 1)[0]
+        self.assertIn('default "private, no-store";', cache)
+        rules = re.findall(r'"~([^"]+)" "([^"]+)";', cache)
+        self.assertEqual(len(rules), 1)
+        for prefix in ("api", "poc"):
+            path = f"/{prefix}/v1/assets/FILE/versions/v1/entries/child"
+            for method in ("GET", "HEAD", "POST", "DELETE", "PUT"):
+                for target in (path, path.rsplit("/entries", 1)[0], f"/{prefix}/v1/auth/me"):
+                    value = next((v for pattern, v in rules if re.fullmatch(pattern, f"{method}:{target}")), "private, no-store")
+                    immutable = method in ("GET", "HEAD") and target == path
+                    self.assertEqual(value, "private, max-age=3600, immutable" if immutable else "private, no-store")
         self.assertNotIn("192.168.0.0/16", staging)
 
     def test_only_connects_to_staging_upstreams(self):

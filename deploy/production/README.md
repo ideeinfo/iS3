@@ -50,3 +50,9 @@ bash deploy/production/restore-drill.sh .env.production \
 ```
 
 生产挂载了历史只读资料时，随发布点单独保管 `/samples` 与 `/official-cases` 的文件归档和摘要。恢复后按 `legacy-installation.yml` 重新挂载这些资料。技术备份在专用目录生成，保留周期由文件所在主机的容量与管理策略决定。 [TimescaleDB 逻辑备份与恢复](https://www.tigerdata.com/docs/deploy/self-hosted/backup-and-restore/logical-backup)
+
+### 发布与备份完整性
+
+用 `python3 scripts/check-deploy-guardrails.py --render-public` 生成公网配置，提交前与受控站点文件逐行比较。托管 CI 单独启动测试数据库、对象存储和物联服务，运行完整 Maven 测试并逐类核验 Surefire 报告。CI 用合成工作簿和范围读取样本验证导入契约，实物回归在挂载官方资料的完整工作区另行执行。
+
+清单第二版合并主资产、包内文件与离线引用。历史工程需在受限文件 `/etc/is3/production/backup.env` 中设置 `IS3_LIBRARY_ARCHIVE` 指向含 samples 和 official-cases 的独立归档。手工备份和恢复时也需导出该变量。演练可读第一版清单，并在恢复的数据库上重新生成第二版清单核对备份实物。异机副本需另存独立归档及其摘要。备份文件系统达到 85% 或剩余少于 20 GiB 时在服务日志中告警，继续备份，不自动删除历史数据。

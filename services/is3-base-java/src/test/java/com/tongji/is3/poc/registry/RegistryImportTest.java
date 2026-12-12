@@ -196,7 +196,7 @@ class RegistryImportTest {
 
     @Test
     void parsesOfficialExcelFromSixthRowAndColumnB() throws Exception {
-        Path root = Path.of("../../../同济两新项目/深化设计/测试数据集-三大验证案例");
+        Path root = Path.of(System.getenv().getOrDefault("IS3_TEST_OFFICIAL_ROOT", "../../../同济两新项目/深化设计/测试数据集-三大验证案例"));
         assumeTrue(Files.isDirectory(root), "Official case dataset is mounted in the full workspace");
         var parser = new OfficialExcelParser();
         try (var stream = Files.newInputStream(root.resolve("01_桥梁监测官方案例/裂缝监测点数据表.xlsx"))) {
@@ -220,7 +220,7 @@ class RegistryImportTest {
 
     @Test
     void seedsThreeProjectTreesAndKeepsOriginalCaseAssetsScoped() throws Exception {
-        Path official = Path.of("../../../同济两新项目/深化设计/测试数据集-三大验证案例");
+        Path official = Path.of(System.getenv().getOrDefault("IS3_TEST_OFFICIAL_ROOT", "../../../同济两新项目/深化设计/测试数据集-三大验证案例"));
         assumeTrue(Files.isDirectory(official), "Official case dataset is mounted in the full workspace");
         Path packaged = Path.of("../../samples");
         assumeTrue(Files.isDirectory(packaged), "R3 contract samples are mounted");

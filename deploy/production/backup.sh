@@ -17,6 +17,11 @@ compose=(docker compose --project-directory "$repo" --env-file "$environment" -p
   -f "$repo/docker-compose.prod.yml")
 if [[ -n "$override" ]]; then compose+=(-f "$override"); fi
 
+available=$(df -Pk "$IS3_BACKUP_DIR" | awk 'END {print $4}')
+used=$(df -Pk "$IS3_BACKUP_DIR" | awk 'END {gsub("%","",$5); print $5}')
+if (( used >= 85 || available < 20971520 )); then
+  printf '容量告警：已用 %s%%，剩余 %s KiB，请核查异机副本与增长率，继续备份。\n' "$used" "$available" >&2
+fi
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 test ! -e "$IS3_BACKUP_DIR/$stamp"
 staging=$(mktemp -d "$IS3_BACKUP_DIR/.stage.XXXXXX")
@@ -52,6 +57,7 @@ snapshot_pid=
 python3 "$scripts/verify-upload-archive.py" "$staging/database-inventory.json" "$staging/legacy-uploads.tar"
 "${compose[@]}" --profile maintenance run --rm -T --no-deps s3-archive backup "/backups/${staging##*/}" </dev/null
 (
+  python3 "$scripts/verify-backup-files.py" "$staging" "$staging/database-inventory.json"
   cd "$staging"
   sha256sum database.dump database-inventory.json legacy-uploads.tar s3/manifest.json > SHA256SUMS
   sha256sum -c SHA256SUMS

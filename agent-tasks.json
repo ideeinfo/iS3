@@ -664,6 +664,8 @@
       "GET /poc/v1/spatial-results",
       "GET /poc/v1/project-setup",
       "GET /poc/v1/project-setup/revisions/{version}",
+      "POST /poc/v1/project-setup/flood-grid/preview",
+      "POST /poc/v1/project-setup/flood-grid/publications",
       "POST /poc/v1/project-setup/preview",
       "POST /poc/v1/project-setup/publications",
       "GET /poc/v1/project-setup/draft",

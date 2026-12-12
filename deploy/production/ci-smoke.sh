@@ -33,6 +33,7 @@ IS3_BACKUP_DIR=$target/backups
 EOF
 compose=(docker compose --project-directory "$repo" --env-file "$environment" -p "$project" -f "$repo/docker-compose.prod.yml")
 "${compose[@]}" --profile maintenance build
+(cd "$repo" && bash deploy/production/ci-integration.sh "$target" "$project")
 "${compose[@]}" up -d --no-build --wait --wait-timeout 240
 "${compose[@]}" ps
 

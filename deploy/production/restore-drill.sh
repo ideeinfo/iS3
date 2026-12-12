@@ -28,7 +28,13 @@ printf '%s\n' 'CREATE EXTENSION IF NOT EXISTS timescaledb;' 'SELECT timescaledb_
 "${compose[@]}" exec -T postgres sh -c \
   'exec pg_restore -Fc --exit-on-error --no-owner --no-acl -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$backup/database.dump"
 printf '%s\n' 'SELECT timescaledb_post_restore();' 'ANALYZE;' | sql
-cmp "$backup/database-inventory.json" <(sql < "$scripts/backup-inventory.sql")
+inventory_sql=backup-inventory.sql
+if ! grep -q '"inventoryVersion"' "$backup/database-inventory.json"; then
+  inventory_sql=backup-inventory-v1.sql
+  echo '历史快照，另行复核包内文件'
+fi
+cmp "$backup/database-inventory.json" <(sql < "$scripts/$inventory_sql")
+python3 "$scripts/verify-backup-files.py" "$backup" <(sql < "$scripts/backup-inventory.sql")
 
 "${compose[@]}" --profile maintenance run --rm -T --no-deps s3-archive restore "/backups/${backup##*/}" </dev/null
 "${compose[@]}" run --rm -T --no-deps --entrypoint tar api -xf - -C /tmp/is3-uploaded-assets < "$backup/legacy-uploads.tar"

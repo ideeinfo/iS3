@@ -402,10 +402,16 @@ def main():
     parser.add_argument("--public-only", action="store_true", help="校验 Compose 与 13B，不读取 13A 模板")
     parser.add_argument("--compose-bin", type=Path, help="独立 Compose 插件的文件路径")
     parser.add_argument("--production", action="store_true", help="同时校验独立生产编排")
+    parser.add_argument("--render-public", action="store_true", help="按公网清单生成 13B 配置并输出到标准输出")
     args = parser.parse_args()
     try:
         tasks = json.loads((ROOT / "agent-tasks.json").read_text())
         openapi = json.loads((ROOT / "platform.openapi.json").read_text())
+        if args.render_public:
+            target = tasks["deploymentTarget"]
+            rules = public_api_rules(tasks["publicReleaseGovernance13B"]["publicAllowlist13B"])
+            sys.stdout.write(public_configuration(urlsplit(target["publicDomain"]).hostname, target["tlsCertDir"], rules))
+            return 0
         check_compose(compose_model(args.compose_bin))
         check_public(tasks, openapi)
         if args.production:
