@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.test.util.ReflectionTestUtils;
+import software.amazon.awssdk.services.s3.S3Client;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -34,8 +35,10 @@ class R1StorageTest {
             var actor = admin();
             var legacy = new DataServiceAdapter(db.jdbc, "/samples/files", "sandbox", "", "", "us-east-1");
             var store = new DataServiceAdapter(db.jdbc, "/samples/files", "sandbox", endpoint, bucket, "us-east-1");
+            boolean initialized = false;
             try {
                 ReflectionTestUtils.invokeMethod(store, "initializeStorage");
+                initialized = true;
                 legacy.uploadBytes(actor, "LEGACY", "1", CONTENT, "text/plain", "project", "legacy.txt");
                 var uploaded = store.uploadBytes(actor, "R1-FILE", "1", CONTENT, "text/plain", "project", "test.txt");
                 assertThat(store.requireAsset(actor, "R1-FILE", "1").storageKey())
@@ -50,8 +53,20 @@ class R1StorageTest {
                 }
                 assertThat(store.storageStatus(actor).s3ObjectCount()).isEqualTo(2);
             } finally {
-                store.closeStore();
-                legacy.closeStore();
+                try {
+                    if (initialized) {
+                        // SeaweedFS 按桶分配卷，测试结束须释放本次随机桶，避免影响下一组集成测试。
+                        var client = (S3Client) ReflectionTestUtils.getField(store, "s3");
+                        var objects = client.listObjectsV2(request -> request.bucket(bucket).prefix("projects/PRJ-R1/assets/"));
+                        for (var object : objects.contents()) {
+                            client.deleteObject(request -> request.bucket(bucket).key(object.key()));
+                        }
+                        client.deleteBucket(request -> request.bucket(bucket));
+                    }
+                } finally {
+                    store.closeStore();
+                    legacy.closeStore();
+                }
             }
         }
     }
