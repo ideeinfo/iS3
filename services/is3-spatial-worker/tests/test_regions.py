@@ -106,11 +106,17 @@ class SpatialRegionsTest(unittest.TestCase):
         self.assertAlmostEqual(explicit["geoidOffsetM"], 12.34, places=3)
 
     def test_centimetre_grid_never_silently_clips(self):
-        for height in [-500, -327.68, 327.68, 500]:
+        for height in [-500, -327.68, 327.68, 500, 8848.86]:
+            encoded = worker._encode_height_cm(np.array([height]))
+            self.assertEqual(encoded.dtype, np.dtype("<i4"))
+            self.assertEqual(encoded.tolist(), [round(height * 100)])
+        for height in [np.nan, np.inf, 21474836.48, -21474836.48]:
             with self.assertRaisesRegex(InvalidInput, "超出"):
                 worker._encode_height_cm(np.array([height]))
         self.assertEqual(worker._encode_height_cm(np.array([-327.67, 0, 327.67])).tolist(),
                          [-32767, 0, 32767])
+        wide = worker._height_grid(np.array([500., np.nan]), np.array([True, False]))
+        self.assertEqual(np.frombuffer(base64.b64decode(wide["heightsCm"]), "<i4").tolist(), [50000, -2147483648])
 
     def test_dem_requires_whole_tile_and_valid_height(self):
         for height in (100, 500):
@@ -118,20 +124,42 @@ class SpatialRegionsTest(unittest.TestCase):
                 with mem.open(driver="GTiff", width=100, height=100, count=1, dtype="float32",
                               crs="EPSG:4326", transform=from_origin(114, 23, .01, .01)) as ds:
                     ds.write(np.full((100, 100), height, dtype="float32"), 1)
-                if height == 500:
-                    with self.assertRaisesRegex(InvalidInput, "超出"):
-                        process_dem_raster(mem.read(), ProcessDemRequest(verticalDatum="WGS84"))
+                result = process_dem_raster(mem.read(), ProcessDemRequest(verticalDatum="WGS84"))
+                self.assertEqual(result["heightEncoding"], "int32-le-cm" if height == 500 else "int16-le-cm")
                 with patch.object(worker.rasterio, "open", side_effect=lambda url: mem.open()):
                     def fetch(west):
                         return worker._fetch_online_dem_sync(worker.OnlineGisFetchDemRequest(
                             bbox=[west, 22.1, 114.15, 22.3], geoidOffsetM=0))
                     with self.assertRaisesRegex(InvalidInput, "覆盖不足"):
                         fetch(113.95)
-                    if height == 500:
-                        with self.assertRaisesRegex(InvalidInput, "超出"):
-                            fetch(114.01)
-                    else:
-                        self.assertEqual(fetch(114.01)["ellipsoidRangeM"], [100, 100])
+                    self.assertEqual(fetch(114.01)["ellipsoidRangeM"], [height, height])
+
+    def test_four_tiles_are_mosaicked_before_resampling(self):
+        from contextlib import ExitStack
+        req = worker.OnlineGisFetchDemRequest(bbox=[113.9, 21.9, 114.1, 22.1], geoidOffsetM=0)
+        tiles = worker._dem_tiles(*req.bbox)
+        self.assertEqual(len(tiles), 4)
+        self.assertEqual(len(worker._dem_tiles(113.99, 22.1, 114, 22.15)), 2)
+        self.assertEqual(len(worker._dem_tiles(-1.2, -23.1, -.8, -22.9)), 4)
+        with ExitStack() as stack:
+            files = {}
+            for y in (21, 22):
+                for x in (113, 114):
+                    tile = worker._copernicus_dem_tile_name(x, y)
+                    mem = stack.enter_context(MemoryFile())
+                    files[tile] = mem
+                    with mem.open(driver="GTiff", width=100, height=100, count=1, dtype="float32",
+                                  crs="EPSG:4326", transform=from_origin(x, y + 1, .01, .01)) as ds:
+                        ds.write(np.full((100, 100), 500 * (x - 113) - 50 * (y - 21), dtype="float32"), 1)
+            with patch.object(worker.rasterio, "open", side_effect=lambda url: files[url.split("/")[-2]].open()):
+                out = worker._fetch_online_dem_sync(req)
+                self.assertEqual(out["tileNames"], tiles)
+                arr = np.frombuffer(base64.b64decode(out["heightsCm"]), "<i4").reshape(20, 20)
+                self.assertEqual(arr[::19, ::19].tolist(), [[-5000, 45000], [0, 50000]])
+                self.assertEqual(arr[10, 9:11].tolist(), [0, 50000])
+            with patch.object(worker.rasterio, "open", side_effect=worker.rasterio.errors.RasterioIOError("missing")):
+                with self.assertRaisesRegex(InvalidInput, "未登记"):
+                    worker._fetch_online_dem_sync(req)
 
     def test_process_dem_keeps_a_detailed_survey_grid(self):
         transform = from_origin(114.18, 22.39, .00005, .00005)

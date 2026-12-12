@@ -21,6 +21,11 @@ const emit = defineEmits<{ changed: [] }>()
 const { api, auth, sessionKey, t } = useWorkbench()
 const zone = computed(() => props.timeZone || 'Asia/Shanghai')
 const stamp = (value: number) => projectTimestamp(value, zone.value).replace('T', ' ')
+function interval(start?: string | null, end?: string | null) {
+  if (!start) return ''
+  const first = start.startsWith('0001-') ? t('初始', 'Initial') : stamp(Date.parse(start))
+  return `\${first} → \${end ? stamp(Date.parse(end)) : t('至今', 'Present')}`
+}
 const from = ref(localTime(props.initialFrom, -3600000))
 const to = ref(localTime(props.initialTo, 0))
 const selectedPoint = ref(props.initialPoint || '')
@@ -250,6 +255,17 @@ async function importHistory(dryRun: boolean) {
         <ElTable :data="result.items" :empty-text="t('时段内没有观测。', 'No samples in this range.')" data-testid="r3-series-table">
           <ElTableColumn :label="t('观测时间', 'Sample time')" min-width="175"><template #default="{ row }">{{ stamp(Date.parse(row.sampledAt)) }}</template></ElTableColumn>
           <ElTableColumn :label="t('通道', 'Channel')" min-width="120"><template #default="{ row }">{{ row.deviceId }} / {{ row.channel }}</template></ElTableColumn>
+          <ElTableColumn v-if="result.resolution === 'raw'" :label="t('绑定版本与有效期', 'Binding revision & validity')" min-width="245">
+            <template #default="{ row }">
+              <template v-if="row.bindingRevision != null">
+                <strong>v{{ row.bindingRevision }}</strong> · {{ row.bindingKind === 'trial' ? t('试采', 'Trial') : t('标准通道', 'Standard') }}
+                <span v-if="row.bindingInferred"> · {{ t('历史匹配', 'Historical match') }}</span>
+                <div>{{ interval(row.bindingStart, row.bindingEnd) }}</div>
+                <small>{{ row.templateId }} @ {{ row.templateVersion }}</small>
+              </template>
+              <span v-else>{{ t('历史来源未关联', 'Historical source unavailable') }}</span>
+            </template>
+          </ElTableColumn>
           <ElTableColumn v-if="result.resolution === 'raw'" prop="value" :label="t('数值', 'Value')" width="82" />
           <template v-else>
             <ElTableColumn prop="mean" :label="t('均值', 'Mean')" width="90" />
@@ -284,6 +300,7 @@ async function importHistory(dryRun: boolean) {
         : t('请先选择测点。', 'Select a point first.') }}</p>
       <div v-for="binding in bindings" :key="JSON.stringify([binding.deviceId,binding.channel])" class="history-source">
         <strong>{{ binding.deviceId }} / {{ binding.channel }}</strong>
+        <span v-if="binding.bindingRevision != null"> · v{{ binding.bindingRevision }} · {{ interval(binding.start, binding.end) }}</span>
         <p>{{ binding.field }} · {{ binding.sourceUnit }} → {{ binding.targetUnit }} · {{ binding.templateId }} @ {{ binding.version }}</p>
         <ElButton v-for="format in (['csv','xlsx'] as const)" :key="format" size="small"
           :disabled="outstanding" :data-testid="'history-template-' + format" @click="download(format, binding)">

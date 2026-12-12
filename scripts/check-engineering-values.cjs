@@ -158,3 +158,13 @@ async function checkDeliveryUpload() {
   console.log('小文件直传、逐片校验、断网重试、刷新续传、网关 520、原件复用、拒绝时终止会话通过')
 }
 checkDeliveryUpload().catch(e=>{console.error(e.message);process.exitCode=1})
+
+const {heightSamples} = load(base + '/adapters/heightSamples')
+const wide = Buffer.alloc(16)
+;[-32768, 50000, 884886, -2147483648].forEach((value, i) => wide.writeInt32LE(value, i * 4))
+const wideSample = heightSamples(wide.toString('base64'), 4, .01, 'int32-le-cm')
+assert.deepEqual([0, 1, 2, 3].map(wideSample), [-32768, 50000, 884886, undefined])
+assert.equal(heightSamples('6APoA+gD6AM=', 4, .01)(0), 1000)
+assert.throws(() => heightSamples(wide.toString('base64'), 4, .01))
+assert.throws(() => heightSamples(wide.toString('base64'), 4, 1, 'int32-le-cm'))
+assert.throws(() => heightSamples(wide.toString('base64'), 4, .01, 'int64'))

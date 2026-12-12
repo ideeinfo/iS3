@@ -1,3 +1,4 @@
+import { heightSamples } from './heightSamples'
 import {
   buildModuleUrl, Credit, CustomHeightmapTerrainProvider, GeographicTilingScheme, ImageryLayer,
   Math as CesiumMath, Rectangle, SingleTileImageryProvider, UrlTemplateImageryProvider, type Scene,
@@ -6,7 +7,7 @@ import { PlatformError, type PlatformClient } from '../api/platformClient'
 import { validGeographicBounds, type GeographicRegion } from '../stores/projectSetup'
 
 export type Bounds = [number, number, number, number]
-export type HeightGrid = { bounds: Bounds; columns: number; rows: number }
+export type HeightGrid = { bounds: Bounds; columns: number; rows: number; heightEncoding?: string }
 export type GlobeBasemap = 'regional' | 'partial' | 'world'
 type GlobeImageryState = { basemap: GlobeBasemap; denied?: boolean }
 
@@ -47,26 +48,23 @@ export async function addGlobeImagery(scene: Scene, api: PlatformClient, signal:
   }
 }
 
-export function decodeHeightGrid({ bounds, columns, rows }: HeightGrid, base64: string, metresPerUnit: number) {
+export function decodeHeightGrid({ bounds, columns, rows, heightEncoding }: HeightGrid, base64: string, metresPerUnit: number) {
   const [west, south, east, north] = bounds
   const count = columns * rows
   if (!validGeographicBounds(bounds) || typeof base64 !== 'string' || !Number.isFinite(metresPerUnit) || metresPerUnit <= 0
     || !Number.isSafeInteger(columns) || !Number.isSafeInteger(rows) || columns < 2 || rows < 2
-    || count > 1024 * 1024 || base64.length !== 4 * Math.ceil(count * 2 / 3)) {
+    || count > 1024 * 1024) {
     throw new Error('高程网格尺寸或范围有误')
   }
-  const bytes = Uint8Array.from(atob(base64), char => char.charCodeAt(0))
-  if (bytes.byteLength !== count * 2) throw new Error('高程网格长度有误')
-  const values = new DataView(bytes.buffer)
+  const read = heightSamples(base64, count, metresPerUnit, heightEncoding)
   const dx = columns / (east - west), dy = rows / (north - south)
   function sample(lon: number, lat: number): number | undefined {
     const x = (lon - west) * dx - .5, y = (north - lat) * dy - .5
     if (x < 0 || y < 0 || x > columns - 1 || y > rows - 1) return undefined
     const col = Math.min(Math.floor(x), columns - 2), row = Math.min(Math.floor(y), rows - 2)
-    const i = (row * columns + col) * 2
-    const a = values.getInt16(i, true), b = values.getInt16(i + 2, true)
-    const c = values.getInt16(i + 2 * columns, true), d = values.getInt16(i + 2 * (columns + 1), true)
-    if (Math.min(a, b, c, d) === -32768) return undefined
+    const i = row * columns + col
+    const a = read(i), b = read(i + 1), c = read(i + columns), d = read(i + columns + 1)
+    if (a === undefined || b === undefined || c === undefined || d === undefined) return undefined
     const fx = x - col, fy = y - row
     return ((a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy) * metresPerUnit
   }

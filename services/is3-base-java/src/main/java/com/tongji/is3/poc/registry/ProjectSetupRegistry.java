@@ -1,5 +1,6 @@
 package com.tongji.is3.poc.registry;
 
+import com.tongji.is3.poc.common.HeightGrid;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -435,15 +436,7 @@ public class ProjectSetupRegistry {
     }
 
     private static boolean validHeightGrid(JsonNode terrain) {
-        var columns = terrain.path("columns");
-        var rows = terrain.path("rows");
-        if (!columns.isIntegralNumber() || !rows.isIntegralNumber() || !columns.canConvertToInt() || !rows.canConvertToInt()
-            || columns.intValue() < 2 || rows.intValue() < 2) return false;
-        long samples = (long) columns.intValue() * rows.intValue();
-        var heightData = terrain.has("heightsCm") ? terrain.path("heightsCm") : terrain.path("heightsM");
-        String encoded = heightData.asText();
-        if (samples > 1024 * 1024 || encoded.length() != 4 * ((samples * 2 + 2) / 3)) return false;
-        try { return java.util.Base64.getDecoder().decode(encoded).length == samples * 2; }
+        try { return HeightGrid.centimetres(terrain).length > 0; }
         catch (IllegalArgumentException invalid) { return false; }
     }
     @Transactional(readOnly=true)

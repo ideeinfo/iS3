@@ -208,6 +208,11 @@
       "expectedState": "切换后只展示当前项目根对象与受控资产，准确显示 ENU 原点。 项目主体仅显示顶栏当前项目，按该项目一次读取授权资产，可打开当前项目原模型、正射地图与地形。坐标核对和对象筛选保持可用。",
       "hardwareBoundary": "PoC全闭环可验（基于平台契约与受控项目种子）",
       "acceptanceCheck": "切换三套受控项目上下文后对象列表与资产清单准确联动刷新，ENU原点参数精确展示，新建工程业务标签初始为空，拦截空白输入；无创建岗位时禁用入口 管理员编辑名称、描述与空间基准，归档及恢复自建工程，验证三个官方工程保护锁。",
+      "terrainAndBindingDesign": {
+        "componentId": "482395487132061696",
+        "revisionId": "482395487132061697",
+        "preview": "https://designs.magicpath.ai/v1/vibrantly-minute-7473"
+      },
       "deliveryDesign": {
         "componentId": "482368446332538880",
         "revisionId": "482368446332538881",
@@ -514,6 +519,11 @@
       "expectedState": "曲线准确展示 08:10 与 08:15（0.120 m）实测点，在无实测或 null 缺测的 08:30 处严格断线留空（connectNulls: false，严禁画成 0 值伪折线）；C01(0.14mm) 与 C04(0.11mm) 超 0.10mm 阈值高亮告警，切换深浅主题 ECharts 坐标轴与图例配色同步更新",
       "hardwareBoundary": "PoC全闭环可验（由受控报文与限时模拟流提供输入）",
       "acceptanceCheck": "时序查询支持设备/测点双视角，缺测点严格断线留空不归零，裂缝超限高亮且 ECharts 随深浅主题实时联动",
+      "terrainAndBindingDesign": {
+        "componentId": "482395487132061696",
+        "revisionId": "482395487132061697",
+        "preview": "https://designs.magicpath.ai/v1/vibrantly-minute-7473"
+      },
       "deliveryDesign": {
         "componentId": "482368446332538880",
         "revisionId": "482368446332538881",

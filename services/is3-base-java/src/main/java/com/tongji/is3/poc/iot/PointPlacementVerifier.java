@@ -1,5 +1,6 @@
 package com.tongji.is3.poc.iot;
 
+import com.tongji.is3.poc.common.HeightGrid;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tongji.is3.poc.adapter.DataServiceAdapter;
@@ -162,13 +163,13 @@ public class PointPlacementVerifier {
             if (east <= west || north <= south || x < west || x > east || y < south || y > north)
                 throw invalid("布点位于自有地形范围之外");
             int rows = map.path("rows").asInt(), cols = map.path("columns").asInt();
-            byte[] raw = java.util.Base64.getDecoder().decode(map.path("heightsCm").asText(""));
-            if (rows < 2 || cols < 2 || raw.length != rows * cols * 2) throw invalid("自有地形高程网格无效");
+            int[] samples;
+            try { samples = HeightGrid.centimetres(map); }
+            catch (IllegalArgumentException err) { throw invalid("自有地形高程网格无效"); }
             int row = Math.min(rows - 1, Math.max(0, (int) ((north - y) / (north - south) * rows)));
             int col = Math.min(cols - 1, Math.max(0, (int) ((x - west) / (east - west) * cols)));
-            int idx = (row * cols + col) * 2;
-            short cm = (short) ((raw[idx] & 0xff) | ((raw[idx + 1] & 0xff) << 8));
-            if (cm == Short.MIN_VALUE) throw invalid("该位置地形高程为缺测");
+            int cm = samples[row * cols + col];
+            if (cm == HeightGrid.MISSING) throw invalid("该位置地形高程为缺测");
             double expectedEllipsoid = cm * 0.01;
             double expectedNative = expectedEllipsoid - map.path("geoidOffsetM").asDouble(0.0);
             if (Math.abs(expectedEllipsoid - elevation) > 0.05 && Math.abs(expectedNative - elevation) > 0.05)

@@ -1,5 +1,6 @@
 package com.tongji.is3.poc.adapter.data;
 
+import com.tongji.is3.poc.common.HeightGrid;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -102,7 +103,8 @@ public class OnlineGisService {
             demNode.path("sourceUrl").asText(""),
             demNode.path("resolutionM").asInt(30),
             demNode.path("verticalDatum").asText("EGM2008"),
-            demNode.path("note").asText("")
+            demNode.path("note").asText(""),
+            tileNames(demNode)
         );
 
         List<OnlineGisSentinelCandidate> candidates = new ArrayList<>();
@@ -152,6 +154,7 @@ public class OnlineGisService {
                 }
                 JsonNode workerOut = postWorker("/internal/v1/online-gis/fetch-dem", body);
 
+                HeightGrid.centimetres(workerOut);
                 String credit = "Copernicus DEM GLO-30 (ESA / AWS Open Data)";
                 ObjectNode derivedDoc = (ObjectNode) workerOut.deepCopy();
                 derivedDoc.put("projectId", identity.projectId());
@@ -170,7 +173,7 @@ public class OnlineGisService {
                     toDecimals(workerOut.path("ellipsoidRangeM")),
                     workerOut.path("columns").asInt(),
                     workerOut.path("rows").asInt(),
-                    credit
+                    credit, tileNames(workerOut), workerOut.path("heightEncoding").asText("int16-le-cm")
                 );
                 finishJob(jobId, "succeeded", demAssetId, demVersion, null);
             } catch (RuntimeException err) {
@@ -333,5 +336,11 @@ public class OnlineGisService {
 
     private static String firstNonBlank(String val, String fallback) {
         return val == null || val.isBlank() ? fallback : val.strip();
+    }
+    private static List<String> tileNames(JsonNode node) {
+        List<String> result = new java.util.ArrayList<>();
+        node.path("tileNames").forEach(tile -> result.add(tile.asText()));
+        if (result.isEmpty() && node.hasNonNull("tileName")) result.add(node.get("tileName").asText());
+        return List.copyOf(result);
     }
 }

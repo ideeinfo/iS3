@@ -259,7 +259,9 @@ public class TwinIotUnifyService {
             SELECT point_id, sampled_at::timestamptz AS sampled, received_at::timestamptz AS received,
                    CASE WHEN NOT manually_excluded THEN raw_value END AS raw_value, raw_unit,
                    CASE WHEN NOT manually_excluded THEN value_si END AS value_si, unit_si, quality, template_ver,
-                   device_id, channel, seq, manually_excluded
+                   device_id, channel, seq, manually_excluded, coalesce(binding_revision,trial_revision) AS source_revision,
+                   CASE WHEN channel_id IS NOT NULL THEN 'standard' WHEN trial_revision IS NOT NULL THEN 'trial' END AS source_kind,
+                   binding_inferred
             FROM observation
             WHERE project_id=? AND point_id=? AND sampled_at::timestamptz BETWEEN ?::timestamptz AND ?::timestamptz
               AND (? OR NOT manually_excluded)
@@ -270,7 +272,8 @@ public class TwinIotUnifyService {
             result.getBigDecimal("raw_value"), result.getString("raw_unit"), result.getBigDecimal("value_si"),
             result.getString("unit_si"), Observation.QualityEnum.fromValue(result.getString("quality")),
             result.getString("template_ver"), result.getString("device_id"), result.getString("channel"),
-            result.getInt("seq"), result.getBoolean("manually_excluded")),
+            result.getInt("seq"), result.getBoolean("manually_excluded"), result.getObject("source_revision", Long.class),
+            result.getString("source_kind"), result.getBoolean("binding_inferred")),
             identity.projectId(), pointId, from, to, includeExcluded, device, channel);
         if (observations.size() > 10000)
             throw new PlatformException(413, "OBSERVATION_LIMIT", "观测超过一万条，请缩短时间范围或使用时序分页");
@@ -447,11 +450,14 @@ public class TwinIotUnifyService {
             .filter(row -> identity.allObjects() || identity.objectIds().contains(row.pointId()))
             .toList();
         List<IotChannelBindingRecord> channels = jdbc.query("""
-            SELECT device_id, channel, point_id, template_id, template_ver, product_id, product_ver
+            SELECT device_id, channel, point_id, template_id, template_ver, product_id, product_ver,
+                coalesce(binding_revision,trial_revision), CASE WHEN channel_id IS NULL THEN 'trial' ELSE 'standard' END,
+                valid_from::timestamptz
             FROM channel_binding WHERE project_id=? AND valid_to IS NULL
             ORDER BY device_id, channel
             """, (row, index) -> new IotChannelBindingRecord(row.getString(1), row.getString(2),
-            row.getString(3), row.getString(4), row.getString(5), row.getString(6), row.getString(7)), project).stream()
+            row.getString(3), row.getString(4), row.getString(5), row.getString(6), row.getString(7),
+            row.getLong(8), row.getString(9), row.getObject(10, OffsetDateTime.class)), project).stream()
             .filter(row -> identity.allObjects() || identity.objectIds().contains(row.pointId()))
             .toList();
         return new IotTwinWorkspace(products, bindings, channels, List.of());
@@ -712,7 +718,7 @@ public class TwinIotUnifyService {
             throw new PlatformException(503, "DEPENDENCY_UNAVAILABLE", "物联管控服务返回的数值与状态不一致");
         }
         return new Observation(point, sampled, received, conversion.rawValue(), template.sourceUnit(), conversion.valueSi(),
-            template.targetUnit(), quality, template.version(), message.deviceId(), message.channel(), message.seq(), false);
+            template.targetUnit(), quality, template.version(), message.deviceId(), message.channel(), message.seq(), false, null, null, null);
     }
 
     private String encode(Object value) {

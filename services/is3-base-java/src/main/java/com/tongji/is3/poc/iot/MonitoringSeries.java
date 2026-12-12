@@ -40,7 +40,8 @@ public class MonitoringSeries {
     private static final List<String> HISTORY_HEADER = List.of("sampledAt", "deviceId", "channel", "seq", "payload");
     private static final Map<String, String> INTERVALS = Map.of("minute", "1 minute", "hour", "1 hour", "day", "1 day");
     private static final List<String> EXPORT_HEADER = List.of("sampledAt", "deviceId", "channel", "unit", "count",
-        "value", "mean", "min", "max", "quality", "manuallyExcluded", "correctionReason");
+        "value", "mean", "min", "max", "quality", "manuallyExcluded", "correctionReason",
+        "bindingRevision", "bindingKind", "bindingStart", "bindingEnd", "bindingInferred", "templateId", "templateVersion");
     private final JdbcTemplate jdbc;
     private final TwinIotUnifyService ingestion;
     private final AuditEventStore audit;
@@ -75,14 +76,23 @@ public class MonitoringSeries {
         if ("raw".equals(granularity)) {
             return jdbc.query("""
                 SELECT sampled_at,device_id,channel,unit_si,seq,quality,value_si,manually_excluded,
-                       correction_revision,correction_reason
-                FROM observation WHERE project_id=? AND point_id=? AND sampled_at>=? AND sampled_at<=?
+                       correction_revision,correction_reason,coalesce(o.binding_revision,o.trial_revision),
+                       CASE WHEN o.channel_id IS NOT NULL THEN 'standard' WHEN o.trial_revision IS NOT NULL THEN 'trial' END,
+                       source.valid_from::timestamptz,source.valid_to::timestamptz,o.binding_inferred,o.template_id,o.template_ver
+                FROM observation o LEFT JOIN LATERAL (
+                    SELECT b.valid_from,b.valid_to FROM channel_binding b
+                    WHERE b.project_id=o.project_id AND b.device_id=o.device_id AND b.channel=o.channel
+                        AND b.point_id=o.point_id AND ((b.channel_id=o.channel_id AND b.binding_revision=o.binding_revision)
+                            OR b.trial_revision=o.trial_revision)
+                ) source ON true WHERE project_id=? AND point_id=? AND sampled_at>=? AND sampled_at<=?
                     AND (? OR NOT manually_excluded)
                 ORDER BY sampled_at,device_id,channel,seq LIMIT ? OFFSET ?
                 """, (row, i) -> new SeriesRow(row.getObject(1, OffsetDateTime.class), row.getString(2), row.getString(3),
                 row.getString(4), row.getObject(7, Double.class) == null ? 0 : 1,
                 row.getObject(7, Double.class), null, null, null, row.getInt(5),
-                row.getString(6), row.getBoolean(8), row.getLong(9), row.getString(10)),
+                row.getString(6), row.getBoolean(8), row.getLong(9), row.getString(10),
+                row.getObject(11, Long.class), row.getString(12), row.getObject(13, OffsetDateTime.class),
+                row.getObject(14, OffsetDateTime.class), row.getBoolean(15), row.getString(16), row.getString(17)),
                 identity.projectId(), point, from, to, includeExcluded, limit, offset);
         }
         return jdbc.query("""
@@ -93,7 +103,7 @@ public class MonitoringSeries {
             GROUP BY bucket,device_id,channel,unit_si ORDER BY bucket,device_id,channel,unit_si LIMIT ? OFFSET ?
             """, (row, i) -> new SeriesRow(row.getObject(1, OffsetDateTime.class), row.getString(2), row.getString(3),
             row.getString(4), row.getLong(5), null, row.getObject(6, Double.class), row.getObject(7, Double.class),
-            row.getObject(8, Double.class), null, null, false, 0, null),
+            row.getObject(8, Double.class), null, null, false, 0, null, null, null, null, null, null, null, null),
             granularity, timeZone, identity.projectId(), point, from, to, limit, offset);
     }
 
@@ -135,7 +145,7 @@ public class MonitoringSeries {
             throw new PlatformException(409, "SERIES_IMPORT_CHANGED", "上传文件已变更，请重新预检");
         }
         var bindings = jdbc.query("""
-            SELECT jsonb_build_array(device_id,channel,channel_id,binding_revision,valid_from,valid_to,
+            SELECT jsonb_build_array(device_id,channel,channel_id,binding_revision,trial_revision,valid_from,valid_to,
               template_id,template_ver)::text FROM channel_binding WHERE project_id=? AND point_id=?
             ORDER BY device_id,channel,valid_from FOR SHARE
             """, (rs, index) -> rs.getString(1), identity.projectId(), point);
@@ -282,7 +292,9 @@ public class MonitoringSeries {
     private static List<String> cells(SeriesRow row) {
         return List.of(row.sampledAt().toInstant().toString(), row.deviceId(), row.channel(), row.unit(), String.valueOf(row.count()),
             text(row.value()), text(row.mean()), text(row.min()), text(row.max()), text(row.quality()),
-            String.valueOf(row.manuallyExcluded()), text(row.correctionReason()));
+            String.valueOf(row.manuallyExcluded()), text(row.correctionReason()), text(row.bindingRevision()),
+            text(row.bindingKind()), text(row.bindingStart()), text(row.bindingEnd()), text(row.bindingInferred()),
+            text(row.templateId()), text(row.templateVersion()));
     }
 
     private static String csvCell(String value, boolean text) {
@@ -327,7 +339,9 @@ public class MonitoringSeries {
 
     record SeriesRow(OffsetDateTime sampledAt, String deviceId, String channel, String unit, long count, Double value,
                      Double mean, Double min, Double max, Integer sequence, String quality, boolean manuallyExcluded,
-                     long correctionRevision, String correctionReason) {}
+                     long correctionRevision, String correctionReason, Long bindingRevision, String bindingKind,
+                     OffsetDateTime bindingStart, OffsetDateTime bindingEnd, Boolean bindingInferred,
+                     String templateId, String templateVersion) {}
     record SeriesPage(String resolution, List<SeriesRow> items) {}
     record Correction(String pointId, String deviceId, String channel, OffsetDateTime sampledAt, Integer sequence,
                       Long expectedRevision, Boolean excluded, String reason) {}

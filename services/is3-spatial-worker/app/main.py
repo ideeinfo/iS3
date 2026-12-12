@@ -18,6 +18,7 @@ import shapely
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 from rasterio.io import MemoryFile
+from rasterio.merge import merge
 from rasterio.warp import Resampling, calculate_default_transform, reproject, transform_bounds, transform_geom
 from rasterio.windows import Window, from_bounds
 from shapely.geometry import shape
@@ -108,10 +109,18 @@ def estimate_geoid_offset_m(lon: float, lat: float, vertical_datum: str, explici
 
 
 def _encode_height_cm(values):
-    scaled = np.rint(values * 100.0)
-    if np.any(~np.isfinite(scaled)) or np.any(np.abs(scaled) > 32767):
-        raise InvalidInput("椭球高超出厘米格网可用范围（±327.67 米），不能截断地形，请改用适用的高程资料")
-    return scaled.astype("<i2")
+    scaled = np.rint(np.asarray(values, dtype="float64") * 100.0)
+    if not np.isfinite(scaled).all() or np.any(np.abs(scaled) > 2147483647):
+        raise InvalidInput("高程非有限或超出 32 位厘米格网可用范围")
+    return scaled.astype("<i4" if np.any(np.abs(scaled) > 32767) else "<i2")
+
+
+def _height_grid(values, valid):
+    encoded = _encode_height_cm(values[valid])
+    result = np.full(values.shape, np.iinfo(encoded.dtype).min, dtype=encoded.dtype)
+    result[valid] = encoded
+    return {"heightEncoding": f"int{encoded.itemsize * 8}-le-cm",
+            "heightsCm": base64.b64encode(result.tobytes()).decode("ascii")}
 
 
 def process_dem_raster(source: bytes, spec: ProcessDemRequest):
@@ -157,17 +166,13 @@ def process_dem_raster(source: bytes, spec: ProcessDemRequest):
             dst_nodata=np.nan,
             resampling=Resampling.bilinear,
         )
-        # Convert orthometric elevation to WGS84 ellipsoidal height (cm int16, -32768 = nodata)
+        # 椭球高以厘米保存，各位宽的最小值仅用于缺测。
         ellipsoid_arr = dst_arr + geoid_offset
         valid_mask = np.isfinite(ellipsoid_arr)
         if not valid_mask.any():
             raise InvalidInput("自有地形重投影后无有效高程值")
         ellip_min = round(float(ellipsoid_arr[valid_mask].min()), 4)
         ellip_max = round(float(ellipsoid_arr[valid_mask].max()), 4)
-
-        cm = np.full((out_h, out_w), -32768, dtype="<i2")
-        cm[valid_mask] = _encode_height_cm(ellipsoid_arr[valid_mask])
-        heights_cm_b64 = base64.b64encode(cm.tobytes()).decode("ascii")
 
         return {
             "kind": "dem_terrain_grid",
@@ -186,7 +191,7 @@ def process_dem_raster(source: bytes, spec: ProcessDemRequest):
             "nativeRangeM": [native_min, native_max],
             "ellipsoidRangeM": [ellip_min, ellip_max],
             "metresPerUnit": 0.01,
-            "heightsCm": heights_cm_b64,
+            **_height_grid(ellipsoid_arr, valid_mask),
         }
 
 
@@ -590,11 +595,30 @@ def _copernicus_dem_tile_name(lon: float, lat: float) -> str:
     return f"Copernicus_DSM_COG_10_{ns}{abs(lat_deg):02d}_00_{ew}{abs(lon_deg):03d}_00_DEM"
 
 
+def _dem_tiles(w, s, e, n):
+    # GLO-30 以西北角采样点定位，实际覆盖向西、向北各错开半个像元。
+    tiles = []
+    half_y = .5 / 3600
+    for lat in range(max(-90, math.floor(s - half_y)), min(90, math.ceil(n - half_y))):
+        band = abs(lat + .5)
+        step = next(size for start, size in [(85, 10), (80, 5), (70, 3), (60, 2), (50, 1.5), (0, 1)] if band >= start)
+        half_x = step / 7200
+        for lon in range(math.floor(w + half_x), math.ceil(e + half_x)):
+            tiles.append(_copernicus_dem_tile_name(lon if lon < 180 else -180, lat))
+    if not tiles or len(tiles) > 4:
+        raise InvalidInput("在线地形瓦片覆盖不足，请检查范围")
+    return tiles
+
+
+def _tile_url(tile):
+    return f"https://copernicus-dem-30m.s3.eu-central-1.amazonaws.com/{tile}/{tile}.tif"
+
+
 def _search_online_gis_sync(spec: OnlineGisSearchRequest):
     w, s, e, n = _validate_bbox(spec.bbox)
-    center_lon, center_lat = (w + e) / 2.0, (s + n) / 2.0
-    dem_tile = _copernicus_dem_tile_name(center_lon, center_lat)
-    dem_url = f"https://copernicus-dem-30m.s3.eu-central-1.amazonaws.com/{dem_tile}/{dem_tile}.tif"
+    tiles = _dem_tiles(w, s, e, n)
+    dem_tile = tiles[0]
+    dem_url = _tile_url(dem_tile)
 
     sentinel_items = []
     stac_warning = None
@@ -636,6 +660,7 @@ def _search_online_gis_sync(spec: OnlineGisSearchRequest):
         "demCandidate": {
             "product": "Copernicus DEM GLO-30 (COG)",
             "tileName": dem_tile,
+            "tileNames": tiles,
             "sourceUrl": dem_url,
             "resolutionM": 30,
             "verticalDatum": "EGM2008",
@@ -649,8 +674,7 @@ def _search_online_gis_sync(spec: OnlineGisSearchRequest):
 def _fetch_online_dem_sync(spec: OnlineGisFetchDemRequest):
     w, s, e, n = _validate_bbox(spec.bbox)
     center_lon, center_lat = (w + e) / 2.0, (s + n) / 2.0
-    tile = _copernicus_dem_tile_name(center_lon, center_lat)
-    url = f"/vsicurl/https://copernicus-dem-30m.s3.eu-central-1.amazonaws.com/{tile}/{tile}.tif"
+    tiles = _dem_tiles(w, s, e, n)
     geoid_offset, geoid_source = estimate_geoid_offset_m(center_lon, center_lat, spec.verticalDatum, spec.geoidOffsetM)
 
     with rasterio.Env(
@@ -658,19 +682,40 @@ def _fetch_online_dem_sync(spec: OnlineGisFetchDemRequest):
         CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif",
         GDAL_HTTP_TIMEOUT="25",
         PROJ_NETWORK="OFF",
-    ):
-        with rasterio.open(url) as src:
-            win = from_bounds(w, s, e, n, transform=src.transform)
-            if (win.col_off < -1e-7 or win.row_off < -1e-7
-                    or win.col_off + win.width > src.width + 1e-7
-                    or win.row_off + win.height > src.height + 1e-7):
-                raise InvalidInput("范围跨越地形瓦片，当前瓦片覆盖不足，请缩小范围后重新拉取")
-            win = win.intersection(Window(0, 0, src.width, src.height))
-            if win.width < 1 or win.height < 1:
-                raise InvalidInput("指定范围超出该 DEM 瓦片覆盖区")
-            out_w = max(8, min(spec.maxGridDim, int(math.ceil(win.width))))
-            out_h = max(8, min(spec.maxGridDim, int(math.ceil(win.height))))
-            arr = src.read(1, window=win, out_shape=(out_h, out_w), resampling=Resampling.bilinear, masked=True).astype("float64").filled(np.nan)
+    ), ExitStack() as stack:
+        sources = []
+        for tile in tiles:
+            try:
+                src = stack.enter_context(rasterio.open("/vsicurl/" + _tile_url(tile)))
+            except rasterio.errors.RasterioIOError as exc:
+                raise InvalidInput(f"在线地形瓦片 {tile} 无法读取，未登记地形") from exc
+            if (src.count != 1 or src.crs != "EPSG:4326" or not src.transform.is_rectilinear
+                    or min(src.res) < 1 / 4000 or max(src.res) > 1):
+                raise InvalidInput("在线地形瓦片的坐标系或采样分辨率无效")
+            sources.append(src)
+
+        # 只读取工程范围内的原生像元。在共同格网上先核对接缝，再对整幅进行一次双线性采样。
+        dx, dy = (min(src.res[i] for src in sources) for i in (0, 1))
+        x0, y0 = sources[0].bounds.left, sources[0].bounds.top
+        left = x0 + math.floor((w - x0) / dx + 1e-8) * dx
+        top = y0 - math.floor((y0 - n) / dy + 1e-8) * dy
+        width = math.ceil((e - left) / dx - 1e-8)
+        height = math.ceil((top - s) / dy - 1e-8)
+        if min(width, height) < 1 or width * height > 4100000:
+            raise InvalidInput("在线地形范围或像元数量无效")
+        mosaic, transform = merge(sources, bounds=(left, top - height * dy, left + width * dx, top),
+                                  res=(dx, dy), nodata=np.nan, dtype="float64",
+                                  resampling=Resampling.bilinear)
+        if not np.isfinite(mosaic).all():
+            raise InvalidInput("在线地形瓦片覆盖不足或存在缺测，未登记地形")
+        out_w = max(8, min(spec.maxGridDim, int(math.ceil((e - w) / dx - 1e-8))))
+        out_h = max(8, min(spec.maxGridDim, int(math.ceil((n - s) / dy - 1e-8))))
+        arr = np.full((out_h, out_w), np.nan, dtype="float64")
+        reproject(source=mosaic[0], destination=arr, src_transform=transform, src_crs="EPSG:4326",
+                  dst_transform=rasterio.transform.from_bounds(w, s, e, n, out_w, out_h),
+                  dst_crs="EPSG:4326", dst_nodata=np.nan, resampling=Resampling.bilinear)
+        if not np.isfinite(arr).all():
+            raise InvalidInput("在线地形拼接覆盖不足，未登记地形")
 
     finite = arr[np.isfinite(arr)]
     if finite.size == 0:
@@ -682,14 +727,12 @@ def _fetch_online_dem_sync(spec: OnlineGisFetchDemRequest):
     ellip_min = round(float(ellip[valid].min()), 4)
     ellip_max = round(float(ellip[valid].max()), 4)
 
-    cm = np.full((out_h, out_w), -32768, dtype="<i2")
-    cm[valid] = _encode_height_cm(ellip[valid])
-
     return {
         "kind": "dem_terrain_grid",
         "crs": "EPSG:4326",
         "sourceCrs": "EPSG:4326",
-        "sourceProduct": f"Copernicus DEM GLO-30 ({tile})",
+        "sourceProduct": f"Copernicus DEM GLO-30 ({len(tiles)} 幅)",
+        "tileNames": tiles,
         "bounds": [round(float(w), 7), round(float(s), 7), round(float(e), 7), round(float(n), 7)],
         "centerLon": round(float(center_lon), 7),
         "centerLat": round(float(center_lat), 7),
@@ -701,7 +744,7 @@ def _fetch_online_dem_sync(spec: OnlineGisFetchDemRequest):
         "nativeRangeM": [native_min, native_max],
         "ellipsoidRangeM": [ellip_min, ellip_max],
         "metresPerUnit": 0.01,
-        "heightsCm": base64.b64encode(cm.tobytes()).decode("ascii"),
+        **_height_grid(ellip, valid),
     }
 
 

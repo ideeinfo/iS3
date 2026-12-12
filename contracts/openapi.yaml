@@ -8630,6 +8630,37 @@ components:
           type:
           - string
           - 'null'
+        bindingRevision:
+          type:
+          - integer
+          - 'null'
+          format: int64
+        bindingKind:
+          type:
+          - string
+          - 'null'
+        bindingStart:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        bindingEnd:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        bindingInferred:
+          type:
+          - boolean
+          - 'null'
+        templateId:
+          type:
+          - string
+          - 'null'
+        templateVersion:
+          type:
+          - string
+          - 'null'
       required:
       - sampledAt
       - deviceId
@@ -8727,6 +8758,11 @@ components:
           - string
           - 'null'
           format: date-time
+        bindingRevision:
+          type: integer
+          format: int64
+        bindingKind:
+          type: string
       required:
       - deviceId
       - channel

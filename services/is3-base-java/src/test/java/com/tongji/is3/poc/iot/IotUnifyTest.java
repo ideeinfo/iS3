@@ -114,6 +114,10 @@ class IotUnifyTest {
             new ClassPathResource("db/migration/V20_2__facility_zone_objects.sql")).execute(source);
         new ResourceDatabasePopulator(new ClassPathResource("db/migration/V19_3__measurement_point_location.sql")).execute(source);
         new ResourceDatabasePopulator(new ClassPathResource("db/migration/V27__monitoring_alerts_and_series_quality.sql")).execute(source);
+        // 物联专用夹具只建至 V27，不包含 V32 的归档触发器。
+        var revisions = new ClassPathResource("db/migration/V33__trial_binding_revisions.sql")
+            .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        jdbc.execute(revisions.replaceAll("(?m)^ALTER TABLE .* TRIGGER project_active_before_write;$", ""));
     }
 
     @Test
@@ -233,6 +237,10 @@ class IotUnifyTest {
         var included = service.query(viewer, wire.pointId(), time, time.plusMinutes(1), wire.deviceId(), wire.channel(), true);
         assertThat(included).hasSize(2);
         assertThat(included.getFirst().deviceId()).isEqualTo(wire.deviceId());
+        assertThat(included.getFirst().bindingRevision()).isEqualTo(1L);
+        assertThat(included.getFirst().bindingKind()).isEqualTo("trial");
+        assertThat(included.getFirst().bindingInferred()).isFalse();
+        assertThat(daily.items().getFirst().bindingRevision()).isNull();
         assertThat(included.getLast().manuallyExcluded()).isTrue();
         assertThat(included.getLast().value()).isNull();
         var bucket = series.page(viewer, wire.pointId(), time, time.plusMinutes(1), "minute", 0, 10, false);
@@ -249,6 +257,40 @@ class IotUnifyTest {
         try (var workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(
             series.export(viewer, wire.pointId(), time, time.plusMinutes(1), "minute", "xlsx")))) {
             assertThat(workbook.getSheetAt(0).getRow(1).getCell(6).getNumericCellValue()).isEqualTo(.1);
+        }
+    }
+
+    @Test
+    void pinsTrialRevisionAtSampleTimeAcrossRebindingAndLateImport() throws Exception {
+        var request = sample("previewTelemetry", PreviewTelemetryRequest.class);
+        var preview = transaction(() -> service.preview(iot, request));
+        transaction(() -> service.activate(iot, preview.previewId()));
+        var wire = request.bindings().getFirst();
+        var series = new MonitoringSeries(jdbc, service, new AuditEventStore(jdbc, SERVER_CLOCK), json, SERVER_CLOCK);
+        var cut = FROM.plusMinutes(10);
+        jdbc.update("UPDATE channel_binding SET valid_to=? WHERE project_id=? AND device_id=? AND channel=?",
+            cut.toInstant().toString(), PROJECT, wire.deviceId(), wire.channel());
+        jdbc.update("""
+            INSERT INTO channel_binding(project_id,device_id,channel,point_id,template_id,template_ver,valid_from,product_id,product_ver)
+            SELECT project_id,device_id,channel,point_id,template_id,template_ver,valid_to,product_id,product_ver
+            FROM channel_binding WHERE project_id=? AND device_id=? AND channel=?
+            """, PROJECT, wire.deviceId(), wire.channel());
+        var csv = ("sampledAt,deviceId,channel,seq,depth_mm\n%s,%s,%s,1,0\n%s,%s,%s,2,125\n"
+            .formatted(cut, wire.deviceId(), wire.channel(), cut.minusSeconds(1), wire.deviceId(), wire.channel()))
+            .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        var check = transaction(() -> series.importData(iot, wire.pointId(), true, null, null, csv));
+        assertThat(check.issues()).isEmpty();
+        transaction(() -> series.importData(iot, wire.pointId(), false, check.sha256(), check.bindingDigest(), csv));
+        var rows = series.page(viewer, wire.pointId(), FROM, TO, "raw", 0, 10, false).items();
+        assertThat(rows).extracting(MonitoringSeries.SeriesRow::bindingRevision).containsExactly(1L, 2L);
+        assertThat(rows.getFirst().bindingEnd().toInstant()).isEqualTo(cut.toInstant());
+        assertThat(rows.getLast().bindingStart().toInstant()).isEqualTo(cut.toInstant());
+        assertThat(series.currentBindings(iot, wire.pointId()).getFirst().bindingRevision()).isEqualTo(2L);
+        assertThat(new String(series.export(viewer, wire.pointId(), FROM, TO, "raw", "csv"),
+            java.nio.charset.StandardCharsets.UTF_8)).contains("bindingRevision", "trial");
+        try (var book = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(
+            series.export(viewer, wire.pointId(), FROM, TO, "raw", "xlsx")))) {
+            assertThat(book.getSheetAt(0).getRow(2).getCell(12).getStringCellValue()).isEqualTo("2");
         }
     }
 

@@ -21063,6 +21063,25 @@
           },
           "manuallyExcluded": {
             "type": "boolean"
+          },
+          "bindingRevision": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "bindingKind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bindingInferred": {
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         },
         "required": [
@@ -25635,6 +25654,26 @@
           "productVersion": {
             "type": "string",
             "minLength": 1
+          },
+          "bindingRevision": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "bindingKind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bindingStart": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           }
         },
         "required": [
@@ -27619,7 +27658,8 @@
           "sourceUrl",
           "resolutionM",
           "verticalDatum",
-          "note"
+          "note",
+          "tileNames"
         ],
         "properties": {
           "product": {
@@ -27639,6 +27679,13 @@
           },
           "note": {
             "type": "string"
+          },
+          "tileNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "覆盖工程范围的实际地形瓦片名"
           }
         }
       },
@@ -27774,7 +27821,9 @@
           "ellipsoidRangeM",
           "columns",
           "rows",
-          "credit"
+          "credit",
+          "tileNames",
+          "heightEncoding"
         ],
         "properties": {
           "sourceProduct": {
@@ -27809,6 +27858,17 @@
           },
           "credit": {
             "type": "string"
+          },
+          "tileNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "覆盖工程范围的实际地形瓦片名"
+          },
+          "heightEncoding": {
+            "type": "string",
+            "description": "小端有符号厘米格网，int16-le-cm 或 int32-le-cm，最小值为缺测。"
           }
         }
       },
@@ -29418,6 +29478,51 @@
           "correctionReason": {
             "type": "string",
             "nullable": true
+          },
+          "bindingRevision": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "bindingKind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bindingStart": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "bindingEnd": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "bindingInferred": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "templateId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "templateVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -29551,6 +29656,13 @@
               "null"
             ],
             "format": "date-time"
+          },
+          "bindingRevision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "bindingKind": {
+            "type": "string"
           }
         },
         "required": [

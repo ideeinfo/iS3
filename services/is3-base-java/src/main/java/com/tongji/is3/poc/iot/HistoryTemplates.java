@@ -16,7 +16,7 @@ final class HistoryTemplates {
     private HistoryTemplates() {}
 
     record Binding(String deviceId, String channel, String field, String sourceUnit, String targetUnit,
-                   String templateId, String version, OffsetDateTime start, OffsetDateTime end) {
+                   String templateId, String version, OffsetDateTime start, OffsetDateTime end, long bindingRevision, String bindingKind) {
         boolean covers(String device, String wire, OffsetDateTime instant) {
             return deviceId.equals(device) && channel.equals(wire) && !instant.isBefore(start)
                 && (end == null || instant.isBefore(end));
@@ -27,13 +27,14 @@ final class HistoryTemplates {
         user.requireObject(user.projectId(), point);
         return jdbc.query("""
             SELECT b.device_id,b.channel,c.config_json::jsonb->>'field',c.config_json::jsonb->>'sourceUnit',
-                c.config_json::jsonb->>'targetUnit',b.template_id,b.template_ver,b.valid_from::timestamptz,b.valid_to::timestamptz
+                c.config_json::jsonb->>'targetUnit',b.template_id,b.template_ver,b.valid_from::timestamptz,b.valid_to::timestamptz,
+                coalesce(b.binding_revision,b.trial_revision),case when b.channel_id is null then 'trial' else 'standard' end
             FROM channel_binding b JOIN config_version c ON b.project_id=c.project_id AND b.template_id=c.config_id
                 AND b.template_ver=c.version
             WHERE b.project_id=? AND b.point_id=? ORDER BY b.device_id,b.channel,b.valid_from::timestamptz DESC
             """, (rs, n) -> new Binding(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
             rs.getString(5), rs.getString(6), rs.getString(7), rs.getObject(8, OffsetDateTime.class),
-            rs.getObject(9, OffsetDateTime.class)), user.projectId(), point);
+            rs.getObject(9, OffsetDateTime.class), rs.getLong(10), rs.getString(11)), user.projectId(), point);
     }
 
     static byte[] file(Binding b, String format) throws IOException {

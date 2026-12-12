@@ -255,8 +255,8 @@ async function runFetch() {
 
     <div v-if="searchResult" class="gis-result-box" data-testid="p01-gis-search-result">
       <p class="case-caption">
-        <strong>{{ t('命中 DEM 瓦片：', 'Matched DEM tile:') }}</strong>
-        <code>{{ searchResult.demCandidate.tileName }}</code> ·
+        <strong>{{ t('地形瓦片', 'Terrain tiles') }} {{ searchResult.demCandidate.tileNames?.length ?? 1 }}</strong>
+        <code v-for="tile in searchResult.demCandidate.tileNames ?? [searchResult.demCandidate.tileName]" :key="String(tile)"> {{ tile }} </code> ·
         {{ searchResult.demCandidate.product }} ({{ searchResult.demCandidate.verticalDatum }})
       </p>
       <ElAlert v-if="searchResult.warning" type="warning" :closable="false" :title="searchResult.warning" style="margin: 8px 0;" />
@@ -283,6 +283,10 @@ async function runFetch() {
         <li v-if="fetchResult.demAsset && fetchResult.demSummary">
           <strong>DEM：</strong>
           <code>{{ fetchResult.demAsset.assetId }}@{{ fetchResult.demAsset.version }}</code> ·
+          <template v-if="fetchResult.demSummary.tileNames?.length">
+            {{ t('已拼接', 'Mosaic complete') }} {{ fetchResult.demSummary.tileNames.length }} {{ t('幅', 'tiles') }} ·
+          </template>
+          {{ fetchResult.demSummary.heightEncoding === 'int32-le-cm' ? 32 : 16 }} {{ t('位有符号整数（厘米）', 'bit signed (cm)') }} ·
           {{ fetchResult.demSummary.columns }}×{{ fetchResult.demSummary.rows }} ·
           {{ fetchResult.demSummary.verticalDatum }} (N={{ fetchResult.demSummary.geoidOffsetM }} m) ·
           {{ t('原高程', 'Native') }} {{ fetchResult.demSummary.nativeRangeM.join(' ~ ') }} m ·

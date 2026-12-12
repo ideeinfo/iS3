@@ -1,5 +1,6 @@
 package com.tongji.is3.poc.registry;
 
+import com.tongji.is3.poc.common.HeightGrid;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -16,9 +17,6 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-import java.util.Base64;
 import java.util.List;
 
 @Component
@@ -63,9 +61,7 @@ final class FloodSiteSetup {
             throw invalid("请选择同一范围已成功拉取的在线地形和在线影像", "site.onlineTerrain");
         var grid = terrainGrid(identity, terrain, "site.onlineTerrain");
         var range = grid.path("ellipsoidRangeM");
-        if (range.size() != 2 || !range.get(0).isNumber() || !range.get(1).isNumber()
-            || range.get(0).asDouble() < -327.67 || range.get(1).asDouble() > 327.67
-            || range.get(0).asDouble() > range.get(1).asDouble())
+        if (!HeightGrid.validRange(grid, range))
             throw invalid("在线地形超出可用范围，请重新获取完整地形", "site.onlineTerrain");
         requireMedia(identity, image, "site.onlineImagery", "image/png");
         JsonNode terrainExtent = jobExtent(identity, terrain, "dem", "site.onlineTerrain");
@@ -104,23 +100,21 @@ final class FloodSiteSetup {
     private JsonNode surveyDatum(JsonNode processed) {
         var offset = processed.path("geoidOffsetM");
         var convertedRange = processed.path("ellipsoidRangeM");
-        if (!processed.path("sourceAsset").isObject() || !offset.isNumber() || !convertedRange.isArray()
-            || convertedRange.size() != 2 || convertedRange.get(0).asDouble() < -327.67
-            || convertedRange.get(1).asDouble() > 327.67) {
+        if (!processed.path("sourceAsset").isObject() || !offset.isNumber() || !Double.isFinite(offset.asDouble())
+            || !HeightGrid.validRange(processed, convertedRange)) {
             throw invalid("请选择可还原到源高程基准的测绘地形处理成果", "site.survey.terrain");
         }
         var nativeGrid = ((ObjectNode) processed).deepCopy();
-        var samples = heights(processed);
+        var samples = HeightGrid.centimetres(processed);
         double correction = offset.doubleValue() * 100;
-        for (int index = 0; index < samples.limit(); index += 2) {
-            short converted = samples.getShort(index);
-            if (converted == Short.MIN_VALUE) continue;
-            long nativeCm = Math.round(converted - correction);
-            if (nativeCm <= Short.MIN_VALUE || nativeCm > Short.MAX_VALUE)
+        for (int index = 0; index < samples.length; index++) {
+            if (samples[index] == HeightGrid.MISSING) continue;
+            long nativeCm = Math.round(samples[index] - correction);
+            if (nativeCm <= Integer.MIN_VALUE || nativeCm > Integer.MAX_VALUE)
                 throw invalid("源测绘高程超出三维格网可显示范围", "site.survey.terrain");
-            samples.putShort(index, (short) nativeCm);
+            samples[index] = (int) nativeCm;
         }
-        nativeGrid.put("heightsCm", Base64.getEncoder().encodeToString(samples.array()));
+        HeightGrid.write(nativeGrid, samples);
         return nativeGrid;
     }
 
@@ -204,10 +198,8 @@ final class FloodSiteSetup {
         var planar = scene.putObject("grid").put("cols", grid.path("columns").asInt()).put("rows", grid.path("rows").asInt());
         planar.set("nativeRangeM", grid.path("nativeRangeM"));
         var heights = planar.putArray("heights");
-        var buffer = heights(grid);
-        while (buffer.hasRemaining()) {
-            short sample = buffer.getShort();
-            if (sample == Short.MIN_VALUE) heights.addNull();
+        for (int sample : HeightGrid.centimetres(grid)) {
+            if (sample == HeightGrid.MISSING) heights.addNull();
             else heights.add(sample / 100.0);
         }
         scene.putObject("sources").put("image", survey.inputs().credit()).put("elevation", survey.inputs().credit())
@@ -239,16 +231,12 @@ final class FloodSiteSetup {
             int columns = doc.path("columns").asInt(), rows = doc.path("rows").asInt();
             if (!identity.projectId().equals(doc.path("projectId").asText()) || !"EPSG:4326".equals(doc.path("crs").asText())
                 || doc.path("verticalDatum").asText().isBlank() || !SetupValidation.geographicBounds(doc.path("bounds"))
-                || columns < 2 || rows < 2 || columns > 512 || rows > 512 || heights(doc).remaining() != 2 * columns * rows)
+                || columns < 2 || rows < 2 || columns > 512 || rows > 512 || HeightGrid.centimetres(doc).length != columns * rows)
                 throw invalid("所选地形的范围、高程基准或工程归属无效", field);
             return doc;
         } catch (IOException | IllegalArgumentException failure) {
             throw invalid("无法读取所选地形的 WGS84 格网", field);
         }
-    }
-
-    private static ByteBuffer heights(JsonNode grid) {
-        return ByteBuffer.wrap(Base64.getDecoder().decode(grid.path("heightsCm").asText())).order(ByteOrder.LITTLE_ENDIAN);
     }
 
     private DataServiceAdapter.Asset requireMedia(SessionIdentity identity, AssetRef ref, String field, String... types) {
