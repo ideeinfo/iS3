@@ -25,7 +25,7 @@ export function readFloodScene(api: PlatformClient, signal: AbortSignal, config:
 }
 
 export async function readElevation(api: PlatformClient, signal: AbortSignal, config: ProjectFloodSetup) {
-  const response = await api.readFile(config.terrain, signal)
+  const response = await api.readFile(config.terrain, signal, undefined, 'scene-file')
   return response.json() as Promise<Elevation>
 }
 

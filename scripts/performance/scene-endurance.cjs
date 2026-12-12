@@ -1,4 +1,4 @@
-// 由 scene-baseline.cjs --metal 调用。保持原就绪条件和网络限制，单独保存硬件长测。
+// 由 scene-baseline.cjs --metal 或 --natural 调用。保持原就绪条件和网络限制，单独保存硬件长测。
 const assert = require('node:assert/strict')
 const { execFileSync } = require('node:child_process')
 const { performance } = require('node:perf_hooks')
@@ -29,7 +29,18 @@ module.exports = async ({ browser, session, sample, report, save, prepare, pathF
     const setup = await (await api.get('/api/v1/project-setup')).json()
     assert.equal(setup.currentVersion, 'flood.2')
     await page.setViewportSize({ width: 3840, height: 2160 })
-    const read = await prepare(c, page)
+    const read = await prepare(c, page, report.forcedGc === false)
+    // 只记录完整内容与重新授权后命中的次数，不写路径、标识或请求头。
+    const assets = { full: 0, unchanged: 0, compressed: 0, other: 0 }
+    page.on('response', response => {
+      if (!/\/(?:api|poc)\/v1\/assets\/[^/]+\/versions\/[^/]+\/content$/.test(new URL(response.url()).pathname)) return
+      const status = response.status()
+      if (status === 304) assets.unchanged++
+      else if (status === 200) {
+        assets.full++
+        if (response.headers()['content-encoding']) assets.compressed++
+      } else assets.other++
+    })
     page.on('pageerror', error => report.errors.push({ type: error.name }))
     page.on('crash', () => report.errors.push({ type: 'crash' }))
     let mode = 'cockpit'
@@ -52,7 +63,7 @@ module.exports = async ({ browser, session, sample, report, save, prepare, pathF
     for (let k = 0; k <= 720; k++) {
       await sleep(Math.max(0, 10000 * k - elapsed()))
       const next = k % 60 < 54 ? 'cockpit' : 'wall'
-      const row = { k, mode: next }
+      const row = { k, mode: next, scheduledMs: k * 10000, startMs: elapsed() }
       if (mode !== next) {
         mode = next
         row.switchMs = await switchTo(page, mode)
@@ -67,6 +78,7 @@ module.exports = async ({ browser, session, sample, report, save, prepare, pathF
       }
       if (k % 3 === 0) {
         row.resources = await read()
+        row.assets = { ...assets }
         const current = await gpuProcess(dev)
         row.gpuRssKiB = current.rssKiB
         row.gpuRestarted = current.id !== gpu.id
@@ -78,7 +90,12 @@ module.exports = async ({ browser, session, sample, report, save, prepare, pathF
         assert.equal(row.gpuRestarted, false, 'GPU 进程重启')
         assert.equal(row.resources.lost, 0, '发生上下文丢失')
         // 允许刚卸载时仍有异步清理，切换后半分钟按基准复查。
-        if (k % 6 === 3) assert.equal(row.resources.detachedGl, 0, '脱离画布的上下文未释放')
+        if (k % 6 === 3 && report.forcedGc !== false) assert.equal(row.resources.detachedGl, 0, '脱离画布的上下文未释放')
+        // 自然回收时不主动改变回收时机。若整轮都存在未释放的旧上下文，保留证据并报告。
+        if (report.forcedGc === false && k >= 60) {
+          const recent = report.stability.slice(-61).filter(item => item.resources)
+          assert.ok(recent.some(item => item.resources.detachedGl === 0), '自然回收十分钟仍有旧画布存活')
+        }
         assert.equal(report.errors.length, 0)
       }
       if (k % 30 === 0) console.log('持续运行', row.elapsedMs, '毫秒', mode)

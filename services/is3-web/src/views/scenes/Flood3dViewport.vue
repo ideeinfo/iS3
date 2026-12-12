@@ -133,7 +133,7 @@ async function open(previousView?: SceneCameraView) {
   const session = api.sessionContext()
   // 模块加载期间先读本工程的测区文件。读取失败仍由地理图层按原来的降级策略处理。
   const surveyFile = spatial?.globe
-    ? Promise.allSettled([api.readFile(spatial.globe, lifetime.signal)]).then(([file]) => file) : undefined
+    ? Promise.allSettled([api.readFile(spatial.globe, lifetime.signal, undefined, 'scene-file')]).then(([file]) => file) : undefined
   try {
     const [{ BuiltinCesiumAdapter: Adapter }, { sceneOverview }] = await Promise.all([
       import('../../adapters/BuiltinCesiumAdapter'), import('../../adapters/CesiumGeography'),

@@ -1,0 +1,15 @@
+[Unit]
+Description=iS3 根盘十四天容量记录
+ConditionPathExists=!/var/lib/is3-capacity/complete
+
+[Service]
+Type=oneshot
+UMask=0077
+StateDirectory=is3-capacity
+StateDirectoryMode=0700
+ProtectSystem=strict
+ProtectHome=true
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateNetwork=true
+ExecStart=/usr/bin/python3 /usr/local/lib/is3/capacity-observe.py /var/lib/is3-capacity --sample

@@ -4863,16 +4863,33 @@
               "type": "string"
             },
             "description": "可选，HTTP 字节范围请求（断点续传）。"
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "完整读取时可携带上次的弱实体标签。服务端重新核验权限和文件完整性，匹配时只返回 304。"
           }
         ],
         "responses": {
           "200": {
-            "description": "凭权限领取指定版本文件成功。完整 ASC 栅格请求显式接受 text/plain、application/octet-stream 和 gzip 时可按 gzip 传输，解压后与原件一致。Range 始终按原件字节返回。",
+            "description": "凭权限领取指定版本文件成功。完整 ASC 栅格和 GLB 原件分别显式接受 text/plain 或 model/gltf-binary，同时接受 application/octet-stream 及 gzip 时可压缩传输。解压后与原件一致。Range 始终按原件字节返回。",
             "content": {
               "application/octet-stream": {
                 "schema": {
                   "type": "string",
                   "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "原件 SHA-256 对应的弱实体标签。预览替代件和分段响应不复用原件标签。",
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -4914,6 +4931,17 @@
                 "schema": {
                   "type": "string",
                   "format": "binary"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "已重新核准访问权限和原件摘要，继续使用相同内容。",
+            "headers": {
+              "ETag": {
+                "description": "原件 SHA-256 对应的弱实体标签。预览替代件和分段响应不复用原件标签。",
+                "schema": {
+                  "type": "string"
                 }
               }
             }

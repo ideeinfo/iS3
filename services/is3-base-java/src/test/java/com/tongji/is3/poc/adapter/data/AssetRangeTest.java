@@ -117,6 +117,69 @@ class AssetRangeTest {
     }
 
     @Test
+    void negotiatesSceneModelAndRechecksOriginalBeforeReuse() throws Exception {
+        try (var database = new StepTwoDatabase()) {
+            database.jdbc.update("INSERT INTO project VALUES (?, '训练')", PROJECT);
+            String accept = "model/gltf-binary, application/octet-stream;q=0.8";
+            String glb = "model/gltf-binary";
+            byte[] body = new byte[8192];
+            var file = java.nio.ByteBuffer.wrap(body).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            file.putInt(0x46546c67).putInt(2).putInt(body.length).putInt(body.length - 20).putInt(0x4e4f534a);
+            file.put("{\"asset\":{\"version\":\"2.0\"}}".getBytes(StandardCharsets.US_ASCII));
+            java.util.Arrays.fill(body, file.position(), body.length, (byte) ' ');
+            String sha = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(body));
+            Files.write(samples.resolve("model.glb"), body);
+            database.jdbc.update("INSERT INTO asset_version VALUES (?, ?, '1', ?, ?, ?, ?, ?)", PROJECT, "W15", glb,
+                body.length, sha, "sample:model.glb", "sandbox");
+            saveAsset(database, "MALFORMED", "fake.glb", "glTF" + "a".repeat(8200), "sandbox", glb);
+            var store = store(database);
+            var tokens = new SessionTokens(Base64.getEncoder().encodeToString(new byte[32]), CLOCK);
+            var registry = new ExposedInterceptors();
+            new PlatformAuthMvcConfiguration(tokens, new CasbinRoleGuard(JSON, "/poc/v1")).addInterceptors(registry);
+            var mvc = MockMvcBuilders.standaloneSetup(new AssetController(requestProxy(), store, null, null))
+                .setControllerAdvice(new PlatformErrorAdvice()).addInterceptors(registry.handlers()).build();
+            String userToken = "Bearer " + tokens.issue(USER, Duration.ofMinutes(5));
+            String tag = "W/\"is3-" + sha + "\"";
+            var zipped = mvc.perform(get(FILE).header("Authorization", userToken)
+                    .header("Accept", accept).header("Accept-Encoding", "br, gzip"))
+                .andExpect(status().isOk()).andExpect(header().string("ETag", tag))
+                .andExpect(header().string("Content-Encoding", "gzip")).andReturn().getResponse();
+            assertThat(zipped.getContentLengthLong()).isLessThan((long) body.length);
+            try (var gzip = new java.util.zip.GZIPInputStream(new java.io.ByteArrayInputStream(zipped.getContentAsByteArray()))) {
+                assertThat(gzip.readAllBytes()).isEqualTo(body);
+            }
+            mvc.perform(get(FILE).header("Authorization", userToken).header("Accept", accept)
+                    .header("If-None-Match", tag).header("Accept-Encoding", "gzip"))
+                .andExpect(status().isNotModified()).andExpect(header().string("ETag", tag))
+                .andExpect(content().bytes(new byte[0]));
+            mvc.perform(get(FILE).header("Authorization", userToken).header("If-None-Match", "\"obsolete\"")
+                    .header("Accept-Encoding", "gzip"))
+                .andExpect(status().isOk()).andExpect(header().doesNotExist("Content-Encoding"))
+                .andExpect(content().bytes(body));
+            mvc.perform(get(FILE).header("Authorization", userToken).header("Accept", accept).header("Accept-Encoding", "gzip;q=0"))
+                .andExpect(status().isOk()).andExpect(header().doesNotExist("Content-Encoding")).andExpect(content().bytes(body));
+            mvc.perform(get(FILE).header("Authorization", userToken).header("Accept", glb + ";q=0, application/octet-stream")
+                    .header("Accept-Encoding", "gzip")).andExpect(header().doesNotExist("Content-Encoding"));
+            mvc.perform(get(FILE).header("Authorization", userToken).header("Accept", accept).header("Accept-Encoding", "gzip")
+                    .header("Range", "bytes=0-3").header("If-None-Match", tag))
+                .andExpect(status().isPartialContent()).andExpect(header().doesNotExist("Content-Encoding"))
+                .andExpect(content().bytes("glTF".getBytes(StandardCharsets.US_ASCII)));
+            mvc.perform(get(FILE.replace("W15", "MALFORMED")).header("Authorization", userToken)
+                    .header("Accept", accept).header("Accept-Encoding", "gzip"))
+                .andExpect(status().isOk()).andExpect(header().doesNotExist("Content-Encoding"));
+            mvc.perform(get(FILE).header("If-None-Match", tag)).andExpect(status().isUnauthorized());
+            var restricted = new SessionIdentity(PROJECT, "scoped", Set.of("viewer"), Set.of("ENT-01"), false);
+            mvc.perform(get(FILE).header("Authorization", "Bearer " + tokens.issue(restricted, Duration.ofMinutes(5)))
+                    .header("If-None-Match", tag)).andExpect(status().isForbidden());
+            body[42] ^= 1;
+            Files.write(samples.resolve("model.glb"), body);
+            mvc.perform(get(FILE).header("Authorization", userToken).header("If-None-Match", tag))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("ASSET_INTEGRITY_MISMATCH"));
+            store.closeStore();
+        }
+    }
+
+    @Test
     void retryRestoresMissingUploadedBodyWithoutReplacingADifferentVersion() throws Exception {
         try (var database = new StepTwoDatabase()) {
             database.jdbc.update("INSERT INTO project VALUES (?, '训练')", PROJECT);

@@ -55,6 +55,8 @@ export function createWorkbench() {
 
   sessionStorage.removeItem('is3.session.r3')
   watch(sessionKey, () => { trace.value = [] }, { flush: 'sync' })
+  watch([() => auth.session, () => project.setupState?.currentVersion, () => project.setupState?.generation],
+    () => api.clearSceneAssets(), { flush: 'sync' })
   watch(() => [auth.session?.accountId, auth.session?.projectId] as const, ([accountId, projectId], [oldAccountId, oldProjectId]) => {
     if (accountId === oldAccountId && projectId === oldProjectId) return
     sampling.value = undefined

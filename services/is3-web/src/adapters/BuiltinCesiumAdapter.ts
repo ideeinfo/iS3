@@ -328,7 +328,7 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
       this.leaveFacility(true)
     }
     if (!this.surveyedModel) {
-      const file = await api.readFile(site.model, signal)
+      const file = await api.readFile(site.model, signal, undefined, 'scene-model')
       const blob = await file.blob()
       if (signal.aborted) return
       const url = URL.createObjectURL(blob)

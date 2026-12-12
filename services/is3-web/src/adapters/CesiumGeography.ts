@@ -152,7 +152,7 @@ export class CesiumGeography {
       if (!spatial?.globe) return
       const early = await surveyFile
       if (early?.status === 'rejected') throw early.reason
-      const response = early?.value ?? await api.readFile(spatial.globe, signal)
+      const response = early?.value ?? await api.readFile(spatial.globe, signal, undefined, 'scene-file')
       const context: GlobeData = await response.json()
       if (signal.aborted || session !== api.sessionContext()) return
       const grid = readHeightGrid(context, projectId)
@@ -223,7 +223,7 @@ export class CesiumGeography {
   }
 
   private async loadImagery(api: PlatformClient, context: GlobeData, signal: AbortSignal, credit?: Credit) {
-    const response = await api.readFile(context.imagery, signal)
+    const response = await api.readFile(context.imagery, signal, undefined, 'scene-file')
     const url = URL.createObjectURL(await response.blob())
     try {
       const provider = await SingleTileImageryProvider.fromUrl(url, {
@@ -236,7 +236,7 @@ export class CesiumGeography {
   }
 
   private async loadBuildings(api: PlatformClient, context: GlobeData, signal: AbortSignal) {
-    const response = await api.readFile(context.buildings, signal)
+    const response = await api.readFile(context.buildings, signal, undefined, 'scene-model')
     const blob = await response.blob()
     if (signal.aborted) return
     const url = URL.createObjectURL(blob)

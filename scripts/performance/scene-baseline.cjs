@@ -10,7 +10,7 @@ const afterPaint = page => page.evaluate(() => new Promise(done =>
   requestAnimationFrame(() => requestAnimationFrame(() => done(performance.now())))))
 const sleep = ms => new Promise(done => setTimeout(done, ms))
 
-async function prepare(c, page) {
+async function prepare(c, page, natural = false) {
   const dev = await c.newCDPSession(page)
   await dev.send('Network.enable')
   await dev.send('Network.setCacheDisabled', {cacheDisabled:true})
@@ -36,10 +36,10 @@ async function prepare(c, page) {
   })
   return async () => {
     const before = await dev.send('Runtime.getHeapUsage')
-    await dev.send('HeapProfiler.collectGarbage')
-    const heap = await dev.send('Runtime.getHeapUsage')
+    if (!natural) await dev.send('HeapProfiler.collectGarbage')
+    const heap = natural ? before : await dev.send('Runtime.getHeapUsage')
     const dom = await dev.send('Memory.getDOMCounters')
-    return {heapBytes:before.usedSize, retainedBytes:heap.usedSize, buffers:heap.backingStorageSize,
+    return {heapBytes:before.usedSize, retainedBytes:natural ? null : heap.usedSize, buffers:heap.backingStorageSize,
       ...dom,...await page.evaluate(() => window.is3Resources())}
   }
 }
@@ -130,7 +130,8 @@ module.exports = async ({browser,session,sample,empty,entry,dir}) => {
       throw error
     }
   }
-  if (entry === 'metal') {
+  if (entry === 'metal' || entry === 'natural') {
+    report.forcedGc = entry !== 'natural'
     const run = require('./scene-endurance.cjs')
     return run({ browser, session, sample, dir, report, save, prepare, pathFor, ready, interact, switchTo, sleep })
   }
@@ -216,11 +217,14 @@ module.exports = async ({browser,session,sample,empty,entry,dir}) => {
   }
 }
 
+module.exports.prepare = prepare
+
 if (require.main===module) {
   const {chromium}=require('../../services/is3-web/node_modules/@playwright/test')
   const {IS3_EMPTY_STATE,IS3_SHATIN_STATE,IS3_PERF_DIR,IS3_EMPTY_PROJECT,IS3_SHATIN_PROJECT}=process.env
   async function run() {
-    const metal = process.argv.includes('--metal')
+    const natural = process.argv.includes('--natural')
+    const metal = natural || process.argv.includes('--metal')
     assert.ok(IS3_SHATIN_STATE && IS3_PERF_DIR && IS3_SHATIN_PROJECT)
     if (!metal) assert.ok(IS3_EMPTY_STATE && IS3_EMPTY_PROJECT)
     const browser=await chromium.launch(metal
@@ -239,7 +243,7 @@ if (require.main===module) {
     }
     try {
       await module.exports({browser,session,empty:IS3_EMPTY_PROJECT,sample:IS3_SHATIN_PROJECT,
-        entry:metal?'metal':process.argv.includes('--probe')?'probe':'baseline',dir:IS3_PERF_DIR})
+        entry:natural?'natural':metal?'metal':process.argv.includes('--probe')?'probe':'baseline',dir:IS3_PERF_DIR})
     } finally {await browser.close()}
   }
   run().catch(error=>{console.error('性能采样中止',error.name);process.exitCode=1})

@@ -29,6 +29,8 @@ import org.springframework.web.context.request.RequestContextHolder;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
@@ -65,7 +67,7 @@ public class AssetController implements AssetsApi, OpenApi {
     }
 
     @Override
-    public ResponseEntity<Resource> readFile(String assetId, String version, String header) {
+    public ResponseEntity<Resource> readFile(String assetId, String version, String header, String ifNoneMatch) {
         var identity = SessionIdentity.require(request);
         var asset = assets.requireAsset(identity, assetId, version);
         String accept = request.getHeader(HttpHeaders.ACCEPT);
@@ -80,20 +82,28 @@ public class AssetController implements AssetsApi, OpenApi {
         var verified = header == null ? assets.verify(asset) : assets.verifyRange(identity.projectId(), asset);
         RequestContextHolder.currentRequestAttributes().registerDestructionCallback(
             "verified-is3-asset-" + verified.path(), verified::close, RequestAttributes.SCOPE_REQUEST);
+        // 摘要属于原件。即使命中也先完成当前岗位、可见范围与存储完整性检查。
+        String tag = header == null && preview == null && asset.bytes() <= 8L * 1024 * 1024
+            ? "W/\"is3-" + asset.sha256().toLowerCase(java.util.Locale.ROOT) + "\"" : null;
+        if (tag != null && tag.equals(ifNoneMatch)) {
+            return ResponseEntity.status(HttpStatus.NOT_MODIFIED).eTag(tag)
+                .varyBy(HttpHeaders.ACCEPT, HttpHeaders.ACCEPT_ENCODING)
+                .cacheControl(CacheControl.noStore().cachePrivate()).build();
+        }
         var response = ResponseEntity.status(header == null ? HttpStatus.OK : HttpStatus.PARTIAL_CONTENT)
             .header(HttpHeaders.ACCEPT_RANGES, "bytes")
             .varyBy(HttpHeaders.ACCEPT, HttpHeaders.ACCEPT_ENCODING)
             .contentType(MediaType.APPLICATION_OCTET_STREAM)
             .contentLength(range.length());
+        if (tag != null) response.eTag(tag).cacheControl(CacheControl.noStore().cachePrivate());
         if (header != null) {
             response.header(HttpHeaders.CONTENT_RANGE, "bytes " + range.start() + "-" + range.end() + "/" + asset.bytes());
         }
         if (preview != null) response.contentType(MediaType.parseMediaType("model/gltf-binary"))
             .header(HttpHeaders.CONTENT_ENCODING, "gzip")
             .header("X-IS3-Model-Bytes", Long.toString(preview.decodedBytes()));
-        if (header == null && preview == null && acceptsGzip(request.getHeader(HttpHeaders.ACCEPT_ENCODING))
-            && acceptsGrid(accept)) {
-            byte[] encoded = compressGrid(verified);
+        if (header == null && preview == null && acceptsGzip(request.getHeader(HttpHeaders.ACCEPT_ENCODING))) {
+            byte[] encoded = compressSceneAsset(verified, accept);
             if (encoded != null) {
                 return response.header(HttpHeaders.CONTENT_ENCODING, "gzip").contentLength(encoded.length)
                     .body(new ByteArrayResource(encoded));
@@ -102,11 +112,11 @@ public class AssetController implements AssetsApi, OpenApi {
         return response.body(verified.asResource(range));
     }
 
-    private static boolean acceptsGrid(String accept) {
+    private static boolean acceptsType(String accept, MediaType expected) {
         if (accept == null) return false;
         try {
             return MediaType.parseMediaTypes(accept).stream().anyMatch(type ->
-                type.equalsTypeAndSubtype(MediaType.TEXT_PLAIN) && type.getQualityValue() > 0);
+                type.equalsTypeAndSubtype(expected) && type.getQualityValue() > 0);
         } catch (IllegalArgumentException invalid) {
             return false;
         }
@@ -124,15 +134,20 @@ public class AssetController implements AssetsApi, OpenApi {
         return false;
     }
 
-    // 仅压缩校验过的完整 ASC，大小上限与洪涝算子相同。压缩收益不足时直接读取原件。
-    private static byte[] compressGrid(DataServiceAdapter.VerifiedAsset verified) {
+    // 仅压缩显式请求的完整栅格或二进制场景。大小和输出均有限制，未获益时发送原件。
+    private static byte[] compressSceneAsset(DataServiceAdapter.VerifiedAsset verified, String accept) {
         var asset = verified.asset();
-        if (asset.bytes() < 4096 || asset.bytes() > 8L * 1024 * 1024
-            || !("text/plain".equals(asset.mediaType()) || "application/octet-stream".equals(asset.mediaType()))) return null;
+        if (asset.bytes() < 4096 || asset.bytes() > 8L * 1024 * 1024) return null;
+        boolean binary = "application/octet-stream".equals(asset.mediaType());
+        boolean grid = (binary || "text/plain".equals(asset.mediaType())) && acceptsType(accept, MediaType.TEXT_PLAIN);
+        boolean model = (binary || "model/gltf-binary".equals(asset.mediaType()))
+            && acceptsType(accept, MediaType.parseMediaType("model/gltf-binary"));
+        if (!grid && !model) return null;
         try (var input = Files.newInputStream(verified.path())) {
             byte[] head = input.readNBytes(128);
-            if (!new String(head, StandardCharsets.US_ASCII).stripLeading()
-                .matches("(?is)ncols\\s+\\d+\\s+nrows\\s+\\d+\\s+.*")) return null;
+            boolean asc = grid && new String(head, StandardCharsets.US_ASCII).stripLeading()
+                .matches("(?is)ncols\\s+\\d+\\s+nrows\\s+\\d+\\s+.*");
+            if (!asc && !(model && glbHeader(head, asset.bytes()))) return null;
             var bytes = new ByteArrayOutputStream();
             try (var gzip = new GZIPOutputStream(bytes, 16384)) {
                 gzip.write(head);
@@ -146,6 +161,15 @@ public class AssetController implements AssetsApi, OpenApi {
         } catch (IOException unavailable) {
             return null;
         }
+    }
+
+    private static boolean glbHeader(byte[] header, long length) {
+        if (header.length < 20) return false;
+        var buf = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN);
+        // glTF 2.0，首块为对齐的 JSON 且不超过文件边界。
+        int chunk = buf.getInt(12);
+        return buf.getInt(0) == 0x46546c67 && buf.getInt(4) == 2 && buf.getInt(8) == length
+            && chunk > 0 && chunk % 4 == 0 && chunk <= length - 20 && buf.getInt(16) == 0x4e4f534a;
     }
 
     @Override

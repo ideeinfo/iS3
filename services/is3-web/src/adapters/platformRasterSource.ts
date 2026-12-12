@@ -18,7 +18,7 @@ export function platformRasterSource(api: PlatformClient, scene: Pick<components
   }
 }
 
-export type ReplayRasterReader = (time: string) => Promise<RasterFrame>
+export type ReplayRasterReader = (time: string, prefetch?: boolean) => Promise<RasterFrame>
 
 // 每次读取联动资料创建独立实例，清单固定到这次读取，帧按采样时刻复用。
 export function createReplayRasterReader(api: PlatformClient, scene: components['schemas']['Scene'],
@@ -45,7 +45,7 @@ export function createReplayRasterReader(api: PlatformClient, scene: components[
       throw new Error('STALE_CONTEXT')
     }
   }
-  async function load(time: string, instant: number) {
+  async function load(time: string, instant: number, prefetch: boolean) {
     manifest ??= api.json<components['schemas']['Manifest']>('/results/{resultId}/manifest', {
       params: { resultId }, signal,
     })
@@ -70,11 +70,12 @@ export function createReplayRasterReader(api: PlatformClient, scene: components[
       }
       return frame
     } catch (error) {
-      if (manifest === current) clear()
+      // 预读的单帧出错时不影响正在显示的主帧，用户选择该帧时再请求。
+      if (!prefetch && manifest === current) clear()
       throw error
     }
   }
-  return async time => {
+  return async (time, prefetch = false) => {
     checkSession()
     const instant = Date.parse(time)
     if (!Number.isFinite(instant)) throw new Error('FRAME_UNAVAILABLE')
@@ -86,7 +87,7 @@ export function createReplayRasterReader(api: PlatformClient, scene: components[
     }
     let job = pending.get(instant)
     if (!job) {
-      job = load(time, instant).finally(() => {
+      job = load(time, instant, prefetch).finally(() => {
         if (pending.get(instant) === job) pending.delete(instant)
       })
       pending.set(instant, job)

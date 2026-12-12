@@ -84,3 +84,30 @@ export IS3_LIBRARY_ARCHIVE="$NEW_PRIVATE_DIR/official-library.tar.gz"
 ```
 
 恢复目标须为未占用的新目录。解密认证、数据库目录和全部文件核对通过后，使用上文隔离演练流程，输入 `"$NEW_PRIVATE_DIR/$SNAPSHOT_UTC"`。恢复只使用独立项目、独立卷和内部网络，检查版本、来源、时序及业务摘要，留存脱敏证据后移除本次演练资源和临时明文。
+
+### 每次备份的 S3 双向核对
+
+备份的只读事务同时导出 `storage-references.sql`。源端在生成完整桶清单、逐件校验内容并落定快照后执行 `reconcile-storage.py`，以保持既有恢复清单和异机接收格式不变。清单与引用对不上或脚本出错时任务报错，已发布的有效快照保留。源端报告在备份根目录 `.storage-audit/<UTC快照名>.json`。报告只有统计、清单下标、键摘要和对象摘要，不存访问凭据。
+
+- `allSources` 和 `s3Sources` 分别是全存储和 S3 的引用数。区分主资产、包内文件、回收站、历史配置和离线同步。同一对象可有多个引用，按键去重后的数量见 `referencedKeys`。
+- 先保护会话已登记对象、正在上传或提交的版本前缀、尚未写回的离线对象。再核对源端保留的每份旧快照。`historyMismatch` 或 `unknownHistory` 需先检查旧清单完整性。补齐历史清单后重新核对。每条候选的 `index` 从零起，仅对应同一快照的 `s3/manifest.json`。
+- 无归属对象按键和内容摘要保留观察。`held` 表示尚在观察，至少 30 天后才进入 `review`。摘要改变或期间出现其他归属会重新计时。若因快照与桶列举存在时差出现候选，先比对下一份备份。复核时还需检查工程版本、回收站、上传会话、离线同步、异机长期保留及未结束写入。标记只用于人工核对。程序不删除桶中任何内容。
+
+### 根盘容量的十四日观察
+
+服务仅对根分区执行 `statvfs`，按北京时间记录已用、可用和总量。确认没有正在执行的同名观察后，在主机从仓库根目录安装。
+
+```bash
+install -d /usr/local/lib/is3
+install -m 0644 deploy/production/capacity-observe.py /usr/local/lib/is3/
+install -m 0644 deploy/production/is3-capacity.{service,timer} /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now is3-capacity.timer
+systemctl start is3-capacity.service
+systemctl show is3-capacity.timer -p ActiveState -p NextElapseUSecRealtime
+cat /var/lib/is3-capacity/trend.json
+```
+
+每五分钟写一行 `capacity.jsonl`。`trend.json` 展示自然日观测峰值、按固定时点计算的七日和十四日中位净增、至告警线天数及预留 50 GiB 峰值后的年度容量建议。根盘占用达到 85% 或可用少于 20 GiB 时告警。连续三个同一时点高于 80% 或三十天内预计达到告警线时提示评审容量。缺测不插值。七日和十四日各需完整的同一时点序列、总容量一致、每个二十四小时区间至少覆盖 95% 的五分钟采样。首尾实测跨度达到十四日且窗口合格时写入 `complete`，后续触发不再采样。核对后执行 `systemctl disable --now is3-capacity.timer`，保留原始记录及结果。该任务不改分区、不删除数据、不外发信息。
+
+单机图形实测入口为 `node scripts/performance/scene-baseline.cjs --metal`。附加 `--natural` 时不调用强制垃圾回收，记录堆使用量，回收后堆字段为 `null`。使用既有只读会话与独立输出目录。两种方式均检查实际 Metal 渲染器、GPU 进程、同一文档的页面切换及两帧水深。区分 `scheduledMs`、`startMs` 和 `elapsedMs`，用实际执行时刻核对补执行和停顿。

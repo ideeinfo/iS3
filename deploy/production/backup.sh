@@ -27,10 +27,12 @@ test ! -e "$IS3_BACKUP_DIR/$stamp"
 staging=$(mktemp -d "$IS3_BACKUP_DIR/.stage.XXXXXX")
 cleanup() {
   local status=$?
+  if [[ -n "${ledger:-}" ]]; then rm -f -- "$ledger"; fi
   if [[ -n "${snapshot_pid:-}" ]]; then kill "$snapshot_pid" 2>/dev/null || true; fi
   if [[ "$status" -ne 0 ]]; then rm -rf -- "$staging"; fi
 }
 trap cleanup EXIT
+ledger=$(mktemp "$IS3_BACKUP_DIR/.ledger.XXXXXX")
 
 # 导出同一个只读快照，数据库归档和文件引用清单采用同一时点。
 coproc DB_SNAPSHOT {
@@ -47,6 +49,10 @@ IFS= read -r -t 30 snapshot <&"$from_db"
 cat "$scripts/backup-inventory.sql" >&"$to_db"
 IFS= read -r -t 60 inventory <&"$from_db"
 printf '%s\n' "$inventory" > "$staging/database-inventory.json"
+# 单独保留同一快照的来源和在途引用，恢复清单格式保持兼容。
+cat "$scripts/storage-references.sql" >&"$to_db"
+IFS= read -r -t 60 references <&"$from_db"
+printf '%s\n' "$references" > "$ledger"
 printf 'COMMIT;\n\\q\n' >&"$to_db"
 exec {to_db}>&- {from_db}<&-
 wait "$snapshot_pid"
@@ -64,3 +70,5 @@ python3 "$scripts/verify-upload-archive.py" "$staging/database-inventory.json" "
 )
 mv -T "$staging" "$IS3_BACKUP_DIR/$stamp"
 printf '备份已完成 %s/%s\n' "$IS3_BACKUP_DIR" "$stamp"
+# 对账错误应使定时任务告警，但不能移除已发布的有效快照。
+python3 "$scripts/reconcile-storage.py" "$IS3_BACKUP_DIR/$stamp" "$ledger"

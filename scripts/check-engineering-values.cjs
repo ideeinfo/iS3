@@ -213,13 +213,59 @@ async function checkWallReplay() {
   const before=reads
   await assert.rejects(mismatch(times[0]),/GRID_MISMATCH/)
   assert.equal(reads,before)
-  const late=other(times[2])
+  denied=true
+  await assert.rejects(other(times[2],true),/FORBIDDEN/)
+  denied=false
+  const kept=reads
+  assert.equal((await other(times[0])).grid.values[0],0)
+  assert.equal(reads,kept)
+  assert.equal((await other(times[2])).grid.values[0],2)
+  const late=other(times[3])
   life.abort()
   await assert.rejects(late,{name:'AbortError'})
   await assert.rejects(other(times[0]),{name:'AbortError'})
   console.log('四屏并发合并、时间等价、帧淘汰、换岗换工程、拒绝重试、版本与迟到响应校验通过')
 }
-Promise.all([checkDeliveryUpload(),checkWallReplay()]).catch(e=>{console.error(e.message);process.exitCode=1})
+async function checkSceneAssetCache() {
+  const {SceneAssetCache}=load(base+'/api/sceneAssetCache')
+  const {createHash,webcrypto}=require('node:crypto')
+  if (!globalThis.crypto) globalThis.crypto=webcrypto
+  const tag=body=>'W/"is3-'+createHash('sha256').update(body).digest('hex')+'"'
+  const file=(body,etag=tag(body))=>new Response(body,{headers:{ETag:etag,'Content-Type':'application/octet-stream'}})
+  const hit=etag=>new Response(null,{status:304,headers:{ETag:etag}})
+  const cache=new SceneAssetCache()
+  const original=Buffer.from('首次完整回读')
+  const first=async etag=>{assert.equal(etag,undefined);return file(original)}
+  const fresh=async etag=>{assert.equal(etag,tag(original));return hit(etag)}
+  const read=callback=>cache.read('a',undefined,callback)
+  assert.equal(await (await read(first)).text(),original.toString())
+  assert.equal(await (await read(fresh)).text(),original.toString())
+  await assert.rejects(read(async()=>{throw Error('403')}),/403/)
+  await read(first)
+  await assert.rejects(read(async()=>hit(tag('不匹配'))),/TAG_MISMATCH/)
+  await assert.rejects(read(async()=>file('被改写',tag(original))),/INTEGRITY_MISMATCH/)
+  await read(first)
+  cache.clear()
+  await read(first)
+  const delayed=read(async etag=>{cache.clear(); return hit(etag)})
+  await assert.rejects(delayed,{name:'AbortError'})
+  const ctrl=new AbortController()
+  ctrl.abort()
+  await assert.rejects(cache.read('b',ctrl.signal,()=>assert.fail()),{name:'AbortError'})
+  await read(first)
+  for(let i=0;i<16;i++)await cache.read(String(i),undefined,first)
+  await read(first)
+  // 即使未达到条数上限，四个 8 MiB 文件也应淘汰第一个。
+  const large=Buffer.alloc(8*1024*1024,45)
+  for(let i=0;i<4;i++)await cache.read('large'+i,undefined,async()=>file(large))
+  await cache.read('large0',undefined,first)
+  await cache.read('large3',undefined,async etag=>{assert.equal(etag,tag(large));return hit(etag)})
+  await cache.read('oversize',undefined,async()=>file(Buffer.alloc(large.length+1)))
+  await cache.read('oversize',undefined,first)
+  console.log('场景条件回读、摘要与权限失效、迟到响应、16 条和 24 MiB 上限、超限文件通过')
+}
+
+Promise.all([checkDeliveryUpload(),checkWallReplay(),checkSceneAssetCache()]).catch(e=>{console.error(e.message);process.exitCode=1})
 
 const {heightSamples} = load(base + '/adapters/heightSamples')
 const wide = Buffer.alloc(16)

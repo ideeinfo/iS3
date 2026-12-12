@@ -108,13 +108,25 @@ async function loadEvidence(signal: AbortSignal) {
   if (!config) return
   const requestedPublicationId = publicationId.value
   const interiorId = typeof route.query.interior === 'string' ? route.query.interior : ''
+  const sceneRequest = readFloodScene(api, signal, config)
+  const manifestRequest = api.json<Manifest>('/results/{resultId}/manifest', { params: { resultId: config.resultId }, signal })
+  const rasterReader = Promise.all([sceneRequest, manifestRequest]).then(([current, published]) => {
+    if (signal.aborted || config !== flood.value) return
+    const reader = createReplayRasterReader(api, current, config.resultId, signal, published)
+    // 只在场景与成果清单均获准后预读相邻的一帧，与物联及高程读取重叠，不阻塞当前画面。
+    const adjacent = config.times[frameIndex.value + 1] ?? config.times[frameIndex.value - 1]
+    const file = adjacent && published.files.find(item => Date.parse(item.simulationTime) === Date.parse(adjacent))?.file
+    if (file && file.byteSize > 0 && file.byteSize <= 8 * 1024 * 1024) {
+      void reader(adjacent, true).catch(() => undefined)
+    }
+    return reader
+  })
   const parts = await Promise.allSettled([
-    readFloodScene(api, signal, config), readElevation(api, signal, config), observation(config.pointId, config.times),
+    sceneRequest, readElevation(api, signal, config), observation(config.pointId, config.times),
     requestedPublicationId ? api.json<WarningState>('/publications/{publicationId}',
       { params: { publicationId: requestedPublicationId }, signal }) : Promise.resolve(undefined),
     interiorId ? manifest(interiorId) : Promise.resolve(undefined),
-    api.json<ListedObject[]>('/objects', { signal }),
-    api.json<Manifest>('/results/{resultId}/manifest', { params: { resultId: config.resultId }, signal }),
+    api.json<ListedObject[]>('/objects', { signal }), rasterReader,
   ])
   if (signal.aborted || config !== flood.value) return
   entranceName.value = parts[5].status === 'fulfilled'
@@ -123,7 +135,7 @@ async function loadEvidence(signal: AbortSignal) {
   if (parts[0].status === 'fulfilled') {
     scene.value = parts[0].value
     if (parts[6].status === 'fulfilled') {
-      readFrame.value = createReplayRasterReader(api, parts[0].value, config.resultId, signal, parts[6].value)
+      readFrame.value = parts[6].value
     } else dataMissing.value = true
   }
   if (parts[1].status === 'fulfilled') elevation.value = parts[1].value

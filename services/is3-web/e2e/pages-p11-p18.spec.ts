@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type BrowserContext, type Download, type Locator, type Page, type Route } from '@playwright/test'
@@ -1754,6 +1755,63 @@ test('P18 sends time and entrance selection to all four panels in another browse
   await second.close()
 })
 
+test('P17 跨页重用建筑模型前重新鉴权，收到拒绝时丢弃旧字节', async ({ page, context }) => {
+  test.setTimeout(145_000)
+  await routeStory(context, { collected: true, readOnly: true })
+  const model = fixture('files/case-spatial/shatin/reference-buildings.glb')
+  const etag = 'W/"is3-' + createHash('sha256').update(model).digest('hex') + '"'
+  const conditions: (string | undefined)[] = []
+  await page.route('**/assets/GIS-WHITE/versions/1/content', async route => {
+    const headers = route.request().headers()
+    expect(headers.accept).toContain('model/gltf-binary')
+    conditions.push(headers['if-none-match'])
+    if (conditions.length === 3) return route.fulfill({ status: 403, json: {} })
+    if (headers['if-none-match']) return route.fulfill({ status: 304, headers: { etag } })
+    await route.fulfill({ contentType: 'application/octet-stream', body: model, headers: { etag } })
+  })
+  const navigate = async (title: string) => {
+    const toggle = page.getByTestId('navigation-toggle')
+    if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click()
+    await page.locator('.shell-nav .el-menu-item[title="' + title + '"]').click()
+  }
+  await page.goto('/scenes/cockpit')
+  const viewport = page.getByTestId('p17-water-viewport')
+  for (let pass = 0; pass < 4; pass++) {
+    if (pass) {
+      await navigate('多屏同步联动矩阵')
+      await expect(page.getByTestId('p18-load-evidence')).toBeVisible()
+      await navigate('综合态势驾驶舱')
+    }
+    await expect(viewport).toHaveAttribute('data-state', 'ready', { timeout: 30_000 })
+    await expect.poll(() => conditions.length).toBe(pass + 1)
+    if (pass === 2) await expect(viewport).not.toHaveAttribute('data-buildings', '715')
+    else await expect(viewport).toHaveAttribute('data-buildings', '715', { timeout: 20_000 })
+  }
+  expect(conditions).toEqual([undefined, etag, etag, undefined])
+})
+
+test('P18 相邻帧预读失败后首帧仍可用，切换时重试并显示同一时次', async ({ page, context }) => {
+  await routeStory(context, { collected: true })
+  let attempts = 0
+  await page.route('**/assets/W30/versions/1/content', async route => {
+    attempts++
+    if (attempts === 1) return route.fulfill({ status: 503, json: {} })
+    return route.fallback()
+  })
+  await page.goto('/scenes/quad-sync')
+  await page.getByTestId('p18-load-evidence').click()
+  const canvas = page.locator('.flood-grid[data-status=ready] canvas')
+  await expect(canvas).toHaveCount(1)
+  await expect.poll(() => attempts).toBe(1)
+  const before = await canvas.evaluate(node => (node as HTMLCanvasElement).toDataURL())
+  await page.getByTestId('p18-time').getByRole('slider').press('End')
+  await expect.poll(() => attempts).toBe(2)
+  await expect(canvas).toHaveCount(1)
+  expect(await canvas.evaluate(node => (node as HTMLCanvasElement).toDataURL()) === before).toBe(false)
+  await expect(page.getByTestId('p18-level')).toHaveText('3.510 m')
+})
+
+
 test('P18 四屏往返复用已读栅格，刷新重新鉴权，拒绝时不复用旧画布', async ({ page, context }) => {
   const calls = await routeStory(context, { collected: true })
   await page.goto('/scenes/quad-sync')
@@ -1766,6 +1824,7 @@ test('P18 四屏往返复用已读栅格，刷新重新鉴权，拒绝时不复�
   await expect(canvas).toHaveCount(1)
   const signature = () => canvas.evaluate(el => (el as HTMLCanvasElement).toDataURL())
   const first = await signature()
+  await expect.poll(() => count('/assets/W30/')).toBe(1)
   for (let i = 0; i < 6; ++i) {
     await slider.press(i % 2 ? 'Home' : 'End')
     await expect(page.getByTestId('p18-level')).toHaveText(i % 2 ? '3.340 m' : '3.510 m')

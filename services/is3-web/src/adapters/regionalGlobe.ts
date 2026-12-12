@@ -20,7 +20,7 @@ export async function addGlobeImagery(scene: Scene, api: PlatformClient, signal:
   }), 0)
   const layers = region?.imagery ?? []
   const loaded = await Promise.allSettled(layers.map(async spec => {
-    const response = await api.readFile(spec.asset, signal)
+    const response = await api.readFile(spec.asset, signal, undefined, 'scene-file')
     const url = URL.createObjectURL(await response.blob())
     try {
       return await SingleTileImageryProvider.fromUrl(url, {
@@ -72,7 +72,7 @@ export function decodeHeightGrid({ bounds, columns, rows, heightEncoding }: Heig
 }
 
 export async function readRegionalTerrain(api: PlatformClient, spec: NonNullable<GeographicRegion['terrain']>, signal: AbortSignal) {
-  const response = await api.readFile(spec.asset, signal)
+  const response = await api.readFile(spec.asset, signal, undefined, 'scene-file')
   const grid: HeightGrid & { heightsM?: string; heightsCm?: string; crs: string; verticalDatum: string } = await response.json()
   if (grid.crs !== 'EPSG:4326' || grid.verticalDatum !== spec.verticalDatum) {
     throw new Error('区域高程格网的坐标系或高程基准与配置不符')

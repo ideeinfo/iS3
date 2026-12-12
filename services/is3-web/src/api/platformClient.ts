@@ -1,3 +1,4 @@
+import { SceneAssetCache } from './sceneAssetCache'
 import type { components, paths } from '../generated/platform.openapi'
 
 type PlatformPath = Extract<keyof paths, string>
@@ -24,7 +25,8 @@ interface RequestOptions {
   idempotencyKey?: string
   signal?: AbortSignal
   range?: string
-  representation?: 'scene-model' | 'ascii-grid'
+  representation?: 'scene-model' | 'ascii-grid' | 'scene-file'
+  ifNoneMatch?: string
 }
 
 export class PlatformError extends Error {
@@ -36,6 +38,12 @@ export class PlatformError extends Error {
 }
 
 export class PlatformClient {
+  private readonly sceneAssets = new SceneAssetCache()
+
+  clearSceneAssets() {
+    this.sceneAssets.clear()
+  }
+
   constructor(private readonly session: () => { bearer?: string; demoClock?: string; context?: string },
               private readonly onTrace?: (trace: PlatformTrace) => void,
               private readonly onAuthContextError?: () => void) {}
@@ -55,11 +63,17 @@ export class PlatformClient {
 
   async readFile(file: Pick<components['schemas']['FileMeta'], 'assetId' | 'version'>,
                  signal?: AbortSignal, range?: string, representation?: RequestOptions['representation']): Promise<Response> {
-    const { response, trace } = await this.send('/assets/{assetId}/versions/{version}/content', {
-      params: { assetId: file.assetId, version: file.version }, signal, range, representation,
-    })
-    this.onTrace?.(trace)
-    return response
+    const fetchCurrent = async (ifNoneMatch?: string) => {
+      const { response, trace } = await this.send('/assets/{assetId}/versions/{version}/content', {
+        params: { assetId: file.assetId, version: file.version }, signal, range, representation, ifNoneMatch,
+      })
+      this.onTrace?.(trace)
+      return response
+    }
+    const session = this.sessionContext()
+    if (!representation || !session || range !== undefined) return fetchCurrent()
+    const key = JSON.stringify([session, String(file.assetId), String(file.version), representation])
+    return this.sceneAssets.read(key, signal, fetchCurrent)
   }
 
   async blob(route: PlatformPath, options: RequestOptions = {}): Promise<Blob> {
@@ -157,6 +171,7 @@ export class PlatformClient {
     if (context && !route.startsWith('/auth/')) headers['X-IS3-Session-Context'] = context
     if (options.representation === 'ascii-grid') headers.Accept = 'text/plain, application/octet-stream, application/json;q=0.5'
     if (options.representation === 'scene-model') headers.Accept = 'model/gltf-binary, application/octet-stream;q=0.8'
+    if (options.ifNoneMatch) headers['If-None-Match'] = options.ifNoneMatch
     if (options.range) headers.Range = options.range
     if (demoClock) headers['X-Demo-Clock'] = demoClock
     if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey
@@ -169,7 +184,7 @@ export class PlatformClient {
     this.checkContext(context)
     const trace: PlatformTrace = { method, path, status: response.status, idempotencyKey: options.idempotencyKey,
       serverTime: response.headers.get('Date'), durationMs: Math.round(performance.now() - started), demoClock }
-    if (!response.ok) {
+    if (!response.ok && !(response.status === 304 && options.ifNoneMatch)) {
       const error = await response.json().catch(() => undefined) as (components['schemas']['Error'] & { details?: unknown }) | undefined
       this.onTrace?.(trace)
       this.checkContext(context)

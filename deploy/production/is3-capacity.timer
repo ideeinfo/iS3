@@ -1,0 +1,11 @@
+[Unit]
+Description=每五分钟记录 iS3 根盘容量，到期停止采样
+
+[Timer]
+OnCalendar=*-*-* *:00/5:00
+AccuracySec=5s
+Persistent=true
+Unit=is3-capacity.service
+
+[Install]
+WantedBy=timers.target
