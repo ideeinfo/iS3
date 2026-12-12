@@ -146,7 +146,19 @@ module.exports = async ({browser,session,sample,empty,entry,dir}) => {
         const sample = {...details,operations:[],initial:await read()}
         report.samples.push(sample)
         save()
-        for(let j=0;j<(entry==='probe'?2:8);j++) sample.operations.push(await interact(page,mode))
+        const requests = {manifests:0, contents:0}
+        const countRequest = request => {
+          const path = new URL(request.url()).pathname
+          if (/\/results\/[^/]+\/manifest$/.test(path)) requests.manifests++
+          if (/\/assets\/[^/]+\/versions\/[^/]+\/content$/.test(path)) requests.contents++
+        }
+        if(mode==='wall') page.on('request',countRequest)
+        try {
+          for(let j=0;j<(entry==='probe'?2:8);j++) sample.operations.push(await interact(page,mode))
+        } finally {
+          page.off('request',countRequest)
+          if(mode==='wall') sample.frameRequests=requests
+        }
         sample.afterOperations=await read()
         save()
         if(mode!=='empty') {
@@ -183,6 +195,21 @@ module.exports = async ({browser,session,sample,empty,entry,dir}) => {
   report.finished=new Date().toISOString()
   save()
   assert.equal(report.errors.length,0)
+  for(const row of report.samples) {
+    // 沙田基准只有两个时次，首帧已载入，往返最多再读取另一个时次一次。
+    if(row.mode==='wall') {
+      assert.equal(row.frameRequests.manifests,0,'切帧重复请求成果清单')
+      assert.ok(row.frameRequests.contents<=1,'切帧重复请求栅格')
+    }
+    assert.equal(row.afterOperations.lost,0,'操作过程中丢失图形上下文')
+    if(row.afterSwitch)assert.equal(row.afterSwitch.lost,0,'切换过程中丢失图形上下文')
+  }
+  for(const row of report.stability) {
+    if(!row.resources)continue
+    assert.equal(row.resources.lost,0,'持续运行中丢失图形上下文')
+    // 切换后继续运行三轮再检查，给卸载时正在结束的异步工作留出时间。
+    if(row.k%6===3)assert.equal(row.resources.detachedGl,0,'旧画布仍保留图形上下文')
+  }
 }
 
 if (require.main===module) {

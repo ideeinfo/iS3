@@ -3,3 +3,5 @@ packages:
 overrides:
   '@cesium/engine': 26.3.0
   '@cesium/widgets': 16.2.0
+patchedDependencies:
+  '@cesium/engine@26.3.0': patches/cesium-engine-26.3.0.patch

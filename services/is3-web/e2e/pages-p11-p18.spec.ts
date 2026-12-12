@@ -1735,3 +1735,79 @@ test('P18 sends time and entrance selection to all four panels in another browse
   await expect(second.getByText('No sandbox receipt is available to this session.', { exact: true })).toBeVisible()
   await second.close()
 })
+
+test('P18 四屏往返复用已读栅格，刷新重新鉴权，拒绝时不复用旧画布', async ({ page, context }) => {
+  const calls = await routeStory(context, { collected: true })
+  await page.goto('/scenes/quad-sync')
+  const load = page.getByTestId('p18-load-evidence')
+  const slider = page.getByTestId('p18-time').getByRole('slider')
+  const panels = page.getByTestId('p18-quadrant')
+  const canvas = page.locator('.flood-grid[data-status=ready] canvas')
+  const count = (part: string) => calls.filter(c => c.path.includes(part)).length
+  await load.click()
+  await expect(canvas).toHaveCount(1)
+  const signature = () => canvas.evaluate(el => (el as HTMLCanvasElement).toDataURL())
+  const first = await signature()
+  for (let i = 0; i < 6; ++i) {
+    await slider.press(i % 2 ? 'Home' : 'End')
+    await expect(page.getByTestId('p18-level')).toHaveText(i % 2 ? '3.340 m' : '3.510 m')
+    await expect(canvas).toHaveCount(1)
+    expect(await signature() === first).toBe(Boolean(i % 2))
+    expect(await panels.evaluateAll(items => items.map(item => item.dataset.frame)))
+      .toEqual(Array(4).fill(i % 2 ? firstFrame : lastFrame))
+  }
+  expect(count('/results/RES-W01/manifest')).toBe(1)
+  expect(count('/assets/W15/')).toBe(1)
+  expect(count('/assets/W30/')).toBe(1)
+  await page.route('**/assets/W15/versions/1/content', route => route.fulfill({ status: 403, json: {} }), { times: 1 })
+  await load.click()
+  await expect(page.locator('.flood-grid')).toHaveAttribute('data-status', 'unavailable')
+  await expect(page.locator('.flood-grid canvas')).toHaveCount(0)
+  await load.click()
+  await expect(canvas).toHaveCount(1)
+  expect(count('/results/RES-W01/manifest')).toBe(3)
+  expect(await signature() === first).toBe(true)
+})
+
+test('P17 离开驾驶舱后同一文档中不再持有旧 WebGL 实例', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', '需要 Chromium 的堆回收和对象查询')
+  await routeStory(context, { collected: true, readOnly: true })
+  const dev = await context.newCDPSession(page)
+  async function contexts() {
+    await dev.send('HeapProfiler.collectGarbage')
+    let count = 0
+    for (const name of ['WebGLRenderingContext', 'WebGL2RenderingContext']) {
+      const objectGroup = 'is3-renderer-test'
+      try {
+        const { result } = await dev.send('Runtime.evaluate', { expression: name + '.prototype', objectGroup })
+        const { objects } = await dev.send('Runtime.queryObjects', { prototypeObjectId: result.objectId!, objectGroup })
+        const answer = await dev.send('Runtime.callFunctionOn', {
+          objectId: objects.objectId!, objectGroup, returnByValue: true,
+          functionDeclaration: 'function () { return this.filter(item => item.canvas).length }',
+        })
+        expect(answer.exceptionDetails).toBeUndefined()
+        count += answer.result.value
+      } finally {
+        await dev.send('Runtime.releaseObjectGroup', { objectGroup })
+      }
+    }
+    return count
+  }
+  await page.goto('/scenes/cockpit')
+  const origin = await page.evaluate(() => performance.timeOrigin)
+  for (const title of ['多屏同步联动矩阵', '综合态势驾驶舱', '多屏同步联动矩阵']) {
+    const wall = title === '多屏同步联动矩阵'
+    if (wall) {
+      await expect(page.getByTestId('p17-water-viewport')).toHaveAttribute('data-state', 'ready', { timeout: 30000 })
+      expect(await contexts()).toBeGreaterThan(0)
+    }
+    const toggle = page.getByTestId('navigation-toggle')
+    if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click()
+    await page.locator('.shell-nav .el-menu-item[title="' + title + '"]').click()
+    if (wall) {
+      await expect(page.getByTestId('p18-load-evidence')).toBeVisible()
+      await expect.poll(contexts, { timeout: 12000 }).toBe(0)
+    }
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(origin)
+  }
+})

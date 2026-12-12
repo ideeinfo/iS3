@@ -135,6 +135,7 @@ async function open(previousView?: SceneCameraView) {
     ])
     if (lifetime.signal.aborted) return
     await engine?.dispose()
+    if (lifetime.signal.aborted) return
     const scene = props.scene
     const origin = project.activeProject?.spatial
     const [e, n] = props.elevation?.localXY ?? [0, 0]
@@ -237,6 +238,7 @@ onBeforeUnmount(() => {
   facilityRequest?.abort()
   emit('facilityView', false)
   void engine?.dispose()
+  engine = undefined
 })
 </script>
 

@@ -161,7 +161,55 @@ async function checkDeliveryUpload() {
   assert.deepEqual(requests,['GET','POST','PUT','GET','GET','PUT','520','PUT','POST'])
   console.log('小文件直传、逐片校验、断网重试、刷新续传、网关 520、原件复用、拒绝时终止会话通过')
 }
-checkDeliveryUpload().catch(e=>{console.error(e.message);process.exitCode=1})
+async function checkWallReplay() {
+  const {createReplayRasterReader}=load(base+'/adapters/platformRasterSource')
+  const times=Array.from({length:6},(_,i)=>new Date(Date.UTC(2026,10,16,0,i)).toISOString())
+  const scene={gridVersion:'matrix-a',breaksM:[.1],colorRamp:['#000000','#ffffff']}
+  let context='unit:site-a:viewer', manifests=0, reads=0, denied=false, version='matrix-a'
+  const api={
+    sessionContext:()=>context,
+    json:async(_path,{params})=>{
+      manifests++
+      return {resultId:params.resultId,gridVersion:version,
+        files:times.map((simulationTime,i)=>({simulationTime,file:{assetId:String(i),version:'1'}}))}
+    },
+    readFile:async file=>{
+      reads++
+      if(denied)throw Error('FORBIDDEN')
+      return {text:async()=> 'ncols 1\nnrows 1\nxllcorner 0\nyllcorner 0\ncellsize 1\nNODATA_value -9999\n'+file.assetId}
+    }
+  }
+  const life=new AbortController()
+  const read=createReplayRasterReader(api,scene,'result',life.signal)
+  const initial=await Promise.all([read(times[0]),read('2026-11-16T08:00:00+08:00'),read(times[1])])
+  assert.equal(initial[0],initial[1])
+  assert.equal(initial[1].grid.values[0],0)
+  assert.equal(initial[2].grid.values[0],1)
+  assert.deepEqual([manifests,reads],[1,2])
+  for(const i of [2,3,0,4,0])await read(times[i])
+  assert.equal(reads,5)
+  await read(times[1])
+  assert.equal(reads,6)
+  context='unit:site-a:operator'
+  await assert.rejects(read(times[1]),/STALE_CONTEXT/)
+  context='unit:site-b:viewer'
+  await assert.rejects(read(times[0]),/STALE_CONTEXT/)
+  const other=createReplayRasterReader(api,scene,'result',life.signal)
+  denied=true
+  await assert.rejects(other(times[0]),/FORBIDDEN/)
+  denied=false
+  version='matrix-b'
+  await assert.rejects(other(times[0]),/GRID_MISMATCH/)
+  version='matrix-a'
+  assert.equal((await other(times[0])).grid.values[0],0)
+  assert.equal(manifests,4)
+  const late=other(times[2])
+  life.abort()
+  await assert.rejects(late,{name:'AbortError'})
+  await assert.rejects(other(times[0]),{name:'AbortError'})
+  console.log('四屏并发合并、时间等价、帧淘汰、换岗换工程、拒绝重试、版本与迟到响应校验通过')
+}
+Promise.all([checkDeliveryUpload(),checkWallReplay()]).catch(e=>{console.error(e.message);process.exitCode=1})
 
 const {heightSamples} = load(base + '/adapters/heightSamples')
 const wide = Buffer.alloc(16)

@@ -74,7 +74,7 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
   }
 
   async openScene(options: OpenSceneOptions & { geography?: GeographyOptions }): Promise<void> {
-    await this.dispose()
+    this.releaseScene()
     this.objects = options.allowedObjectIds ? new Set(options.allowedObjectIds.map(String)) : undefined
     const creditContainer = document.createElement('div')
     creditContainer.style.display = 'none'
@@ -109,12 +109,14 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
     this.labels = widget.scene.primitives.add(new LabelCollection({ show: this.gaugeVisible }))
 
     try {
-      if (options.geography) {
-        this.geography = new CesiumGeography(widget, this.toWorld, this.toLocal, this.origin.height)
-        await this.geography.open(options.geography, request.signal)
-      }
+      // 文件下载不依赖高程。挂载模型前仍须等待地形基准和显示偏移就绪。
+      if (options.geography) this.geography = new CesiumGeography(widget, this.toWorld, this.toLocal, this.origin.height)
+      const [bytes] = await Promise.all([
+        options.modelAssetUrl ? this.readModel(options, request.signal) : undefined,
+        options.geography && this.geography?.open(options.geography, request.signal),
+      ])
       if (request.signal.aborted) return
-      if (options.modelAssetUrl) await this.loadModel(options, widget, request.signal)
+      if (bytes) await this.loadModel(bytes, widget)
       if (this.widget === widget) widget.scene.requestRender()
     } catch (error) {
       if (this.widget === widget) await this.dispose()
@@ -140,7 +142,7 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
     // Cesium 的三维模式不处理 translateEventTypes，右键按视平面的像素比例平移。
     let pan: { position: Cartesian2; pixelSize: Cartesian2 } | undefined
     const stopPan = () => { pan = undefined }
-    const input = new ScreenSpaceEventHandler(canvas)
+    const input = widget.screenSpaceEventHandler
     this.input = input
     input.setInputAction(({ position }: { position: Cartesian2 }) => {
       const width = canvas.clientWidth
@@ -166,14 +168,15 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
     canvas.addEventListener('lostpointercapture', stopPan, { signal })
     input.setInputAction(({ position }: { position: Cartesian2 }) => this.pick(position), ScreenSpaceEventType.LEFT_CLICK)
 
-    scene.postRender.addEventListener(() => {
+    const stopTracking = scene.postRender.addEventListener(() => {
       const { positionWC: eye, directionWC: direction } = camera
       const view = [...tuple(eye), ...tuple(direction)].map((value, index) => value.toFixed(index < 3 ? 6 : 9)).join(',')
       if (canvas.dataset.camera !== view) canvas.dataset.camera = view
     })
+    signal.addEventListener('abort', stopTracking, { once: true })
   }
 
-  private async loadModel(options: OpenSceneOptions, widget: CesiumWidget, signal: AbortSignal) {
+  private async readModel(options: OpenSceneOptions, signal: AbortSignal) {
     const url = new URL(options.modelAssetUrl!, window.location.origin)
     if (url.origin !== window.location.origin || !/^\/(api|poc)\/v1\/assets\//.test(url.pathname)) {
       throw new Error('The model must be loaded through the authorized asset route')
@@ -183,7 +186,10 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
     if (options.modelSessionContext) headers.set('X-IS3-Session-Context', options.modelSessionContext)
     const response = await fetch(url, { headers, redirect: 'error', credentials: 'same-origin', signal })
     if (!response.ok) throw new Error(`Cannot read scene asset (${response.status})`)
-    const bytes = await response.arrayBuffer()
+    return response.arrayBuffer()
+  }
+
+  private async loadModel(bytes: ArrayBuffer, widget: CesiumWidget) {
     const { document, binary } = inspectModel(bytes)
     const nodes = new Map<string, string>()
     for (const node of document.nodes ?? []) {
@@ -626,7 +632,10 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
     await this.moveCamera(widget, { destination: eye, orientation: { direction, up } }, duration)
   }
 
-  async dispose(): Promise<void> {
+  async dispose(): Promise<void> { this.releaseScene() }
+
+  private releaseScene() {
+    this.onPick = undefined
     this.appearance?.disconnect()
     this.appearance = undefined
     this.frameRequest?.abort()
@@ -639,11 +648,12 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
     this.onFacilityZonePick = undefined
     this.frame = undefined
     this.frameLayer = undefined
-    this.input?.destroy()
+    if (this.input && !this.input.isDestroyed()) this.input.destroy()
     this.input = undefined
     this.labels = undefined
     this.model = undefined
     this.surveyedModel = undefined
+    this.surveyedAsset = undefined
     this.facilityWater = undefined
     this.facilityLabels = undefined
     this.cutawayNode = undefined

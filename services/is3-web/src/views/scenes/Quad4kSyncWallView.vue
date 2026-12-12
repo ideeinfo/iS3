@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import FloatingGlassWing from '../../components/FloatingGlassWing.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ExternalLink } from 'lucide-vue-next'
+import { createReplayRasterReader, type ReplayRasterReader } from '../../adapters/platformRasterSource'
 import { projectClock } from '../../workbench/projectTime'
 import type { ListedObject } from '../projects/projectCatalog'
 import { observed, useAnalysisWorkflow, type Observation, type Sample, type Scene } from '../tasks/analysisWorkflow'
@@ -11,7 +12,7 @@ import { floodSampleCell, readElevation, readFloodScene, levelAt, metre, observa
 
 type State = { simulationTime: string; objectId: string }
 type Message = { kind: 'state'; sentAt: number; state: State } | { kind: 'request' }
-const { api, t, locale, project, signal, manifest, sample, observation } = useAnalysisWorkflow()
+const { api, t, locale, project, sessionKey, manifest, sample, observation } = useAnalysisWorkflow()
 const flood = computed(() => project.setup?.flood)
 const frames = computed<string[]>(() => flood.value?.times ?? [])
 const route = useRoute()
@@ -21,6 +22,9 @@ const selected = ref<State['objectId']>('')
 const latency = ref<number>()
 const channelAvailable = ref(false)
 const scene = ref<Scene>()
+const readFrame = shallowRef<ReplayRasterReader>()
+let evidence: AbortController | undefined
+onBeforeUnmount(() => evidence?.abort())
 const elevation = ref<Elevation>()
 const entranceName = ref('')
 const samples = ref<Record<string, Sample>>({})
@@ -58,16 +62,31 @@ function receive(event: MessageEvent<Message>) {
   selected.value = data.state.objectId
   latency.value = Math.max(0, Math.round(now() - data.sentAt))
 }
-async function refreshEvidence() {
-  if (loading.value) return
+function resetEvidence() {
+  evidence?.abort()
+  readFrame.value = undefined
+  scene.value = undefined
+  elevation.value = undefined
+  entranceName.value = ''
+  samples.value = {}
+  interior.value = {}
+  series.value = []
+  dataMissing.value = false
   fetchedPublication.value = undefined
+  loading.value = false
+}
+async function refreshEvidence() {
+  if (loading.value || !sessionKey.value) return
+  resetEvidence()
+  const request = new AbortController()
+  evidence = request
   loading.value = true
   try {
-    await loadEvidence()
+    await loadEvidence(request.signal)
   } catch {
-    if (!signal.aborted) dataMissing.value = true
+    if (!request.signal.aborted) dataMissing.value = true
   } finally {
-    loading.value = false
+    if (request === evidence) loading.value = false
   }
 }
 function moveTime(value: number | number[]) {
@@ -84,7 +103,7 @@ function openWindow() {
 }
 const formatTime = computed(() => projectClock(locale.value, flood.value?.replay?.timeZone, frames.value))
 
-async function loadEvidence() {
+async function loadEvidence(signal: AbortSignal) {
   const config = flood.value
   if (!config) return
   const requestedPublicationId = publicationId.value
@@ -100,7 +119,10 @@ async function loadEvidence() {
   entranceName.value = parts[5].status === 'fulfilled'
     ? parts[5].value.find(item => item.objectId === config.scene.objectId)?.name ?? '' : ''
   dataMissing.value = parts.slice(0, 3).some(item => item.status === 'rejected')
-  if (parts[0].status === 'fulfilled') scene.value = parts[0].value
+  if (parts[0].status === 'fulfilled') {
+    scene.value = parts[0].value
+    readFrame.value = createReplayRasterReader(api, parts[0].value, config.resultId, signal)
+  }
   if (parts[1].status === 'fulfilled') elevation.value = parts[1].value
   if (parts[2].status === 'fulfilled') series.value = parts[2].value
   if (parts[3].status === 'fulfilled' && requestedPublicationId === publicationId.value) {
@@ -111,6 +133,7 @@ async function loadEvidence() {
     void Promise.allSettled(floor.files.map(file => sample(floor.resultId, {
       simulationTime: file.simulationTime, objectId: config.scene.objectId, gridVersion: floor.gridVersion,
     }))).then(values => {
+      if (signal.aborted) return
       for (const value of values) {
         if (value.status !== 'fulfilled') continue
         const stableFrame = frames.value.find(time => Date.parse(time) === Date.parse(value.value.simulationTime))
@@ -119,9 +142,11 @@ async function loadEvidence() {
     })
   }
   if (!scene.value) return
-  const cell = await floodSampleCell(api, signal, config, elevation.value)
   const gridVersion = scene.value.gridVersion
+  const cell = await floodSampleCell(api, signal, config, elevation.value, readFrame.value)
+  if (signal.aborted) return
   const values = await Promise.allSettled(frames.value.map(time => sample(config.resultId, { simulationTime: time, objectId: config.scene.objectId, gridVersion, ...cell })))
+  if (signal.aborted) return
   for (const [index, result] of values.entries()) {
     if (result.status === 'fulfilled') samples.value[frames.value[index]] = result.value
     else dataMissing.value = true
@@ -135,19 +160,21 @@ const publicationLabels = {
     evidenced: ['沙箱终端已实显', 'Displayed on sandbox terminal'], failed: ['分发失败', 'Delivery failed'] },
 } as const
 
-watch(flood, (config, _, cleanup) => {
-  entranceName.value = ''
-  elevation.value = undefined
-  scene.value = undefined
-  if (!config) return
+watch([flood, sessionKey, () => project.setupState?.currentVersion], ([config, session], _, cleanup) => {
+  resetEvidence()
+  frameIndex.value = 0
+  selected.value = ''
+  latency.value = undefined
+  hasLocalChange = false
+  if (!config || !session) return
   if (typeof BroadcastChannel !== 'undefined') {
     channel = new BroadcastChannel(`is3-quad-sync-${project.currentProjectId}`)
     channel.addEventListener('message', receive)
     channelAvailable.value = true
     channel.postMessage({ kind: 'request' } satisfies Message)
   }
-  cleanup(() => { channel?.close(); channel = undefined; channelAvailable.value = false })
-}, { immediate: true })
+  cleanup(() => { channel?.removeEventListener('message', receive); channel?.close(); channel = undefined; channelAvailable.value = false })
+}, { immediate: true, flush: 'sync' })
 </script>
 
 <template>
@@ -181,7 +208,7 @@ watch(flood, (config, _, cleanup) => {
     <div class="wall">
       <article class="is3-panel wall-card" data-testid="p18-quadrant" :data-frame="frame" :data-object="selected" :class="{ selected }">
         <header><h2>{{ t('淹没态势', 'Flood extent') }}</h2><b>{{ formatTime(frame) }} · {{ selected || '—' }}</b></header>
-        <FloodGridPreview v-if="scene" :scene="scene" :result-id="flood.resultId" :frame="frame" :coordinates="elevation?.localXY" :highlight="selected === flood.scene.objectId" />
+        <FloodGridPreview v-if="scene" :scene="scene" :read-frame="readFrame" :frame="frame" :coordinates="elevation?.localXY" :highlight="selected === flood.scene.objectId" />
       </article>
       <article class="is3-panel wall-card" data-testid="p18-quadrant" :data-frame="frame" :data-object="selected" :class="{ selected }">
         <header><h2>{{ t('入口高程剖面', 'Entrance elevations') }}</h2><b>{{ formatTime(frame) }} · {{ selected || '—' }}</b></header>

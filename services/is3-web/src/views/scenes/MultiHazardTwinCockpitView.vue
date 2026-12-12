@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Check, ChevronDown, Pause, Play } from 'lucide-vue-next'
 import PointDirectory from '../iot/PointDirectory.vue'
@@ -15,7 +15,6 @@ import { frameObservation, type FrameSource } from '../iot/frameObservation'
 import { useAnalysisWorkflow, type Manifest, type Observation, type Sample, type Scene } from '../tasks/analysisWorkflow'
 import GeographicProjectView from './GeographicProjectView.vue'
 import SpatialObjectDetails from './SpatialObjectDetails.vue'
-import SpatialLayersCockpit from './SpatialLayersCockpit.vue'
 import { geographicAssets } from './geographicScene'
 import { useSpatialResults } from './useSpatialResults'
 import Flood3dViewport from './Flood3dViewport.vue'
@@ -27,6 +26,8 @@ import SceneLayerProvenance from './SceneLayerProvenance.vue'
 import { findSceneVersion, hasReadyResult, levelAt, metre, readElevation, readFloodScene, type Elevation } from './floodScene'
 import { buildFloodReplay, type FloodReplayFrame } from './floodReplay'
 
+// 空间图层模式单独加载，洪涝工程先读取配置与成果，无需等待三维引擎下载。
+const SpatialLayersCockpit = defineAsyncComponent(() => import('./SpatialLayersCockpit.vue'))
 const { api, auth, t, signal, project, sessionKey, busy, error, perform, explain, manifest } = useAnalysisWorkflow()
 const { monitoring } = useWorkbench()
 const { alerts } = monitoring

@@ -184,7 +184,7 @@ function stopDrag() {
 function configureDrag() {
   if (!widget) return
   const scene = widget.scene
-  mouse = new ScreenSpaceEventHandler(scene.canvas)
+  mouse = widget.screenSpaceEventHandler
   mouse.setInputAction(({ position }: { position: Cartesian2 }) => {
     const primitive = props.editableLayerId && primitiveMap.get(props.editableLayerId)
     if (!primitive) return

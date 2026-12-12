@@ -3,19 +3,19 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import type { Scene } from '../tasks/analysisWorkflow'
 import type { RasterFrame, RasterGrid } from '../../adapters/SceneEngineAdapter'
 import { useWorkbench } from '../../workbench/context'
-import { platformRasterSource } from '../../adapters/platformRasterSource'
+import type { ReplayRasterReader } from '../../adapters/platformRasterSource'
 import { depthHighlightTexture, rasterPosition, rasterTexture } from '../../adapters/rasterGrid'
 
-const props = defineProps<{ scene: Scene; frame: string; highlight: boolean; coordinates?: [number, number]; raster?: RasterFrame; resultId?: string; depthHighlightM?: number }>()
+const props = defineProps<{ scene: Scene; frame: string; highlight: boolean; coordinates?: [number, number]; raster?: RasterFrame; readFrame?: ReplayRasterReader; depthHighlightM?: number }>()
 const emit = defineEmits<{ frameReady: []; frameError: [] }>()
-const { api, t } = useWorkbench()
+const { t } = useWorkbench()
 const host = ref<HTMLDivElement>()
 const grid = shallowRef<RasterGrid>()
 const marker = computed(() => props.coordinates && grid.value ? rasterPosition(grid.value, props.coordinates) : undefined)
 const status = ref<'loading' | 'ready' | 'unavailable'>('loading')
 
-watch(() => [host.value, props.scene, props.frame, props.raster, props.depthHighlightM, props.resultId] as const,
-  async ([element, scene, frame, raster, depthHighlightM, resultId], _old, clean) => {
+watch(() => [host.value, props.scene, props.frame, props.raster, props.depthHighlightM, props.readFrame] as const,
+  async ([element, , frame, raster, depthHighlightM, readFrame], _old, clean) => {
     if (!element) return
     const controller = new AbortController()
     clean(() => controller.abort())
@@ -23,10 +23,8 @@ watch(() => [host.value, props.scene, props.frame, props.raster, props.depthHigh
     grid.value = undefined
     element.replaceChildren()
     try {
-      if (!raster && !resultId) throw new Error('RESULT_UNBOUND')
-      const data = raster ?? await platformRasterSource(api, scene, 0)({
-        resultId: resultId!, gridVersion: scene.gridVersion, simulationTime: frame, conditionRules: [],
-      }, controller.signal)
+      const data = raster ?? await readFrame?.(frame)
+      if (!data) throw new Error('RESULT_UNBOUND')
       if (controller.signal.aborted) return
       const canvas = rasterTexture(data)
       canvas.setAttribute('aria-label', raster ? t('水深栅格', 'Flood-depth raster') : t('实际 ASC 水深栅格', 'Source ASC depth raster'))

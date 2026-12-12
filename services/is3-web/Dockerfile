@@ -2,6 +2,7 @@ FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 RUN npm install --global pnpm@10.11.0
 WORKDIR /workspace
 COPY pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY patches/ ./patches/
 COPY services/is3-web/package.json ./services/is3-web/package.json
 RUN pnpm install --frozen-lockfile
 COPY platform.openapi.json ./

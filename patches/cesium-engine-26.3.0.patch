@@ -1,0 +1,139 @@
+diff --git a/Source/Scene/GlobeSurfaceTile.js b/Source/Scene/GlobeSurfaceTile.js
+--- a/Source/Scene/GlobeSurfaceTile.js
++++ b/Source/Scene/GlobeSurfaceTile.js
+@@ -492,6 +492,7 @@
+     const attributes = mesh.encoding.getAttributes(buffer);
+
+-    const indexBuffers = mesh.indices.indexBuffers || {};
+-    let indexBuffer = indexBuffers[context.id];
++    // 地形索引会跨场景复用，但缓存不应持有已销毁的渲染上下文。
++    const indexBuffers = mesh.indices.indexBuffers || new WeakMap();
++    let indexBuffer = indexBuffers.get(context);
+     if (!defined(indexBuffer) || indexBuffer.isDestroyed()) {
+       const indices = mesh.indices;
+@@ -505,5 +506,5 @@
+       indexBuffer.vertexArrayDestroyable = false;
+       indexBuffer.referenceCount = 1;
+-      indexBuffers[context.id] = indexBuffer;
++      indexBuffers.set(context, indexBuffer);
+       mesh.indices.indexBuffers = indexBuffers;
+     } else {
+diff --git a/Source/Scene/GltfIndexBufferLoader.js b/Source/Scene/GltfIndexBufferLoader.js
+--- a/Source/Scene/GltfIndexBufferLoader.js
++++ b/Source/Scene/GltfIndexBufferLoader.js
+@@ -201,5 +201,5 @@
+     let buffer;
+     if (this._loadBuffer && this._asynchronous) {
+-      const indexBufferJob = scratchIndexBufferJob;
++      const indexBufferJob = new CreateIndexBufferJob();
+       indexBufferJob.set(typedArray, indexDatatype, frameState.context);
+       const jobScheduler = frameState.jobScheduler;
+@@ -288,6 +288,4 @@
+   return buffer;
+ }
+-
+-const scratchIndexBufferJob = new CreateIndexBufferJob();
+
+ async function loadFromDraco(indexBufferLoader) {
+diff --git a/Source/Scene/GltfTextureLoader.js b/Source/Scene/GltfTextureLoader.js
+--- a/Source/Scene/GltfTextureLoader.js
++++ b/Source/Scene/GltfTextureLoader.js
+@@ -157,5 +157,5 @@
+     let texture;
+     if (this._asynchronous) {
+-      const textureJob = scratchTextureJob;
++      const textureJob = new CreateTextureJob();
+       textureJob.set(
+         this._gltf,
+@@ -345,6 +345,4 @@
+ }
+
+-const scratchTextureJob = new CreateTextureJob();
+-
+ async function loadResources(loader) {
+   const resourceCache = loader._resourceCache;
+diff --git a/Source/Scene/GltfVertexBufferLoader.js b/Source/Scene/GltfVertexBufferLoader.js
+--- a/Source/Scene/GltfVertexBufferLoader.js
++++ b/Source/Scene/GltfVertexBufferLoader.js
+@@ -259,5 +259,5 @@
+     const typedArray = this._typedArray;
+     if (this._loadBuffer && this._asynchronous) {
+-      const vertexBufferJob = scratchVertexBufferJob;
++      const vertexBufferJob = new CreateVertexBufferJob();
+       vertexBufferJob.set(typedArray, frameState.context);
+       const jobScheduler = frameState.jobScheduler;
+@@ -620,5 +620,3 @@
+ }
+
+-const scratchVertexBufferJob = new CreateVertexBufferJob();
+-
+ export default GltfVertexBufferLoader;
+diff --git a/Source/Renderer/ComputeEngine.js b/Source/Renderer/ComputeEngine.js
+--- a/Source/Renderer/ComputeEngine.js
++++ b/Source/Renderer/ComputeEngine.js
+@@ -18,13 +18,9 @@
+ function ComputeEngine(context) {
+   this._context = context;
++  this._drawCommand = new DrawCommand({ primitiveType: PrimitiveType.TRIANGLES });
++  this._clearCommand = new ClearCommand({ color: new Color(0.0, 0.0, 0.0, 0.0) });
+ }
+
+ let renderStateScratch;
+-const drawCommandScratch = new DrawCommand({
+-  primitiveType: PrimitiveType.TRIANGLES,
+-});
+-const clearCommandScratch = new ClearCommand({
+-  color: new Color(0.0, 0.0, 0.0, 0.0),
+-});
+
+ function createFramebuffer(context, outputTexture) {
+@@ -99,10 +95,10 @@
+   const uniformMap = computeCommand.uniformMap;
+
+-  const clearCommand = clearCommandScratch;
++  const clearCommand = this._clearCommand;
+   clearCommand.framebuffer = framebuffer;
+   clearCommand.renderState = renderState;
+   clearCommand.execute(context);
+
+-  const drawCommand = drawCommandScratch;
++  const drawCommand = this._drawCommand;
+   drawCommand.vertexArray = vertexArray;
+   drawCommand.renderState = renderState;
+diff --git a/Source/Scene/Model/ModelSceneGraph.js b/Source/Scene/Model/ModelSceneGraph.js
+--- a/Source/Scene/Model/ModelSceneGraph.js
++++ b/Source/Scene/Model/ModelSceneGraph.js
+@@ -1042,4 +1042,6 @@
+   addAllToArray(frameState.commandList, edgeCommands);
+   addAllToArray(frameState.commandList, planarFillIdCommands);
++  pushDrawCommandOptions.frameState = undefined;
++  silhouetteCommands.length = edgeCommands.length = planarFillIdCommands.length = 0;
+ };
+
+diff --git a/Source/Scene/GlobeSurfaceTileProvider.js b/Source/Scene/GlobeSurfaceTileProvider.js
+--- a/Source/Scene/GlobeSurfaceTileProvider.js
++++ b/Source/Scene/GlobeSurfaceTileProvider.js
+@@ -2718,5 +2718,6 @@
+   }
+
+-  const surfaceShaderSetOptions = surfaceShaderSetOptionsScratch;
++  const surfaceShaderSetOptions =
++    (tileProvider._surfaceOptions ??= { ...surfaceShaderSetOptionsScratch });
+   surfaceShaderSetOptions.frameState = frameState;
+   surfaceShaderSetOptions.surfaceTile = surfaceTile;
+diff --git a/Source/Scene/Scene.js b/Source/Scene/Scene.js
+--- a/Source/Scene/Scene.js
++++ b/Source/Scene/Scene.js
+@@ -5072,4 +5072,6 @@
+   const primitives = scene.primitives;
+   primitives.updateForPass(frameState, preloadTilesetPassState);
++  preloadTilesetPassState.camera = undefined;
++  preloadTilesetPassState.cullingVolume = undefined;
+ }
+
+@@ -5087,3 +5089,5 @@
+   const primitives = scene.primitives;
+   primitives.updateForPass(frameState, preloadFlightTilesetPassState);
++  preloadFlightTilesetPassState.camera = undefined;
++  preloadFlightTilesetPassState.cullingVolume = undefined;
+ }

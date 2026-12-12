@@ -1,6 +1,6 @@
 import type { PlatformClient } from '../../api/platformClient'
 import type { components } from '../../generated/platform.openapi'
-import { platformRasterSource } from '../../adapters/platformRasterSource'
+import { platformRasterSource, type ReplayRasterReader } from '../../adapters/platformRasterSource'
 import { sampleRaster } from '../../adapters/rasterGrid'
 import type { ProjectFloodSetup } from '../../stores/projectSetup'
 import { type Observation, type Sample, type Scene } from '../tasks/analysisWorkflow'
@@ -29,10 +29,11 @@ export async function readElevation(api: PlatformClient, signal: AbortSignal, co
   return response.json() as Promise<Elevation>
 }
 
-export async function floodSampleCell(api: PlatformClient, signal: AbortSignal, config: ProjectFloodSetup, terrain?: Elevation) {
+export async function floodSampleCell(api: PlatformClient, signal: AbortSignal, config: ProjectFloodSetup, terrain?: Elevation,
+                                      readFrame?: ReplayRasterReader) {
   if (config.sampleCell) return config.sampleCell
   const ground = terrain ?? await readElevation(api, signal, config)
-  const grid = await platformRasterSource(api, config.scene, ground.groundM)({
+  const grid = readFrame ? await readFrame(config.times[0]) : await platformRasterSource(api, config.scene, ground.groundM)({
     resultId: config.resultId, gridVersion: config.scene.gridVersion, simulationTime: config.times[0], conditionRules: [],
   }, signal)
   const cell = sampleRaster(grid.grid, ...ground.localXY)
