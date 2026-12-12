@@ -119,51 +119,49 @@ class CaseGuideDelivery(unittest.TestCase):
             packages = Path(tmp)
             inventory = {}
             for key, (filename, *_) in guide["CASES"].items():
-                if key == "water":
-                    catalog_row = next(item for item in reversed(catalog["PRJ-SHATIN"]["scopedAssets"])
-                                       if item["assetId"] == "CASE-GUIDE-WATER")
-                    item = dict(catalog_row, projectId="PRJ-SHATIN", filename="is3-water-configuration.zip")
-                    inventory[key] = item
-                    (packages / item["filename"]).symlink_to(SAMPLES / "files" / item["file"])
-                    self.assertEqual((HELP / filename).read_text(), guide["case_page"](key, packages, item))
-                    offline = guide["case_page"](key, packages, item, offline=True)
-                    self.assertFalse(References(offline).downloads)
-                    self.assertIn('href="packages/is3-water-inputs-configuration.zip"', offline)
-                    continue
-                asset_id = f"CASE-GUIDE-{key.upper()}"
-                card = cards[asset_id]
-                project = card["data-project"]
-                latest = [row for row in catalog[project]["scopedAssets"] if row["assetId"] == asset_id][-1]
-                source = SAMPLES / "files" / latest["file"]
-                self.assertEqual((card["data-download-version"], card["data-sha256"], int(card["data-bytes"])),
-                                 (latest["version"], sha256(source.read_bytes()).hexdigest(), source.stat().st_size))
-                (packages / card["download"]).symlink_to(source)
-                item = dict(latest, projectId=project, filename=card["download"])
+                kit = guide["input_item"](key)
+                project = kit["projectId"]
+                card = cards[kit["assetId"]]
+                source = SAMPLES / "files" / kit["file"]
+                self.assertEqual((card["data-project"], card["data-download-version"], card["data-sha256"],
+                                  int(card["data-bytes"]), card["download"]),
+                                 (project, kit["version"], sha256(source.read_bytes()).hexdigest(),
+                                  source.stat().st_size, kit["filename"]))
+                original = next(item for item in reversed(catalog[project]["scopedAssets"])
+                                if item["assetId"] == f"CASE-GUIDE-{key.upper()}")
+                item = dict(original, projectId=project, filename=f"is3-{key}-configuration.zip")
                 inventory[key] = item
-                self.assertEqual((HELP / filename).read_text(), guide["case_page"](key, packages, item))
-                offline = guide["case_page"](key, packages, item, offline=True)
+                (packages / item["filename"]).symlink_to(SAMPLES / "files" / item["file"])
+                online = (HELP / filename).read_text()
+                self.assertEqual(online, guide["case_page"](key))
+                self.assertEqual(References(online).downloads[kit["assetId"]], card)
+                offline = guide["case_page"](key, offline=True)
                 self.assertFalse(References(offline).downloads)
                 self.assertIn(f'href="packages/{card["download"]}"', offline)
-                for text in ("预检配置", "发布配置", "配置已生效", "初始成员仅有创建者"):
-                    self.assertIn(text, offline)
-                product_help = offline.split('id="step-06"', 1)[1].split("</section>", 1)[0]
-                sampling_help = offline.split('id="step-07"', 1)[1].split("</section>", 1)[0]
+                self.assertNotRegex(offline, r"(?i)02-assets\.zip|\.n?d?json\b|,payload|内网回放")
+                for label in ("查看岗位与业务模板", "历史数据补录", "CSV 模板", "Excel 模板", "确认补录",
+                              "1. 执行试采预览", "2. 激活通道绑定", "发布工程配置", "初始成员仅有创建者"):
+                    self.assertIn(label, offline)
+                if key != "water":
+                    for step in range(1, 14):
+                        self.assertEqual(offline.count(f'id="step-{step:02}"'), 1)
+                    self.assertIn("历史数据补录", offline.split('id="step-07"')[1].split("</section>")[0])
                 with ZipFile(source) as archive:
-                    product = json.loads(archive.read("06-product.json"))
-                    rule = json.loads(archive.read("06-template.json"))
-                    self.assertNotIn("template", product)
-                    self.assertEqual(product["templateRef"], {key: rule[key] for key in ("templateId", "version")})
-                    sample_files = {name for name in archive.namelist()
-                                    if name.startswith("telemetry/") and name.endswith(".ndjson")}
-                template_id = guide["code"](rule["templateId"])
-                self.assertIn(guide["code"](rule["templateId"] + " · v" + rule["version"]), product_help)
-                self.assertIn(template_id, sampling_help)
-                self.assertIn('href="#step-06"', sampling_help)
-                self.assertTrue(sample_files)
-                self.assertEqual(set(re.findall(r"<td><code>(telemetry/[^<]+)</code></td>", sampling_help)),
-                                 sample_files)
-                for caption in ("选择 NDJSON / CSV 报文文件", "使用工程配置", "1. 执行试采预览", "2. 激活通道绑定"):
-                    self.assertIn(caption, sampling_help)
+                    self.assertIsNone(archive.testzip())
+                    for name in archive.namelist():
+                        if name.endswith((".txt", ".md")):
+                            continue
+                        self.assertIn(name, offline)
+                        self.assertNotRegex(name, r"(?i)\.(zip|json|ndjson|jsonl)$")
+                        if name.endswith(".csv"):
+                            rows = list(csv.reader(archive.read(name).decode("utf-8-sig").splitlines()))
+                            self.assertGreater(len(rows), 1)
+                            self.assertTrue(all(len(row) == len(rows[0]) for row in rows))
+                            self.assertFalse(any(cell.strip().startswith(("{", "[")) for row in rows for cell in row))
+                            if "历史" in name:
+                                column = {"water": "depth_mm", "bridge": "crack_mm", "energy": "electricity_wh"}[key]
+                                self.assertEqual(rows[0], ["sampledAt", "deviceId", "channel", "seq", column])
+                                self.assertEqual(len(rows)-1, {"water": 2, "bridge": 8, "energy": 4}[key])
             self.assertEqual(home, guide["index"](inventory, packages))
             offline_home = guide["index"](inventory, packages, offline=True)
             self.assertIn('href="功能与列表操作.html#workspace-roles"', offline_home)
@@ -175,12 +173,12 @@ class CaseGuideDelivery(unittest.TestCase):
         for phrase in ("导入 CSV / Excel", "批量选择 ASC", "发布工程配置", "开始计算", "接收成果",
                        "0.140 m", "0.310 m", "0.120 m", "第 284 行第 381 列", "用户选择及提交的 JSON 文件均为 0",
                        "COPERNICUS-DEM", "SENTINEL2-RGB", "31.79 m³", "19.65 m³", "GUIDE-WATER-TWINS",
-                       "PT-01历史补录.csv", "PT-02历史补录.csv", "历史 CSV 补录", "确认补录", "原始观测",
+                       "PT-01历史补录.csv", "PT-02历史补录.csv", "历史数据补录", "确认补录", "原始观测",
                        "只读巡检员", "可以保留当前的「工程与数据管理员」岗位"):
             self.assertIn(phrase, html)
         for obsolete_action in ("导入字典 JSON", "导入工程配置 JSON", "02-assets.zip", "27 个", "批量回放（内网）"):
             self.assertNotIn(obsolete_action, html)
-        item = guide["shatin_input_item"]()
+        item = guide["input_item"]("water")
         card = References(html).downloads[item["assetId"]]
         archive = SAMPLES / "files" / item["file"]
         self.assertEqual((int(card["data-bytes"]), card["data-sha256"], card["data-download-version"]),
@@ -217,16 +215,16 @@ class CaseGuideDelivery(unittest.TestCase):
                 self.assertEqual([frame["value"] for frame in frames], values)
             accepted_history = (
                 ("PT-01历史补录.csv", "GAUGE-A", [120, None],
-                 "da7a77b2d507cfa7c07e63e6bf33520dcf2e59deab35b26b3cc584c3efb3f028"),
+                 "e4f7326025444cb2134844ec8378f30f4d4869690398e8804d8fe93114510242"),
                 ("PT-02历史补录.csv", "GAUGE-B", [100, 130],
-                 "e3958f2115c22c3e9a7a2a8f907f4c2ad11f2b068fe1a59d2d551dffe005b72b"),
+                 "dd20b26ce45c3c8d327f134cd91de428f296bae23bc5a6c6c0d5a83f1b8c6958"),
             )
             for filename, device, values, digest in accepted_history:
                 history = inputs.read(filename)
                 self.assertEqual(sha256(history).hexdigest(), digest)
-                reader = csv.DictReader(history.decode("utf-8").splitlines())
-                self.assertEqual(reader.fieldnames, ["sampledAt", "deviceId", "channel", "seq", "payload"])
-                self.assertEqual([(row["deviceId"], row["channel"], json.loads(row["payload"])["depth_mm"])
+                reader = csv.DictReader(history.decode("utf-8-sig").splitlines())
+                self.assertEqual(reader.fieldnames, ["sampledAt", "deviceId", "channel", "seq", "depth_mm"])
+                self.assertEqual([(row["deviceId"], row["channel"], int(row["depth_mm"]) if row["depth_mm"] else None)
                                   for row in reader], [(device, "h", value) for value in values])
             for filename in ("depth-0815.asc", "depth-0830.asc"):
                 self.assertEqual(inputs.read(filename), baseline.read("gis/" + filename))
@@ -240,11 +238,13 @@ class CaseGuideDelivery(unittest.TestCase):
                     self.assertTrue(path.stat().st_mode & 0o004)
 
     def test_campus_notes_describe_each_delivered_extent(self):
-        card = References((HELP / "index.html").read_text()).downloads["CASE-GUIDE-ENERGY"]
+        card = References((HELP / "index.html").read_text()).downloads["CASE-GUIDE-ENERGY-INPUTS"]
         project = json.loads((SAMPLES / "project-assets.json").read_text())[card["data-project"]]
-        item = next(i for i in project["scopedAssets"] if i["assetId"] == "CASE-GUIDE-ENERGY" and i["version"] == card["data-download-version"])
+        item = next(i for i in reversed(project["scopedAssets"]) if i["assetId"] == "CASE-GUIDE-ENERGY")
         with ZipFile(SAMPLES / "files" / item["file"]) as outer, ZipFile(BytesIO(outer.read("02-assets.zip"))) as inner:
             notes = outer.read("资料来源及许可.md").decode()
+            with ZipFile(SAMPLES / "files" / guide["input_item"]("energy")["file"]) as current:
+                self.assertEqual(current.read("资料来源及许可.md").decode(), notes)
             rasters = json.loads(inner.read("gis-source/raster-sources.json"))
             outlines = json.loads(inner.read("gis-source/siping-osm-buildings.geojson"))
             for bbox in (rasters["boundsWgs84"], outlines["bbox"]):

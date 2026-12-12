@@ -281,6 +281,15 @@
         "byteSize": 1028789,
         "file": "case-guides/is3-water-full-b6dee0c7b0ca.zip",
         "scope": "sandbox"
+      },
+      {
+        "assetId": "CASE-GUIDE-WATER-INPUTS",
+        "version": "4-417f41b309a5",
+        "mediaType": "application/zip",
+        "sha256": "417f41b309a59a958342828fac7cd863e1d00e5304ab6b4c9fcf8e1bfa0557ac",
+        "byteSize": 1028757,
+        "file": "case-guides/is3-water-inputs-417f41b309a5.zip",
+        "scope": "sandbox"
       }
     ],
     "setupUpgrades": [
@@ -444,6 +453,15 @@
         "byteSize": 75906489,
         "sha256": "5110da483e24dd253af10790f3504d028cbfae2ed77c9e0c254cae41b8fb2b14",
         "scope": "sandbox"
+      },
+      {
+        "assetId": "CASE-GUIDE-BRIDGE-INPUTS",
+        "version": "1-25a63230fff8",
+        "mediaType": "application/zip",
+        "sha256": "25a63230fff8aae14ec93e5dc3802a6d29c5be459e4b2d4d55b81895480d2b33",
+        "byteSize": 37753780,
+        "file": "case-guides/is3-bridge-inputs-25a63230fff8.zip",
+        "scope": "sandbox"
       }
     ],
     "setupUpgrades": [
@@ -597,6 +615,15 @@
         "mediaType": "application/zip",
         "byteSize": 296610,
         "sha256": "7843d676e89c9fc5aaa9550cbc6f4d8c3de7b627e7380fc4aff81437646baf13",
+        "scope": "sandbox"
+      },
+      {
+        "assetId": "CASE-GUIDE-ENERGY-INPUTS",
+        "version": "1-59fb9e812504",
+        "mediaType": "application/zip",
+        "sha256": "59fb9e812504642f2bb1446cc50c1e4437bbf3a97e64461ea33188f6a3e0b2d4",
+        "byteSize": 47981,
+        "file": "case-guides/is3-energy-inputs-59fb9e812504.zip",
         "scope": "sandbox"
       }
     ],

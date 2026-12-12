@@ -19,11 +19,11 @@
 <li><a href="功能与列表操作.html#foundation-scene">数字孪生</a></li>
 <li><a href="功能与列表操作.html#foundation-duty">应急协同</a></li>
 <li><a href="功能与列表操作.html#foundation-ops">系统管理</a></li>
-</ul></section><div class="guide-preview-grid"><article class="step"><a href="01-香港沙田防洪.html"><img src="images/rebuild-water-full-ns23.png" alt="香港沙田防洪驾驶舱实测"></a><h2>香港沙田防洪</h2><p>从区域底图与台账到北入口和 NS23</p><p><a href="01-香港沙田防洪.html">打开完整步骤</a></p></article><article class="step"><a href="02-城市桥梁监测.html"><img src="images/rebuild-bridge-18-cockpit-c01.png" alt="城市桥梁监测驾驶舱实测"></a><h2>城市桥梁监测</h2><p>桥梁合模、裂缝和节点位移</p><p><a href="02-城市桥梁监测.html">打开完整步骤</a></p></article><article class="step"><a href="03-四平路建筑能耗.html"><img src="images/rebuild-energy-18-cockpit-spl_093.png" alt="四平路建筑能耗驾驶舱实测"></a><h2>四平路建筑能耗</h2><p>四栋建筑、电表和单位面积能耗</p><p><a href="03-四平路建筑能耗.html">打开完整步骤</a></p></article></div><section class="step"><h2>开始前</h2>
-<p>用已开通的个人账号登录 <a href="/login">iS3 工作台</a>，在顶部选工程和已授予的岗位。复建案例使用「工程与数据管理员」岗位，每个案例建一个工程。查看已有工程时，打开对应案例的「打开原始工程并核对配置」。沙田主备水尺历史数据按<a href="01-香港沙田防洪.html#water-history-import">公网 CSV 补录步骤</a>入库。</p>
+</ul></section><div class="guide-preview-grid"><article class="step"><a href="01-香港沙田防洪.html"><img src="images/rebuild-water-full-ns23.png" alt="香港沙田防洪驾驶舱实测"></a><h2>香港沙田防洪</h2><p>从区域底图与台账到北入口和 NS23</p><p><a href="01-香港沙田防洪.html">打开完整步骤</a></p></article><article class="step"><a href="02-城市桥梁监测.html"><img src="images/rebuild-bridge-crack.png" alt="城市桥梁监测驾驶舱实测"></a><h2>城市桥梁监测</h2><p>桥梁合模、裂缝和节点位移</p><p><a href="02-城市桥梁监测.html">打开完整步骤</a></p></article><article class="step"><a href="03-四平路建筑能耗.html"><img src="images/rebuild-energy-intensity.png" alt="四平路建筑能耗驾驶舱实测"></a><h2>四平路建筑能耗</h2><p>四栋建筑、电表和单位面积能耗</p><p><a href="03-四平路建筑能耗.html">打开完整步骤</a></p></article></div><section class="step"><h2>开始前</h2>
+<p>用已开通的个人账号登录 <a href="/login">iS3 工作台</a>，在顶部选工程和已授予的岗位。每个案例各建一个工程。在「时空基座 → 项目管理」点「查看岗位与业务模板」，选工程类型，按提示切换岗位或申请授权。先在对应示范工程下载资料包，解压后切回自己的工程。</p>
 <p>建工程、管理台账、登记产品、试采激活、报文上报和时序回读见<a href="功能与列表操作.html#workspace-roles">岗位职责与交接</a>。</p>
 <section class="step" id="zero-json-quickstart"><h2>真实新建项目快速上手（零 JSON 主路径）</h2>
-<p>沙田防洪案例在 153 实测从空白工程完成，<strong>用户上传的 JSON 文件数为 0</strong>。以下是工作台的常用配置入口。</p>
+<p>沙田、桥梁和四平路均已从空白工程完成公网复建，<strong>用户上传的 JSON 文件数为 0</strong>。使用表单、CSV 或 Excel 和原始测绘与模型文件，工程配置和成果清单由工作台生成。下方蓝图示例及泵站练习单独使用。</p>
 <ol>
 <li><strong>建项目与获取底图</strong>：在「时空基座 → 项目管理」新建并切换工程，系统会按工程经纬度预填范围。在「在线获取真实地形与卫星影像」卡片勾选资料，点击「拉取并登记为本工程受控资产」。工程自有的裸地高程和高精度正射可在「数据基座 → 文件与数据管理」登记。</li>
 <li><strong>逐个上传三维模型</strong>：在「时空基座 → 底图与模型」点击「+ 上传三维模型 / 3D Tiles」，直接上传单个 <code>.glb / .gltf / .fbx</code> 或 3D Tiles 目录（倾斜摄影 OSGB ZIP 可在同页一键转换为 3D Tiles），编号、版本与格式均自动识别。</li>
@@ -33,24 +33,24 @@
 <p>按<a href="功能与列表操作.html#project-workflow">业务台账和三维发布步骤</a>可核对字段、配准值和发布后的场景。复建沙田按<a href="01-香港沙田防洪.html#step-02">准备表格和原始资料</a>，通过表单、CSV 和原生资料完成地理、物联、分析及设施复演。</p></section></section><section id="download-water" class="step guide-download-card">
 <div><h2>香港沙田防洪配置数据包</h2><p>台账、水深时次、主备水尺试采与公网补录 CSV、5 米测绘 DTM、正射、三维模型及 NS23 复演表</p></div>
 <a class="guide-download" href="packages/is3-water-inputs-configuration.zip" download="is3-water-inputs-configuration.zip"
-data-download-asset="CASE-GUIDE-WATER-INPUTS" data-download-version="3-b6dee0c7b0ca" data-project="PRJ-SHATIN"
-data-sha256="b6dee0c7b0cae241e5824572809e411eafbcd445cee71bec56bd9bd00a2d8632" data-bytes="1028789">下载配置 ZIP</a>
+data-download-asset="CASE-GUIDE-WATER-INPUTS" data-download-version="4-417f41b309a5" data-project="PRJ-SHATIN"
+data-sha256="417f41b309a59a958342828fac7cd863e1d00e5304ab6b4c9fcf8e1bfa0557ac" data-bytes="1028757">下载配置 ZIP</a>
 <div class="guide-hash"><p>在线下载需要登录工作台，并切换到本案例的示范项目 <code>PRJ-SHATIN</code>。</p>
-1,028,789 B · SHA-256 <code>b6dee0c7b0cae241e5824572809e411eafbcd445cee71bec56bd9bd00a2d8632</code><p class="guide-status" data-download-status role="status"></p></div>
+1,028,757 B · SHA-256 <code>417f41b309a59a958342828fac7cd863e1d00e5304ab6b4c9fcf8e1bfa0557ac</code><p class="guide-status" data-download-status role="status"></p></div>
 </section><section id="download-bridge" class="step guide-download-card">
-<div><h2>城市桥梁监测配置数据包</h2><p>原始桥梁与裂缝测点 FBX、正射影像和地形</p></div>
-<a class="guide-download" href="packages/is3-bridge-configuration.zip" download="is3-bridge-configuration.zip"
-data-download-asset="CASE-GUIDE-BRIDGE" data-download-version="5-5110da483e24" data-project="PRJ-BRIDGE"
-data-sha256="5110da483e24dd253af10790f3504d028cbfae2ed77c9e0c254cae41b8fb2b14" data-bytes="75906489">下载配置 ZIP</a>
+<div><h2>城市桥梁监测配置数据包</h2><p>桥梁台账、四点试采及历史表、裂缝读数、节点映射、两期位移、装配模型和两份原始 FBX</p></div>
+<a class="guide-download" href="packages/is3-bridge-inputs-configuration.zip" download="is3-bridge-inputs-configuration.zip"
+data-download-asset="CASE-GUIDE-BRIDGE-INPUTS" data-download-version="1-25a63230fff8" data-project="PRJ-BRIDGE"
+data-sha256="25a63230fff8aae14ec93e5dc3802a6d29c5be459e4b2d4d55b81895480d2b33" data-bytes="37753780">下载配置 ZIP</a>
 <div class="guide-hash"><p>在线下载需要登录工作台，并切换到本案例的示范项目 <code>PRJ-BRIDGE</code>。</p>
-75,906,489 B · SHA-256 <code>5110da483e24dd253af10790f3504d028cbfae2ed77c9e0c254cae41b8fb2b14</code><p class="guide-status" data-download-status role="status"></p></div>
+37,753,780 B · SHA-256 <code>25a63230fff8aae14ec93e5dc3802a6d29c5be459e4b2d4d55b81895480d2b33</code><p class="guide-status" data-download-status role="status"></p></div>
 </section><section id="download-energy" class="step guide-download-card">
-<div><h2>四平路建筑能耗配置数据包</h2><p>原始四平路建筑 FBX、正射影像和地形</p></div>
-<a class="guide-download" href="packages/is3-energy-configuration.zip" download="is3-energy-configuration.zip"
-data-download-asset="CASE-GUIDE-ENERGY" data-download-version="5-7843d676e89c" data-project="PRJ-SIPING"
-data-sha256="7843d676e89c9fc5aaa9550cbc6f4d8c3de7b627e7380fc4aff81437646baf13" data-bytes="296610">下载配置 ZIP</a>
+<div><h2>四平路建筑能耗配置数据包</h2><p>建筑台账、四表试采及历史表、建筑年电量、楼层分表、区间用电量、装配模型和建筑原件</p></div>
+<a class="guide-download" href="packages/is3-energy-inputs-configuration.zip" download="is3-energy-inputs-configuration.zip"
+data-download-asset="CASE-GUIDE-ENERGY-INPUTS" data-download-version="1-59fb9e812504" data-project="PRJ-SIPING"
+data-sha256="59fb9e812504642f2bb1446cc50c1e4437bbf3a97e64461ea33188f6a3e0b2d4" data-bytes="47981">下载配置 ZIP</a>
 <div class="guide-hash"><p>在线下载需要登录工作台，并切换到本案例的示范项目 <code>PRJ-SIPING</code>。</p>
-296,610 B · SHA-256 <code>7843d676e89c9fc5aaa9550cbc6f4d8c3de7b627e7380fc4aff81437646baf13</code><p class="guide-status" data-download-status role="status"></p></div>
+47,981 B · SHA-256 <code>59fb9e812504642f2bb1446cc50c1e4437bbf3a97e64461ea33188f6a3e0b2d4</code><p class="guide-status" data-download-status role="status"></p></div>
 </section><p><a href="#portable-configuration">第四业务练习 · 泵站双指标与跨日回放</a></p><section id="blueprint-dag" class="step dag-guide"><h2>读懂蓝图 DAG</h2>
 <p>工作台中能直接看到依赖图的地方是「系统管理 → 智能体蓝图」。选好顶部工程，粘贴配置草案，点「预览变更」，中栏便会出现「蓝图依赖」。DAG 是有向无环图，箭头从前置配置指向使用它的下游配置。</p>
 <figure class="dag-map" aria-label="蓝图依赖关系">
@@ -60,16 +60,16 @@ data-sha256="7843d676e89c9fc5aaa9550cbc6f4d8c3de7b627e7380fc4aff81437646baf13" d
 <h3>从类型图追到真实资源</h3>
 <p>展开中栏「资源依赖明细」。每行箭头左侧是输入，右侧是使用它的资源。先找到当前工程的「原件 → 模型」，核对资产编号、版本和 SHA-256，再沿「模型 → 孪生组」核对选定的模型版本。场景可以直接引用模型文件、成果或测点，按明细中的实际箭头逐一核对。</p>
 <p>「已登记」的节点已有上游记录，「待写入」的节点将在批准后创建，「缺少前置」需要按错误提示补齐并重新预检。「等待成果」表示运行产生的数据尚待接收。批准回执保存本次预检的资源图，可以用同一组编号在模型作业、任务目录和图层来源中查证。</p>
-<h3>按当前案例操作</h3><ol class="dag-steps">
-<li>在已按对应案例手册完成 13 步的独立测试工程操作，准备两名具有该项目权限的不同账号。公网可以阅读本章；预检和批准均在内网同域名或本机沙箱操作。</li>
+<h3>在预置蓝图练习环境操作</h3><ol class="dag-steps">
+<li>本节为独立的蓝图练习，需要预置原版案例的字典、产品及模型编号。三章复建无需执行本节。请准备两名具有练习工程权限的不同账号。公网可以阅读本章，预检和批准在内网同域名或本机沙箱操作。</li>
 <li>用已授权的人工账号登录，打开「系统管理 → 智能体蓝图」。展开下面对应案例，点「复制」，粘贴到「草案内容 JSON」。每份示例使用新蓝图、模型任务、采集任务、孪生组和场景编号，复用该案例已登记的字典、产品及模型文件。</li>
 <li>点「预览变更」。逐项核对蓝图编号、版本、三条分支、匹配模型对象数、孪生组和场景编号。空分支会标「本次无变更」。此时平台保存预检记录，业务配置在人工批准后写入。</li>
 <li>让另一名具有全项目范围的工程与数据管理员或物联接入人员登录同一工程。使用完全相同的 JSON 再点「预览变更」。逐项勾选「待人工确认事项」，再勾选「我已核对本版草案与待确认事项」，点「批准并提交」。</li>
 <li>右栏「已提交分支」给出各分支状态和场景编号。三个示例可核对 <code>data:published / model:published / iot:online / twin:published</code>。相同的已发布字典会复用。<code>iot:online</code> 代表任务配置状态，报文是否收到可在「物联基座 → 物联任务」核对。提交在同一事务内依次处理字典、模型、采集、孪生组，并保存场景草案。场景发布及显示核验按案例的「场景装配」步骤单独进行。</li>
-</ol><p>三个蓝图示例使用独立采集主题 <code>/dag</code> 和单色色标。原案例驾驶舱中的地图、分级设色和物理读数可按各自第 13 步核对。</p>
+</ol><p>三个蓝图示例使用独立采集主题 <code>/dag</code> 和单色色标。三个新建工程的驾驶舱读数见各章「综合态势」步骤。</p>
 <h3>在推演运行树中查看父子关系</h3>
-<p>打开「分析基座 → 分析任务」，左侧「试验事件与派生运行」以缩进表示父子关系。点击节点，中间分别显示「计算」「成果接收」「场景显示」。逐个查看父、子运行和各自的成果编号。要从空白工程复现，按下面链接进入案例第 11 步。</p>
-<ul><li><a href="01-香港沙田防洪.html#step-11">沙田防洪</a>：区域积水 <code>WATER-BASE</code> → 室内次生进水 <code>WATER-INDOOR</code>。子运行的关系为 <code>secondary</code>，成果编号为 <code>WATER-INDOOR-OUT</code>。</li>
+<p>打开「分析基座 → 分析任务」，左侧「试验事件与派生运行」以缩进表示父子关系。点击节点，中间分别显示「计算」「成果接收」「场景显示」。逐个查看父、子运行和各自的成果编号。下列编号取自预置练习工程。新建工程的实际运行及成果以对应章节为准。</p>
+<ul><li><a href="01-香港沙田防洪.html#step-11">沙田防洪</a>：新建工程使用系统生成的 FLOOD-RUN 系列编号。预置案例的区域积水 <code>WATER-BASE</code> → 室内次生进水 <code>WATER-INDOOR</code>。子运行的关系为 <code>secondary</code>，成果编号为 <code>WATER-INDOOR-OUT</code>。</li>
 <li><a href="02-城市桥梁监测.html#step-11">桥梁监测</a>：<code>BRIDGE-FEM</code> → 复算 <code>BRIDGE-FEM-2</code>，关系为 <code>recompute</code>。分别核对 <code>FEM-BASE</code> 和 <code>FEM-SECOND</code>。裂缝运行 <code>BRIDGE-CRACK</code> 是另一个根节点。</li>
 <li><a href="03-四平路建筑能耗.html#step-11">四平路能耗</a>：<code>CAMPUS-ENERGY</code> 是一个独立根节点，成果为 <code>CAMPUS-INTENSITY</code>。四栋楼是模型对象，此例只需一条运行。</li></ul>
 <details class="dag-example" id="dag-water"><summary>香港沙田防洪 · 完整蓝图 JSON</summary><p>北入口 ENT-01 与水尺 PT-01。栅格成果 WATER-REGION-OUT 使用 G-W1；匹配 1 个模型对象。 <a href="01-香港沙田防洪.html#step-13">打开本案例驾驶舱核对步骤</a></p><div class="cmd"><pre><code>{

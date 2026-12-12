@@ -30,7 +30,9 @@ def test_project_assets(require_official_files=True):
         path = entry['file']
         official = path in {
             'case-spatial/shatin/ns23/ns23.glb', 'case-spatial/shatin/ns23/ns23.ifc'
-        } or re.fullmatch(r'case-guides/is3-(water|bridge|energy)-[0-9a-f]{12}\.zip', path)
+        } or re.fullmatch(r'case-guides/is3-(water|bridge|energy)-[0-9a-f]{12}\.zip', path) or (
+            re.fullmatch(r'case-guides/is3-(bridge|energy)-inputs-[0-9a-f]{12}\.zip', path)
+        )
         return require_official_files or not official or (S/'files'/path).is_file()
 
     project_assets=read(S/'project-assets.json')
@@ -81,8 +83,23 @@ def test_project_assets(require_official_files=True):
         require(all((ref['assetId'],ref['version']) in versions for ref in data_refs+regional_refs),
                 project+' 对象数据、台账样例或区域地理资料版本缺失')
         required=geo|{archive_id,'PROJECT-SETUP'}|({'DISPLAY'} if object_id else set())
-        if project=='PRJ-SHATIN':
-            required.add('CASE-GUIDE-WATER-INPUTS')
+        inputs_id=archive_id+'-INPUTS'
+        required.add(inputs_id)
+        inputs=scoped[inputs_id]
+        require(inputs['mediaType']=='application/zip' and inputs['file']==
+                'case-guides/is3-'+case.lower()+'-inputs-'+inputs['sha256'][:12]+'.zip',project+' 资料包版本不匹配')
+        if check_file(inputs):
+            with zipfile.ZipFile(S/'files'/inputs['file']) as kit:
+                field={'WATER':'depth_mm','BRIDGE':'crack_mm','ENERGY':'electricity_wh'}[case]
+                history=[n for n in kit.namelist() if '历史' in n and n.endswith('.csv')]
+                require(len(history)==(2 if case=='WATER' else 4),project+' 补录表数量错误')
+                require(all(Path(n).suffix.lower() in {'.md','.txt','.csv','.asc','.glb','.fbx','.tif','.webp'}
+                            for n in kit.namelist()),project+' 资料包包含非业务输入')
+                for name in history:
+                    rows=csv.reader(io.StringIO(kit.read(name).decode('utf-8-sig')))
+                    require(next(rows)==['sampledAt','deviceId','channel','seq',field],name+' 历史模板字段错误')
+                    require(all(len(row)==5 and (not row[4] or Decimal(row[4]).is_finite()) for row in rows),
+                            name+' 末列须填写数字或留空')
         require(required|{ref['assetId'] for ref in data_refs+regional_refs}==set(scoped),project+' 资产清单与工程配置不符')
         require(setup['schemaVersion']==2 and setup['profile']['caseId']==case.lower() and setup['runs'] and setup['iot']['points'],
                 project+' 当前样例修订缺少场景、运行或测点')
