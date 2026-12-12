@@ -82,8 +82,15 @@ async function checkDeliveryUpload() {
   const meta = { ...ref, mediaType:'application/octet-stream', byteSize:contents.size, sha256:digest(new Uint8Array(await contents.arrayBuffer())) }
   const file = { ref, contents, name:'结构.fbx', meta }
   const requests=[], received=[]
+  const cache=new Map()
+  Object.defineProperty(globalThis, 'sessionStorage', {configurable:true,value:{
+    getItem:k=>cache.get(k),setItem:(k,v)=>cache.set(k,v),removeItem:k=>cache.delete(k),
+  }})
+  const session={sessionId:'A',...ref,scope:'project',kind:'generic',state:'open',expiresAt:new Date(Date.now()+86400000).toISOString(),
+    files:[{fileKey:'f',logicalPath:file.name,mediaType:meta.mediaType,byteSize:contents.size,totalChunks:3,uploadedChunks:[]}],chunkSize:size}
   let previous, exists=false, denied=false
   const api = {
+    sessionContext:()=> 'test',
     uploadAsset:async (_ref, input) => { assert.equal(input.size,1); return meta },
     json:async (route, options) => {
       requests.push(options.method ?? 'GET')
@@ -92,8 +99,9 @@ async function checkDeliveryUpload() {
         assert.equal(options.body.files[0].logicalPath,file.name)
         assert.equal(options.body.chunkSize,size)
         assert.equal(options.body.scope,'project')
-        return {sessionId:'A',files:[{fileKey:'f',totalChunks:3}],chunkSize:size}
+        return session
       }
+      if(route.endsWith('/{sessionId}') && !options.method)return session
       if(options.method==='DELETE')return
       if(route.endsWith('/commit')){
         assert.equal(digest(Buffer.concat(received)),meta.sha256)
@@ -122,6 +130,31 @@ async function checkDeliveryUpload() {
   exists=false; denied=true
   await assert.rejects(uploadDeliveryFile(api,file,signal),/校验未通过/)
   assert.deepEqual(requests,['GET','POST','PUT','DELETE'])
-  console.log('小文件直传、大文件逐片校验、断网重试、原件复用、拒绝时终止会话通过')
+  assert.equal(cache.size,0)
+  requests.length=0
+  received.length=0
+  denied=false
+  const first=new AbortController()
+  let disconnected=true
+  const savedApi=api.json
+  api.json=async (route,options)=>{
+    if(options.params?.chunkIndex===1 && disconnected){
+      first.abort()
+      disconnected=false
+      throw new DOMException('刷新','AbortError')
+    }
+    if(options.params?.chunkIndex===2 && requests.at(-1)!=='520'){
+      requests.push('520')
+      throw Object.assign(new Error('网关暂时不可用'),{status:520})
+    }
+    return savedApi(route,options)
+  }
+  await assert.rejects(uploadDeliveryFile(api,file,first.signal),{name:'AbortError'})
+  assert.equal(cache.size,1)
+  session.files[0].uploadedChunks=[0]
+  assert.equal(await uploadDeliveryFile(api,file,signal),meta)
+  assert.equal(cache.size,0)
+  assert.deepEqual(requests,['GET','POST','PUT','GET','GET','PUT','520','PUT','POST'])
+  console.log('小文件直传、逐片校验、断网重试、刷新续传、网关 520、原件复用、拒绝时终止会话通过')
 }
 checkDeliveryUpload().catch(e=>{console.error(e.message);process.exitCode=1})
