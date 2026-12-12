@@ -2462,6 +2462,57 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /project-setup/business/publications:
+    post:
+      summary: 依据业务表格生成结果清单并首次发布工程，保留独立草稿
+      operationId: publishBusinessSetup
+      x-roles:
+      - project_admin
+      tags:
+      - project-setup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BusinessSetupRequest'
+      responses:
+        '200':
+          description: 依据业务表格生成结果清单并首次发布工程，保留独立草稿
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetupState'
+        '401':
+          description: 登录态或凭据无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 当前身份没有操作权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 指定配置资产不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 工程生效版本或不可变内容冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: 配置预检失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /project-setup/flood-grid/publications:
     post:
       summary: 生成并发布防洪栅格分析配置
@@ -3663,10 +3714,95 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/MonitoringCorrection'
+  /monitoring/series/templates:
+    get:
+      operationId: getHistoryTemplates
+      summary: 查询当前测点已激活的通道，下载按绑定预填的历史业务模板
+      x-roles:
+      - project_admin
+      - iot_engineer
+      tags:
+      - Monitoring
+      parameters:
+      - name: pointId
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: format
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - fields
+          - csv
+          - xlsx
+          default: fields
+      - name: deviceId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: channel
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 通道与换算单位，或指定设备和通道的模板文件
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MonitoringHistoryBinding'
+            text/csv:
+              schema:
+                type: string
+                format: binary
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: 参数或内容校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 登录态或凭据无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 岗位或范围不允许
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 上传文件摘要与预检不一致
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: CSV 超过 1 MiB
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - sessionBearer: []
+      - sessionCookie: []
   /monitoring/series/imports:
     post:
       operationId: importMonitoringHistory
-      summary: 预检或原子补录历史 UTF-8 CSV
+      summary: 预检或原子补录历史业务列 CSV、Excel 或旧版报文表格
       x-roles:
       - project_admin
       - iot_engineer
@@ -3698,7 +3834,7 @@ paths:
           pattern: ^[a-f0-9]{64}$
       responses:
         '200':
-          description: 预检或原子补录历史 UTF-8 CSV
+          description: 预检或原子补录历史业务列 CSV、Excel 或旧版报文表格
           content:
             application/json:
               schema:
@@ -6263,6 +6399,385 @@ paths:
               - resolvedConfirmations
 components:
   schemas:
+    BusinessSetupRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - setup
+      - outputs
+      properties:
+        setup:
+          $ref: '#/components/schemas/SetupChange'
+        outputs:
+          type: array
+          maxItems: 10
+          minItems: 2
+          items:
+            $ref: '#/components/schemas/BusinessSetupOutput'
+    BusinessSetupOutput:
+      type: object
+      additionalProperties: false
+      required:
+      - assetId
+      - document
+      properties:
+        assetId:
+          type: string
+          pattern: ^[A-Z0-9-]{1,48}-[0-9a-f]{16}$
+        document:
+          type: object
+          additionalProperties: true
+    SetupChange:
+      type: object
+      additionalProperties: false
+      required:
+      - expectedGeneration
+      - version
+      properties:
+        expectedGeneration:
+          type: integer
+          format: int64
+          minimum: 0
+        version:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$
+        configuration:
+          type: object
+          additionalProperties: true
+    SetupState:
+      type: object
+      additionalProperties: false
+      required:
+      - generation
+      - canReadDocument
+      - capabilities
+      - history
+      properties:
+        generation:
+          type: integer
+          format: int64
+          minimum: 0
+        currentVersion:
+          type: string
+        canReadDocument:
+          type: boolean
+        capabilities:
+          type: array
+          items:
+            type: string
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/SetupRevision'
+        blueprintDraft:
+          $ref: '#/components/schemas/TwinBlueprint'
+          description: 当前工程对全工程范围的蓝图草拟和复核岗位发布的草案。仅投影此字段。
+        blueprintNotesEn:
+          type: object
+          additionalProperties:
+            type: string
+          description: 当前授权草案的待复核事项英文译文。
+        dutyWorkflow:
+          $ref: '#/components/schemas/DutyWorkflow'
+        registryTemplates:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegistryTemplateRef'
+    DutyWorkflow:
+      type: object
+      additionalProperties: false
+      properties:
+        triage:
+          $ref: '#/components/schemas/DutyTriage'
+        mapAsset:
+          $ref: '#/components/schemas/AssetRef'
+        routes:
+          type: array
+          items:
+            $ref: '#/components/schemas/DutyRoute'
+        query:
+          $ref: '#/components/schemas/PlanQuery'
+        publication:
+          $ref: '#/components/schemas/Publication'
+        delivered:
+          $ref: '#/components/schemas/Receipt'
+        displayed:
+          $ref: '#/components/schemas/Receipt'
+        referencePlans:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmergencyPlanRecord'
+        hazards:
+          type: array
+          items:
+            $ref: '#/components/schemas/HazardTerm'
+    RegistryTemplateRef:
+      type: object
+      additionalProperties: false
+      required:
+      - templateId
+      - version
+      properties:
+        templateId:
+          type: string
+          minLength: 1
+        version:
+          type: string
+          minLength: 1
+    SetupRevision:
+      type: object
+      additionalProperties: false
+      required:
+      - version
+      - sha256
+      - author
+      - publishedAt
+      properties:
+        version:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$
+        sha256:
+          type: string
+        author:
+          type: string
+        publishedAt:
+          type: string
+    DutyTriage:
+      type: object
+      additionalProperties: false
+      properties:
+        runId:
+          type: string
+          minLength: 1
+        resultId:
+          type: string
+          minLength: 1
+        objectId:
+          type: string
+          minLength: 1
+        pointId:
+          type: string
+          minLength: 1
+        labelZh:
+          type: string
+          minLength: 1
+        labelEn:
+          type: string
+          minLength: 1
+        gridVersion:
+          type: string
+          minLength: 1
+        unit:
+          type: string
+          minLength: 1
+        threshold:
+          type: number
+        timeZone:
+          type: string
+          minLength: 1
+        index:
+          $ref: '#/components/schemas/DutyIndex'
+        section:
+          $ref: '#/components/schemas/DutySection'
+      required:
+      - runId
+      - resultId
+      - objectId
+      - labelZh
+      - labelEn
+      - gridVersion
+      - unit
+      - threshold
+      - timeZone
+      - index
+    DutyRoute:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          minLength: 1
+        zh:
+          type: string
+          minLength: 1
+        en:
+          type: string
+          minLength: 1
+      required:
+      - id
+      - zh
+      - en
+    PlanQuery:
+      type: object
+      additionalProperties: false
+      properties:
+        eventId:
+          type: string
+          minLength: 1
+        objectId:
+          type: string
+          minLength: 1
+        hazard:
+          type: string
+          minLength: 1
+        asOf:
+          type: string
+          format: date-time
+        resultId:
+          type: string
+          minLength: 1
+      required:
+      - objectId
+      - hazard
+      - asOf
+    HazardTerm:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - labelZh
+      - labelEn
+      properties:
+        code:
+          type: string
+          minLength: 1
+        labelZh:
+          type: string
+          minLength: 1
+        labelEn:
+          type: string
+          minLength: 1
+        aliases:
+          type: array
+          items:
+            type: string
+            minLength: 1
+    DutyIndex:
+      type: object
+      additionalProperties: false
+      properties:
+        row:
+          type: integer
+          minimum: 0
+        col:
+          type: integer
+          minimum: 0
+        node:
+          type: integer
+          minimum: 0
+    EmergencyPlanRecord:
+      type: object
+      additionalProperties: false
+      required:
+      - planId
+      - version
+      - hazard
+      - objectId
+      - clause
+      - condition
+      - source
+      - bodyText
+      - validFrom
+      - validUntil
+      properties:
+        planId:
+          type: string
+          minLength: 1
+        version:
+          type: string
+          minLength: 1
+        hazard:
+          type: string
+          minLength: 1
+        objectId:
+          type: string
+          minLength: 1
+        clause:
+          type: string
+          minLength: 1
+        condition:
+          type: string
+          minLength: 1
+        source:
+          type: string
+          minLength: 1
+        bodyText:
+          type: string
+          minLength: 1
+        validFrom:
+          type: string
+          format: date-time
+        validUntil:
+          type: string
+          format: date-time
+    DutySection:
+      type: object
+      additionalProperties: false
+      properties:
+        groundM:
+          type: number
+        sillM:
+          type: number
+        childRequest:
+          $ref: '#/components/schemas/RunRequest'
+        childResultId:
+          type: string
+          minLength: 1
+        childGridVersion:
+          type: string
+          minLength: 1
+      required:
+      - groundM
+      - sillM
+    RunRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        runId:
+          type: string
+          minLength: 1
+        eventId:
+          type: string
+          minLength: 1
+        serviceId:
+          type: string
+          minLength: 1
+        serviceVersion:
+          type: string
+          minLength: 1
+        objectId:
+          type: string
+          minLength: 1
+        scenarioStart:
+          type: string
+          format: date-time
+        snapshotId:
+          type: string
+          minLength: 1
+        inputs:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssetRef'
+        parentRunId:
+          type: string
+          minLength: 1
+        relation:
+          type: string
+          enum:
+          - secondary
+          - recompute
+        triggerTime:
+          type: string
+          format: date-time
+      required:
+      - runId
+      - eventId
+      - serviceId
+      - serviceVersion
+      - objectId
+      - scenarioStart
+      - snapshotId
+      - inputs
     FloodGridSetupRequest:
       type: object
       additionalProperties: false
@@ -6498,7 +7013,7 @@ components:
           type: array
           minItems: 3
           maxItems: 128
-          items: &id001
+          items: &registryItem
             type: array
             minItems: 2
             maxItems: 2
@@ -6522,7 +7037,7 @@ components:
           type: array
           minItems: 0
           maxItems: 128
-          items: *id001
+          items: *registryItem
         inflowM3:
           type: number
           minimum: 0
@@ -8187,13 +8702,43 @@ components:
       required:
       - line
       - message
+    MonitoringHistoryBinding:
+      type: object
+      properties:
+        deviceId:
+          type: string
+        channel:
+          type: string
+        field:
+          type: string
+        sourceUnit:
+          type: string
+        targetUnit:
+          type: string
+        templateId:
+          type: string
+        version:
+          type: string
+        start:
+          type: string
+          format: date-time
+        end:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - deviceId
+      - channel
+      - field
+      - sourceUnit
+      - targetUnit
+      - templateId
+      - version
     MonitoringHistoryResult:
       type: object
       properties:
         sha256:
-          type: string
-          pattern: ^[a-f0-9]{64}$
-        bindingDigest:
           type: string
           pattern: ^[a-f0-9]{64}$
         dryRun:
@@ -8208,13 +8753,24 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/MonitoringHistoryIssue'
+        bindingDigest:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        missing:
+          type: integer
+          format: int64
+        conflicts:
+          type: integer
+          format: int64
       required:
       - sha256
-      - bindingDigest
       - dryRun
       - accepted
       - duplicates
       - issues
+      - bindingDigest
+      - missing
+      - conflicts
     EmergencyEvent:
       type: object
       properties:

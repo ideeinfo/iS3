@@ -7,18 +7,12 @@ import com.tongji.is3.poc.common.CsvRecords;
 import com.tongji.is3.poc.common.PlatformException;
 import com.tongji.is3.poc.generated.model.MetaDictionary;
 import com.tongji.is3.poc.generated.model.MetaDictionaryFieldsInner;
-import org.apache.poi.ss.usermodel.Cell;
-import org.apache.poi.ss.usermodel.DateUtil;
-import org.apache.poi.ss.util.NumberToTextConverter;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import com.tongji.is3.poc.common.WorkbookRecords;
 
-import java.io.ByteArrayInputStream;
-import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.HexFormat;
@@ -42,7 +36,7 @@ final class BusinessDataFiles {
         if (source.length > MAX_BYTES) throw new PlatformException(413, "DATA_IMPORT_LIMIT", "每次最多导入 2 MiB");
         List<List<String>> rows = switch (format) {
             case "csv" -> CsvRecords.read(source, MAX_ROWS, MAX_COLUMNS, BusinessDataFiles::invalidFile);
-            case "xlsx" -> readWorkbook(source);
+            case "xlsx" -> WorkbookRecords.read(source, MAX_ROWS, MAX_COLUMNS, false);
             default -> throw invalidFile("仅支持 UTF-8 CSV 或 XLSX 文件");
         };
         String digest = sha256(source);
@@ -96,43 +90,6 @@ final class BusinessDataFiles {
                 values.put(code, Boolean.parseBoolean(trimmed));
             }
         }
-    }
-
-    private static List<List<String>> readWorkbook(byte[] source) {
-        try (var workbook = new XSSFWorkbook(new ByteArrayInputStream(source))) {
-            var rows = new ArrayList<List<String>>();
-            if (workbook.getNumberOfSheets() == 0) return rows;
-            var sheet = workbook.getSheetAt(0);
-            if (sheet.getLastRowNum() > MAX_ROWS) throw invalidFile("每次最多导入一千条记录");
-            for (int index = 0; index <= sheet.getLastRowNum(); index++) {
-                var row = sheet.getRow(index);
-                var cells = new ArrayList<String>();
-                if (row != null) {
-                    if (row.getLastCellNum() > MAX_COLUMNS) throw invalidFile("文件列数超过上限");
-                    for (int column = 0; column < row.getLastCellNum(); column++) {
-                        var cell = row.getCell(column);
-                        cells.add(cell == null ? "" : workbookValue(cell));
-                    }
-                }
-                rows.add(cells);
-            }
-            return rows;
-        } catch (IOException | RuntimeException failure) {
-            if (failure instanceof PlatformException rejected) throw rejected;
-            throw invalidFile("无法读取 XLSX 文件");
-        }
-    }
-
-    private static String workbookValue(Cell cell) {
-        return switch (cell.getCellType()) {
-            case BLANK, _NONE -> "";
-            case STRING -> cell.getStringCellValue();
-            case BOOLEAN -> Boolean.toString(cell.getBooleanCellValue());
-            case NUMERIC -> DateUtil.isCellDateFormatted(cell)
-                ? cell.getLocalDateTimeCellValue().atOffset(ZoneOffset.UTC).toString()
-                : NumberToTextConverter.toText(cell.getNumericCellValue());
-            case FORMULA, ERROR -> throw invalidFile("请将公式或错误单元格替换为实际值");
-        };
     }
 
     byte[] csv(MetaDictionary dictionary, List<JsonNode> rows) {

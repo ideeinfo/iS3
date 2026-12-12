@@ -609,6 +609,13 @@ watch([alertPoint, spatialPoints, isSpatialLayers], ([id, candidates, spatial]) 
 
 <template>
   <section class="suite-page cockpit-page" data-testid="page-P17">
+    <div v-if="auth.session && !auth.session.allowedRoles.includes('viewer') && auth.session.role !== 'viewer'"
+      class="cockpit-alerts" role="status" data-testid="p17-needs-viewer">
+      {{ t('回读场景与测点需要本工程只读巡检员岗位，请联系工程管理员授权。', 'Scene and observation readback requires the viewer role. Ask your project administrator for access.') }}
+    </div>
+    <div v-else-if="!project.setupLoading && project.setupState?.generation === 0" class="cockpit-alerts" role="status">
+      {{ t('工程配置尚未发布，请由工程管理员先在项目管理中预检和发布。', 'No published setup. Ask a project administrator to validate and publish it in Projects.') }}
+    </div>
     <div v-if="alerts.length" class="cockpit-alerts" data-testid="p17-live-alerts">
       <strong>{{ t('活动告警', 'Active alerts') }}</strong>
       <ElButton v-for="alert in alerts.slice(0, 12)" :key="alert.alertId" size="small" type="danger" plain

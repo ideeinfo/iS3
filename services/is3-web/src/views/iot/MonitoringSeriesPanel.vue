@@ -5,6 +5,7 @@ import type { UploadFile } from 'element-plus'
 import type { EChartsOption } from 'echarts'
 import { projectInstant, projectTimestamp } from './projectTimestamp'
 import { PlatformError } from '../../api/platformClient'
+import RoleActionGuard from '../../components/RoleActionGuard.vue'
 import WorkChart from '../../components/WorkChart.vue'
 import type { components } from '../../generated/platform.openapi'
 import { useWorkbench } from '../../workbench/context'
@@ -37,6 +38,28 @@ const file = ref<UploadFile['raw']>()
 const fileRevision = ref(0)
 const importPreview = ref<History>()
 const canImport = computed(() => auth.session?.role === 'project_admin' || auth.session?.role === 'iot_engineer')
+type HistoryBinding = components['schemas']['MonitoringHistoryBinding']
+const bindings = ref<HistoryBinding[]>([])
+const bindingError = ref(false)
+const bindingBusy = ref(false)
+watch([sessionKey, selectedPoint, canImport], async ([, point, allowed], _, clean) => {
+  const controller = new AbortController()
+  clean(() => controller.abort())
+  bindings.value = []
+  bindingError.value = false
+  bindingBusy.value = Boolean(point && allowed)
+  if (!point || !allowed) return
+  try {
+    const rows = await api.json<HistoryBinding[]>('/monitoring/series/templates', {
+      query: { pointId: point }, signal: controller.signal,
+    })
+    if (!controller.signal.aborted) bindings.value = rows
+  } catch {
+    if (!controller.signal.aborted) bindingError.value = true
+  } finally {
+    if (!controller.signal.aborted) bindingBusy.value = false
+  }
+}, { immediate: true, flush: 'sync' })
 const canCorrect = computed(() => canImport.value || auth.session?.role === 'operator')
 const resolutions = computed(() => [
   ['auto', t('自动', 'Automatic')], ['raw', t('原始观测', 'Raw samples')], ['minute', t('分钟', 'Minute')],
@@ -114,15 +137,18 @@ async function load(start = 0) {
   }
 }
 
-async function download(format: 'csv' | 'xlsx') {
+async function download(format: 'csv' | 'xlsx', binding?: HistoryBinding) {
   if (outstanding.value) return
   const signal = begin()
   try {
-    const blob = await api.blob('/monitoring/series/export', { query: { ...params(), format }, signal })
+    const blob = binding
+      ? await api.blob('/monitoring/series/templates', { query: { pointId: selectedPoint.value, format,
+          deviceId: binding.deviceId, channel: binding.channel }, signal })
+      : await api.blob('/monitoring/series/export', { query: { ...params(), format }, signal })
     if (signal.aborted) return
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
-    link.download = 'observations.' + format
+    link.download = (binding ? selectedPoint.value + '-' + binding.deviceId + '-' + binding.channel : 'observations') + '.' + format
     link.href = url
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 0)
@@ -183,7 +209,7 @@ async function importHistory(dryRun: boolean) {
   } catch (failure) {
     if (signal.aborted) return
     importPreview.value = undefined
-    error.value = failure instanceof PlatformError ? failure.message : t('CSV 导入失败。', 'CSV import failed.')
+    error.value = failure instanceof PlatformError ? failure.message : t('历史数据导入失败。', 'History import failed.')
   } finally {
     if (!signal.aborted) outstanding.value = false
   }
@@ -250,10 +276,23 @@ async function importHistory(dryRun: boolean) {
     </ElCard>
 
     <ElCard v-if="canImport" shadow="never" class="series-import">
-      <template #header><h2>{{ t('历史 CSV 补录', 'Historical CSV import') }}</h2></template>
-      <p><code>sampledAt, deviceId, channel, seq, payload</code></p>
-      <ElUpload :key="fileRevision" accept=".csv,text/csv" :auto-upload="false" :show-file-list="false" :on-change="chooseFile">
-        <ElButton size="small" data-testid="r3-history-choose">{{ t('选择 CSV', 'Choose CSV') }}</ElButton>
+      <template #header><h2>{{ t('历史数据补录', 'Import observations') }}</h2></template>
+      <p v-if="bindingBusy" role="status">{{ t('正在读取通道…', 'Reading channels…') }}</p>
+      <p v-else-if="bindingError" role="alert">{{ t('通道读取失败，请刷新后重试。', 'Could not load channels. Refresh to retry.') }}</p>
+      <p v-else-if="!bindings.length" role="status">{{ selectedPoint
+        ? t('当前测点未激活通道，请由物联接入工程师试采并激活。', 'Ask an IoT engineer to sample and activate a channel first.')
+        : t('请先选择测点。', 'Select a point first.') }}</p>
+      <div v-for="binding in bindings" :key="JSON.stringify([binding.deviceId,binding.channel])" class="history-source">
+        <strong>{{ binding.deviceId }} / {{ binding.channel }}</strong>
+        <p>{{ binding.field }} · {{ binding.sourceUnit }} → {{ binding.targetUnit }} · {{ binding.templateId }} @ {{ binding.version }}</p>
+        <ElButton v-for="format in (['csv','xlsx'] as const)" :key="format" size="small"
+          :disabled="outstanding" :data-testid="'history-template-' + format" @click="download(format, binding)">
+          {{ format === 'csv' ? 'CSV' : 'Excel' }} {{ t('模板', 'template') }}
+        </ElButton>
+      </div>
+      <p>{{ t('时间须带时区，如 2026-11-16T08:15:00+08:00。末列留空表示缺测，0 为有效值。最多 1,000 行、1 MiB。', 'Use timestamps with offsets, e.g. 2026-11-16T08:15:00+08:00. Blank means missing. Zero is valid. Limit 1,000 rows and 1 MiB.') }}</p>
+      <ElUpload :key="fileRevision" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" :auto-upload="false" :show-file-list="false" :on-change="chooseFile">
+        <ElButton size="small" data-testid="r3-history-choose">{{ t('选择 CSV / Excel', 'Choose CSV / Excel') }}</ElButton>
       </ElUpload>
       <p v-if="file">{{ file.name }}</p>
       <div class="series-pagination">
@@ -261,10 +300,13 @@ async function importHistory(dryRun: boolean) {
         <ElButton size="small" type="primary" :disabled="!importPreview || !!importPreview.issues.length || outstanding" data-testid="r3-history-commit" @click="importHistory(false)">{{ t('确认补录', 'Import history') }}</ElButton>
       </div>
       <div v-if="importPreview" role="status" data-testid="r3-history-result">
-        <p>{{ t('有效', 'Valid') }} {{ importPreview.accepted }} · {{ t('重复', 'Duplicates') }} {{ importPreview.duplicates }}</p>
+        <p>{{ t('有效', 'Valid') }} {{ importPreview.accepted - importPreview.missing }} · {{ t('缺测', 'Missing') }} {{ importPreview.missing }} ·
+          {{ t('重复', 'Duplicates') }} {{ importPreview.duplicates }} · {{ t('冲突', 'Conflicts') }} {{ importPreview.conflicts }} ·
+          {{ t('其他错误', 'Other errors') }} {{ importPreview.issues.length - importPreview.conflicts }}</p>
         <ul v-if="importPreview.issues.length"><li v-for="issue in importPreview.issues" :key="issue.line">{{ issue.line }} · {{ issue.message }}</li></ul>
       </div>
     </ElCard>
+    <RoleActionGuard v-else :required-roles="['project_admin','iot_engineer']" action-label-zh="历史补录" action-label-en="History import" />
   </div>
   <ElDialog v-model="correction" append-to-body :title="t('观测质量修订', 'Observation correction')" width="min(94vw, 480px)">
     <ElAlert v-if="error" type="error" :title="error" :closable="false" />
@@ -292,6 +334,8 @@ async function importHistory(dryRun: boolean) {
 .series-form .el-button { justify-self:start; }
 .series-chart { height:220px; }
 .series-pagination { margin-top:.65rem; }
+.history-source { margin-block:.7rem; padding-block:.65rem; border-block:1px solid var(--el-border-color-lighter); overflow-wrap:anywhere; }
+.series-import p { font-size:.84rem; line-height:1.6; margin:.6rem 0; }
 .series-import ul { padding-inline-start:1rem; font-size:.85rem; max-height:200px; overflow:auto; }
 @media(max-width:930px) { .series-grid { grid-template-columns:1fr; } }
 </style>

@@ -2,6 +2,7 @@ package com.tongji.is3.poc.registry;
 
 import com.tongji.is3.poc.auth.SessionIdentity;
 import com.tongji.is3.poc.generated.api.ProjectSetupApi;
+import com.tongji.is3.poc.generated.model.BusinessSetupRequest;
 import com.tongji.is3.poc.generated.model.FloodGridSetupCheck;
 import com.tongji.is3.poc.generated.model.FloodGridSetupRequest;
 import com.tongji.is3.poc.generated.model.SetupChange;
@@ -35,6 +36,9 @@ public class ProjectSetupController implements ProjectSetupApi {
     }
     @Override public ResponseEntity<SetupState> publishFloodGridSetup(FloodGridSetupRequest body) {
         return ResponseEntity.ok(flood.publish(SessionIdentity.require(request), body));
+    }
+    @Override public ResponseEntity<SetupState> publishBusinessSetup(BusinessSetupRequest requestBody) {
+        return ResponseEntity.ok(registry.publishBusiness(SessionIdentity.require(request), requestBody));
     }
     @Override public ResponseEntity<SetupCheck> previewProjectSetup(SetupChange change) {
         return ResponseEntity.ok(registry.preview(SessionIdentity.require(request),change));

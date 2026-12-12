@@ -75,6 +75,25 @@ class MonitoringController {
         series.correct(SessionIdentity.require(request), input);
     }
 
+    @GetMapping("/series/templates")
+    ResponseEntity<?> getHistoryTemplates(HttpServletRequest request, @RequestParam String pointId,
+                                          @RequestParam(defaultValue = "fields") String format,
+                                          @RequestParam(required = false) String deviceId,
+                                          @RequestParam(required = false) String channel) throws IOException {
+        var bindings = series.currentBindings(SessionIdentity.require(request), pointId);
+        var response = ResponseEntity.ok().cacheControl(CacheControl.noStore());
+        if ("fields".equals(format)) return response.body(bindings);
+        var rule = bindings.stream().filter(b -> b.deviceId().equals(deviceId) && b.channel().equals(channel))
+            .findFirst().orElseThrow(() -> new com.tongji.is3.poc.common.PlatformException(
+                409, "SERIES_BINDING_CHANGED", "请选择当前测点已激活的设备和通道"));
+        byte[] file = HistoryTemplates.file(rule, format);
+        String mime = "csv".equals(format) ? "text/csv; charset=UTF-8" :
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+        return response.contentType(MediaType.parseMediaType(mime))
+            .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename("history." + format).build().toString())
+            .body(file);
+    }
+
     @PostMapping(path = "/series/imports", consumes = MediaType.APPLICATION_OCTET_STREAM_VALUE)
     MonitoringSeries.HistoryResult importMonitoringHistory(HttpServletRequest request, @RequestParam String pointId,
                                                           @RequestParam(defaultValue = "true") boolean dryRun,

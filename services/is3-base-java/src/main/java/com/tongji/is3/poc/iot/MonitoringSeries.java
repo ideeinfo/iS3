@@ -7,6 +7,7 @@ import com.tongji.is3.poc.auth.SessionIdentity;
 import com.tongji.is3.poc.common.AuditEventStore;
 import com.tongji.is3.poc.common.CsvRecords;
 import com.tongji.is3.poc.common.PlatformException;
+import com.tongji.is3.poc.common.WorkbookRecords;
 import com.tongji.is3.poc.generated.model.IngestObservation200Response;
 import com.tongji.is3.poc.generated.model.Raw;
 import org.apache.poi.xssf.streaming.SXSSFWorkbook;
@@ -119,10 +120,16 @@ public class MonitoringSeries {
                 .put("revision", input.expectedRevision() + 1).put("excluded", input.excluded()));
     }
 
+    List<HistoryTemplates.Binding> currentBindings(SessionIdentity user, String point) {
+        var instant = now();
+        return HistoryTemplates.bindings(jdbc, user, point).stream()
+            .filter(b -> b.covers(b.deviceId(), b.channel(), instant)).toList();
+    }
+
     @Transactional
     public HistoryResult importData(SessionIdentity identity, String point, boolean preview, String expectedHash, String expectedBindingDigest, byte[] source) {
         identity.requireObject(identity.projectId(), point);
-        if (source.length > MAX_IMPORT_BYTES) throw new PlatformException(413, "SERIES_IMPORT_LIMIT", "CSV 文件最大为 1 MiB");
+        if (source.length > MAX_IMPORT_BYTES) throw new PlatformException(413, "SERIES_IMPORT_LIMIT", "CSV 或 Excel 文件最大为 1 MiB");
         String hash = digest(source);
         if (!preview && !hash.equals(expectedHash)) {
             throw new PlatformException(409, "SERIES_IMPORT_CHANGED", "上传文件已变更，请重新预检");
@@ -137,26 +144,34 @@ public class MonitoringSeries {
         if (!preview && !bindingDigest.equals(expectedBindingDigest)) {
             throw new PlatformException(409, "SERIES_BINDING_CHANGED", "工程、测点或通道绑定已变更，请重新预检");
         }
-        var sheet = CsvRecords.read(source, 1000, HISTORY_HEADER.size(), MonitoringSeries::invalid);
-        if (sheet.size() < 2 || !sheet.getFirst().stream().map(String::strip).toList().equals(HISTORY_HEADER)) {
-            throw invalid("CSV 表头须为 sampledAt,deviceId,channel,seq,payload，且至少有一条记录");
-        }
+        boolean excel = source.length >= 4 && source[0] == 'P' && source[1] == 'K';
+        var sheet = excel ? WorkbookRecords.read(source, 1000, 5, true)
+            : CsvRecords.read(source, 1000, HISTORY_HEADER.size(), MonitoringSeries::invalid);
+        if (sheet.size() < 2 || sheet.getFirst().size() != 5
+            || !sheet.getFirst().subList(0, 4).stream().map(String::strip).toList().equals(HISTORY_HEADER.subList(0, 4)))
+            throw invalid("请使用当前测点模板并至少填写一条记录");
+        String field = sheet.getFirst().getLast().strip();
+        var rules = HistoryTemplates.bindings(jdbc, identity, point);
+        if (!"payload".equals(field) && rules.stream().noneMatch(b -> field.equals(b.field())))
+            throw invalid("末列与测点换算字段不一致，请按当前绑定重新下载模板");
         var rows = new ArrayList<HistoryRow>();
         var issues = new ArrayList<HistoryIssue>();
         var known = new HashMap<HistoryKey, Object>();
-        int repeated = 0;
+        int repeated = 0, missing = 0, conflicts = 0;
         for (int i = 1; i < sheet.size(); i++) {
             var cells = sheet.get(i);
             if (cells.stream().allMatch(String::isBlank)) continue;
             try {
-                Raw sample = readHistory(cells);
+                if (excel && cells.size() == 4) cells.add("");
+                Raw sample = readHistory(cells, field, rules);
                 var key = new HistoryKey(sample.deviceId(), sample.channel(), sample.sampledAt(), sample.seq());
                 var previous = known.putIfAbsent(key, sample.payload());
                 if (previous == null) rows.add(new HistoryRow(i + 1, sample));
                 else if (previous.equals(sample.payload())) repeated++;
-                else issues.add(new HistoryIssue(i + 1, "同一通道、时间和序号含不同的历史报文"));
+                else { conflicts++; issues.add(new HistoryIssue(i + 1, "同一通道、时间和序号含不同的历史报文")); }
             } catch (IllegalArgumentException | DateTimeParseException | JsonProcessingException error) {
-                issues.add(new HistoryIssue(i + 1, "报文须包含有效的时间、通道、序号和 JSON 对象"));
+                issues.add(new HistoryIssue(i + 1, "payload".equals(field) ? "报文须包含有效的时间、通道、序号和 JSON 对象"
+                    : "请核对采集时间及其时区、绑定有效期、设备、通道、整数序号和数值"));
             }
         }
         if (rows.isEmpty() && issues.isEmpty()) throw invalid("文件没有可导入的数据行");
@@ -169,9 +184,13 @@ public class MonitoringSeries {
             try {
                 var result = ingestion.importHistory(identity, row.sample(), point, preview);
                 if (result.outcome() == IngestObservation200Response.OutcomeEnum.DUPLICATE) repeated++;
-                else accepted++;
+                else {
+                    accepted++;
+                    if (result.outcome() == IngestObservation200Response.OutcomeEnum.MISSING) missing++;
+                }
             } catch (PlatformException error) {
                 if (error.status().value() >= 500) throw error;
+                if (error.status().value() == 409) conflicts++;
                 // 范围错误仅报告行号，不公开其他测点或会话信息。
                 var message = error.status().value() == 403 ? "通道不在当前测点或岗位范围内" : error.getMessage();
                 issues.add(new HistoryIssue(row.line(), message));
@@ -179,24 +198,37 @@ public class MonitoringSeries {
         }
         issues.sort(Comparator.comparingInt(HistoryIssue::line));
         if (!preview && !issues.isEmpty()) {
-            throw new PlatformException(400, "INVALID_SERIES_IMPORT", "历史 CSV 有无效记录，批量写入已撤销", List.of(),
+            throw new PlatformException(400, "INVALID_SERIES_IMPORT", "历史数据有无效记录，批量写入已撤销", List.of(),
                 Map.of("issues", issues));
         }
         if (!preview && accepted > 0) {
             audit.append(identity.projectId(), point, identity.principal(), "monitoring.history.import",
                 json.createObjectNode().put("sha256", hash).put("inserted", accepted).put("duplicates", repeated));
         }
-        return new HistoryResult(hash, bindingDigest, preview, accepted, repeated, List.copyOf(issues));
+        return new HistoryResult(hash, bindingDigest, preview, accepted, repeated, missing, conflicts, List.copyOf(issues));
     }
 
-    private Raw readHistory(List<String> cells) throws JsonProcessingException {
+    private Raw readHistory(List<String> cells, String field, List<HistoryTemplates.Binding> rules) throws JsonProcessingException {
         if (cells.size() != HISTORY_HEADER.size() || !identifier(cells.get(1)) || !identifier(cells.get(2))) {
             throw new IllegalArgumentException();
         }
         var sampledAt = OffsetDateTime.parse(cells.get(0).strip()).withOffsetSameInstant(ZoneOffset.UTC)
             .truncatedTo(ChronoUnit.MICROS);
         int sequence = Integer.parseInt(cells.get(3).strip());
-        var payload = json.readValue(cells.get(4), new TypeReference<Map<String, Object>>() {});
+        Map<String, Object> payload;
+        if ("payload".equals(field)) {
+            payload = json.readValue(cells.get(4), new TypeReference<Map<String, Object>>() {});
+        } else {
+            var rule = rules.stream().filter(b -> b.covers(cells.get(1), cells.get(2), sampledAt))
+                .findFirst().orElseThrow(IllegalArgumentException::new);
+            if (!rule.field().equals(field)) throw new IllegalArgumentException();
+            var value = cells.get(4).strip();
+            var number = value.isEmpty() ? null : new java.math.BigDecimal(value).stripTrailingZeros();
+            if (number != null && (number.precision() > 38 || Math.abs((long) number.scale()) > 100))
+                throw new IllegalArgumentException();
+            payload = new HashMap<>();
+            payload.put(field, number == null ? null : number.scale() < 0 ? number.setScale(0) : number);
+        }
         if (sampledAt.isAfter(now()) || sequence < 0 || payload == null) throw new IllegalArgumentException();
         return new Raw(cells.get(1), cells.get(2), sequence, sampledAt, payload);
     }
@@ -300,7 +332,7 @@ public class MonitoringSeries {
     record Correction(String pointId, String deviceId, String channel, OffsetDateTime sampledAt, Integer sequence,
                       Long expectedRevision, Boolean excluded, String reason) {}
     record HistoryIssue(int line, String message) {}
-    record HistoryResult(String sha256, String bindingDigest, boolean dryRun, int accepted, int duplicates, List<HistoryIssue> issues) {}
+    record HistoryResult(String sha256, String bindingDigest, boolean dryRun, int accepted, int duplicates, int missing, int conflicts, List<HistoryIssue> issues) {}
     private record HistoryKey(String deviceId, String channel, OffsetDateTime timestamp, int sequence) {}
     private record HistoryRow(int line, Raw sample) {}
 }

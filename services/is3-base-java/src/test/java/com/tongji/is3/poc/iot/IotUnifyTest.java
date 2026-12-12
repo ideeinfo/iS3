@@ -157,6 +157,52 @@ class IotUnifyTest {
     }
 
     @Test
+    void importsBoundBusinessColumnsInBothFormatsWithoutLosingZeroOrMissing() throws Exception {
+        var request = sample("previewTelemetry", PreviewTelemetryRequest.class);
+        var proposal = transaction(() -> service.preview(iot, request));
+        transaction(() -> service.activate(iot, proposal.previewId()));
+        var wire = request.bindings().getFirst();
+        var point = wire.pointId();
+        var time = SERVER_CLOCK.instant().atOffset(ZoneOffset.UTC).minusMinutes(10);
+        var series = new MonitoringSeries(jdbc, service, new AuditEventStore(jdbc, SERVER_CLOCK), json, SERVER_CLOCK);
+        var binding = series.currentBindings(iot, point).getFirst();
+        assertThat(binding.field()).isEqualTo("depth_mm");
+        assertThat(new String(HistoryTemplates.file(binding, "csv"), java.nio.charset.StandardCharsets.UTF_8))
+            .contains(wire.deviceId(), "depth_mm").doesNotContain("payload");
+        var template = HistoryTemplates.file(binding, "xlsx");
+        var out = new java.io.ByteArrayOutputStream();
+        try (var book = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(template))) {
+            var sheet = book.getSheetAt(0);
+            sheet.getRow(1).getCell(0).setCellValue(time.toString());
+            sheet.getRow(1).getCell(4).setCellValue(0);
+            var second = sheet.createRow(2);
+            second.createCell(0).setCellValue(time.plusSeconds(1).toString());
+            second.createCell(1).setCellValue(wire.deviceId());
+            second.createCell(2).setCellValue(wire.channel());
+            second.createCell(3).setCellValue(2);
+            book.write(out);
+        }
+        var bytes = out.toByteArray();
+        var preview = transaction(() -> series.importData(iot, point, true, null, null, bytes));
+        assertThat(preview.issues()).isEmpty();
+        assertThat(preview.missing()).isOne();
+        assertThat(count("observation")).isZero();
+        assertThat(transaction(() -> series.importData(iot, point, false, preview.sha256(), preview.bindingDigest(), bytes)).accepted()).isEqualTo(2);
+        var text = "sampledAt,deviceId,channel,seq,depth_mm\n" + time + "," + wire.deviceId() + "," + wire.channel() + ",1,0.0\n";
+        var csv = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(transaction(() -> series.importData(iot, point, true, null, null, csv)).duplicates()).isOne();
+        var changed = text.replace(",0.0", ",7").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(transaction(() -> series.importData(iot, point, true, null, null, changed)).conflicts()).isOne();
+        assertThatThrownBy(() -> transaction(() -> series.importData(iot, point, true, null, null,
+            text.replace("depth_mm", "other").getBytes(java.nio.charset.StandardCharsets.UTF_8))))
+            .isInstanceOf(PlatformException.class);
+        var rows = series.page(viewer, point, time, time.plusMinutes(1), "raw", 0, 10, false).items();
+        assertThat(rows).hasSize(2);
+        assertThat(rows.getFirst().value()).isZero();
+        assertThat(rows.getLast().value()).isNull();
+    }
+
+    @Test
     void importsHistoryIdempotentlyAndExposesCorrectedRowsAndTimescaleStatistics() throws Exception {
         var request = sample("previewTelemetry", PreviewTelemetryRequest.class);
         var proposal = transaction(() -> service.preview(iot, request));

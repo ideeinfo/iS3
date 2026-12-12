@@ -445,6 +445,29 @@ class ProjectSetupRegistryTest {
             .contains("geography.extent.mode", "geography.extent.bounds", "geography.extent.radiusM", "geography.extent.elevationStatus");
     }
 
+    @Test void businessSetupCreatesVerifiedManifestAndPreservesDraft() throws Exception {
+        try (var db = new StepTwoDatabase()) {
+            var registry = prepare(db);
+            var draft = db.transaction(() -> registry.saveDraft(actor, new SetupDraftRequest(0L, "spatial.1", base), 0L));
+            var input = json.readValue(java.nio.file.Path.of("../../samples/requests/publishBusinessSetup.json").toFile(),
+                com.tongji.is3.poc.generated.model.BusinessSetupRequest.class);
+            var viewer = new SessionIdentity(actor.projectId(), "reader", Set.of("viewer"), Set.of(), true);
+            assertThatThrownBy(() -> db.transaction(() -> registry.publishBusiness(viewer,input)))
+                .isInstanceOfSatisfying(PlatformException.class, e -> assertThat(e.status().value()).isEqualTo(403));
+            assertThat(db.transaction(() -> registry.publishBusiness(actor,input)).generation()).isEqualTo(1);
+            var data = new DataServiceAdapter(db.jdbc,"../../samples/files","sandbox","","","us-east-1");
+            var result = data.requireAsset(actor, input.outputs().getFirst().assetId(), "1");
+            try (var asset = data.verify(data.requireAsset(actor, input.outputs().getLast().assetId(), "1"))) {
+                var manifest = json.readTree(asset.path().toFile());
+                assertThat(manifest.at("/files/0/file/sha256").asText()).isEqualTo(result.sha256());
+                assertThat(manifest.path("taskId").asText()).isEqualTo("FILE-ENERGY");
+            }
+            assertThat(registry.getDraft(actor).draftRevision()).isEqualTo(draft.draftRevision());
+            assertThatThrownBy(() -> db.transaction(() -> registry.publishBusiness(actor,input)))
+                .isInstanceOfSatisfying(PlatformException.class,e -> assertThat(e.status().value()).isEqualTo(409));
+        }
+    }
+
     @Test void generatedPublicationPreservesIndependentSpatialDraftAndChecksGeneration() throws Exception {
         try (var db = new StepTwoDatabase()) {
             var registry = prepare(db);

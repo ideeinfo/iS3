@@ -6,6 +6,7 @@ import { PlatformError } from '../../api/platformClient'
 import { r1Error } from '../../api/r1Errors'
 import type { components } from '../../generated/platform.openapi'
 import ProjectMembers from './ProjectMembers.vue'
+import ProjectDeliveryPanel from './ProjectDeliveryPanel.vue'
 import ProjectSetupEditor from './ProjectSetupEditor.vue'
 import OnlineGisFetchPanel from './OnlineGisFetchPanel.vue'
 import FloodProjectSetupPanel from './FloodProjectSetupPanel.vue'
@@ -450,6 +451,7 @@ async function switchToCreated() {
         </div>
       </div>
     </ElCard>
+    <ProjectDeliveryPanel :key="`delivery-${sessionKey}`" :objects="catalog" @registered="assetReload++" />
     <ProjectSetupEditor :key="sessionKey" :manage="canCreateProject" :root-area-id="rootAreaId" />
     <FloodProjectSetupPanel :key="`flood-${sessionKey}`" :objects="catalog" :assets="files" @registered="assetReload++" />
     <OnlineGisFetchPanel :key="`gis-${sessionKey}`" @fetched="assetReload++" />

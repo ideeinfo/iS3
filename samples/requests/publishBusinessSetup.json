@@ -1,0 +1,90 @@
+{
+  "setup": {
+    "version": "energy.1",
+    "expectedGeneration": 0,
+    "configuration": {
+      "schemaVersion": 2,
+      "profile": {
+        "caseId": "campus",
+        "studioMode": "composite-model-studio",
+        "registration": {},
+        "homePreview": {},
+        "modelLayers": [],
+        "colorRules": []
+      },
+      "services": [
+        {
+          "serviceId": "FILE-REPLAY",
+          "serviceVersion": "1"
+        }
+      ],
+      "runs": [
+        {
+          "key": "ENERGY",
+          "result": "RESULT-ENERGY",
+          "event": {
+            "eventId": "EV-1",
+            "objectId": "AREA-A",
+            "source": "manual",
+            "sourceTime": "2023-12-31T23:59:59+08:00",
+            "summary": "建筑能耗强度"
+          },
+          "body": {
+            "runId": "ENERGY",
+            "eventId": "EV-1",
+            "serviceId": "FILE-REPLAY",
+            "serviceVersion": "1",
+            "objectId": "AREA-A",
+            "scenarioStart": "2023-12-31T23:59:59+08:00",
+            "snapshotId": "SNAP-1",
+            "inputs": [
+              {
+                "assetId": "MAN-CAMPUS-ENERGY-b11d98e7001f8eee",
+                "version": "1"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "outputs": [
+    {
+      "assetId": "CAMPUS-INTENSITY-a10c15b2031abcde",
+      "document": {
+        "items": [
+          {
+            "objectId": "BUILDING-A",
+            "value": 80
+          }
+        ]
+      }
+    },
+    {
+      "assetId": "MAN-CAMPUS-ENERGY-b11d98e7001f8eee",
+      "document": {
+        "resultId": "RESULT-ENERGY",
+        "objectId": "AREA-A",
+        "modelVersion": "model-1",
+        "gridVersion": "building-v1",
+        "spatialRef": "ENU",
+        "verticalDatum": "LOCAL-Z",
+        "quantity": "energyIntensity",
+        "unit": "kWh/m2",
+        "indexKind": "twin_metric",
+        "index": {
+          "objectKey": "objectId"
+        },
+        "files": [
+          {
+            "simulationTime": "2023-12-31T23:59:59+08:00",
+            "file": {
+              "assetId": "CAMPUS-INTENSITY-a10c15b2031abcde",
+              "version": "1"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

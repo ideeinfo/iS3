@@ -469,7 +469,21 @@ public class ProjectSetupRegistry {
         return publishRevision(identity, change, expectedDraftRevision == null ? 0L : expectedDraftRevision);
     }
 
-    // 防洪表单以生效版本为基线，既不读取也不消费独立的编辑器草稿。
+    @Transactional
+    public SetupState publishBusiness(SessionIdentity identity, com.tongji.is3.poc.generated.model.BusinessSetupRequest input) {
+        String project = identity.projectId();
+        if (!identity.allObjects() || !identity.roles().contains("project_admin"))
+            throw new PlatformException(403, "FORBIDDEN_SCOPE", "需要本工程的工程与数据管理员岗位");
+        lockWritableProject(project);
+        if (Boolean.TRUE.equals(jdbc.queryForObject("SELECT is_protected FROM project WHERE project_id=?", Boolean.class, project)))
+            throw new PlatformException(403, "FORBIDDEN_SCOPE", "不可替换官方示范工程");
+        if (head(project).generation() != 0 || input.setup().expectedGeneration() != 0)
+            throw new PlatformException(409, "VERSION_CONFLICT", "仅允许首次发布，请刷新工程");
+        BusinessSetupOutputs.store(identity, input, assets, json);
+        return publishGenerated(identity, input.setup());
+    }
+
+    // 业务表单以生效版本为基线，既不读取也不消费独立的编辑器草稿。
     @Transactional
     public SetupState publishGenerated(SessionIdentity identity, SetupChange change) {
         return publishRevision(identity, change, null);

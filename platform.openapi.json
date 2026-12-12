@@ -7887,6 +7887,90 @@
         }
       }
     },
+    "/project-setup/business/publications": {
+      "post": {
+        "summary": "依据业务表格生成结果清单并首次发布工程，保留独立草稿",
+        "operationId": "publishBusinessSetup",
+        "x-roles": [
+          "project_admin"
+        ],
+        "tags": [
+          "project-setup"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BusinessSetupRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "依据业务表格生成结果清单并首次发布工程，保留独立草稿",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "当前身份没有操作权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "指定配置资产不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "工程生效版本或不可变内容冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "配置预检失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/project-setup/flood-grid/publications": {
       "post": {
         "summary": "生成并发布防洪栅格分析配置",
@@ -16821,10 +16905,149 @@
         }
       }
     },
+    "/monitoring/series/templates": {
+      "get": {
+        "operationId": "getHistoryTemplates",
+        "summary": "查询当前测点已激活的通道，下载按绑定预填的历史业务模板",
+        "x-r1-public": true,
+        "x-roles": [
+          "project_admin",
+          "iot_engineer"
+        ],
+        "tags": [
+          "Monitoring"
+        ],
+        "parameters": [
+          {
+            "name": "pointId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "fields",
+                "csv",
+                "xlsx"
+              ],
+              "default": "fields"
+            }
+          },
+          {
+            "name": "deviceId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "通道与换算单位，或指定设备和通道的模板文件",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MonitoringHistoryBinding"
+                  }
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数或内容校验失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "登录态或凭据无效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "岗位或范围不允许",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "上传文件摘要与预检不一致",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "CSV 超过 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionBearer": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
     "/monitoring/series/imports": {
       "post": {
         "operationId": "importMonitoringHistory",
-        "summary": "预检或原子补录历史 UTF-8 CSV",
+        "summary": "预检或原子补录历史业务列 CSV、Excel 或旧版报文表格",
         "x-r1-public": true,
         "x-roles": [
           "project_admin",
@@ -16872,7 +17095,7 @@
         ],
         "responses": {
           "200": {
-            "description": "预检或原子补录历史 UTF-8 CSV",
+            "description": "预检或原子补录历史业务列 CSV、Excel 或旧版报文表格",
             "content": {
               "application/json": {
                 "schema": {
@@ -24581,6 +24804,45 @@
           }
         }
       },
+      "BusinessSetupRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "setup",
+          "outputs"
+        ],
+        "properties": {
+          "setup": {
+            "$ref": "#/components/schemas/SetupChange"
+          },
+          "outputs": {
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 2,
+            "items": {
+              "$ref": "#/components/schemas/BusinessSetupOutput"
+            }
+          }
+        }
+      },
+      "BusinessSetupOutput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "assetId",
+          "document"
+        ],
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "pattern": "^[A-Z0-9-]{1,48}-[0-9a-f]{16}$"
+          },
+          "document": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
       "SetupChange": {
         "type": "object",
         "additionalProperties": false,
@@ -29255,6 +29517,52 @@
           "message"
         ]
       },
+      "MonitoringHistoryBinding": {
+        "type": "object",
+        "properties": {
+          "deviceId": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "sourceUnit": {
+            "type": "string"
+          },
+          "targetUnit": {
+            "type": "string"
+          },
+          "templateId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "deviceId",
+          "channel",
+          "field",
+          "sourceUnit",
+          "targetUnit",
+          "templateId",
+          "version"
+        ]
+      },
       "MonitoringHistoryResult": {
         "type": "object",
         "properties": {
@@ -29282,6 +29590,14 @@
           "bindingDigest": {
             "type": "string",
             "pattern": "^[a-f0-9]{64}$"
+          },
+          "missing": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "conflicts": {
+            "type": "integer",
+            "format": "int64"
           }
         },
         "required": [
@@ -29290,7 +29606,9 @@
           "accepted",
           "duplicates",
           "issues",
-          "bindingDigest"
+          "bindingDigest",
+          "missing",
+          "conflicts"
         ]
       },
       "EmergencyEvent": {
