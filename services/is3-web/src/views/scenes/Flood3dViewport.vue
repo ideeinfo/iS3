@@ -129,6 +129,11 @@ async function open(previousView?: SceneCameraView) {
   await nextTick()
   const container = host.value
   if (!container || lifetime.signal.aborted) return
+  const spatial = sceneGeography(project.setup)
+  const session = api.sessionContext()
+  // 模块加载期间先读本工程的测区文件。读取失败仍由地理图层按原来的降级策略处理。
+  const surveyFile = spatial?.globe
+    ? Promise.allSettled([api.readFile(spatial.globe, lifetime.signal)]).then(([file]) => file) : undefined
   try {
     const [{ BuiltinCesiumAdapter: Adapter }, { sceneOverview }] = await Promise.all([
       import('../../adapters/BuiltinCesiumAdapter'), import('../../adapters/CesiumGeography'),
@@ -139,7 +144,7 @@ async function open(previousView?: SceneCameraView) {
     const scene = props.scene
     const origin = project.activeProject?.spatial
     const [e, n] = props.elevation?.localXY ?? [0, 0]
-    const spatial = sceneGeography(project.setup)
+    if (session !== api.sessionContext() || spatial !== sceneGeography(project.setup)) return unavailable()
     overview = sceneOverview(scene.view as SceneCameraView, spatial)
     if (!origin) throw new Error('缺少工程坐标原点')
     engine = new Adapter({ longitude: origin.originLon, latitude: origin.originLat, height: 0, crs: scene.view.crs },
@@ -150,7 +155,7 @@ async function open(previousView?: SceneCameraView) {
       })
     await engine.openScene({ container, sceneId: scene.sceneId, sceneVersion: scene.version,
       modelAssetUrl: api.assetUrl(scene.model), modelSessionContext: api.sessionContext(),
-      geography: { api, projectId: project.currentProjectId, spatial, entrance: { e, n, u: props.elevation?.groundM ?? 0 }, rasterOpacity: .72,
+      geography: { api, projectId: project.currentProjectId, spatial, surveyFile, entrance: { e, n, u: props.elevation?.groundM ?? 0 }, rasterOpacity: .72,
         onState: next => { geography.value = next } },
       allowedObjectIds: scene.scopeObjectIds })
     if (lifetime.signal.aborted) return

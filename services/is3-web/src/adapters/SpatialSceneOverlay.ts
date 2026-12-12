@@ -3,6 +3,7 @@ import {
   GroundPolylineGeometry, GroundPolylinePrimitive, HeightReference, HorizontalOrigin, LabelCollection,
   Math as CesiumMath, PolylineColorAppearance, VerticalOrigin, type Scene,
 } from 'cesium'
+import { surveyPick, type SurveyHeight } from './surveyPick'
 import { spatialTargetAt, type SpatialTarget } from '../views/scenes/spatialResultGeometry'
 
 const boundaryColor = Color.fromCssColorString('#afe7f8')
@@ -57,15 +58,14 @@ export class SpatialSceneOverlay {
     this.scene.requestRender()
   }
 
-  pick(position: Cartesian2, labelKey?: string) {
+  pick(position: Cartesian2, labelKey?: string, sample?: SurveyHeight) {
     if (!this.visible) return
     if (labelKey && this.targets.some(target => target.key === labelKey)) return labelKey
     const { camera, globe } = this.scene
-    // Depth gives the position on the visible mesh, including the rooftop.
-    // The camera ray supplies the terrain intersection when the depth buffer has no hit.
     const surface = this.scene.pickPositionSupported ? this.scene.pickPosition(position) : undefined
-    const ray = surface ? undefined : camera.getPickRay(position)
-    const world = surface ?? (ray && globe?.pick(ray, this.scene))
+    const ray = camera.getPickRay(position)
+    const mesh = surface ?? (ray && globe?.pick(ray, this.scene))
+    const world = ray && sample && !globe.tilesLoaded ? surveyPick(ray, mesh, sample) : mesh
     const coordinate = world && Cartographic.fromCartesian(world)
     return coordinate && spatialTargetAt(this.targets, CesiumMath.toDegrees(coordinate.longitude),
       CesiumMath.toDegrees(coordinate.latitude))?.key

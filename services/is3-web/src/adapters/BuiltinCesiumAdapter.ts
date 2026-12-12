@@ -83,6 +83,8 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
     const widget = new CesiumWidget(options.container, {
       baseLayer: false, globe: options.geography ? new Globe() : false,
       skyBox: false, skyAtmosphere: options.geography ? new SkyAtmosphere() : false,
+      // 驾驶舱的测区和视角已确定，避免先绘制一遍默认地球。
+      useDefaultRenderLoop: !options.geography?.surveyFile,
       requestRenderMode: true, showRenderLoopErrors: false,
       creditContainer,
     })
@@ -117,7 +119,10 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
       ])
       if (request.signal.aborted) return
       if (bytes) await this.loadModel(bytes, widget)
-      if (this.widget === widget) widget.scene.requestRender()
+      if (this.widget === widget) {
+        if (options.geography?.surveyFile) widget.useDefaultRenderLoop = true
+        widget.scene.requestRender()
+      }
     } catch (error) {
       if (this.widget === widget) await this.dispose()
       throw error
@@ -284,9 +289,7 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
     }
     if (pending.signal.aborted || widget !== this.widget) return
     if (frame.kind === 'raster' && this.geography) {
-      await this.geography.setRaster(frame, this.rasterVisible, pending.signal)
-      if (pending.signal.aborted || widget !== this.widget) return
-      this.geography.setRasterVisible(this.rasterVisible)
+      this.geography.setRaster(frame, this.rasterVisible)
       this.frame = frame
       return
     }
@@ -698,7 +701,7 @@ export class BuiltinCesiumAdapter implements SceneEngineAdapter {
       this.onPick?.({ objectId, bimElementId: name!, worldCoord: { ...coord, crs: this.origin.crs }, displayedValue: value })
       return
     }
-    const key = this.spatialOverlay?.pick(position, spatialLabel)
+    const key = this.spatialOverlay?.pick(position, spatialLabel, this.geography?.activeSurveyHeight)
     if (key) {
       scene.canvas.dataset.spatialPick = spatialLabel === key ? 'label' : 'surface'
       this.onSpatialPick?.(key)

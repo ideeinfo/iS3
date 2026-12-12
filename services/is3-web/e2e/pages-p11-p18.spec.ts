@@ -846,6 +846,24 @@ test('P16 核对三个跨日源帧，并在成果缺帧时锁定发布', async (
   await expect(page.getByTestId('p16-comparison')).toContainText('2028-03-11 00:13')
 })
 
+test('P17 粗地形按测区高程复核，屋顶、空区和向外射线保留原命中', async () => {
+  const { Cartesian3, Cartographic, Ray } = await import('cesium')
+  const { surveyPick } = await import('../src/adapters/surveyPick')
+  const point = (height: number) => Cartesian3.fromDegrees(114.19, 22.3827, height)
+  const origin = Cartesian3.fromDegrees(114.192, 22.37, 2100)
+  const ray = new Ray(origin, Cartesian3.subtract(point(20), origin, new Cartesian3()))
+  const coarse = Ray.getPoint(ray, Cartesian3.distance(origin, point(20)) + 2000)
+  const roof = Ray.getPoint(ray, Cartesian3.distance(origin, point(20)) - 15)
+  const corrected = surveyPick(ray, coarse, () => 20)!
+  expect(Cartesian3.distance(corrected, point(20))).toBeLessThan(.01)
+  expect(Cartographic.fromCartesian(surveyPick(ray, undefined, () => -5)!).height).toBeCloseTo(-5, 2)
+  expect(surveyPick(ray, roof, () => 20)).toBe(roof)
+  expect(surveyPick(ray, coarse, () => undefined)).toBe(coarse)
+  expect(surveyPick(ray, undefined, () => Number.NaN)).toBeUndefined()
+  const away = new Ray(origin, Cartesian3.negate(ray.direction, new Cartesian3()))
+  expect(surveyPick(away, undefined, () => 20)).toBeUndefined()
+})
+
 test('P17 三维场景直接点选同版计算区和两栋建筑', async ({ page, context }) => {
   await routeStory(context, { readOnly: true })
   const asset = (assetId: string) => ({ assetId, version: '1' })
@@ -1769,9 +1787,43 @@ test('P18 四屏往返复用已读栅格，刷新重新鉴权，拒绝时不复�
   expect(await signature() === first).toBe(true)
 })
 
+test('P17 局部建筑与区域地形并行，测区被拒时不加载其下属文件', async ({ page, context }) => {
+  const calls = await routeStory(context, { collected: true, readOnly: true })
+  const terrain = waterRegion.terrain!.asset
+  const viewport = page.getByTestId('p17-water-viewport')
+  const buildings = page.waitForRequest('**/assets/GIS-WHITE/versions/1/content', { timeout: 15_000 })
+  let delayedTerrain = false
+  await page.route(`**/assets/${terrain.assetId}/versions/${terrain.version}/content`, async route => {
+    await buildings
+    delayedTerrain = true
+    const file = geographicFiles.get(`/assets/${terrain.assetId}/versions/${terrain.version}/content`)!
+    await route.fulfill({ contentType: file.mediaType, body: fixture('files/' + file.file) })
+  }, { times: 1 })
+  await page.goto('/scenes/cockpit')
+  await buildings
+  await expect(viewport).toHaveAttribute('data-geography', 'ready', { timeout: 30_000 })
+  expect(delayedTerrain).toBe(true)
+  const reads = () => calls.filter(call => /\/assets\/GIS-(?:AERIAL|WHITE)\//.test(call.path)).length
+  expect(reads()).toBe(2)
+  await page.route('**/assets/GIS-GLOBE/versions/1/content', route => route.fulfill({ status: 403, json: {} }))
+  await page.reload()
+  await expect(viewport).toHaveAttribute('data-geography', 'denied', { timeout: 30_000 })
+  await expect(viewport).toHaveAttribute('data-state', 'ready', { timeout: 30_000 })
+  expect(reads()).toBe(2)
+})
+
 test('P17 往返两帧复用同一视口内的水深纹理，保留原始水深', async ({ page, context }) => {
   await routeStory(context, { collected: true, readOnly: true })
   await page.addInitScript(() => {
+    const upload = WebGL2RenderingContext.prototype.texImage2D
+    WebGL2RenderingContext.prototype.texImage2D = function (...args: unknown[]) {
+      const source = args.at(-1)
+      if (source instanceof HTMLCanvasElement && source.width === 577 && source.height === 479) {
+        const root = document.documentElement
+        root.dataset.rasterUploads = String(Number(root.dataset.rasterUploads ?? 0) + 1)
+      }
+      return Reflect.apply(upload, this, args)
+    }
     const encode = HTMLCanvasElement.prototype.toDataURL
     HTMLCanvasElement.prototype.toDataURL = function (...args) {
       if (this.width === 577 && this.height === 479 && args[0] === 'image/png') {
@@ -1786,12 +1838,39 @@ test('P17 往返两帧复用同一视口内的水深纹理，保留原始水深'
   const simulated = page.getByTestId('p17-simulated')
   await expect(axis).toHaveAttribute('data-frame', '08:30', { timeout: 30_000 })
   await expect(page.getByTestId('p17-water-viewport')).toHaveAttribute('data-state', 'ready')
+  const root = page.locator('html')
+  // 08:30 的深水区明显大于 08:15。取实际三维视口的高亮色，防止只更新了数字。
+  const highlightedPixels = async () => {
+    const png = await page.getByTestId('p17-water-viewport').locator('canvas').screenshot()
+    return page.evaluate(async src => {
+      const img = new Image()
+      img.src = src
+      await img.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = img.width
+      canvas.height = img.height
+      const ctx = canvas.getContext('2d')!
+      ctx.drawImage(img, 0, 0)
+      const rgba = ctx.getImageData(0, 0, img.width, img.height).data
+      let pixels = 0
+      for (let i = 0; i < rgba.length; i += 4) {
+        if (rgba[i] > 180 && rgba[i + 1] > 120 && rgba[i + 2] < 105 && rgba[i] > rgba[i + 1] + 12) pixels++
+      }
+      return pixels
+    }, 'data:image/png;base64,' + png.toString('base64'))
+  }
+  await expect(root).toHaveAttribute('data-raster-uploads', '2', { timeout: 15_000 })
+  await expect.poll(highlightedPixels, { timeout: 15_000 }).toBeGreaterThan(100)
+  const initial = await highlightedPixels()
   for (let n = 0; n < 6; n++) {
     const time = n % 2 ? '08:30' : '08:15'
     await axis.getByRole('button', { name: time, exact: true }).click()
     await expect(axis).toHaveAttribute('data-frame', time)
     await expect(simulated).toHaveText(n % 2 ? '0.310 m' : '0.140 m')
-    await expect(page.locator('html')).toHaveAttribute('data-raster-encodes', '4')
+    await expect(root).toHaveAttribute('data-raster-uploads', '4', { timeout: 15_000 })
+    await expect(root).not.toHaveAttribute('data-raster-encodes', /\d+/)
+    if (n % 2 === 0) await expect.poll(highlightedPixels, { timeout: 15_000 }).toBeLessThan(initial / 3)
+    else await expect.poll(highlightedPixels, { timeout: 15_000 }).toBeGreaterThan(initial * .8)
   }
 })
 

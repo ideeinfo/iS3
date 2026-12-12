@@ -130,6 +130,10 @@ module.exports = async ({browser,session,sample,empty,entry,dir}) => {
       throw error
     }
   }
+  if (entry === 'metal') {
+    const run = require('./scene-endurance.cjs')
+    return run({ browser, session, sample, dir, report, save, prepare, pathFor, ready, interact, switchTo, sleep })
+  }
   for (let i=0;i<rounds;i++) {
     for (const mode of ['empty','cockpit','wall']) {
       let active
@@ -216,12 +220,16 @@ if (require.main===module) {
   const {chromium}=require('../../services/is3-web/node_modules/@playwright/test')
   const {IS3_EMPTY_STATE,IS3_SHATIN_STATE,IS3_PERF_DIR,IS3_EMPTY_PROJECT,IS3_SHATIN_PROJECT}=process.env
   async function run() {
-    assert.ok(IS3_EMPTY_STATE && IS3_SHATIN_STATE && IS3_PERF_DIR && IS3_EMPTY_PROJECT && IS3_SHATIN_PROJECT)
-    const browser=await chromium.launch({args:['--enable-webgl','--enable-unsafe-swiftshader','--use-angle=swiftshader']})
+    const metal = process.argv.includes('--metal')
+    assert.ok(IS3_SHATIN_STATE && IS3_PERF_DIR && IS3_SHATIN_PROJECT)
+    if (!metal) assert.ok(IS3_EMPTY_STATE && IS3_EMPTY_PROJECT)
+    const browser=await chromium.launch(metal
+      ? {channel:'chromium',args:['--enable-gpu','--enable-webgl','--use-angle=metal']}
+      : {args:['--enable-webgl','--enable-unsafe-swiftshader','--use-angle=swiftshader']})
     async function session(project) {
       const c=await browser.newContext({baseURL:'https://is3.ontobase.ai',locale:'zh-CN',timezoneId:'Asia/Shanghai',
         viewport:{width:1512,height:982},deviceScaleFactor:1,
-        storageState:project===IS3_EMPTY_PROJECT?IS3_EMPTY_STATE:IS3_SHATIN_STATE})
+        storageState:!metal && project===IS3_EMPTY_PROJECT?IS3_EMPTY_STATE:IS3_SHATIN_STATE})
       const status=await c.request.get('/api/v1/auth/me')
       assert.ok(status.ok())
       const identity=await status.json()
@@ -231,7 +239,7 @@ if (require.main===module) {
     }
     try {
       await module.exports({browser,session,empty:IS3_EMPTY_PROJECT,sample:IS3_SHATIN_PROJECT,
-        entry:process.argv.includes('--probe')?'probe':'baseline',dir:IS3_PERF_DIR})
+        entry:metal?'metal':process.argv.includes('--probe')?'probe':'baseline',dir:IS3_PERF_DIR})
     } finally {await browser.close()}
   }
   run().catch(error=>{console.error('性能采样中止',error.name);process.exitCode=1})

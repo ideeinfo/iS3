@@ -1,3 +1,4 @@
+import type { SurveyHeight } from './surveyPick'
 import type { ProjectSetup } from '../stores/projectSetup'
 import {
   Axis, Cartesian3, Cartographic, CesiumWidget, Color, Credit, CustomHeightmapTerrainProvider,
@@ -28,6 +29,7 @@ export type GeographyOptions = {
   spatial?: ProjectSetup['geography']
   entrance: Enu
   rasterOpacity?: number
+  surveyFile?: Promise<PromiseSettledResult<Response>>
   onState: (state: GeographyState) => void
 }
 
@@ -79,7 +81,7 @@ function floodTextures(frame: RasterFrame, world: Matrix4, local: Matrix4, origi
     const output = document.createElement('canvas')
     output.width = grid.columns
     output.height = grid.rows
-    const context = output.getContext('2d')!
+    const context = output.getContext('2d', { willReadFrequently: true })!
     const pixels = context.createImageData(grid.columns, grid.rows)
     // 每次复制整个像素，避免逐格创建四字节的临时视图。
     return { output, context, pixels, source: new Uint32Array(rgba.buffer), target: new Uint32Array(pixels.data.buffer) }
@@ -98,20 +100,29 @@ function floodTextures(frame: RasterFrame, world: Matrix4, local: Matrix4, origi
       for (const { source, target } of textures) target[y * grid.columns + x] = source[index]
     }
   }
-  const urls = textures.map(({ output, context, pixels }) => {
+  return textures.map(({ output, context, pixels }) => {
     context.putImageData(pixels, 0, 0)
-    return output.toDataURL('image/png')
+    return new RasterCanvasProvider(output, rectangle)
   })
-  return { rectangle, urls }
 }
 
+// 直接把投影画布交给 Cesium。单图构造器要求 URL，空数据 URI 不发起网络请求。
+class RasterCanvasProvider extends SingleTileImageryProvider {
+  constructor(private readonly canvas: HTMLCanvasElement, rectangle: Rectangle) {
+    super({ url: 'data:,', tileWidth: canvas.width, tileHeight: canvas.height, rectangle })
+  }
+
+  override requestImage() { return Promise.resolve(this.canvas) }
+}
+
+type RasterLayers = { grid: RasterFrame['grid']; style: string; water: ImageryLayer; highlight?: ImageryLayer }
+
 export class CesiumGeography {
-  // 缓存仅属于当前场景。换工程或销毁视口后随实例一同释放。
-  private readonly replayImages: { grid: RasterFrame['grid']; style: string; providers: SingleTileImageryProvider[] }[] = []
+  // 按最近使用顺序保存，只有末组可见。图层和纹理随当前场景销毁。
+  private readonly replayLayers: RasterLayers[] = []
   private aerial?: ImageryLayer
-  private raster?: ImageryLayer
-  private depthHighlight?: ImageryLayer
   private terrain?: CustomHeightmapTerrainProvider
+  private surveyHeight?: SurveyHeight
   private surroundings?: Model
   private rasterOpacity = .55
   private rasterVisible = true
@@ -123,7 +134,7 @@ export class CesiumGeography {
   constructor(private readonly widget: CesiumWidget, private readonly world: Matrix4, private readonly local: Matrix4,
               private readonly originHeight: number) {}
 
-  async open({ api, projectId, spatial, entrance, rasterOpacity = .55, onState }: GeographyOptions, signal: AbortSignal) {
+  async open({ api, projectId, spatial, entrance, surveyFile, rasterOpacity = .55, onState }: GeographyOptions, signal: AbortSignal) {
     this.rasterOpacity = rasterOpacity
     this.terrainDatum = undefined
     this.visualOffset = 0
@@ -135,15 +146,30 @@ export class CesiumGeography {
     const terrainSpec = regionSpec?.terrain
     const regionalImagery = !!regionSpec?.imagery.length
     const imagery = addGlobeImagery(scene, api, signal, regionSpec)
+    const surveyCredit = spatial?.attribution?.labelEn ? new Credit(spatial.attribution.labelEn) : undefined
+    const session = api.sessionContext()
+    const loadSurvey = async () => {
+      if (!spatial?.globe) return
+      const early = await surveyFile
+      if (early?.status === 'rejected') throw early.reason
+      const response = early?.value ?? await api.readFile(spatial.globe, signal)
+      const context: GlobeData = await response.json()
+      if (signal.aborted || session !== api.sessionContext()) return
+      const grid = readHeightGrid(context, projectId)
+      // 校验测区后即可读取局部航片和建筑，不必等待独立的区域地形。
+      const layers = Promise.allSettled([
+        this.loadImagery(api, context, signal, surveyCredit), this.loadBuildings(api, context, signal),
+      ])
+      return { context, grid, layers }
+    }
     const [region, survey] = await Promise.allSettled([
       terrainSpec ? readRegionalTerrain(api, terrainSpec, signal) : Promise.resolve(undefined),
-      spatial?.globe ? api.readFile(spatial.globe, signal).then(async file => await file.json() as GlobeData) : Promise.resolve(undefined),
+      loadSurvey(),
     ])
     if (signal.aborted) return
     const background = region.status === 'fulfilled' ? region.value : undefined
     const backgroundDatum = terrainSpec?.verticalDatum
     const backgroundCredit = terrainSpec && new Credit(terrainSpec.credit)
-    const surveyCredit = spatial?.attribution?.labelEn ? new Credit(spatial.attribution.labelEn) : undefined
     const missingTerrain = !!terrainSpec && !background
     const onlyRegional = (basemap: GlobeBasemap) => {
       if (background) {
@@ -155,8 +181,7 @@ export class CesiumGeography {
     }
     try {
       if (survey.status === 'rejected') throw survey.reason
-      const context = survey.value
-      if (!context) {
+      if (!survey.value) {
         const { basemap, denied } = await imagery
         const terrainDenied = region.status === 'rejected'
           && region.reason instanceof PlatformError && region.reason.status === 403
@@ -169,8 +194,9 @@ export class CesiumGeography {
         })
         return
       }
-      const grid = readHeightGrid(context, projectId)
+      const { context, grid } = survey.value
       const compatibleBackground = backgroundDatum === context.verticalDatum ? background : undefined
+      this.surveyHeight = grid.sample
       this.terrain = createGlobeTerrain(grid, compatibleBackground, surveyCredit)
       scene.terrainProvider = this.terrain
       this.terrainDatum = context.verticalDatum
@@ -180,9 +206,7 @@ export class CesiumGeography {
       const reference = grid.sample(CesiumMath.toDegrees(position.longitude), CesiumMath.toDegrees(position.latitude))
       // Keep the display offset out of the engineering coordinates and result values.
       this.visualOffset = reference === undefined ? 0 : reference - (this.originHeight + entrance.u) + .25
-      const [{ basemap }, layers] = await Promise.all([imagery, Promise.allSettled([
-        this.loadImagery(api, context, signal, surveyCredit), this.loadBuildings(api, context, signal),
-      ])])
+      const [{ basemap }, layers] = await Promise.all([imagery, survey.value.layers])
       const [aerial, surroundings] = layers
       if (signal.aborted) return
       const hasAerial = aerial.status === 'fulfilled'
@@ -227,6 +251,10 @@ export class CesiumGeography {
     } finally { URL.revokeObjectURL(url) }
   }
 
+  get activeSurveyHeight() {
+    return this.widget.scene.terrainProvider === this.terrain ? this.surveyHeight : undefined
+  }
+
   setLayer(name: GeographyLayer, visible: boolean) {
     const scene = this.widget.scene
     if (name === 'aerial' && this.aerial) this.aerial.show = visible
@@ -235,29 +263,27 @@ export class CesiumGeography {
     scene.requestRender()
   }
 
-  async setRaster(frame: RasterFrame, visible: boolean, signal: AbortSignal) {
+  setRaster(frame: RasterFrame, visible: boolean) {
     const { grid } = frame
     const style = JSON.stringify([frame.elevation, frame.breaks, frame.colors, frame.depthHighlightM])
-    const index = this.replayImages.findIndex(item => item.grid === grid && item.style === style)
-    let entry = index < 0 ? undefined : this.replayImages.splice(index, 1)[0]
-    if (!entry) {
-      const { rectangle, urls } = floodTextures(frame, this.world, this.local, this.originHeight, frame.depthHighlightM)
-      const providers = await Promise.all(urls.map(url => SingleTileImageryProvider.fromUrl(url, { rectangle })))
-      if (signal.aborted) return
-      entry = { grid, style, providers }
-    }
-    // 每帧最多两张 RGBA 图。最多复用两帧，每张图不超过 1024 × 1024 个像素。
-    if (grid.values.length <= 1024 * 1024 && frame.depthHighlightM !== undefined) {
-      this.replayImages.push(entry)
-      if (this.replayImages.length > 2) this.replayImages.shift()
-    }
-    const [provider, highlight] = entry.providers
     const layers = this.widget.scene.imageryLayers
-    if (this.raster) layers.remove(this.raster)
-    if (this.depthHighlight) layers.remove(this.depthHighlight)
-    this.raster = layers.addImageryProvider(provider)
-    this.raster.alpha = this.rasterOpacity
-    this.depthHighlight = highlight ? layers.addImageryProvider(highlight) : undefined
+    const cacheable = grid.values.length <= 1024 * 1024 && frame.depthHighlightM !== undefined
+    const index = this.replayLayers.findIndex(item => item.grid === grid && item.style === style)
+    if (index >= 0) {
+      this.replayLayers.push(this.replayLayers.splice(index, 1)[0])
+    } else {
+      const [water, highlight] = floodTextures(frame, this.world, this.local, this.originHeight, frame.depthHighlightM)
+      // 大图及无高亮的场景不保留上一帧。其余情况最多驻留两帧、每帧两张图。
+      while (this.replayLayers.length) {
+        const oldest = this.replayLayers[0]
+        if (cacheable && this.replayLayers.length === 1 && oldest.highlight && oldest.grid.values.length <= 1024 * 1024) break
+        this.replayLayers.shift()
+        layers.remove(oldest.water)
+        if (oldest.highlight) layers.remove(oldest.highlight)
+      }
+      this.replayLayers.push({ grid, style, water: layers.addImageryProvider(water),
+        highlight: highlight && layers.addImageryProvider(highlight) })
+    }
     this.setRasterVisible(visible)
   }
 
@@ -272,8 +298,12 @@ export class CesiumGeography {
   }
 
   private applyRasterVisibility() {
-    if (this.raster) this.raster.show = this.rasterVisible
-    if (this.depthHighlight) this.depthHighlight.show = this.rasterVisible && this.depthHighlightVisible
+    // show 或增删图层会让 Cesium 重新绑定所有地形瓦片。透明度为零时引擎跳过该纹理。
+    this.replayLayers.forEach(({ water, highlight }, index) => {
+      const visible = this.rasterVisible && index === this.replayLayers.length - 1
+      water.alpha = visible ? this.rasterOpacity : 0
+      if (highlight) highlight.alpha = visible && this.depthHighlightVisible ? 1 : 0
+    })
     this.widget.scene.requestRender()
   }
 }
