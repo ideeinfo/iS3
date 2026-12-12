@@ -77,7 +77,7 @@ public class FloodProjectSetup {
         } catch (IOException failure) {
             throw new IllegalStateException("无法生成入口空间参数", failure);
         }
-        return setups.publish(identity, new SetupChange(request.expectedGeneration(), version, json.convertValue(configuration, new TypeReference<>() {})));
+        return setups.publishGenerated(identity, new SetupChange(request.expectedGeneration(), version, json.convertValue(configuration, new TypeReference<>() {})));
     }
 
     private Context prepare(SessionIdentity identity, FloodGridSetupRequest request) {

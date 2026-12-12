@@ -445,6 +445,23 @@ class ProjectSetupRegistryTest {
             .contains("geography.extent.mode", "geography.extent.bounds", "geography.extent.radiusM", "geography.extent.elevationStatus");
     }
 
+    @Test void generatedPublicationPreservesIndependentSpatialDraftAndChecksGeneration() throws Exception {
+        try (var db = new StepTwoDatabase()) {
+            var registry = prepare(db);
+            var draft = db.transaction(() -> registry.saveDraft(actor, new SetupDraftRequest(0L, "spatial.1", base), 0L));
+            var change = new SetupChange(0L, "flood.1", base);
+            assertThatThrownBy(() -> db.transaction(() -> registry.publish(actor, change, 0L)))
+                .isInstanceOfSatisfying(PlatformException.class, e -> assertThat(e.code()).isEqualTo("DRAFT_CONFLICT"));
+            assertThat(db.transaction(() -> registry.publishGenerated(actor, change)).generation()).isEqualTo(1L);
+            var retained = registry.getDraft(actor);
+            assertThat(retained.draftRevision()).isEqualTo(draft.draftRevision());
+            assertThat(retained._configuration()).isEqualTo(draft._configuration());
+            assertThat(retained.stale()).isTrue();
+            assertThatThrownBy(() -> db.transaction(() -> registry.publishGenerated(actor, new SetupChange(0L, "flood.2", base))))
+                .isInstanceOfSatisfying(PlatformException.class, e -> assertThat(e.code()).isEqualTo("VERSION_CONFLICT"));
+        }
+    }
+
     @Test void concurrentEditsNeverDiscardAnotherRevision() throws Exception {
         try (var db = new StepTwoDatabase()) {
             var registry = prepare(db);

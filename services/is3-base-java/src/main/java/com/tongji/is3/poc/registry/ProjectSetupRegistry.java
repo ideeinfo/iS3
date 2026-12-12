@@ -466,6 +466,16 @@ public class ProjectSetupRegistry {
 
     @Transactional
     public SetupState publish(SessionIdentity identity, SetupChange change, Long expectedDraftRevision) {
+        return publishRevision(identity, change, expectedDraftRevision == null ? 0L : expectedDraftRevision);
+    }
+
+    // 防洪表单以生效版本为基线，既不读取也不消费独立的编辑器草稿。
+    @Transactional
+    public SetupState publishGenerated(SessionIdentity identity, SetupChange change) {
+        return publishRevision(identity, change, null);
+    }
+
+    private SetupState publishRevision(SessionIdentity identity, SetupChange change, Long draftToConsume) {
         String project=identity.projectId();
         lockWritableProject(project);
         Head before=head(project);
@@ -476,7 +486,7 @@ public class ProjectSetupRegistry {
         if (!issues.isEmpty()) throw new PlatformException(422,"INVALID_SETUP",issues.getFirst().message(),
             issues.stream().map(SetupIssue::field).toList());
         if (alreadyCurrent) return state(identity);
-        long draftRevision = checkDraft(project, expectedDraftRevision);
+        long draftRevision = draftToConsume == null ? 0L : checkDraft(project, draftToConsume);
         if (assets.projectSetup(project,change.version()).isEmpty()) {
             try {
                 assets.uploadAsset(identity,ASSET,change.version(),new ByteArrayResource(json.writeValueAsBytes(proposed)),
