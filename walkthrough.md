@@ -1144,6 +1144,8 @@ sudo bash /opt/is3-production/releases/.shatin-history-manual.SnQh4w/rollback.sh
 
 本地另有发布脚本 29 项、空间服务 9 项、驾驶舱串行回归 16 项通过。`pnpm --filter is3-web typecheck`、`pnpm --filter is3-web build`、`python3 scripts/verify.py --production`、`node scripts/check-engineering-values.cjs` 及发布预检通过。28 页和 208 项操作是静态契约检查。本轮没有重跑 28 页双语双主题的完整交互组合。开发服务器首次双并发运行有一项画布连接断言失败，生产构建单项及串行全组复跑通过。构建仍有大分块提示。助手证据提取另做 1 项隔离测试，不并入 175 项，也未调用外部模型。
 
+**流水线复核**　[验收文档提交触发的独立复跑](https://github.com/ideeinfo/iS3/actions/runs/48931322237)在空白测试存储首次写入时遇到 HTTP 500，175 项中 1 项出错，流水线按规则停止。原有健康检查只确认服务响应。发布验证现先在独立测试卷建桶、写入、原样回读并清理。读写仅对 500、502、503、504 有限重试，权限错误、内容不一致或持续故障仍会失败。未给 Java 用例增加自动重试或放宽断言。发布脚本回归扩为 32 项，153 的独立测试卷连续两次通过读写检查。此变更仅涉及验证和记录，153 的运行镜像及业务配置不变。
+
 ### 公网同工程复建和数值核对
 
 1. 从[沙田在线操作手册](https://is3.ontobase.ai/help/01-%E9%A6%99%E6%B8%AF%E6%B2%99%E7%94%B0%E9%98%B2%E6%B4%AA.html#water-history-import)取得 1,028,789 字节资料包。在线、离线及仓库 SHA-256 同为 `b6dee0c7b0cae241e5824572809e411eafbcd445cee71bec56bd9bd00a2d8632`。专用普通账号仅有本工程所需岗位，平台目录访问 403。初始代次 0、业务资产 0、仅 1 个初始化根对象。工程台账仅将 `AREA-01` 的父对象填为 `AREA-PRJ-SHATIN-QA-20261212`，另 13 件原样使用。台账导入后共 7 个对象。按资料用途去重为 7 份 CSV、3 份 GLB、2 份 ASC、1 份 GeoTIFF、1 份 WebP。重复预检与独立反例另计。

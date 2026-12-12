@@ -20,6 +20,9 @@ YML
 compose=(docker compose --project-directory "$PWD" --env-file "$target/runtime.env" -p "$project-junit" -f docker-compose.prod.yml -f "$target/test-ports.yml")
 trap '"${compose[@]}" down -v' EXIT
 "${compose[@]}" up -d --wait --wait-timeout 180 --no-build postgres assets iot-flow
+# 端口可访问时首个对象仍可能无法落盘。仅对独立测试卷做有界检查，不重跑失败用例。
+timeout 120s "${compose[@]}" --profile maintenance run --rm -T --no-deps \
+  --entrypoint python s3-archive - < deploy/production/ci-s3-ready.py
 "${compose[@]}" exec -T postgres sh -ec 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
 CREATE EXTENSION IF NOT EXISTS timescaledb;
 CREATE EXTENSION IF NOT EXISTS postgis;
