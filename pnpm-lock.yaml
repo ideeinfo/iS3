@@ -10,7 +10,7 @@ overrides:
 
 patchedDependencies:
   '@cesium/engine@26.3.0':
-    hash: c116b379df20203076351176dc935232108a71378f0502db1fce9bec6dd9d8d1
+    hash: 17c64f0e874626cc8c0da9d8b2a803dc8e14e482cf48260dcfa5e4f8a6dbabdf
     path: patches/cesium-engine-26.3.0.patch
 
 importers:
@@ -1151,7 +1151,7 @@ snapshots:
       '@babel/helper-string-parser': 7.29.15
       '@babel/helper-validator-identifier': 7.29.7
 
-  '@cesium/engine@26.3.0(patch_hash=c116b379df20203076351176dc935232108a71378f0502db1fce9bec6dd9d8d1)':
+  '@cesium/engine@26.3.0(patch_hash=17c64f0e874626cc8c0da9d8b2a803dc8e14e482cf48260dcfa5e4f8a6dbabdf)':
     dependencies:
       '@cesium/wasm-splats': 0.1.0-alpha.2
       '@spz-loader/core': 0.3.1
@@ -1179,7 +1179,7 @@ snapshots:
 
   '@cesium/widgets@16.2.0':
     dependencies:
-      '@cesium/engine': 26.3.0(patch_hash=c116b379df20203076351176dc935232108a71378f0502db1fce9bec6dd9d8d1)
+      '@cesium/engine': 26.3.0(patch_hash=17c64f0e874626cc8c0da9d8b2a803dc8e14e482cf48260dcfa5e4f8a6dbabdf)
       nosleep.js: 0.12.0
 
   '@ctrl/tinycolor@4.3.2': {}
@@ -1613,7 +1613,7 @@ snapshots:
 
   cesium@1.145.0:
     dependencies:
-      '@cesium/engine': 26.3.0(patch_hash=c116b379df20203076351176dc935232108a71378f0502db1fce9bec6dd9d8d1)
+      '@cesium/engine': 26.3.0(patch_hash=17c64f0e874626cc8c0da9d8b2a803dc8e14e482cf48260dcfa5e4f8a6dbabdf)
       '@cesium/widgets': 16.2.0
       protobufjs: 8.8.1
 

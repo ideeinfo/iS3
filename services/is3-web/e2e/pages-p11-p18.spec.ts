@@ -1769,6 +1769,59 @@ test('P18 四屏往返复用已读栅格，刷新重新鉴权，拒绝时不复�
   expect(await signature() === first).toBe(true)
 })
 
+test('P17 往返两帧复用同一视口内的水深纹理，保留原始水深', async ({ page, context }) => {
+  await routeStory(context, { collected: true, readOnly: true })
+  await page.addInitScript(() => {
+    const encode = HTMLCanvasElement.prototype.toDataURL
+    HTMLCanvasElement.prototype.toDataURL = function (...args) {
+      if (this.width === 577 && this.height === 479 && args[0] === 'image/png') {
+        const root = document.documentElement
+        root.dataset.rasterEncodes = String(Number(root.dataset.rasterEncodes ?? 0) + 1)
+      }
+      return encode.apply(this, args)
+    }
+  })
+  await page.goto('/scenes/cockpit')
+  const axis = page.getByTestId('p17-replay')
+  const simulated = page.getByTestId('p17-simulated')
+  await expect(axis).toHaveAttribute('data-frame', '08:30', { timeout: 30_000 })
+  await expect(page.getByTestId('p17-water-viewport')).toHaveAttribute('data-state', 'ready')
+  for (let n = 0; n < 6; n++) {
+    const time = n % 2 ? '08:30' : '08:15'
+    await axis.getByRole('button', { name: time, exact: true }).click()
+    await expect(axis).toHaveAttribute('data-frame', time)
+    await expect(simulated).toHaveText(n % 2 ? '0.310 m' : '0.140 m')
+    await expect(page.locator('html')).toHaveAttribute('data-raster-encodes', '4')
+  }
+})
+
+test('P18 场景与清单并行，清单被拒绝时不请求资产或显示旧帧', async ({ page, context }) => {
+  await routeStory(context, { collected: true })
+  await page.goto('/scenes/quad-sync')
+  const load = page.getByTestId('p18-load-evidence')
+  await expect(load).toBeVisible()
+  const grid = page.locator('.flood-grid')
+  const source = page.waitForRequest('**/assets/W15/versions/1/content')
+  const manifest = page.waitForRequest('**/results/RES-W01/manifest', { timeout: 5000 })
+  await page.route('**/scenes/*/versions/*', async route => {
+    await manifest
+    await route.fulfill({ json: scene })
+  }, { times: 1 })
+  await load.click()
+  await expect(grid).toHaveAttribute('data-status', 'ready')
+  expect((await source).headers().accept).toContain('text/plain')
+  let downloads = 0
+  page.on('request', r => { if (r.url().includes('/assets/W15/')) downloads++ })
+  await page.route('**/results/RES-W01/manifest', route => route.fulfill({ status: 403, json: {} }), { times: 1 })
+  await load.click()
+  await expect(grid).toHaveAttribute('data-status', 'unavailable')
+  await expect(grid.locator('canvas')).toHaveCount(0)
+  expect(downloads).toBe(0)
+  await load.click()
+  await expect(grid).toHaveAttribute('data-status', 'ready')
+  expect(downloads).toBe(1)
+})
+
 test('P17 离开驾驶舱后同一文档中不再持有旧 WebGL 实例', async ({ page, context, browserName }) => {
   test.skip(browserName !== 'chromium', '需要 Chromium 的堆回收和对象查询')
   await routeStory(context, { collected: true, readOnly: true })

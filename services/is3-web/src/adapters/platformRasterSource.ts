@@ -12,7 +12,7 @@ export function platformRasterSource(api: PlatformClient, scene: Pick<components
     if (String(manifest.resultId) !== String(request.resultId) || String(manifest.gridVersion) !== String(request.gridVersion)) throw new Error('GRID_MISMATCH')
     const frame = manifest.files.find(item => Date.parse(item.simulationTime) === Date.parse(request.simulationTime))
     if (!frame) throw new Error('FRAME_UNAVAILABLE')
-    const response = await api.readFile(frame.file, signal)
+    const response = await api.readFile(frame.file, signal, undefined, 'ascii-grid')
     return { kind: 'raster', grid: readAsciiGrid(await response.text()), elevation,
       breaks: scene.breaksM, colors: scene.colorRamp }
   }
@@ -22,14 +22,15 @@ export type ReplayRasterReader = (time: string) => Promise<RasterFrame>
 
 // 每次读取联动资料创建独立实例，清单固定到这次读取，帧按采样时刻复用。
 export function createReplayRasterReader(api: PlatformClient, scene: components['schemas']['Scene'],
-                                         resultId: string, signal: AbortSignal): ReplayRasterReader {
+                                         resultId: string, signal: AbortSignal,
+                                         initialManifest?: components['schemas']['Manifest']): ReplayRasterReader {
   const session = api.sessionContext()
   const gridVersion = scene.gridVersion
   const frames = new Map<number, RasterFrame>()
   const pending = new Map<number, Promise<RasterFrame>>()
   const byteLimit = 16 * 1024 * 1024
   let bytes = 0
-  let manifest: Promise<components['schemas']['Manifest']> | undefined
+  let manifest = initialManifest ? Promise.resolve(initialManifest) : undefined
   function clear() {
     frames.clear()
     pending.clear()

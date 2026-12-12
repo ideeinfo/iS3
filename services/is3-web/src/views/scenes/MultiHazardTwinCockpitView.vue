@@ -13,7 +13,6 @@ import type { ListedObject } from '../projects/projectCatalog'
 import { useWorkbench } from '../../workbench/context'
 import { frameObservation, type FrameSource } from '../iot/frameObservation'
 import { useAnalysisWorkflow, type Manifest, type Observation, type Sample, type Scene } from '../tasks/analysisWorkflow'
-import GeographicProjectView from './GeographicProjectView.vue'
 import SpatialObjectDetails from './SpatialObjectDetails.vue'
 import { geographicAssets } from './geographicScene'
 import { useSpatialResults } from './useSpatialResults'
@@ -27,6 +26,7 @@ import { findSceneVersion, hasReadyResult, levelAt, metre, readElevation, readFl
 import { buildFloodReplay, type FloodReplayFrame } from './floodReplay'
 
 // 空间图层模式单独加载，洪涝工程先读取配置与成果，无需等待三维引擎下载。
+const GeographicProjectView = defineAsyncComponent(() => import('./GeographicProjectView.vue'))
 const SpatialLayersCockpit = defineAsyncComponent(() => import('./SpatialLayersCockpit.vue'))
 const { api, auth, t, signal, project, sessionKey, busy, error, perform, explain, manifest } = useAnalysisWorkflow()
 const { monitoring } = useWorkbench()

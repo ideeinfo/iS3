@@ -66,6 +66,57 @@ class AssetRangeTest {
     Path samples;
 
     @Test
+    void encodesVerifiedAsciiOnlyForNegotiatedFullReads() throws Exception {
+        try (var database = new StepTwoDatabase()) {
+            database.jdbc.update("INSERT INTO project VALUES (?, '训练')", PROJECT);
+            String grid = "ncols 64\nnrows 32\nxllcorner 0\nyllcorner 0\ncellsize 1\nnodata_value -9999\n"
+                + ("0.140 ".repeat(63) + "0.310\n").repeat(32);
+            saveAsset(database, "W15", "depth.asc", grid, "sandbox", "application/octet-stream");
+            saveAsset(database, "OTHER", "other.txt", "x".repeat(8192), "sandbox", "text/plain");
+            var store = store(database);
+            var tokens = new SessionTokens(Base64.getEncoder().encodeToString(new byte[32]), CLOCK);
+            var registry = new ExposedInterceptors();
+            new PlatformAuthMvcConfiguration(tokens, new CasbinRoleGuard(JSON, "/poc/v1")).addInterceptors(registry);
+            var mvc = MockMvcBuilders.standaloneSetup(new AssetController(requestProxy(), store, null, null))
+                .setControllerAdvice(new PlatformErrorAdvice()).addInterceptors(registry.handlers()).build();
+            String userToken = "Bearer " + tokens.issue(USER, Duration.ofMinutes(5));
+            String accept = "text/plain, application/octet-stream, application/json;q=0.5";
+            var result = mvc.perform(get(FILE).header("Authorization", userToken).header("Accept", accept)
+                    .header("Accept-Encoding", "br, GZip; q=0.8"))
+                .andExpect(status().isOk()).andExpect(header().string("Content-Encoding", "gzip"))
+                .andReturn().getResponse();
+            byte[] encoded = result.getContentAsByteArray();
+            assertThat(result.getContentLengthLong()).isEqualTo(encoded.length);
+            assertThat(encoded.length).isLessThan(grid.length());
+            assertThat(String.join(",", result.getHeaders("Vary"))).contains("Accept-Encoding");
+            try (var gzip = new java.util.zip.GZIPInputStream(new java.io.ByteArrayInputStream(encoded))) {
+                assertThat(gzip.readAllBytes()).isEqualTo(grid.getBytes(StandardCharsets.UTF_8));
+            }
+            for (String encoding : List.of("gzip;q=0", "gzip;q=0.000, *", "gzip;q=bad", "br", "*")) {
+                mvc.perform(get(FILE).header("Authorization", userToken).header("Accept", accept)
+                        .header("Accept-Encoding", encoding))
+                    .andExpect(status().isOk()).andExpect(header().doesNotExist("Content-Encoding"))
+                    .andExpect(content().bytes(grid.getBytes(StandardCharsets.UTF_8)));
+            }
+            mvc.perform(get(FILE).header("Authorization", userToken).header("Accept-Encoding", "gzip")
+                    .header("Accept", "application/octet-stream, text/plain;q=0"))
+                .andExpect(header().doesNotExist("Content-Encoding"));
+            mvc.perform(get(FILE).header("Authorization", userToken).header("Accept-Encoding", "gzip"))
+                .andExpect(header().doesNotExist("Content-Encoding")).andExpect(content().bytes(grid.getBytes(StandardCharsets.UTF_8)));
+            mvc.perform(get(FILE).header("Authorization", userToken).header("Accept", accept)
+                    .header("Range", "bytes=0-4").header("Accept-Encoding", "gzip"))
+                .andExpect(status().isPartialContent()).andExpect(header().doesNotExist("Content-Encoding"))
+                .andExpect(content().bytes("ncols".getBytes(StandardCharsets.UTF_8)));
+            mvc.perform(get(FILE.replace("/W15/", "/OTHER/")).header("Authorization", userToken)
+                    .header("Accept", accept).header("Accept-Encoding", "gzip"))
+                .andExpect(status().isOk()).andExpect(header().doesNotExist("Content-Encoding"));
+            mvc.perform(get(FILE).header("Accept", accept).header("Accept-Encoding", "gzip"))
+                .andExpect(status().isUnauthorized()).andExpect(header().doesNotExist("Content-Encoding"));
+            store.closeStore();
+        }
+    }
+
+    @Test
     void retryRestoresMissingUploadedBodyWithoutReplacingADifferentVersion() throws Exception {
         try (var database = new StepTwoDatabase()) {
             database.jdbc.update("INSERT INTO project VALUES (?, '训练')", PROJECT);

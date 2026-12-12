@@ -173,7 +173,9 @@ async function checkWallReplay() {
       return {resultId:params.resultId,gridVersion:version,
         files:times.map((simulationTime,i)=>({simulationTime,file:{assetId:String(i),version:'1'}}))}
     },
-    readFile:async file=>{
+    readFile:async (file,signal,range,representation)=>{
+      assert.equal(representation,'ascii-grid')
+      assert.equal(range,undefined)
       reads++
       if(denied)throw Error('FORBIDDEN')
       return {text:async()=> 'ncols 1\nnrows 1\nxllcorner 0\nyllcorner 0\ncellsize 1\nNODATA_value -9999\n'+file.assetId}
@@ -203,6 +205,14 @@ async function checkWallReplay() {
   version='matrix-a'
   assert.equal((await other(times[0])).grid.values[0],0)
   assert.equal(manifests,4)
+  const prefetched={resultId:'result',gridVersion:'matrix-a',files:[{simulationTime:times[0],file:{assetId:'8',version:'1'}}]}
+  const shared=createReplayRasterReader(api,scene,'result',life.signal,prefetched)
+  assert.equal((await shared(times[0])).grid.values[0],8)
+  assert.equal(manifests,4)
+  const mismatch=createReplayRasterReader(api,scene,'result',life.signal,{...prefetched,gridVersion:'matrix-b'})
+  const before=reads
+  await assert.rejects(mismatch(times[0]),/GRID_MISMATCH/)
+  assert.equal(reads,before)
   const late=other(times[2])
   life.abort()
   await assert.rejects(late,{name:'AbortError'})

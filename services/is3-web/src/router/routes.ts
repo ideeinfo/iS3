@@ -78,6 +78,9 @@ export function authenticatedRedirect(value: unknown) {
 
 router.beforeEach(async target => {
   const auth = useAuthStore()
+  // 只并行加载目标页的静态模块。工程数据仍由通过鉴权后挂载的组件读取。
+  const scene = target.name === 'P17' || target.name === 'P18'
+    ? routes.find(route => route.id === target.name)?.component?.().catch(() => undefined) : undefined
   try { await auth.restore() }
   catch { /* 登录页显示认证服务连接错误。 */ }
   if (!target.meta.public && !auth.session) return { name: 'login', query: { redirect: target.fullPath } }
@@ -85,4 +88,5 @@ router.beforeEach(async target => {
     return { name: 'P01' }
   }
   if (target.meta.public && auth.session) return authenticatedRedirect(target.query.redirect)
+  await scene
 })

@@ -24,7 +24,7 @@ interface RequestOptions {
   idempotencyKey?: string
   signal?: AbortSignal
   range?: string
-  sceneModel?: boolean
+  representation?: 'scene-model' | 'ascii-grid'
 }
 
 export class PlatformError extends Error {
@@ -54,9 +54,9 @@ export class PlatformClient {
   }
 
   async readFile(file: Pick<components['schemas']['FileMeta'], 'assetId' | 'version'>,
-                 signal?: AbortSignal, range?: string, sceneModel=false): Promise<Response> {
+                 signal?: AbortSignal, range?: string, representation?: RequestOptions['representation']): Promise<Response> {
     const { response, trace } = await this.send('/assets/{assetId}/versions/{version}/content', {
-      params: { assetId: file.assetId, version: file.version }, signal, range, sceneModel,
+      params: { assetId: file.assetId, version: file.version }, signal, range, representation,
     })
     this.onTrace?.(trace)
     return response
@@ -155,7 +155,8 @@ export class PlatformClient {
     const { demoClock, context } = this.session()
     if (authorization) headers.Authorization = authorization
     if (context && !route.startsWith('/auth/')) headers['X-IS3-Session-Context'] = context
-    if (options.sceneModel) headers.Accept = 'model/gltf-binary, application/octet-stream;q=0.8'
+    if (options.representation === 'ascii-grid') headers.Accept = 'text/plain, application/octet-stream, application/json;q=0.5'
+    if (options.representation === 'scene-model') headers.Accept = 'model/gltf-binary, application/octet-stream;q=0.8'
     if (options.range) headers.Range = options.range
     if (demoClock) headers['X-Demo-Clock'] = demoClock
     if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey

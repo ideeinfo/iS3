@@ -4867,7 +4867,7 @@
         ],
         "responses": {
           "200": {
-            "description": "凭权限领取指定版本文件成功",
+            "description": "凭权限领取指定版本文件成功。完整 ASC 栅格请求显式接受 text/plain、application/octet-stream 和 gzip 时可按 gzip 传输，解压后与原件一致。Range 始终按原件字节返回。",
             "content": {
               "application/octet-stream": {
                 "schema": {

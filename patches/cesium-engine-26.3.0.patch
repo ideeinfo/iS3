@@ -113,7 +113,28 @@ diff --git a/Source/Scene/Model/ModelSceneGraph.js b/Source/Scene/Model/ModelSce
 diff --git a/Source/Scene/GlobeSurfaceTileProvider.js b/Source/Scene/GlobeSurfaceTileProvider.js
 --- a/Source/Scene/GlobeSurfaceTileProvider.js
 +++ b/Source/Scene/GlobeSurfaceTileProvider.js
-@@ -2718,5 +2718,6 @@
+@@ -978,12 +978,10 @@
+
+     // Traverse the descendants looking for one with terrain or imagery that is not loaded on this tile.
+-    const stack = canRenderTraversalStack;
+-    stack.length = 0;
+-    stack.push(
++    const stack = [
+       tile.southwestChild,
+       tile.southeastChild,
+       tile.northwestChild,
+       tile.northeastChild,
+-    );
++    ];
+
+     while (stack.length > 0) {
+@@ -1616,5 +1614,4 @@
+
+ const readyImageryScratch = [];
+-const canRenderTraversalStack = [];
+
+ const tileDirectionScratch = new Cartesian3();
+@@ -2718,5 +2715,6 @@
    }
 
 -  const surfaceShaderSetOptions = surfaceShaderSetOptionsScratch;

@@ -205,7 +205,7 @@ async function open() {
     const [layerBuffers, three, { FBXLoader }, { OrbitControls }] = await Promise.all([
       Promise.all(layerSpecs.map(async spec => {
         progressByLayer.set(spec.id, { loaded: 0, total: 0 })
-        const response = await api.readFile({ assetId: spec.assetId, version: spec.version }, lifetime.signal, undefined, true)
+        const response = await api.readFile({ assetId: spec.assetId, version: spec.version }, lifetime.signal, undefined, 'scene-model')
         const bytes = await readStreamWithProgress(response, lifetime.signal, (loaded, total) => {
           progressByLayer.set(spec.id, { loaded, total })
           syncProgress()

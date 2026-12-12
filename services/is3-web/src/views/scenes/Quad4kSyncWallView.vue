@@ -6,7 +6,7 @@ import { ExternalLink } from 'lucide-vue-next'
 import { createReplayRasterReader, type ReplayRasterReader } from '../../adapters/platformRasterSource'
 import { projectClock } from '../../workbench/projectTime'
 import type { ListedObject } from '../projects/projectCatalog'
-import { observed, useAnalysisWorkflow, type Observation, type Sample, type Scene } from '../tasks/analysisWorkflow'
+import { observed, useAnalysisWorkflow, type Manifest, type Observation, type Sample, type Scene } from '../tasks/analysisWorkflow'
 import FloodGridPreview from './FloodGridPreview.vue'
 import { floodSampleCell, readElevation, readFloodScene, levelAt, metre, observationsThrough, type Elevation, type WarningState } from './floodScene'
 
@@ -114,14 +114,17 @@ async function loadEvidence(signal: AbortSignal) {
       { params: { publicationId: requestedPublicationId }, signal }) : Promise.resolve(undefined),
     interiorId ? manifest(interiorId) : Promise.resolve(undefined),
     api.json<ListedObject[]>('/objects', { signal }),
+    api.json<Manifest>('/results/{resultId}/manifest', { params: { resultId: config.resultId }, signal }),
   ])
   if (signal.aborted || config !== flood.value) return
   entranceName.value = parts[5].status === 'fulfilled'
-    ? parts[5].value.find(item => item.objectId === config.scene.objectId)?.name ?? '' : ''
+    ? parts[5].value.find(item => String(item.objectId) === String(config.scene.objectId))?.name ?? '' : ''
   dataMissing.value = parts.slice(0, 3).some(item => item.status === 'rejected')
   if (parts[0].status === 'fulfilled') {
     scene.value = parts[0].value
-    readFrame.value = createReplayRasterReader(api, parts[0].value, config.resultId, signal)
+    if (parts[6].status === 'fulfilled') {
+      readFrame.value = createReplayRasterReader(api, parts[0].value, config.resultId, signal, parts[6].value)
+    } else dataMissing.value = true
   }
   if (parts[1].status === 'fulfilled') elevation.value = parts[1].value
   if (parts[2].status === 'fulfilled') series.value = parts[2].value
@@ -141,7 +144,7 @@ async function loadEvidence(signal: AbortSignal) {
       }
     })
   }
-  if (!scene.value) return
+  if (!scene.value || !readFrame.value) return
   const gridVersion = scene.value.gridVersion
   const cell = await floodSampleCell(api, signal, config, elevation.value, readFrame.value)
   if (signal.aborted) return

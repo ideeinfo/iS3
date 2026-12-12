@@ -16,6 +16,7 @@ import com.tongji.is3.poc.generated.model.UploadSessionFileState;
 import com.tongji.is3.poc.generated.model.UploadSessionState;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
@@ -26,8 +27,13 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.time.Duration;
 import java.util.List;
+import java.util.zip.GZIPOutputStream;
 
 @RestController
 public class AssetController implements AssetsApi, OpenApi {
@@ -76,7 +82,7 @@ public class AssetController implements AssetsApi, OpenApi {
             "verified-is3-asset-" + verified.path(), verified::close, RequestAttributes.SCOPE_REQUEST);
         var response = ResponseEntity.status(header == null ? HttpStatus.OK : HttpStatus.PARTIAL_CONTENT)
             .header(HttpHeaders.ACCEPT_RANGES, "bytes")
-            .header(HttpHeaders.VARY, HttpHeaders.ACCEPT)
+            .varyBy(HttpHeaders.ACCEPT, HttpHeaders.ACCEPT_ENCODING)
             .contentType(MediaType.APPLICATION_OCTET_STREAM)
             .contentLength(range.length());
         if (header != null) {
@@ -85,7 +91,61 @@ public class AssetController implements AssetsApi, OpenApi {
         if (preview != null) response.contentType(MediaType.parseMediaType("model/gltf-binary"))
             .header(HttpHeaders.CONTENT_ENCODING, "gzip")
             .header("X-IS3-Model-Bytes", Long.toString(preview.decodedBytes()));
+        if (header == null && preview == null && acceptsGzip(request.getHeader(HttpHeaders.ACCEPT_ENCODING))
+            && acceptsGrid(accept)) {
+            byte[] encoded = compressGrid(verified);
+            if (encoded != null) {
+                return response.header(HttpHeaders.CONTENT_ENCODING, "gzip").contentLength(encoded.length)
+                    .body(new ByteArrayResource(encoded));
+            }
+        }
         return response.body(verified.asResource(range));
+    }
+
+    private static boolean acceptsGrid(String accept) {
+        if (accept == null) return false;
+        try {
+            return MediaType.parseMediaTypes(accept).stream().anyMatch(type ->
+                type.equalsTypeAndSubtype(MediaType.TEXT_PLAIN) && type.getQualityValue() > 0);
+        } catch (IllegalArgumentException invalid) {
+            return false;
+        }
+    }
+
+    private static boolean acceptsGzip(String encodings) {
+        if (encodings == null) return false;
+        for (String entry : encodings.split(",")) {
+            String[] parts = entry.strip().split("\\s*;\\s*", -1);
+            if (!"gzip".equalsIgnoreCase(parts[0])) continue;
+            if (parts.length == 1) return true;
+            if (parts.length != 2 || !parts[1].matches("(?i)q=(0(\\.[0-9]{0,3})?|1(\\.0{0,3})?)")) return false;
+            return Double.parseDouble(parts[1].substring(2)) > 0;
+        }
+        return false;
+    }
+
+    // 仅压缩校验过的完整 ASC，大小上限与洪涝算子相同。压缩收益不足时直接读取原件。
+    private static byte[] compressGrid(DataServiceAdapter.VerifiedAsset verified) {
+        var asset = verified.asset();
+        if (asset.bytes() < 4096 || asset.bytes() > 8L * 1024 * 1024
+            || !("text/plain".equals(asset.mediaType()) || "application/octet-stream".equals(asset.mediaType()))) return null;
+        try (var input = Files.newInputStream(verified.path())) {
+            byte[] head = input.readNBytes(128);
+            if (!new String(head, StandardCharsets.US_ASCII).stripLeading()
+                .matches("(?is)ncols\\s+\\d+\\s+nrows\\s+\\d+\\s+.*")) return null;
+            var bytes = new ByteArrayOutputStream();
+            try (var gzip = new GZIPOutputStream(bytes, 16384)) {
+                gzip.write(head);
+                byte[] block = new byte[16384];
+                for (int n; (n = input.read(block)) >= 0;) {
+                    gzip.write(block, 0, n);
+                    if (bytes.size() > 1024 * 1024) return null;
+                }
+            }
+            return bytes.size() < asset.bytes() ? bytes.toByteArray() : null;
+        } catch (IOException unavailable) {
+            return null;
+        }
     }
 
     @Override

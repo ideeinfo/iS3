@@ -80,7 +80,9 @@ function floodTextures(frame: RasterFrame, world: Matrix4, local: Matrix4, origi
     output.width = grid.columns
     output.height = grid.rows
     const context = output.getContext('2d')!
-    return { rgba, output, context, pixels: context.createImageData(grid.columns, grid.rows) }
+    const pixels = context.createImageData(grid.columns, grid.rows)
+    // 每次复制整个像素，避免逐格创建四字节的临时视图。
+    return { output, context, pixels, source: new Uint32Array(rgba.buffer), target: new Uint32Array(pixels.data.buffer) }
   })
   const coordinate = new Cartesian3()
   for (let y = 0; y < grid.rows; y++) {
@@ -92,8 +94,8 @@ function floodTextures(frame: RasterFrame, world: Matrix4, local: Matrix4, origi
       const col = Math.floor((coordinate.x - grid.xul) / grid.cellSize)
       const row = Math.floor((grid.yul - coordinate.y) / grid.cellSize)
       if (col < 0 || col >= grid.columns || row < 0 || row >= grid.rows) continue
-      const source = (row * grid.columns + col) * 4
-      for (const { rgba, pixels } of textures) pixels.data.set(rgba.subarray(source, source + 4), (y * grid.columns + x) * 4)
+      const index = row * grid.columns + col
+      for (const { source, target } of textures) target[y * grid.columns + x] = source[index]
     }
   }
   const urls = textures.map(({ output, context, pixels }) => {
@@ -104,6 +106,8 @@ function floodTextures(frame: RasterFrame, world: Matrix4, local: Matrix4, origi
 }
 
 export class CesiumGeography {
+  // 缓存仅属于当前场景。换工程或销毁视口后随实例一同释放。
+  private readonly replayImages: { grid: RasterFrame['grid']; style: string; providers: SingleTileImageryProvider[] }[] = []
   private aerial?: ImageryLayer
   private raster?: ImageryLayer
   private depthHighlight?: ImageryLayer
@@ -232,9 +236,22 @@ export class CesiumGeography {
   }
 
   async setRaster(frame: RasterFrame, visible: boolean, signal: AbortSignal) {
-    const { rectangle, urls } = floodTextures(frame, this.world, this.local, this.originHeight, frame.depthHighlightM)
-    const [provider, highlight] = await Promise.all(urls.map(url => SingleTileImageryProvider.fromUrl(url, { rectangle })))
-    if (signal.aborted) return
+    const { grid } = frame
+    const style = JSON.stringify([frame.elevation, frame.breaks, frame.colors, frame.depthHighlightM])
+    const index = this.replayImages.findIndex(item => item.grid === grid && item.style === style)
+    let entry = index < 0 ? undefined : this.replayImages.splice(index, 1)[0]
+    if (!entry) {
+      const { rectangle, urls } = floodTextures(frame, this.world, this.local, this.originHeight, frame.depthHighlightM)
+      const providers = await Promise.all(urls.map(url => SingleTileImageryProvider.fromUrl(url, { rectangle })))
+      if (signal.aborted) return
+      entry = { grid, style, providers }
+    }
+    // 每帧最多两张 RGBA 图。最多复用两帧，每张图不超过 1024 × 1024 个像素。
+    if (grid.values.length <= 1024 * 1024 && frame.depthHighlightM !== undefined) {
+      this.replayImages.push(entry)
+      if (this.replayImages.length > 2) this.replayImages.shift()
+    }
+    const [provider, highlight] = entry.providers
     const layers = this.widget.scene.imageryLayers
     if (this.raster) layers.remove(this.raster)
     if (this.depthHighlight) layers.remove(this.depthHighlight)

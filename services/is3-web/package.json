@@ -6,7 +6,8 @@
   "scripts": {
     "generate": "openapi-typescript ../../platform.openapi.json -o src/generated/platform.openapi.ts",
     "build": "pnpm generate && vite build",
-    "typecheck": "pnpm generate && vue-tsc --noEmit"
+    "check:terrain-release": "node --expose-gc ../../scripts/performance/check-terrain-release.cjs",
+    "typecheck": "pnpm generate && vue-tsc --noEmit && pnpm check:terrain-release"
   },
   "dependencies": {
     "cesium": "1.145.0",
