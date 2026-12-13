@@ -1,10 +1,13 @@
 import { chromium } from '../services/is3-web/node_modules/@playwright/test/index.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
+import os from 'node:os'
 
 const BASE = process.env.IS3_BASE || 'https://is3.ontobase.ai'
 const PASS = process.env.IS3_PASS
-const IMG_DIR = path.resolve('services/is3-web/public/help/images')
+// 旧流程不能验证当前工程和岗位。候选图必须先复核，禁止批量覆盖正式手册。
+const IMG_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'is3-guide-review-'))
+console.log('待核对截图目录', IMG_DIR)
 
 if (!PASS) {
   console.error('Missing IS3_PASS env')

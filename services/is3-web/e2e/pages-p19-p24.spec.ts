@@ -427,11 +427,11 @@ test('P22 queries an isolated vehicle and accepts only verified selected bytes',
   verifyFixed?.()
 })
 
-test('P23 permits assistant preview, rejects assistant commit and accepts independent human review', async ({ page, browser, baseURL }) => {
+test('P23 验证配置草案预览、禁止自审、缺失资产拦截及独立复核', async ({ page, browser, baseURL }) => {
   await asBrowser(page, baseURL!, { role: 'project_admin' })
   const clean = observe(page)
   await page.goto('/agent/studio')
-  await act(page, 'p23-manifest', 'GET', '/poc/v1/mcp/manifest', 200)
+  await act(page, 'p23-manifest', 'GET', '/api/v1/mcp/manifest', 200)
   for (const party of ['ours', 'chengjian', 'tongyan']) {
     await expect(page.getByTestId('p23-servers').locator(`[data-party="${party}"]`).first()).toBeVisible()
   }
@@ -446,7 +446,7 @@ test('P23 permits assistant preview, rejects assistant commit and accepts indepe
   candidate.twinGroups[0].modelVersion = candidate.modelJobs[0].version
   candidate.iotTasks[0].taskCode += '-' + suffix
   await draftInput.fill(JSON.stringify(candidate))
-  const preview = await act(page, 'p23-preview', 'POST', '/poc/v1/blueprints/dry-run', 200)
+  const preview = await act(page, 'p23-preview', 'POST', '/api/v1/blueprints/dry-run', 200)
   const { blueprintId, version } = await preview.json()
   await expect(page.getByTestId('p23-preview-state')).toHaveAttribute('data-state', 'dryRunPassed')
   const graph = page.getByTestId('p23-dag')
@@ -466,7 +466,7 @@ test('P23 permits assistant preview, rejects assistant commit and accepts indepe
   await expect(page.getByTestId('p23-human-confirm').locator('input')).toBeDisabled()
   await expect(page.getByTestId('p23-commit')).toBeDisabled()
   await expect(page.getByTestId('p23-review-action')).toContainText('草拟人')
-  const operation = `/poc/v1/blueprints/${blueprintId}/commit`
+  const operation = `/api/v1/blueprints/${blueprintId}/commit`
   const original = preview.request().headers()
   const denied = await page.request.post(operation, {
     headers: { ...(original.authorization ? { authorization: original.authorization } : {}),
@@ -482,7 +482,7 @@ test('P23 permits assistant preview, rejects assistant commit and accepts indepe
   await expect(page.getByTestId('p23-stale')).toBeVisible()
   await expect(graph).toHaveCount(0)
   await expect(page.getByTestId('p23-commit')).toBeDisabled()
-  const blocked = await act(page, 'p23-preview', 'POST', '/poc/v1/blueprints/dry-run', 200)
+  const blocked = await act(page, 'p23-preview', 'POST', '/api/v1/blueprints/dry-run', 200)
   expect(await blocked.json()).toMatchObject({ state: 'blocked' })
   await expect(page.getByTestId('p23-preview-state')).toHaveAttribute('data-state', 'blocked')
   await expect(page.getByTestId('p23-blockers')).toContainText('资产版本尚未登记：P23-UNKNOWN-MODEL / 1')
@@ -496,7 +496,7 @@ test('P23 permits assistant preview, rejects assistant commit and accepts indepe
     await reviewer.goto(new URL('/agent/studio', baseURL).href)
     await expect(reviewer.getByTestId('user-menu')).toContainText('钱物联')
     await reviewer.getByTestId('p23-blueprint').fill(JSON.stringify(preview.request().postDataJSON(), null, 2))
-    const existing = await act(reviewer, 'p23-preview', 'POST', '/poc/v1/blueprints/dry-run', 200)
+    const existing = await act(reviewer, 'p23-preview', 'POST', '/api/v1/blueprints/dry-run', 200)
     expect(await existing.json()).toMatchObject({ blueprintId, version, state: 'dryRunPassed' })
     await expect(reviewer.getByTestId('p23-commit')).toBeDisabled()
     for (const check of await reviewer.getByTestId('p23-confirm-item').all()) {

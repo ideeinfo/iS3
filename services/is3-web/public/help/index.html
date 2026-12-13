@@ -5,7 +5,7 @@
 <body class="">
 <header class="guide-header"><div class="guide-header-inner">
 <a class="brand" href="index.html"><i>iS3</i>工作台帮助</a>
-<div><a href="index.html#blueprint-dag">蓝图 DAG 图解</a> <a href="功能与列表操作.html">功能与列表操作</a> <button type="button" data-help-theme>深色</button></div>
+<div><a href="index.html#blueprint-dag">智能体蓝图怎么用</a> <a href="功能与列表操作.html">功能与列表操作</a> <button type="button" data-help-theme>深色</button></div>
 </div></header>
 <div class="guide-content"><h1>正式版操作手册</h1><p class="guide-intro">新建工程、管理权限和数据、发布三维场景，并按岗位完成监测、分析与应急协同。</p></div>
 <nav class="guide-cases" aria-label="案例"><a class="guide-case-link" href="01-香港沙田防洪.html"><strong>香港沙田防洪</strong><span>从区域底图与台账到北入口和 NS23</span></a><a class="guide-case-link" href="02-城市桥梁监测.html"><strong>城市桥梁监测</strong><span>桥梁合模、裂缝和节点位移</span></a><a class="guide-case-link" href="03-四平路建筑能耗.html"><strong>四平路建筑能耗</strong><span>四栋建筑、电表和单位面积能耗</span></a></nav>
@@ -23,12 +23,12 @@
 <p>用已开通的个人账号登录 <a href="/login">iS3 工作台</a>，在顶部选工程和已授予的岗位。每个案例各建一个工程。在「时空基座 → 项目管理」点「查看岗位与业务模板」，选工程类型，按提示切换岗位或申请授权。先在对应示范工程下载资料包，解压后切回自己的工程。</p>
 <p>建工程、管理台账、登记产品、试采激活、报文上报和时序回读见<a href="功能与列表操作.html#workspace-roles">岗位职责与交接</a>。</p>
 <section class="step" id="zero-json-quickstart"><h2>真实新建项目快速上手（零 JSON 主路径）</h2>
-<p>沙田、桥梁和四平路均已从空白工程完成公网复建，<strong>用户上传的 JSON 文件数为 0</strong>。使用表单、CSV 或 Excel 和原始测绘与模型文件，工程配置和成果清单由工作台生成。下方蓝图示例及泵站练习单独使用。</p>
+<p>沙田、桥梁和四平路均已从空白工程完成公网复建，<strong>用户上传的 JSON 文件数为 0</strong>。使用表单、CSV 或 Excel 和原始测绘与模型文件，工程配置和成果清单由工作台生成。想先看场景配置方案，可直接<a href="#blueprint-dag">跟着沙田试用蓝图</a>。泵站是单独的进阶练习。</p>
 <ol>
 <li><strong>建项目与获取底图</strong>：在「时空基座 → 项目管理」新建并切换工程，系统会按工程经纬度预填范围。在「在线获取真实地形与卫星影像」卡片勾选资料，点击「拉取并登记为本工程受控资产」。工程自有的裸地高程和高精度正射可在「数据基座 → 文件与数据管理」登记。</li>
 <li><strong>逐个上传三维模型</strong>：在「时空基座 → 底图与模型」点击「+ 上传三维模型 / 3D Tiles」，直接上传单个 <code>.glb / .gltf / .fbx</code> 或 3D Tiles 目录（倾斜摄影 OSGB ZIP 可在同页一键转换为 3D Tiles），编号、版本与格式均自动识别。</li>
 <li><strong>建台账与接物联</strong>：在「数据基座 → 工程对象」直接新增对象或导入 Excel/CSV 台账；依次在「物联基座 → 物联产品」「物联基座 → 设备管理」「物联基座 → 测点绑定」「物联基座 → 物联任务」按向导配置设备与实时采集。</li>
-<li><strong>装配场景与配置外部资源</strong>：依次在「数字孪生 → 孪生体配置」「数字孪生 → 场景视图配置」「数字孪生 → 综合态势」装配并发布场景；外部数据源（CDSE / 天地图）与五大 AI 模型（OpenAI / Gemini / DeepSeek / Qwen / Cloudflare）均在「系统管理」独立菜单可视化配置。详见<a href="功能与列表操作.html#v22-unified-upload-and-settings">统一文件上传、在线 GIS、OSGB 转换与外部数据源 / 五大 AI 配置</a>。</li>
+<li><strong>装配场景与配置外部资源</strong>：在「数字孪生 → 孪生体配置」关联模型和对象，在「场景视图配置」核对图层，在「综合态势」查看。沙田可单独发布场景，桥梁和四平示范工程直接展示组合模型。外部数据源（CDSE / 天地图）与五大 AI 模型（OpenAI / Gemini / DeepSeek / Qwen / Cloudflare）均在「系统管理」独立菜单可视化配置。详见<a href="功能与列表操作.html#v22-unified-upload-and-settings">统一文件上传、在线 GIS、OSGB 转换与外部数据源 / 五大 AI 配置</a>。</li>
 </ol>
 <p>按<a href="功能与列表操作.html#project-workflow">业务台账和三维发布步骤</a>可核对字段、配准值和发布后的场景。复建沙田按<a href="01-香港沙田防洪.html#step-02">准备表格和原始资料</a>，通过表单、CSV 和原生资料完成地理、物联、分析及设施复演。</p></section></section><section id="download-water" class="step guide-download-card">
 <div><h2>香港沙田防洪配置数据包</h2><p>台账、水深时次、主备水尺试采与公网补录 CSV、5 米测绘 DTM、正射、三维模型及 NS23 复演表</p></div>
@@ -51,501 +51,55 @@ data-download-asset="CASE-GUIDE-ENERGY-INPUTS" data-download-version="1-59fb9e81
 data-sha256="59fb9e812504642f2bb1446cc50c1e4437bbf3a97e64461ea33188f6a3e0b2d4" data-bytes="47981">下载配置 ZIP</a>
 <div class="guide-hash"><p>在线下载需要登录工作台，并切换到本案例的示范项目 <code>PRJ-SIPING</code>。</p>
 47,981 B · SHA-256 <code>59fb9e812504642f2bb1446cc50c1e4437bbf3a97e64461ea33188f6a3e0b2d4</code><p class="guide-status" data-download-status role="status"></p></div>
-</section><p><a href="#portable-configuration">第四业务练习 · 泵站双指标与跨日回放</a></p><section id="blueprint-dag" class="step dag-guide"><h2>读懂蓝图 DAG</h2>
-<p>工作台中能直接看到依赖图的地方是「系统管理 → 智能体蓝图」。选好顶部工程，粘贴配置草案，点「预览变更」，中栏便会出现「蓝图依赖」。DAG 是有向无环图，箭头从前置配置指向使用它的下游配置。</p>
-<figure class="dag-map" aria-label="蓝图依赖关系">
-<div class="dag-branches"><strong>数据字典</strong><strong>模型转换</strong><strong>物联采集</strong></div>
-<div class="dag-merge"><span aria-hidden="true">↓</span><strong>孪生组</strong><span aria-hidden="true">↓</span><strong>场景草案</strong></div>
-<figcaption>三路配置并行预检。模型提供可匹配构件，字典定义字段，采集任务引用已登记的产品和目标字典。孪生组组织对象与数据，场景草案引用模型、图层和测点。箭头表示配置依赖；图中不显示任务进度或耗时。</figcaption></figure>
-<h3>从类型图追到真实资源</h3>
-<p>展开中栏「资源依赖明细」。每行箭头左侧是输入，右侧是使用它的资源。先找到当前工程的「原件 → 模型」，核对资产编号、版本和 SHA-256，再沿「模型 → 孪生组」核对选定的模型版本。场景可以直接引用模型文件、成果或测点，按明细中的实际箭头逐一核对。</p>
-<p>「已登记」的节点已有上游记录，「待写入」的节点将在批准后创建，「缺少前置」需要按错误提示补齐并重新预检。「等待成果」表示运行产生的数据尚待接收。批准回执保存本次预检的资源图，可以用同一组编号在模型作业、任务目录和图层来源中查证。</p>
-<h3>在预置蓝图练习环境操作</h3><ol class="dag-steps">
-<li>本节为独立的蓝图练习，需要预置原版案例的字典、产品及模型编号。三章复建无需执行本节。请准备两名具有练习工程权限的不同账号。公网可以阅读本章，预检和批准在内网同域名或本机沙箱操作。</li>
-<li>用已授权的人工账号登录，打开「系统管理 → 智能体蓝图」。展开下面对应案例，点「复制」，粘贴到「草案内容 JSON」。每份示例使用新蓝图、模型任务、采集任务、孪生组和场景编号，复用该案例已登记的字典、产品及模型文件。</li>
-<li>点「预览变更」。逐项核对蓝图编号、版本、三条分支、匹配模型对象数、孪生组和场景编号。空分支会标「本次无变更」。此时平台保存预检记录，业务配置在人工批准后写入。</li>
-<li>让另一名具有全项目范围的工程与数据管理员或物联接入人员登录同一工程。使用完全相同的 JSON 再点「预览变更」。逐项勾选「待人工确认事项」，再勾选「我已核对本版草案与待确认事项」，点「批准并提交」。</li>
-<li>右栏「已提交分支」给出各分支状态和场景编号。三个示例可核对 <code>data:published / model:published / iot:online / twin:published</code>。相同的已发布字典会复用。<code>iot:online</code> 代表任务配置状态，报文是否收到可在「物联基座 → 物联任务」核对。提交在同一事务内依次处理字典、模型、采集、孪生组，并保存场景草案。场景发布及显示核验按案例的「场景装配」步骤单独进行。</li>
-</ol><p>三个蓝图示例使用独立采集主题 <code>/dag</code> 和单色色标。三个新建工程的驾驶舱读数见各章「综合态势」步骤。</p>
-<h3>在推演运行树中查看父子关系</h3>
-<p>打开「分析基座 → 分析任务」，左侧「试验事件与派生运行」以缩进表示父子关系。点击节点，中间分别显示「计算」「成果接收」「场景显示」。逐个查看父、子运行和各自的成果编号。下列编号取自预置练习工程。新建工程的实际运行及成果以对应章节为准。</p>
-<ul><li><a href="01-香港沙田防洪.html#step-11">沙田防洪</a>：新建工程使用系统生成的 FLOOD-RUN 系列编号。预置案例的区域积水 <code>WATER-BASE</code> → 室内次生进水 <code>WATER-INDOOR</code>。子运行的关系为 <code>secondary</code>，成果编号为 <code>WATER-INDOOR-OUT</code>。</li>
-<li><a href="02-城市桥梁监测.html#step-11">桥梁监测</a>：<code>BRIDGE-FEM</code> → 复算 <code>BRIDGE-FEM-2</code>，关系为 <code>recompute</code>。分别核对 <code>FEM-BASE</code> 和 <code>FEM-SECOND</code>。裂缝运行 <code>BRIDGE-CRACK</code> 是另一个根节点。</li>
-<li><a href="03-四平路建筑能耗.html#step-11">四平路能耗</a>：<code>CAMPUS-ENERGY</code> 是一个独立根节点，成果为 <code>CAMPUS-INTENSITY</code>。四栋楼是模型对象，此例只需一条运行。</li></ul>
-<details class="dag-example" id="dag-water"><summary>香港沙田防洪 · 完整蓝图 JSON</summary><p>北入口 ENT-01 与水尺 PT-01。栅格成果 WATER-REGION-OUT 使用 G-W1；匹配 1 个模型对象。 <a href="01-香港沙田防洪.html#step-13">打开本案例驾驶舱核对步骤</a></p><div class="cmd"><pre><code>{
-  &quot;blueprintId&quot;: &quot;DAG-WATER-01&quot;,
-  &quot;version&quot;: &quot;1&quot;,
-  &quot;intentSummary&quot;: &quot;香港沙田防洪蓝图依赖核对&quot;,
-  &quot;mcpSources&quot;: [
-    &quot;is3_config_mcp&quot;
-  ],
-  &quot;dictionaries&quot;: [
-    {
-      &quot;dictCode&quot;: &quot;guide_water_objects&quot;,
-      &quot;version&quot;: &quot;1&quot;,
-      &quot;kind&quot;: &quot;general&quot;,
-      &quot;label&quot;: &quot;香港沙田防洪对象字典&quot;,
-      &quot;fields&quot;: [
-        {
-          &quot;code&quot;: &quot;objectId&quot;,
-          &quot;name&quot;: &quot;对象编号&quot;,
-          &quot;dataType&quot;: &quot;string&quot;,
-          &quot;tag&quot;: &quot;attr&quot;
-        },
-        {
-          &quot;code&quot;: &quot;name&quot;,
-          &quot;name&quot;: &quot;对象名称&quot;,
-          &quot;dataType&quot;: &quot;string&quot;,
-          &quot;tag&quot;: &quot;attr&quot;
-        }
-      ]
-    }
-  ],
-  &quot;modelJobs&quot;: [
-    {
-      &quot;jobId&quot;: &quot;DAG-WATER-01-JOB&quot;,
-      &quot;modelId&quot;: &quot;DAG-WATER-01-MODEL&quot;,
-      &quot;version&quot;: &quot;1&quot;,
-      &quot;layerRole&quot;: &quot;interactive&quot;,
-      &quot;sourceFormat&quot;: &quot;gltf&quot;,
-      &quot;sourceAsset&quot;: {
-        &quot;assetId&quot;: &quot;MODEL-ENTRANCE&quot;,
-        &quot;version&quot;: &quot;1&quot;
-      },
-      &quot;engineMode&quot;: &quot;builtin&quot;,
-      &quot;spatialTransform&quot;: {
-        &quot;crs&quot;: &quot;DEMO-ENU&quot;,
-        &quot;originLonLat&quot;: [
-          114.1917,
-          22.3819
-        ]
-      }
-    }
-  ],
-  &quot;iotTasks&quot;: [
-    {
-      &quot;taskCode&quot;: &quot;DAG-WATER-01-IOT&quot;,
-      &quot;productId&quot;: &quot;GUIDE-WATER-DEVICE&quot;,
-      &quot;productVersion&quot;: &quot;1&quot;,
-      &quot;targetDictCode&quot;: &quot;guide_water_observations&quot;,
-      &quot;protocol&quot;: &quot;mqtt&quot;,
-      &quot;endpoint&quot;: {
-        &quot;host&quot;: &quot;mosquitto-mqtt&quot;,
-        &quot;port&quot;: 1883,
-        &quot;topic&quot;: &quot;is3/guide/water/dag&quot;
-      },
-      &quot;desiredState&quot;: &quot;online&quot;
-    }
-  ],
-  &quot;twinGroups&quot;: [
-    {
-      &quot;groupId&quot;: &quot;DAG-WATER-01-TWINS&quot;,
-      &quot;templateCode&quot;: &quot;GUIDE-WATER-TWIN&quot;,
-      &quot;label&quot;: &quot;香港沙田防洪复核组&quot;,
-      &quot;modelId&quot;: &quot;DAG-WATER-01-MODEL&quot;,
-      &quot;mainDictCode&quot;: &quot;guide_water_objects&quot;,
-      &quot;mainDictVersion&quot;: &quot;1&quot;,
-      &quot;filter&quot;: {
-        &quot;kind&quot;: &quot;entrance&quot;
-      },
-      &quot;subBindings&quot;: [
-        {
-          &quot;subName&quot;: &quot;实测&quot;,
-          &quot;subType&quot;: &quot;guide_water_observations&quot;,
-          &quot;category&quot;: &quot;telemetry&quot;
-        },
-        {
-          &quot;subName&quot;: &quot;成果&quot;,
-          &quot;subType&quot;: &quot;WATER-REGION-OUT&quot;,
-          &quot;category&quot;: &quot;simulation&quot;
-        }
-      ]
-    }
-  ],
-  &quot;sceneDraft&quot;: {
-    &quot;sceneId&quot;: &quot;DAG-WATER-01-SCENE&quot;,
-    &quot;version&quot;: &quot;1&quot;,
-    &quot;model&quot;: {
-      &quot;assetId&quot;: &quot;MODEL-ENTRANCE&quot;,
-      &quot;version&quot;: &quot;1&quot;
-    },
-    &quot;gridVersion&quot;: &quot;G-W1&quot;,
-    &quot;layers&quot;: [
-      &quot;model&quot;,
-      &quot;observations&quot;,
-      &quot;result&quot;
-    ],
-    &quot;breaksM&quot;: [],
-    &quot;colorRamp&quot;: [
-      &quot;#2879A9&quot;
-    ],
-    &quot;noData&quot;: -9999,
-    &quot;rawUnit&quot;: &quot;m&quot;,
-    &quot;timeField&quot;: &quot;simulationTime&quot;,
-    &quot;objectId&quot;: &quot;ENT-01&quot;,
-    &quot;scopeObjectIds&quot;: [
-      &quot;ENT-01&quot;,
-      &quot;AREA-01&quot;
-    ],
-    &quot;view&quot;: {
-      &quot;crs&quot;: &quot;DEMO-ENU&quot;,
-      &quot;eye&quot;: [
-        100,
-        -550,
-        220
-      ],
-      &quot;target&quot;: [
-        0,
-        0,
-        0
-      ],
-      &quot;fovDeg&quot;: 45
-    },
-    &quot;layerBindings&quot;: [
-      {
-        &quot;layerId&quot;: &quot;model&quot;,
-        &quot;mode&quot;: &quot;originalModel&quot;,
-        &quot;asset&quot;: {
-          &quot;assetId&quot;: &quot;MODEL-ENTRANCE&quot;,
-          &quot;version&quot;: &quot;1&quot;
-        }
-      },
-      {
-        &quot;layerId&quot;: &quot;observations&quot;,
-        &quot;mode&quot;: &quot;pointSeries&quot;,
-        &quot;pointId&quot;: &quot;PT-01&quot;
-      },
-      {
-        &quot;layerId&quot;: &quot;result&quot;,
-        &quot;mode&quot;: &quot;groundRaster&quot;,
-        &quot;resultId&quot;: &quot;WATER-REGION-OUT&quot;,
-        &quot;gridVersion&quot;: &quot;G-W1&quot;
-      }
-    ],
-    &quot;engineMode&quot;: &quot;builtin&quot;
-  },
-  &quot;needsHumanConfirm&quot;: [
-    &quot;核对本工程 MODEL-ENTRANCE v1、主对象 ENT-01 与测点 PT-01&quot;
-  ]
-}</code></pre><button type="button" class="copy">复制</button></div><figure><a href="images/dag-water-preview.png" target="_blank" rel="noopener"><img loading="lazy" width="1500" height="960" src="images/dag-water-preview.png" alt="香港沙田防洪的预检结果和依赖图"></a><figcaption>香港沙田防洪的预检结果和依赖图。点击可查看原图。</figcaption></figure></details><details class="dag-example" id="dag-bridge"><summary>城市桥梁监测 · 完整蓝图 JSON</summary><p>中跨 SPAN-01 与裂缝测点 C01。用于孪生登记的 glTF 匹配 1 个中跨对象；节点位移取 FEM-BASE / G-B1。完整桥梁和测点 FBX 在案例合模页核对。 <a href="02-城市桥梁监测.html#step-13">打开本案例驾驶舱核对步骤</a></p><div class="cmd"><pre><code>{
-  &quot;blueprintId&quot;: &quot;DAG-BRIDGE-01&quot;,
-  &quot;version&quot;: &quot;1&quot;,
-  &quot;intentSummary&quot;: &quot;城市桥梁监测蓝图依赖核对&quot;,
-  &quot;mcpSources&quot;: [
-    &quot;is3_config_mcp&quot;
-  ],
-  &quot;dictionaries&quot;: [
-    {
-      &quot;dictCode&quot;: &quot;guide_bridge_objects&quot;,
-      &quot;version&quot;: &quot;1&quot;,
-      &quot;kind&quot;: &quot;general&quot;,
-      &quot;label&quot;: &quot;城市桥梁监测对象字典&quot;,
-      &quot;fields&quot;: [
-        {
-          &quot;code&quot;: &quot;objectId&quot;,
-          &quot;name&quot;: &quot;对象编号&quot;,
-          &quot;dataType&quot;: &quot;string&quot;,
-          &quot;tag&quot;: &quot;attr&quot;
-        },
-        {
-          &quot;code&quot;: &quot;name&quot;,
-          &quot;name&quot;: &quot;对象名称&quot;,
-          &quot;dataType&quot;: &quot;string&quot;,
-          &quot;tag&quot;: &quot;attr&quot;
-        }
-      ]
-    }
-  ],
-  &quot;modelJobs&quot;: [
-    {
-      &quot;jobId&quot;: &quot;DAG-BRIDGE-01-JOB&quot;,
-      &quot;modelId&quot;: &quot;DAG-BRIDGE-01-MODEL&quot;,
-      &quot;version&quot;: &quot;1&quot;,
-      &quot;layerRole&quot;: &quot;interactive&quot;,
-      &quot;sourceFormat&quot;: &quot;gltf&quot;,
-      &quot;sourceAsset&quot;: {
-        &quot;assetId&quot;: &quot;MODEL-BRIDGE&quot;,
-        &quot;version&quot;: &quot;1&quot;
-      },
-      &quot;engineMode&quot;: &quot;builtin&quot;,
-      &quot;spatialTransform&quot;: {
-        &quot;crs&quot;: &quot;ENU&quot;,
-        &quot;originLonLat&quot;: [
-          121.5,
-          31.28
-        ]
-      }
-    }
-  ],
-  &quot;iotTasks&quot;: [
-    {
-      &quot;taskCode&quot;: &quot;DAG-BRIDGE-01-IOT&quot;,
-      &quot;productId&quot;: &quot;GUIDE-BRIDGE-DEVICE&quot;,
-      &quot;productVersion&quot;: &quot;1&quot;,
-      &quot;targetDictCode&quot;: &quot;guide_bridge_observations&quot;,
-      &quot;protocol&quot;: &quot;mqtt&quot;,
-      &quot;endpoint&quot;: {
-        &quot;host&quot;: &quot;mosquitto-mqtt&quot;,
-        &quot;port&quot;: 1883,
-        &quot;topic&quot;: &quot;is3/guide/bridge/dag&quot;
-      },
-      &quot;desiredState&quot;: &quot;online&quot;
-    }
-  ],
-  &quot;twinGroups&quot;: [
-    {
-      &quot;groupId&quot;: &quot;DAG-BRIDGE-01-TWINS&quot;,
-      &quot;templateCode&quot;: &quot;GUIDE-BRIDGE-TWIN&quot;,
-      &quot;label&quot;: &quot;城市桥梁监测复核组&quot;,
-      &quot;modelId&quot;: &quot;DAG-BRIDGE-01-MODEL&quot;,
-      &quot;mainDictCode&quot;: &quot;guide_bridge_objects&quot;,
-      &quot;mainDictVersion&quot;: &quot;1&quot;,
-      &quot;filter&quot;: {
-        &quot;kind&quot;: &quot;component&quot;
-      },
-      &quot;subBindings&quot;: [
-        {
-          &quot;subName&quot;: &quot;实测&quot;,
-          &quot;subType&quot;: &quot;guide_bridge_observations&quot;,
-          &quot;category&quot;: &quot;telemetry&quot;
-        },
-        {
-          &quot;subName&quot;: &quot;成果&quot;,
-          &quot;subType&quot;: &quot;CRACK-OBS&quot;,
-          &quot;category&quot;: &quot;simulation&quot;
-        }
-      ]
-    }
-  ],
-  &quot;sceneDraft&quot;: {
-    &quot;sceneId&quot;: &quot;DAG-BRIDGE-01-SCENE&quot;,
-    &quot;version&quot;: &quot;1&quot;,
-    &quot;model&quot;: {
-      &quot;assetId&quot;: &quot;MODEL-BRIDGE&quot;,
-      &quot;version&quot;: &quot;1&quot;
-    },
-    &quot;gridVersion&quot;: &quot;G-B1&quot;,
-    &quot;layers&quot;: [
-      &quot;model&quot;,
-      &quot;observations&quot;,
-      &quot;result&quot;
-    ],
-    &quot;breaksM&quot;: [],
-    &quot;colorRamp&quot;: [
-      &quot;#2879A9&quot;
-    ],
-    &quot;noData&quot;: -9999,
-    &quot;rawUnit&quot;: &quot;m&quot;,
-    &quot;timeField&quot;: &quot;simulationTime&quot;,
-    &quot;objectId&quot;: &quot;SPAN-01&quot;,
-    &quot;scopeObjectIds&quot;: [
-      &quot;SPAN-01&quot;
-    ],
-    &quot;view&quot;: {
-      &quot;crs&quot;: &quot;ENU&quot;,
-      &quot;eye&quot;: [
-        100,
-        -550,
-        220
-      ],
-      &quot;target&quot;: [
-        0,
-        0,
-        0
-      ],
-      &quot;fovDeg&quot;: 45
-    },
-    &quot;layerBindings&quot;: [
-      {
-        &quot;layerId&quot;: &quot;model&quot;,
-        &quot;mode&quot;: &quot;originalModel&quot;,
-        &quot;asset&quot;: {
-          &quot;assetId&quot;: &quot;MODEL-BRIDGE&quot;,
-          &quot;version&quot;: &quot;1&quot;
-        }
-      },
-      {
-        &quot;layerId&quot;: &quot;observations&quot;,
-        &quot;mode&quot;: &quot;pointSeries&quot;,
-        &quot;pointId&quot;: &quot;C01&quot;
-      },
-      {
-        &quot;layerId&quot;: &quot;result&quot;,
-        &quot;mode&quot;: &quot;nodeValues&quot;,
-        &quot;resultId&quot;: &quot;FEM-BASE&quot;,
-        &quot;gridVersion&quot;: &quot;G-B1&quot;
-      }
-    ],
-    &quot;engineMode&quot;: &quot;builtin&quot;
-  },
-  &quot;needsHumanConfirm&quot;: [
-    &quot;核对本工程 MODEL-BRIDGE v1、主对象 SPAN-01 与测点 C01&quot;
-  ]
-}</code></pre><button type="button" class="copy">复制</button></div><figure><a href="images/dag-bridge-preview.png" target="_blank" rel="noopener"><img loading="lazy" width="1500" height="960" src="images/dag-bridge-preview.png" alt="城市桥梁监测的预检结果和依赖图"></a><figcaption>城市桥梁监测的预检结果和依赖图。点击可查看原图。</figcaption></figure></details><details class="dag-example" id="dag-energy"><summary>四平路建筑能耗 · 完整蓝图 JSON</summary><p>图书馆 SPL_093 与电表 METER-SPL_093。原建筑几何转换的 glTF 匹配 4 栋楼；孪生组关联 CAMPUS-INTENSITY，驾驶舱按建筑显示能耗强度。 <a href="03-四平路建筑能耗.html#step-13">打开本案例驾驶舱核对步骤</a></p><div class="cmd"><pre><code>{
-  &quot;blueprintId&quot;: &quot;DAG-ENERGY-01&quot;,
-  &quot;version&quot;: &quot;1&quot;,
-  &quot;intentSummary&quot;: &quot;四平路建筑能耗蓝图依赖核对&quot;,
-  &quot;mcpSources&quot;: [
-    &quot;is3_config_mcp&quot;
-  ],
-  &quot;dictionaries&quot;: [
-    {
-      &quot;dictCode&quot;: &quot;guide_energy_objects&quot;,
-      &quot;version&quot;: &quot;1&quot;,
-      &quot;kind&quot;: &quot;general&quot;,
-      &quot;label&quot;: &quot;四平路建筑能耗对象字典&quot;,
-      &quot;fields&quot;: [
-        {
-          &quot;code&quot;: &quot;objectId&quot;,
-          &quot;name&quot;: &quot;对象编号&quot;,
-          &quot;dataType&quot;: &quot;string&quot;,
-          &quot;tag&quot;: &quot;attr&quot;
-        },
-        {
-          &quot;code&quot;: &quot;name&quot;,
-          &quot;name&quot;: &quot;对象名称&quot;,
-          &quot;dataType&quot;: &quot;string&quot;,
-          &quot;tag&quot;: &quot;attr&quot;
-        }
-      ]
-    }
-  ],
-  &quot;modelJobs&quot;: [
-    {
-      &quot;jobId&quot;: &quot;DAG-ENERGY-01-JOB&quot;,
-      &quot;modelId&quot;: &quot;DAG-ENERGY-01-MODEL&quot;,
-      &quot;version&quot;: &quot;1&quot;,
-      &quot;layerRole&quot;: &quot;interactive&quot;,
-      &quot;sourceFormat&quot;: &quot;gltf&quot;,
-      &quot;sourceAsset&quot;: {
-        &quot;assetId&quot;: &quot;MODEL-CAMPUS&quot;,
-        &quot;version&quot;: &quot;1&quot;
-      },
-      &quot;engineMode&quot;: &quot;builtin&quot;,
-      &quot;spatialTransform&quot;: {
-        &quot;crs&quot;: &quot;ENU&quot;,
-        &quot;originLonLat&quot;: [
-          121.49563,
-          31.285377
-        ]
-      }
-    }
-  ],
-  &quot;iotTasks&quot;: [
-    {
-      &quot;taskCode&quot;: &quot;DAG-ENERGY-01-IOT&quot;,
-      &quot;productId&quot;: &quot;GUIDE-ENERGY-DEVICE&quot;,
-      &quot;productVersion&quot;: &quot;1&quot;,
-      &quot;targetDictCode&quot;: &quot;guide_energy_observations&quot;,
-      &quot;protocol&quot;: &quot;mqtt&quot;,
-      &quot;endpoint&quot;: {
-        &quot;host&quot;: &quot;mosquitto-mqtt&quot;,
-        &quot;port&quot;: 1883,
-        &quot;topic&quot;: &quot;is3/guide/energy/dag&quot;
-      },
-      &quot;desiredState&quot;: &quot;online&quot;
-    }
-  ],
-  &quot;twinGroups&quot;: [
-    {
-      &quot;groupId&quot;: &quot;DAG-ENERGY-01-TWINS&quot;,
-      &quot;templateCode&quot;: &quot;GUIDE-ENERGY-TWIN&quot;,
-      &quot;label&quot;: &quot;四平路建筑能耗复核组&quot;,
-      &quot;modelId&quot;: &quot;DAG-ENERGY-01-MODEL&quot;,
-      &quot;mainDictCode&quot;: &quot;guide_energy_objects&quot;,
-      &quot;mainDictVersion&quot;: &quot;1&quot;,
-      &quot;filter&quot;: {
-        &quot;kind&quot;: &quot;facility&quot;
-      },
-      &quot;subBindings&quot;: [
-        {
-          &quot;subName&quot;: &quot;实测&quot;,
-          &quot;subType&quot;: &quot;guide_energy_observations&quot;,
-          &quot;category&quot;: &quot;telemetry&quot;
-        },
-        {
-          &quot;subName&quot;: &quot;成果&quot;,
-          &quot;subType&quot;: &quot;CAMPUS-INTENSITY&quot;,
-          &quot;category&quot;: &quot;simulation&quot;
-        }
-      ]
-    }
-  ],
-  &quot;sceneDraft&quot;: {
-    &quot;sceneId&quot;: &quot;DAG-ENERGY-01-SCENE&quot;,
-    &quot;version&quot;: &quot;1&quot;,
-    &quot;model&quot;: {
-      &quot;assetId&quot;: &quot;MODEL-CAMPUS&quot;,
-      &quot;version&quot;: &quot;1&quot;
-    },
-    &quot;gridVersion&quot;: &quot;twin-bldg-v1&quot;,
-    &quot;layers&quot;: [
-      &quot;model&quot;,
-      &quot;observations&quot;
-    ],
-    &quot;breaksM&quot;: [],
-    &quot;colorRamp&quot;: [
-      &quot;#2879A9&quot;
-    ],
-    &quot;noData&quot;: -9999,
-    &quot;rawUnit&quot;: &quot;kWh/m2&quot;,
-    &quot;timeField&quot;: &quot;simulationTime&quot;,
-    &quot;objectId&quot;: &quot;SPL_093&quot;,
-    &quot;scopeObjectIds&quot;: [
-      &quot;SPL_093&quot;,
-      &quot;AREA-SPL&quot;,
-      &quot;SPL_088&quot;,
-      &quot;SPL_092&quot;,
-      &quot;SPL_094&quot;
-    ],
-    &quot;view&quot;: {
-      &quot;crs&quot;: &quot;ENU&quot;,
-      &quot;eye&quot;: [
-        100,
-        -550,
-        220
-      ],
-      &quot;target&quot;: [
-        0,
-        0,
-        0
-      ],
-      &quot;fovDeg&quot;: 45
-    },
-    &quot;layerBindings&quot;: [
-      {
-        &quot;layerId&quot;: &quot;model&quot;,
-        &quot;mode&quot;: &quot;originalModel&quot;,
-        &quot;asset&quot;: {
-          &quot;assetId&quot;: &quot;MODEL-CAMPUS&quot;,
-          &quot;version&quot;: &quot;1&quot;
-        }
-      },
-      {
-        &quot;layerId&quot;: &quot;observations&quot;,
-        &quot;mode&quot;: &quot;pointSeries&quot;,
-        &quot;pointId&quot;: &quot;METER-SPL_093&quot;
-      }
-    ],
-    &quot;engineMode&quot;: &quot;builtin&quot;
-  },
-  &quot;needsHumanConfirm&quot;: [
-    &quot;核对本工程 MODEL-CAMPUS v1、主对象 SPL_093 与测点 METER-SPL_093&quot;
-  ]
-}</code></pre><button type="button" class="copy">复制</button></div><figure><a href="images/dag-energy-preview.png" target="_blank" rel="noopener"><img loading="lazy" width="1500" height="960" src="images/dag-energy-preview.png" alt="四平路建筑能耗的预检结果和依赖图"></a><figcaption>四平路建筑能耗的预检结果和依赖图。点击可查看原图。</figcaption></figure></details><figure><a href="images/dag-water-committed.png" target="_blank" rel="noopener"><img loading="lazy" width="1500" height="960" src="images/dag-water-committed.png" alt="独立工程与数据管理员批准后的分支收据和场景编号"></a><figcaption>独立工程与数据管理员批准后的分支收据和场景编号。点击可查看原图。</figcaption></figure>
-<details class="dag-example"><summary>阻止提交、403、版本冲突如何处理</summary>
-<dl><dt>页面标「有阻止提交项」</dt><dd>即使预检请求返回 200，也要看状态是否为 <code>blocked</code>。例如源资产缺失，先在「数据基座 → 文件与数据管理」核对本工程下的编号和版本，再由草拟人重新预检。</dd>
-<dt>草案内容有修改</dt><dd>页面显示「待重新预览」。已经向服务端登记的草案如要修改 JSON，应给蓝图新的 <code>version</code>；重做已成功提交的示例则把整份 JSON 中同一 <code>DAG-…-01</code> 前缀统一换为新前缀，使新建资源也有独立编号。保留源资产、产品和字典编号。</dd>
-<dt>403 或依赖版本已变化</dt><dd>先核对入口、当前项目、账号与岗位。配置助手只能预检；同一账号切岗仍是原草拟人。若提交时报告 <code>409 VERSION_CONFLICT</code>，先查该版是否已提交；依赖发生变化时由草拟人重新预检，再由另一人按照最新确认项复核。</dd>
-<dt>预检在场景配置处阻断</dt><dd>按提示的字段路径核对 <code>sceneDraft</code> 的视点、阈值和图层。阈值必须递增，色标个数须等于阈值个数加一。修正输入后重新预检，批准时平台会再次核对资源版本和场景规则。</dd></dl>
-<figure><a href="images/dag-water-blocked.png" target="_blank" rel="noopener"><img loading="lazy" width="1500" height="960" src="images/dag-water-blocked.png" alt="模型资产未登记时的阻止提交项和禁用提交按钮"></a><figcaption>模型资产未登记时的阻止提交项和禁用提交按钮。点击可查看原图。</figcaption></figure></details></section><section class="step" id="portable-configuration"><h2>从空白工程配置泵站双指标</h2>
-<p>本例使用自建泵房模型、场地图、标高网格和模拟采样，适合检查一个新业务能否使用同一套程序。
+</section><p><a href="#portable-configuration">第四业务练习 · 泵站双指标与跨日回放</a></p><section id="blueprint-dag" class="step dag-guide">
+<h2>智能体蓝图怎么用</h2>
+<p><strong>蓝图是一份给同事审核的场景配置方案。</strong>比如要在地图上查看沙田北入口积水，助手会根据已发布的场景，列出要核对的入口、图层和数据来源。你可以先看方案，再决定是否交给同事审批。</p>
+<p>只想看水深，直接去「数字孪生 → 综合态势」。蓝图不会替你计算水深、采集数据或自动发布场景。第一次使用，做完下面的预检就可以停下，全程不用准备 JSON 文件。</p>
+<p><a href="#dag-water">跟着沙田试一次</a> · <a href="#blueprint-review">交给同事审批</a> · <a href="#dag-bridge">桥梁、四平为什么不能发送</a> · <a href="#blueprint-issues">常见问题</a> · <a href="#blueprint-existing">载入已有草案</a></p>
+<h3 id="dag-water">跟着沙田试一次</h3>
+<ol class="dag-steps">
+<li>顶部选「香港沙田防洪示范项目」，切到「工程与数据管理员」。有整个工程权限的业务运行员、物联接入工程师也能起草。只读巡检员可以查询。</li>
+<li>打开「系统管理 → 智能体蓝图」。在右侧选一个已启用、显示「已配置」的模型。先把「工程对象」留空，这样会在整个工程中查找可用场景。</li>
+<li>在「工程对话」点「生成蓝图」。这一步会检查场景并填好示例问题。看到可用的已发布场景后，把问题改成下面这句，再点「发送」。</li>
+</ol>
+<blockquote>请根据已发布的场景，列出查看沙田北入口积水深度需要核对的对象、图层和数据。</blockquote>
+<figure><a href="images/blueprint-shatin-form.png" target="_blank" rel="noopener"><img loading="lazy" src="images/blueprint-shatin-form.png" alt="沙田已找到可用场景，问题填好后可以发送"></a><figcaption>沙田已找到可用场景，问题填好后可以发送。点击可放大。</figcaption></figure>
+<p>等回复完成，向下找「场景配置方案」。如有多轮对话，点对应回复下的「打开蓝图」。先确认来源是你想看的场景，例如沙田的 SC-W 版本 1。对象、图层不对时，改写问题再生成。</p>
+<p><strong>点「预检蓝图」。</strong>系统会检查方案引用的资料是否齐全。展开「资源依赖明细」，看图层用到的模型、测点和成果。图中的箭头表示下面的项目要用到上面的资料。「本次无变更」表示本次沿用原有配置。底部的场景草案有自己的新编号。</p>
+<p>出现需要核对的事项时，逐条检查。看到「提交人工审批」可点击，说明预检通过。<strong>练习到这里就完成了。</strong>此时没有进入同事的审批队列，也没有改变驾驶舱。每次生成的文字和编号可能不同。</p>
+<figure><a href="images/blueprint-shatin-preview.png" target="_blank" rel="noopener"><img loading="lazy" src="images/blueprint-shatin-preview.png" alt="预检通过后可以看到场景草案、待核对的事项和提交按钮"></a><figcaption>预检通过后可以看到场景草案、待核对的事项和提交按钮。点击可放大。</figcaption></figure>
+<h3 id="blueprint-review">确实要保存新草稿时，再请同事审批</h3>
+<ol class="dag-steps">
+<li>草拟人点「提交人工审批」。看到「待独立复核」后，告诉同事工程名称和方案摘要。</li>
+<li>另一位有整个工程权限的工程与数据管理员或物联接入工程师，用自己的账号进入同一工程的「系统管理 → 智能体蓝图」。在右侧「工程蓝图」中选待复核的摘要，点「打开复核」。若刚收到通知，点「刷新」或重新进入页面。</li>
+<li>核对来源场景、对象、数据和每一项说明。确认无误后再逐项勾选，点「审批蓝图」。有疑问先请草拟人核实。同一账号切换岗位仍然不能审批自己的方案。</li>
+<li>看到「已审批」后核对新场景编号。系统保存的是一份新草稿，当前已发布的场景仍在使用。需要上线时，再由工程与数据管理员按该工程的场景发布流程核验。</li>
+</ol>
+<figure><a href="images/blueprint-review.png" target="_blank" rel="noopener"><img loading="lazy" src="images/blueprint-review.png" alt="隔离练习工程中另一位同事核对方案后，才能点击「审批蓝图」"></a><figcaption>隔离练习工程中另一位同事核对方案后，才能点击「审批蓝图」。点击可放大。</figcaption></figure>
+<h3 id="dag-bridge">桥梁和四平能看模型，为什么不能生成蓝图？</h3>
+<p id="dag-energy">驾驶舱可以把多份模型合在一起展示。生成蓝图还需要一份单独发布过的场景，供助手作为底稿。桥梁监测和四平路能耗示范工程目前只展示组合模型，未单独发布场景，所以「发送」会停用。这两处的合模页面没有单独发布按钮。</p>
+<p>看桥梁裂缝或楼栋能耗，请直接进「数字孪生 → 综合态势」。想练习生成方案，切换到有权限访问的沙田示范工程，再点一次「生成蓝图」。不用重复上传模型或反复点重试。</p>
+<figure><a href="images/blueprint-bridge.png" target="_blank" rel="noopener"><img loading="lazy" src="images/blueprint-bridge.png" alt="桥梁工程的提示说明了原因，并可直接打开本示例"></a><figcaption>桥梁工程的提示说明了原因，并可直接打开本示例。点击可放大。</figcaption></figure>
+<h3 id="blueprint-issues">遇到提示时怎么处理</h3>
+<ul>
+<li><strong>没有已发布场景。</strong>在支持发布场景的工程中，由工程与数据管理员打开「数字孪生 → 场景视图配置」，保存场景草稿，按页面要求核对数据后点「发布场景」。只保存草稿还不能用。返回蓝图页，点「重新检查」或重新进入。</li>
+<li><strong>找不到所选对象。</strong>例如沙田的北入口场景包含 ENT-01，未包含 NS23 隧道。若要查看北入口，换成 ENT-01 或清空「工程对象」，再点「发送」。若目标是隧道，先确认有包含它的已发布场景。清空选项不会给场景增加隧道。助手最多从最近 10 个已发布版本中查找。</li>
+<li><strong>暂时无法读取场景列表。</strong>先检查网络，点「重新检查」。读取失败时不必重复发布。</li>
+<li><strong>仍然不能发送。</strong>请确认问题已填写、当前岗位能起草、授权范围包含整个工程。模型不可用时请管理员检查「系统管理 → AI 模型配置」。</li>
+<li><strong>预检有阻断项。</strong>展开资源明细，按提示补齐缺少的资产或核对版本，再重新预检。预检通过也要由人判断方案是否合适。</li>
+</ul>
+<h3 id="blueprint-existing">页面下方的「配置草案」什么时候用？</h3>
+<p>这是给已有整套配置的工程做复核的入口，与上面的对话分开。日常从公网生成方案，只用上方的「生成蓝图 → 发送 → 预检蓝图」。</p>
+<p>在支持配置复核的内网或隔离练习环境，工程与数据管理员或物联接入工程师可以点「载入本工程草案 → 预览变更」。按钮不可用时，先确认工程是否带有预置草案。预览会保存检查记录。由另一位获授权同事核对同一版本，勾选待确认事项后才能「批准并提交」。涉及监听任务需由物联接入工程师复核。此操作可能写入字典、模型、采集任务和孪生组，练习时请停在预览。</p>
+<p><a href="#pump-blueprint">看泵站预置草案例子</a> · <a href="功能与列表操作.html#engineering-assistant">查看测点查询和预案检索方法</a></p>
+</section><section class="step" id="portable-configuration"><h2>从空白工程配置泵站双指标</h2>
+<p>这是独立的进阶练习，使用泵站专用资料包。沙田、桥梁和四平的日常配置不用做这一步。本例使用自建泵房模型、场地图、标高网格和模拟采样，适合检查一个新业务能否使用同一套程序。
 从离线手册的 packages 目录取 <code>is3-pump-configuration.zip</code>，解压最外层。保留里面的 <code>02-assets.zip</code>。</p>
 <ol>
 <li><strong>创建工程。</strong>工程与数据管理员进入「时空基座 → 项目管理」，点「+ 新建工程项目」，填写一个独立编号，例如 <code>PRJ-PUMP-TRAIN</code>。
 参照 <code>01-project.json</code> 填写经度 119.88、纬度 30.25、本地坐标系 RIDGE-ENU、高程基准 RIDGE-Z、网格尺寸 2 m。
 业务标签可自行填写。点「创建项目」，再点「立即切换至该项目」，记下总区编号。创建者需要邀请同事时，在「工程成员」中按账号授权。</li>
-<li><strong>登记模型和底图。</strong>进入「数据基座 → 文件与数据管理」，点「批量登记资料」，选择 <code>02-assets.zip</code> 后点「确认登记」。
+<li><strong>登记模型和底图。</strong>进入「数据基座 → 文件与数据管理」，点「更多操作 → 导入示例数据包 (ZIP)」，在「批量登记资料」中选择 <code>02-assets.zip</code> 后点「确认登记」。
 看到「资料已暂存」后点「预检配置」，核对图层、测点和规则的差异。点「发布配置」，等到「配置已生效」再继续。
 回到「时空基座 → 项目管理」，在「工程配置修订」核对当前版本和修订作者。若预检提示错误，按字段路径核对资产编号、版本和单位。若他人已发布修订，重新读取并预检。</li>
 <li><strong>建字典和台账。</strong>切换到工程与数据管理员，进入「数据基座 → 项目数据字典」，点「导入字典 JSON」。逐一导入、校验并发布 <code>03-dictionary-main.json</code>、
@@ -566,32 +120,34 @@ data-sha256="59fb9e812504642f2bb1446cc50c1e4437bbf3a97e64461ea33188f6a3e0b2d4" d
 <li><strong>在模型或 GIS 上布点。</strong>进入「物联基座 → 测点绑定」，选择「构件布点」，在左侧选择测点。
 选择「模型」或「GIS 地图」，点击对应的布点按钮。已有位置时点击「重新布点」。左键拖拽旋转，右键拖拽平移，滚轮缩放。
 单击构件或地形表面，在右侧核对坐标和位置来源，点「保存位置」。刷新后重选同一测点核对，重复为第二个点布设。</li>
-</ol><figure><a href="images/rebuild-pump-02-preflight.png" target="_blank" rel="noopener"><img loading="lazy" width="1512" height="982" src="images/rebuild-pump-02-preflight.png" alt="泵站资料暂存后，核对预检差异并发布"></a><figcaption>泵站资料暂存后，核对预检差异并发布。点击可放大。</figcaption></figure><figure><a href="images/rebuild-pump-03-active.png" target="_blank" rel="noopener"><img loading="lazy" width="1512" height="982" src="images/rebuild-pump-03-active.png" alt="泵站配置发布后的生效回执"></a><figcaption>泵站配置发布后的生效回执。点击可放大。</figcaption></figure><figure><a href="images/rebuild-pump-13-consolidated-binding.png" target="_blank" rel="noopener"><img loading="lazy" width="1512" height="982" src="images/rebuild-pump-13-consolidated-binding.png" alt="测点绑定中独立选择的泵站测点和设备构件"></a><figcaption>测点绑定中独立选择的泵站测点和设备构件。点击可放大。</figcaption></figure>
+</ol><figure><a href="images/rebuild-pump-02-preflight.png" target="_blank" rel="noopener"><img loading="lazy" src="images/rebuild-pump-02-preflight.png" alt="泵站资料暂存后，核对预检差异并发布"></a><figcaption>泵站资料暂存后，核对预检差异并发布。点击可放大。</figcaption></figure><figure><a href="images/rebuild-pump-03-active.png" target="_blank" rel="noopener"><img loading="lazy" src="images/rebuild-pump-03-active.png" alt="泵站配置发布后的生效回执"></a><figcaption>泵站配置发布后的生效回执。点击可放大。</figcaption></figure><figure><a href="images/rebuild-pump-13-consolidated-binding.png" target="_blank" rel="noopener"><img loading="lazy" src="images/rebuild-pump-13-consolidated-binding.png" alt="测点绑定中独立选择的泵站测点和设备构件（以往实测图，菜单位置以本节文字为准）"></a><figcaption>测点绑定中独立选择的泵站测点和设备构件（以往实测图，菜单位置以本节文字为准）。点击可放大。</figcaption></figure>
 <p>例图中，VS-P17 点在 MOTOR-AX 模型表面，坐标按模型局部米制保存；LS-4 点在 SITE-GRID 地图上，经纬度和 RIDGE-Z 高程随关联保存。
-重新登录后选择 VS-P17 会返回高亮的模型表面，选择 LS-4 会返回地图标记。自行布点时，坐标随点击位置而变。</p><figure><a href="images/rebuild-pump-13a-model-placement.png" target="_blank" rel="noopener"><img loading="lazy" width="1512" height="982" src="images/rebuild-pump-13a-model-placement.png" alt="在 MOTOR-AX 表面实际拾取后保存的坐标"></a><figcaption>在 MOTOR-AX 表面实际拾取后保存的坐标。点击可放大。</figcaption></figure><figure><a href="images/rebuild-pump-13b-gis-placement.png" target="_blank" rel="noopener"><img loading="lazy" width="1512" height="982" src="images/rebuild-pump-13b-gis-placement.png" alt="给 LS-4 在场地正射图上选点并保存高程"></a><figcaption>给 LS-4 在场地正射图上选点并保存高程。点击可放大。</figcaption></figure>
+重新登录后选择 VS-P17 会返回高亮的模型表面，选择 LS-4 会返回地图标记。自行布点时，坐标随点击位置而变。</p><figure><a href="images/rebuild-pump-13a-model-placement.png" target="_blank" rel="noopener"><img loading="lazy" src="images/rebuild-pump-13a-model-placement.png" alt="在 MOTOR-AX 表面实际拾取后保存的坐标（以往实测图，菜单位置以本节文字为准）"></a><figcaption>在 MOTOR-AX 表面实际拾取后保存的坐标（以往实测图，菜单位置以本节文字为准）。点击可放大。</figcaption></figure><figure><a href="images/rebuild-pump-13b-gis-placement.png" target="_blank" rel="noopener"><img loading="lazy" src="images/rebuild-pump-13b-gis-placement.png" alt="给 LS-4 在场地正射图上选点并保存高程（以往实测图，菜单位置以本节文字为准）"></a><figcaption>给 LS-4 在场地正射图上选点并保存高程（以往实测图，菜单位置以本节文字为准）。点击可放大。</figcaption></figure>
 <h3>读取成果与跨日复演</h3>
-<p>在「分析基座 → 分析任务」依次受理并接收 <code>SERIES-VEL → TREND-VEL</code> 和 <code>SERIES-HEAD → TREND-HEAD</code>。
-进入「数字孪生 → 场景视图配置」核验和发布模型图层，再打开「数字孪生 → 综合态势」，读取对象与成果。分别切换振动速度和液位，
+<p>切到「业务运行员」，在「分析基座 → 分析任务」左侧依次选中两项运行。每项先点「提交当前运行」，计算成功后点「接收并核验成果」。核对运行与成果编号 <code>SERIES-VEL → TREND-VEL</code> 和 <code>SERIES-HEAD → TREND-HEAD</code>。
+进入「数字孪生 → 场景视图配置」核对组合模型和图层，再打开「数字孪生 → 综合态势」，读取对象与成果。分别切换振动速度和液位，
 选择对应的测点或在视口拾取标记，核对定位、高亮与详情。逐一选择时间或连续播放，数值如下。时间均为 UTC+8。</p>
 <table><thead><tr><th scope="col">模拟时间</th><th scope="col">轴承振动速度</th><th scope="col">集水井液位</th></tr></thead>
 <tbody><tr><td>2028-03-10 23:52</td><td>1.40 mm/s</td><td>0.42 m</td></tr>
-<tr><td>03-10 23:59</td><td>4.80 mm/s</td><td>1.08 m</td></tr><tr><td>03-11 00:13</td><td>2.10 mm/s</td><td>0.64 m</td></tr></tbody></table><figure><a href="images/rebuild-pump-18-cockpit-motor-ax.png" target="_blank" rel="noopener"><img loading="lazy" width="1512" height="982" src="images/rebuild-pump-18-cockpit-motor-ax.png" alt="振动速度的工程构件、单位和时刻"></a><figcaption>振动速度的工程构件、单位和时刻。点击可放大。</figcaption></figure><figure><a href="images/rebuild-pump-18-cockpit-wet-well.png" target="_blank" rel="noopener"><img loading="lazy" width="1512" height="982" src="images/rebuild-pump-18-cockpit-wet-well.png" alt="切换至液位后的集水井、单位和时刻"></a><figcaption>切换至液位后的集水井、单位和时刻。点击可放大。</figcaption></figure>
-<h3>交接液位成果并核对蓝图</h3>
-<p>切换至业务运行员，在「应急协同 → 车载同步」核对集水井对象和许可服务，点击「签发离线清单」和「提交选传清单」。
-依次点击「选取已登记文件」，确认界面显示与清单摘要一致后点「上传待补文件」。批次已接收后点「查询本机成果」，应回读 0.42、1.08、0.64 m 三帧。
-若中途断开，回到原批次点「核对批次」，继续上传剩余文件。</p><figure><a href="images/rebuild-pump-23-offline-transfer.png" target="_blank" rel="noopener"><img loading="lazy" width="1512" height="982" src="images/rebuild-pump-23-offline-transfer.png" alt="泵站成果文件验收及跨午夜液位回读"></a><figcaption>泵站成果文件验收及跨午夜液位回读。点击可放大。</figcaption></figure>
-<p>切换至工程与数据管理员，在「系统管理 → 智能体蓝图」点「载入本工程草案」，核对草案 BP-RIDGE 及场景 RIDGE-REVIEW，
-点「预览变更」。在依赖图中查看本工程引用的字典、模型与场景。正式提交需要另一位获授权人员复核。</p><figure><a href="images/rebuild-pump-24-blueprint-graph.png" target="_blank" rel="noopener"><img loading="lazy" width="1512" height="982" src="images/rebuild-pump-24-blueprint-graph.png" alt="泵站的蓝图和待复核依赖"></a><figcaption>泵站的蓝图和待复核依赖。点击可放大。</figcaption></figure>
+<tr><td>03-10 23:59</td><td>4.80 mm/s</td><td>1.08 m</td></tr><tr><td>03-11 00:13</td><td>2.10 mm/s</td><td>0.64 m</td></tr></tbody></table><figure><a href="images/rebuild-pump-18-cockpit-motor-ax.png" target="_blank" rel="noopener"><img loading="lazy" src="images/rebuild-pump-18-cockpit-motor-ax.png" alt="振动速度的工程构件、单位和时刻（以往实测图，菜单位置以本节文字为准）"></a><figcaption>振动速度的工程构件、单位和时刻（以往实测图，菜单位置以本节文字为准）。点击可放大。</figcaption></figure><figure><a href="images/rebuild-pump-18-cockpit-wet-well.png" target="_blank" rel="noopener"><img loading="lazy" src="images/rebuild-pump-18-cockpit-wet-well.png" alt="切换至液位后的集水井、单位和时刻（以往实测图，菜单位置以本节文字为准）"></a><figcaption>切换至液位后的集水井、单位和时刻（以往实测图，菜单位置以本节文字为准）。点击可放大。</figcaption></figure>
+<h3 id="pump-transfer">交接液位成果并核对蓝图</h3>
+<p><strong>先核对顶部的工程和岗位。</strong>选择刚建的泵站工程，切到「业务运行员」。先完成上面的液位分析，确认已有 TREND-HEAD。只登记资料就提交选传清单，系统会因缺少对应的分析事件而拒绝接收。</p>
+<p>打开「应急协同 → 车载同步」，核对范围 RIDGE-HALL 和服务 FILE-REPLAY@1，点「签发离线清单」。保留本例的批次编号 SYNC-RIDGE-LEVEL，点「提交选传清单」。
+为三份待补文件逐一点击「选取已登记文件」，确认界面显示与清单摘要一致后点「上传待补文件」。看到「摘要校验通过，已归档」后，在「本地成果核查」核对编号 LOCAL-RESULT-RIDGE-LEVEL，点「查询本机成果」。应读到 23:52 的 0.42 m、23:59 的 1.08 m 和次日 00:13 的 0.64 m。
+若中途断开，回到原批次点「核对批次」，继续上传剩余文件。</p><figure><a href="images/rebuild-pump-23-offline-transfer.png" target="_blank" rel="noopener"><img loading="lazy" src="images/rebuild-pump-23-offline-transfer.png" alt="泵站工程以业务运行员回读三条液位，右侧可见批次归档状态"></a><figcaption>泵站工程以业务运行员回读三条液位，右侧可见批次归档状态。点击可放大。</figcaption></figure>
+<h3 id="pump-blueprint">在隔离练习环境预览泵站配置</h3>
+<p>泵站包带有一份配好的草案。在支持配置复核的内网或隔离练习环境中，切换至「工程与数据管理员」，打开「系统管理 → 智能体蓝图」，下滚到「配置草案」，点「载入本工程草案」和「预览变更」。核对蓝图 BP-RIDGE、场景 RIDGE-REVIEW 和「预览通过」。展开「资源依赖明细」检查引用。练习到这里结束。</p>
+<p>公网的「预览变更」受限。要在公网练习，请按<a href="#dag-water">沙田示例</a>使用上方的工程对话，点「预检蓝图」。</p><figure><a href="images/rebuild-pump-24-blueprint-graph.png" target="_blank" rel="noopener"><img loading="lazy" src="images/rebuild-pump-24-blueprint-graph.png" alt="泵站的蓝图和待复核依赖"></a><figcaption>泵站的蓝图和待复核依赖。点击可放大。</figcaption></figure>
 <h3>对集水井液位作出研判并验证终端回执</h3>
 <p>业务运行员在「应急协同 → 风险研判」点击「读取研判数据」。对照上表核对 LS-4 的三个时刻。阈值为 0.90 m，23:59 的 1.08 m 超限，
-次日 00:13 的 0.64 m 已回落。页内的成果编号应为 TREND-HEAD，单位为 m。</p><figure><a href="images/rebuild-pump-25-duty-triage.png" target="_blank" rel="noopener"><img loading="lazy" width="1512" height="982" src="images/rebuild-pump-25-duty-triage.png" alt="三帧集水井液位、对应的测点和阈值"></a><figcaption>三帧集水井液位、对应的测点和阈值。点击可放大。</figcaption></figure>
+次日 00:13 的 0.64 m 已回落。页内的成果编号应为 TREND-HEAD，单位为 m。</p><figure><a href="images/rebuild-pump-25-duty-triage.png" target="_blank" rel="noopener"><img loading="lazy" src="images/rebuild-pump-25-duty-triage.png" alt="三帧集水井液位、对应的测点和阈值"></a><figcaption>三帧集水井液位、对应的测点和阈值。点击可放大。</figcaption></figure>
 <p>进入「应急协同 → 预案与疏散」，点「匹配候选预案」，核对泵站条款 RIDGE-CHECK v1 和适用对象 WET-WELL。
-填写人工研判意见，勾选「已核对所选条款与适用范围」，点击「生成模拟草稿」。记下 RIDGE-NOTICE 及版本号。</p><figure><a href="images/rebuild-pump-26-duty-draft.png" target="_blank" rel="noopener"><img loading="lazy" width="1512" height="982" src="images/rebuild-pump-26-duty-draft.png" alt="匹配泵站条款并生成指向 RIDGE-SCREEN 的草稿"></a><figcaption>匹配泵站条款并生成指向 RIDGE-SCREEN 的草稿。点击可放大。</figcaption></figure>
+填写人工研判意见，勾选「已核对所选条款与适用范围」，点击「生成模拟草稿」。记下 RIDGE-NOTICE 及版本号。</p><figure><a href="images/rebuild-pump-26-duty-draft.png" target="_blank" rel="noopener"><img loading="lazy" src="images/rebuild-pump-26-duty-draft.png" alt="匹配泵站条款并生成指向 RIDGE-SCREEN 的草稿（以往实测图，菜单位置以本节文字为准）"></a><figcaption>匹配泵站条款并生成指向 RIDGE-SCREEN 的草稿（以往实测图，菜单位置以本节文字为准）。点击可放大。</figcaption></figure>
 <ol><li>独立签发人使用自己的账号，进入「应急协同 → 预警签发」，输入 RIDGE-NOTICE 并读取。复核草拟人、内容、目标 RIDGE-SCREEN 及有效期后点「批准此版本」。</li>
 <li>调度器使用服务凭据分发已批准版本，终端适配端提交送达与实显凭证。</li>
-<li>业务运行员重新读取 RIDGE-NOTICE。在终端时间线中核对分发受理、网络送达和实显三项记录，最后一项应显示 SCREEN-PROOF v1。此练习使用内网或独立演练沙箱中的模拟终端。</li></ol><figure><a href="images/rebuild-pump-27-duty-receipt.png" target="_blank" rel="noopener"><img loading="lazy" width="1512" height="982" src="images/rebuild-pump-27-duty-receipt.png" alt="模拟分发、送达与经证明文件核验的实显记录"></a><figcaption>模拟分发、送达与经证明文件核验的实显记录。点击可放大。</figcaption></figure>
-<h3>导出、复建与恢复修订</h3><p>进入「时空基座 → 项目管理」，在「工程配置修订」点击「导出当前配置」，保存 <code>project-setup.json</code>。
+<li>业务运行员重新读取 RIDGE-NOTICE。在终端时间线中核对分发受理、网络送达和实显三项记录，最后一项应显示 SCREEN-PROOF v1。此练习使用内网或独立演练沙箱中的模拟终端。</li></ol><figure><a href="images/rebuild-pump-27-duty-receipt.png" target="_blank" rel="noopener"><img loading="lazy" src="images/rebuild-pump-27-duty-receipt.png" alt="模拟分发、送达与经证明文件核验的实显记录（以往实测图，菜单位置以本节文字为准）"></a><figcaption>模拟分发、送达与经证明文件核验的实显记录（以往实测图，菜单位置以本节文字为准）。点击可放大。</figcaption></figure>
+<h3>导出、复建与恢复修订</h3><p>进入「时空基座 → 项目管理」，在「工程配置修订」点「查看配置」，向下找到并点击「导出当前配置」，保存 <code>project-setup.json</code>。
 导出文件记录能力、指标、通道、时刻以及版本化的资产引用。模型、影像和测点报文随原案例资料包提供。用不同编号和业务标签再建一个空白工程，
-按上面的步骤登记同一批资料。回到「工程配置修订」，选择导出的 JSON，填写新修订号，先预检、后发布。重新打开「物联基座 → 数据查看」和「数字孪生 → 综合态势」，
-按上表逐项核对两个工程。要恢复先前发布内容，在「修订记录」选对应版本，点击「切换到此修订」，核对当前版本。</p><figure><a href="images/rebuild-pump-configuration-export.png" target="_blank" rel="noopener"><img loading="lazy" width="1512" height="982" src="images/rebuild-pump-configuration-export.png" alt="工程配置修订和导出入口"></a><figcaption>工程配置修订和导出入口。点击可放大。</figcaption></figure></section><footer class="foot">iS3 数字孪生工作台 · 三案例配置与复演</footer></main>
+按上面的步骤登记同一批资料。回到「工程配置修订」，点「查看配置」，选择导出的 JSON，填写新修订号，先预检、后发布。重新打开「物联基座 → 数据查看」和「数字孪生 → 综合态势」，
+按上表逐项核对两个工程。要恢复先前发布内容，在「修订记录」选对应版本，点击「切换到此修订」，核对当前版本。</p><figure><a href="images/rebuild-pump-configuration-export.png" target="_blank" rel="noopener"><img loading="lazy" src="images/rebuild-pump-configuration-export.png" alt="工程配置修订和导出入口"></a><figcaption>工程配置修订和导出入口。点击可放大。</figcaption></figure></section><footer class="foot">iS3 数字孪生工作台 · 三案例配置与复演</footer></main>
 </body></html>

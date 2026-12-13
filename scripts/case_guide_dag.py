@@ -1,106 +1,55 @@
-"""从同一份案例包构建手册中的蓝图，供读者复制并在新工程复验。"""
+"""用已核验的工程画面说明蓝图的生成、预检和人工审批。"""
 from html import escape
-import io
-import json
-import zipfile
 
 
-def blueprint(key, package):
-    with zipfile.ZipFile(package) as files:
-        project = json.loads(files.read("01-project.json"))
-        dictionary = json.loads(files.read("03-dictionary-main.json"))
-        product = json.loads(files.read("06-product.json"))
-        with zipfile.ZipFile(io.BytesIO(files.read("02-assets.zip"))) as assets:
-            setup = json.loads(assets.read("project-setup.json"))
-            manifest_file = {"water": "WATER-BASE", "bridge": "BRIDGE-FEM", "energy": "CAMPUS-ENERGY"}[key]
-            manifest = json.loads(assets.read(f"manifest-{manifest_file}.json"))
-    prefix = "DAG-" + key.upper() + "-01"
-    twin = setup["twin"]
-    points = setup["iot"]["points"]
-    model_asset = {"assetId": setup["profile"]["registration"]["primaryAssetId"], "version": "1"}
-    focus = {"water": "ENT-01", "bridge": "SPAN-01", "energy": "SPL_093"}[key]
-    point = {"water": "PT-01", "bridge": "C01", "energy": "METER-SPL_093"}[key]
-    objects = [focus, manifest["objectId"]]
-    if key == "energy":
-        objects.extend(p["objectId"] for p in points.values())
-    layers = [{"layerId": "model", "mode": "originalModel", "asset": model_asset},
-              {"layerId": "observations", "mode": "pointSeries", "pointId": point}]
-    if key in ("water", "bridge"):
-        layers.append({"layerId": "result", "mode": "groundRaster" if key == "water" else "nodeValues",
-                       "resultId": manifest["resultId"], "gridVersion": manifest["gridVersion"]})
-    return {
-        "blueprintId": prefix, "version": "1", "intentSummary": project["name"] + "蓝图依赖核对",
-        "mcpSources": ["is3_config_mcp"], "dictionaries": [dictionary],
-        "modelJobs": [{"jobId": prefix + "-JOB", "modelId": prefix + "-MODEL", "version": "1",
-                       "layerRole": "interactive", "sourceFormat": "gltf", "sourceAsset": model_asset,
-                       "engineMode": "builtin", "spatialTransform": {"crs": project["localCrs"],
-                                       "originLonLat": [project["originLon"], project["originLat"]]}}],
-        "iotTasks": [{"taskCode": prefix + "-IOT", "productId": product["productId"],
-                      "productVersion": product["version"], "targetDictCode": product["dictionaryCode"],
-                      "protocol": "mqtt", "endpoint": {"host": "mosquitto-mqtt", "port": 1883,
-                      "topic": product["topic"] + "/dag"}, "desiredState": "online"}],
-        "twinGroups": [{"groupId": prefix + "-TWINS", "templateCode": twin["template"],
-                        "label": project["name"] + "复核组", "modelId": prefix + "-MODEL",
-                        "mainDictCode": dictionary["dictCode"], "mainDictVersion": dictionary["version"],
-                        "filter": {"kind": twin["kind"]},
-                        "subBindings": [{"subName": "实测", "subType": twin["telemetry"], "category": "telemetry"},
-                                        {"subName": "成果", "subType": twin["result"], "category": "simulation"}]}],
-        "sceneDraft": {"sceneId": prefix + "-SCENE", "version": "1", "model": model_asset,
-                       "gridVersion": manifest["gridVersion"], "layers": [layer["layerId"] for layer in layers],
-                       "breaksM": [], "colorRamp": ["#2879A9"], "noData": -9999, "rawUnit": manifest["unit"],
-                       "timeField": "simulationTime", "objectId": focus, "scopeObjectIds": list(dict.fromkeys(objects)),
-                       "view": {"crs": project["localCrs"], "eye": [100, -550, 220], "target": [0, 0, 0], "fovDeg": 45},
-                       "layerBindings": layers, "engineMode": "builtin"},
-        "needsHumanConfirm": [f"核对本工程 {model_asset['assetId']} v1、主对象 {focus} 与测点 {point}"],
-    }
+def screenshot(name, caption):
+    source = f"images/{name}.png"
+    text = escape(caption)
+    return (f'<figure><a href="{source}" target="_blank" rel="noopener">'
+            f'<img loading="lazy" src="{source}" alt="{text}"></a>'
+            f'<figcaption>{text}。点击可放大。</figcaption></figure>')
 
 
-def dag_chapter(cases, packages, inventory):
-    hints = {
-        "water": "北入口 ENT-01 与水尺 PT-01。栅格成果 WATER-REGION-OUT 使用 G-W1；匹配 1 个模型对象。",
-        "bridge": "中跨 SPAN-01 与裂缝测点 C01。用于孪生登记的 glTF 匹配 1 个中跨对象；节点位移取 FEM-BASE / G-B1。完整桥梁和测点 FBX 在案例合模页核对。",
-        "energy": "图书馆 SPL_093 与电表 METER-SPL_093。原建筑几何转换的 glTF 匹配 4 栋楼；孪生组关联 CAMPUS-INTENSITY，驾驶舱按建筑显示能耗强度。",
-    }
-    examples = []
-    for key, (path, name, _, _) in cases.items():
-        draft = blueprint(key, packages / inventory[key]["filename"])
-        source = escape(json.dumps(draft, ensure_ascii=False, indent=2))
-        examples.append(f'<details class="dag-example" id="dag-{key}"><summary>{name} · 完整蓝图 JSON</summary>'
-                        f'<p>{hints[key]} <a href="{path}#step-13">打开本案例驾驶舱核对步骤</a></p>'
-                        f'<div class="cmd"><pre><code>{source}</code></pre><button type="button" class="copy">复制</button></div>'
-                        f'{dag_figure(key + "-preview", name + "的预检结果和依赖图")}</details>')
-    return """<section id="blueprint-dag" class="step dag-guide"><h2>读懂蓝图 DAG</h2>
-<p>工作台中能直接看到依赖图的地方是「系统管理 → 智能体蓝图」。选好顶部工程，粘贴配置草案，点「预览变更」，中栏便会出现「蓝图依赖」。DAG 是有向无环图，箭头从前置配置指向使用它的下游配置。</p>
-<figure class="dag-map" aria-label="蓝图依赖关系">
-<div class="dag-branches"><strong>数据字典</strong><strong>模型转换</strong><strong>物联采集</strong></div>
-<div class="dag-merge"><span aria-hidden="true">↓</span><strong>孪生组</strong><span aria-hidden="true">↓</span><strong>场景草案</strong></div>
-<figcaption>三路配置并行预检。模型提供可匹配构件，字典定义字段，采集任务引用已登记的产品和目标字典。孪生组组织对象与数据，场景草案引用模型、图层和测点。箭头表示配置依赖；图中不显示任务进度或耗时。</figcaption></figure>
-<h3>从类型图追到真实资源</h3>
-<p>展开中栏「资源依赖明细」。每行箭头左侧是输入，右侧是使用它的资源。先找到当前工程的「原件 → 模型」，核对资产编号、版本和 SHA-256，再沿「模型 → 孪生组」核对选定的模型版本。场景可以直接引用模型文件、成果或测点，按明细中的实际箭头逐一核对。</p>
-<p>「已登记」的节点已有上游记录，「待写入」的节点将在批准后创建，「缺少前置」需要按错误提示补齐并重新预检。「等待成果」表示运行产生的数据尚待接收。批准回执保存本次预检的资源图，可以用同一组编号在模型作业、任务目录和图层来源中查证。</p>
-<h3>在预置蓝图练习环境操作</h3><ol class="dag-steps">
-<li>本节为独立的蓝图练习，需要预置原版案例的字典、产品及模型编号。三章复建无需执行本节。请准备两名具有练习工程权限的不同账号。公网可以阅读本章，预检和批准在内网同域名或本机沙箱操作。</li>
-<li>用已授权的人工账号登录，打开「系统管理 → 智能体蓝图」。展开下面对应案例，点「复制」，粘贴到「草案内容 JSON」。每份示例使用新蓝图、模型任务、采集任务、孪生组和场景编号，复用该案例已登记的字典、产品及模型文件。</li>
-<li>点「预览变更」。逐项核对蓝图编号、版本、三条分支、匹配模型对象数、孪生组和场景编号。空分支会标「本次无变更」。此时平台保存预检记录，业务配置在人工批准后写入。</li>
-<li>让另一名具有全项目范围的工程与数据管理员或物联接入人员登录同一工程。使用完全相同的 JSON 再点「预览变更」。逐项勾选「待人工确认事项」，再勾选「我已核对本版草案与待确认事项」，点「批准并提交」。</li>
-<li>右栏「已提交分支」给出各分支状态和场景编号。三个示例可核对 <code>data:published / model:published / iot:online / twin:published</code>。相同的已发布字典会复用。<code>iot:online</code> 代表任务配置状态，报文是否收到可在「物联基座 → 物联任务」核对。提交在同一事务内依次处理字典、模型、采集、孪生组，并保存场景草案。场景发布及显示核验按案例的「场景装配」步骤单独进行。</li>
-</ol><p>三个蓝图示例使用独立采集主题 <code>/dag</code> 和单色色标。三个新建工程的驾驶舱读数见各章「综合态势」步骤。</p>
-<h3>在推演运行树中查看父子关系</h3>
-<p>打开「分析基座 → 分析任务」，左侧「试验事件与派生运行」以缩进表示父子关系。点击节点，中间分别显示「计算」「成果接收」「场景显示」。逐个查看父、子运行和各自的成果编号。下列编号取自预置练习工程。新建工程的实际运行及成果以对应章节为准。</p>
-<ul><li><a href="01-香港沙田防洪.html#step-11">沙田防洪</a>：新建工程使用系统生成的 FLOOD-RUN 系列编号。预置案例的区域积水 <code>WATER-BASE</code> → 室内次生进水 <code>WATER-INDOOR</code>。子运行的关系为 <code>secondary</code>，成果编号为 <code>WATER-INDOOR-OUT</code>。</li>
-<li><a href="02-城市桥梁监测.html#step-11">桥梁监测</a>：<code>BRIDGE-FEM</code> → 复算 <code>BRIDGE-FEM-2</code>，关系为 <code>recompute</code>。分别核对 <code>FEM-BASE</code> 和 <code>FEM-SECOND</code>。裂缝运行 <code>BRIDGE-CRACK</code> 是另一个根节点。</li>
-<li><a href="03-四平路建筑能耗.html#step-11">四平路能耗</a>：<code>CAMPUS-ENERGY</code> 是一个独立根节点，成果为 <code>CAMPUS-INTENSITY</code>。四栋楼是模型对象，此例只需一条运行。</li></ul>
-""" + "".join(examples) + dag_figure("water-committed", "独立工程与数据管理员批准后的分支收据和场景编号") + """
-<details class="dag-example"><summary>阻止提交、403、版本冲突如何处理</summary>
-<dl><dt>页面标「有阻止提交项」</dt><dd>即使预检请求返回 200，也要看状态是否为 <code>blocked</code>。例如源资产缺失，先在「数据基座 → 文件与数据管理」核对本工程下的编号和版本，再由草拟人重新预检。</dd>
-<dt>草案内容有修改</dt><dd>页面显示「待重新预览」。已经向服务端登记的草案如要修改 JSON，应给蓝图新的 <code>version</code>；重做已成功提交的示例则把整份 JSON 中同一 <code>DAG-…-01</code> 前缀统一换为新前缀，使新建资源也有独立编号。保留源资产、产品和字典编号。</dd>
-<dt>403 或依赖版本已变化</dt><dd>先核对入口、当前项目、账号与岗位。配置助手只能预检；同一账号切岗仍是原草拟人。若提交时报告 <code>409 VERSION_CONFLICT</code>，先查该版是否已提交；依赖发生变化时由草拟人重新预检，再由另一人按照最新确认项复核。</dd>
-<dt>预检在场景配置处阻断</dt><dd>按提示的字段路径核对 <code>sceneDraft</code> 的视点、阈值和图层。阈值必须递增，色标个数须等于阈值个数加一。修正输入后重新预检，批准时平台会再次核对资源版本和场景规则。</dd></dl>
-""" + dag_figure("water-blocked", "模型资产未登记时的阻止提交项和禁用提交按钮") + "</details></section>"
-
-
-def dag_figure(name, caption):
-    source = f"images/dag-{name}.png"
-    return (f'<figure><a href="{source}" target="_blank" rel="noopener"><img loading="lazy" '
-            f'width="1500" height="960" src="{source}" alt="{caption}"></a>'
-            f'<figcaption>{caption}。点击可查看原图。</figcaption></figure>')
+def dag_chapter():
+    return """<section id="blueprint-dag" class="step dag-guide">
+<h2>智能体蓝图怎么用</h2>
+<p><strong>蓝图是一份给同事审核的场景配置方案。</strong>比如要在地图上查看沙田北入口积水，助手会根据已发布的场景，列出要核对的入口、图层和数据来源。你可以先看方案，再决定是否交给同事审批。</p>
+<p>只想看水深，直接去「数字孪生 → 综合态势」。蓝图不会替你计算水深、采集数据或自动发布场景。第一次使用，做完下面的预检就可以停下，全程不用准备 JSON 文件。</p>
+<p><a href="#dag-water">跟着沙田试一次</a> · <a href="#blueprint-review">交给同事审批</a> · <a href="#dag-bridge">桥梁、四平为什么不能发送</a> · <a href="#blueprint-issues">常见问题</a> · <a href="#blueprint-existing">载入已有草案</a></p>
+<h3 id="dag-water">跟着沙田试一次</h3>
+<ol class="dag-steps">
+<li>顶部选「香港沙田防洪示范项目」，切到「工程与数据管理员」。有整个工程权限的业务运行员、物联接入工程师也能起草。只读巡检员可以查询。</li>
+<li>打开「系统管理 → 智能体蓝图」。在右侧选一个已启用、显示「已配置」的模型。先把「工程对象」留空，这样会在整个工程中查找可用场景。</li>
+<li>在「工程对话」点「生成蓝图」。这一步会检查场景并填好示例问题。看到可用的已发布场景后，把问题改成下面这句，再点「发送」。</li>
+</ol>
+<blockquote>请根据已发布的场景，列出查看沙田北入口积水深度需要核对的对象、图层和数据。</blockquote>
+""" + screenshot("blueprint-shatin-form", "沙田已找到可用场景，问题填好后可以发送") + """
+<p>等回复完成，向下找「场景配置方案」。如有多轮对话，点对应回复下的「打开蓝图」。先确认来源是你想看的场景，例如沙田的 SC-W 版本 1。对象、图层不对时，改写问题再生成。</p>
+<p><strong>点「预检蓝图」。</strong>系统会检查方案引用的资料是否齐全。展开「资源依赖明细」，看图层用到的模型、测点和成果。图中的箭头表示下面的项目要用到上面的资料。「本次无变更」表示本次沿用原有配置。底部的场景草案有自己的新编号。</p>
+<p>出现需要核对的事项时，逐条检查。看到「提交人工审批」可点击，说明预检通过。<strong>练习到这里就完成了。</strong>此时没有进入同事的审批队列，也没有改变驾驶舱。每次生成的文字和编号可能不同。</p>
+""" + screenshot("blueprint-shatin-preview", "预检通过后可以看到场景草案、待核对的事项和提交按钮") + """
+<h3 id="blueprint-review">确实要保存新草稿时，再请同事审批</h3>
+<ol class="dag-steps">
+<li>草拟人点「提交人工审批」。看到「待独立复核」后，告诉同事工程名称和方案摘要。</li>
+<li>另一位有整个工程权限的工程与数据管理员或物联接入工程师，用自己的账号进入同一工程的「系统管理 → 智能体蓝图」。在右侧「工程蓝图」中选待复核的摘要，点「打开复核」。若刚收到通知，点「刷新」或重新进入页面。</li>
+<li>核对来源场景、对象、数据和每一项说明。确认无误后再逐项勾选，点「审批蓝图」。有疑问先请草拟人核实。同一账号切换岗位仍然不能审批自己的方案。</li>
+<li>看到「已审批」后核对新场景编号。系统保存的是一份新草稿，当前已发布的场景仍在使用。需要上线时，再由工程与数据管理员按该工程的场景发布流程核验。</li>
+</ol>
+""" + screenshot("blueprint-review", "隔离练习工程中另一位同事核对方案后，才能点击「审批蓝图」") + """
+<h3 id="dag-bridge">桥梁和四平能看模型，为什么不能生成蓝图？</h3>
+<p id="dag-energy">驾驶舱可以把多份模型合在一起展示。生成蓝图还需要一份单独发布过的场景，供助手作为底稿。桥梁监测和四平路能耗示范工程目前只展示组合模型，未单独发布场景，所以「发送」会停用。这两处的合模页面没有单独发布按钮。</p>
+<p>看桥梁裂缝或楼栋能耗，请直接进「数字孪生 → 综合态势」。想练习生成方案，切换到有权限访问的沙田示范工程，再点一次「生成蓝图」。不用重复上传模型或反复点重试。</p>
+""" + screenshot("blueprint-bridge", "桥梁工程的提示说明了原因，并可直接打开本示例") + """
+<h3 id="blueprint-issues">遇到提示时怎么处理</h3>
+<ul>
+<li><strong>没有已发布场景。</strong>在支持发布场景的工程中，由工程与数据管理员打开「数字孪生 → 场景视图配置」，保存场景草稿，按页面要求核对数据后点「发布场景」。只保存草稿还不能用。返回蓝图页，点「重新检查」或重新进入。</li>
+<li><strong>找不到所选对象。</strong>例如沙田的北入口场景包含 ENT-01，未包含 NS23 隧道。若要查看北入口，换成 ENT-01 或清空「工程对象」，再点「发送」。若目标是隧道，先确认有包含它的已发布场景。清空选项不会给场景增加隧道。助手最多从最近 10 个已发布版本中查找。</li>
+<li><strong>暂时无法读取场景列表。</strong>先检查网络，点「重新检查」。读取失败时不必重复发布。</li>
+<li><strong>仍然不能发送。</strong>请确认问题已填写、当前岗位能起草、授权范围包含整个工程。模型不可用时请管理员检查「系统管理 → AI 模型配置」。</li>
+<li><strong>预检有阻断项。</strong>展开资源明细，按提示补齐缺少的资产或核对版本，再重新预检。预检通过也要由人判断方案是否合适。</li>
+</ul>
+<h3 id="blueprint-existing">页面下方的「配置草案」什么时候用？</h3>
+<p>这是给已有整套配置的工程做复核的入口，与上面的对话分开。日常从公网生成方案，只用上方的「生成蓝图 → 发送 → 预检蓝图」。</p>
+<p>在支持配置复核的内网或隔离练习环境，工程与数据管理员或物联接入工程师可以点「载入本工程草案 → 预览变更」。按钮不可用时，先确认工程是否带有预置草案。预览会保存检查记录。由另一位获授权同事核对同一版本，勾选待确认事项后才能「批准并提交」。涉及监听任务需由物联接入工程师复核。此操作可能写入字典、模型、采集任务和孪生组，练习时请停在预览。</p>
+<p><a href="#pump-blueprint">看泵站预置草案例子</a> · <a href="功能与列表操作.html#engineering-assistant">查看测点查询和预案检索方法</a></p>
+</section>"""

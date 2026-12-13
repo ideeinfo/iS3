@@ -924,6 +924,7 @@
       "refPrototype": "第2.2节双 MCP 逆向合成蓝图与人工门禁",
       "layoutZones": "左栏 MCP 能力注册清单（getMcpCapabilityManifest 展示我方/城建/同岩三方 MCP）与会话流 + 中栏 TwinBlueprint 声明式草案树与 dryRunBlueprint 冲突预检沙盒 + 右栏 AI 只读隔离警示与人工批准提交（commitBlueprint）门禁卡",
       "boundOperations": [
+        "listSceneVersions",
         "listAssistantModels",
         "streamAssistantChat",
         "getAssistantKnowledgeStatus",
@@ -942,8 +943,8 @@
         "iot_engineer"
       ],
       "dataSourceMode": "已有契约",
-      "contractBoundaryNote": "MCP 能力发现、蓝图沙盒干跑与人工批准落库 100% 走 getMcpCapabilityManifest (GET /poc/v1/mcp/manifest) / dryRunBlueprint (POST /poc/v1/blueprints/dry-run) / commitBlueprint (POST /poc/v1/blueprints/{blueprintId}/commit)。注意：13B 公网白名单默认拒绝 GET /poc/v1/mcp/manifest、/mcp/* 及 /poc/v1/blueprints/*。",
-      "verifiableAction": "由配置助手预览原草案后验证提交返回 403，再由独立数据或物联复核人打开同版本和同内容，核对预览并提交。",
+      "contractBoundaryNote": "公网按岗位和工程范围开放助手的草拟、预检、提交和独立审批，可查询 mcp/manifest。下方工程配置草案的 blueprints/dry-run 和 commit 仅限受支持的内网或隔离环境。",
+      "verifiableAction": "先检查已发布场景。组合模型没有发布场景时阻止发送，沙田生成预检不入队，独立审批仅保存新场景草稿。下方配置草案另验自审拒绝及独立复核。",
       "expectedState": "manifest 完整包含 ours/chengjian/tongyan 三方 MCP 描述；config_assistant 执行 dryRun 成功（200）但调用 commitBlueprint 必返 403 FORBIDDEN_SCOPE；切换人工身份批准后返回 status='committed' 并完成三路 DAG 落库",
       "hardwareBoundary": "生产固定端助手调用已配置模型与工程只读工具，蓝图提交后须由独立账号人工审批",
       "acceptanceCheck": "直观验证 config_assistant 可干跑预检但直写必返 403，人工复核批准后 commitBlueprint 落库成功"
@@ -1417,9 +1418,9 @@
       "previewUrl": "https://designs.magicpath.ai/v1/crisp-field-3385",
       "r4InteractionDesign": {
         "componentId": "481981631889022976",
-        "revisionId": "481990662263279616",
+        "revisionId": "482671316361682944",
         "previewUrl": "https://designs.magicpath.ai/v1/smart-week-5480",
-        "section": "工程对话、知识引用与独立审批"
+        "section": "工程对话、蓝图用途、场景可用性与对象范围提示、知识引用和独立审批"
       }
     },
     {
@@ -1451,7 +1452,7 @@
       "previewUrl": "https://designs.magicpath.ai/v1/ai-model-providers-p27",
       "r4InteractionDesign": {
         "componentId": "481981631889022976",
-        "revisionId": "481990662263279616",
+        "revisionId": "482671316361682944",
         "previewUrl": "https://designs.magicpath.ai/v1/smart-week-5480",
         "section": "模型状态与助手联动"
       }

@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import re
 import shutil
-from case_guide_dag import dag_chapter
+from case_guide_dag import dag_chapter, screenshot
 from case_guide_portability import portability_chapter
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,9 +28,9 @@ def code(value):
 
 
 def figure(key, image, caption):
-    source = f"images/rebuild-{key}-{image}.png"
-    return (f'<figure><a href="{source}" target="_blank" rel="noopener"><img loading="lazy" width="1512" height="982"'
-            f' src="{source}" alt="{escape(caption)}"></a><figcaption>{escape(caption)}。点击可放大。</figcaption></figure>')
+    if key == "pump" and image.startswith(("13", "18", "26-", "27-")):
+        caption += "（以往实测图，菜单位置以本节文字为准）"
+    return screenshot(f"rebuild-{key}-{image}", caption)
 
 
 def table(columns, rows):
@@ -51,7 +51,7 @@ def shell(title, key, intro, body):
 <body class="{key}">
 <header class="guide-header"><div class="guide-header-inner">
 <a class="brand" href="index.html"><i>iS3</i>工作台帮助</a>
-<div><a href="index.html#blueprint-dag">蓝图 DAG 图解</a> <a href="功能与列表操作.html">功能与列表操作</a> <button type="button" data-help-theme>深色</button></div>
+<div><a href="index.html#blueprint-dag">智能体蓝图怎么用</a> <a href="功能与列表操作.html">功能与列表操作</a> <button type="button" data-help-theme>深色</button></div>
 </div></header>
 <div class="guide-content"><h1>{title}</h1><p class="guide-intro">{intro}</p></div>
 <nav class="guide-cases" aria-label="案例">{"".join(cards)}</nav>
@@ -345,7 +345,7 @@ def case_page(key, offline=False):
              table(("时间", "原始位移 (mm)", "派生位移 (mm)"), [("08:15", "2.00", "1.80"), ("08:30", "3.20", "2.80")]),
              "切换只读巡检员，到「物联基座 → 数据查看」中的「频谱诊断」。选 2026 年 11 月 16 日 07:55 至 08:30（UTC+8），"
              "刷新后查看去均值频谱。八点序列主峰约 0.000833 Hz，幅值 0.01 mm，对应 20 分钟周期。",
-             photos=[("node", "节点 128 原始与派生位移")])
+             photos=[("node", "节点 128 两期原始位移与只读快照，派生复演需切到业务运行员")])
     else:
         step("复算建筑年度强度",
              "用最新年度的年用电量（kWh）除以同一建筑同一年的面积（m²），逐栋与 CAMPUS-INTENSITY 核对。"
@@ -368,7 +368,7 @@ def case_page(key, offline=False):
 
 
 
-def index(inventory, packages, offline=False):
+def index(inventory, offline=False):
     previews = "".join(f'<article class="step"><a href="{path}"><img src="images/rebuild-{key}-{image}.png" alt="{name}驾驶舱实测"></a>'
                        f'<h2>{name}</h2><p>{summary}</p><p><a href="{path}">打开完整步骤</a></p></article>'
                        for key, (path, name, summary, image) in CASES.items())
@@ -388,12 +388,12 @@ def index(inventory, packages, offline=False):
 <p>用已开通的个人账号登录 <a href="{login}">iS3 工作台</a>，在顶部选工程和已授予的岗位。每个案例各建一个工程。在「时空基座 → 项目管理」点「查看岗位与业务模板」，选工程类型，按提示切换岗位或申请授权。先在对应示范工程下载资料包，解压后切回自己的工程。</p>
 <p>建工程、管理台账、登记产品、试采激活、报文上报和时序回读见<a href="功能与列表操作.html#workspace-roles">岗位职责与交接</a>。</p>
 <section class="step" id="zero-json-quickstart"><h2>真实新建项目快速上手（零 JSON 主路径）</h2>
-<p>沙田、桥梁和四平路均已从空白工程完成公网复建，<strong>用户上传的 JSON 文件数为 0</strong>。使用表单、CSV 或 Excel 和原始测绘与模型文件，工程配置和成果清单由工作台生成。下方蓝图示例及泵站练习单独使用。</p>
+<p>沙田、桥梁和四平路均已从空白工程完成公网复建，<strong>用户上传的 JSON 文件数为 0</strong>。使用表单、CSV 或 Excel 和原始测绘与模型文件，工程配置和成果清单由工作台生成。想先看场景配置方案，可直接<a href="#blueprint-dag">跟着沙田试用蓝图</a>。泵站是单独的进阶练习。</p>
 <ol>
 <li><strong>建项目与获取底图</strong>：在「时空基座 → 项目管理」新建并切换工程，系统会按工程经纬度预填范围。在「在线获取真实地形与卫星影像」卡片勾选资料，点击「拉取并登记为本工程受控资产」。工程自有的裸地高程和高精度正射可在「数据基座 → 文件与数据管理」登记。</li>
 <li><strong>逐个上传三维模型</strong>：在「时空基座 → 底图与模型」点击「+ 上传三维模型 / 3D Tiles」，直接上传单个 <code>.glb / .gltf / .fbx</code> 或 3D Tiles 目录（倾斜摄影 OSGB ZIP 可在同页一键转换为 3D Tiles），编号、版本与格式均自动识别。</li>
 <li><strong>建台账与接物联</strong>：在「数据基座 → 工程对象」直接新增对象或导入 Excel/CSV 台账；依次在「物联基座 → 物联产品」「物联基座 → 设备管理」「物联基座 → 测点绑定」「物联基座 → 物联任务」按向导配置设备与实时采集。</li>
-<li><strong>装配场景与配置外部资源</strong>：依次在「数字孪生 → 孪生体配置」「数字孪生 → 场景视图配置」「数字孪生 → 综合态势」装配并发布场景；外部数据源（CDSE / 天地图）与五大 AI 模型（OpenAI / Gemini / DeepSeek / Qwen / Cloudflare）均在「系统管理」独立菜单可视化配置。详见<a href="功能与列表操作.html#v22-unified-upload-and-settings">统一文件上传、在线 GIS、OSGB 转换与外部数据源 / 五大 AI 配置</a>。</li>
+<li><strong>装配场景与配置外部资源</strong>：在「数字孪生 → 孪生体配置」关联模型和对象，在「场景视图配置」核对图层，在「综合态势」查看。沙田可单独发布场景，桥梁和四平示范工程直接展示组合模型。外部数据源（CDSE / 天地图）与五大 AI 模型（OpenAI / Gemini / DeepSeek / Qwen / Cloudflare）均在「系统管理」独立菜单可视化配置。详见<a href="功能与列表操作.html#v22-unified-upload-and-settings">统一文件上传、在线 GIS、OSGB 转换与外部数据源 / 五大 AI 配置</a>。</li>
 </ol>
 <p>按<a href="功能与列表操作.html#project-workflow">业务台账和三维发布步骤</a>可核对字段、配准值和发布后的场景。复建沙田按<a href="01-香港沙田防洪.html#step-02">准备表格和原始资料</a>，通过表单、CSV 和原生资料完成地理、物联、分析及设施复演。</p></section></section>"""
     return shell("正式版操作手册", "", "新建工程、管理权限和数据、发布三维场景，并按岗位完成监测、分析与应急协同。",
@@ -401,7 +401,7 @@ def index(inventory, packages, offline=False):
                  + "".join(download(CASES[key][1], input_item(key), key, offline)
                            for key in inventory)
                  + '<p><a href="#portable-configuration">第四业务练习 · 泵站双指标与跨日回放</a></p>'
-                 + dag_chapter(CASES, packages, inventory) + portability_chapter(figure, offline))
+                 + dag_chapter() + portability_chapter(figure, offline))
 
 
 def main():
@@ -414,7 +414,7 @@ def main():
     args = parser.parse_args()
     inventory = json.loads((args.packages / "downloads.json").read_text())
     pages = {CASES[key][0]: case_page(key) for key in inventory}
-    pages["index.html"] = index(inventory, args.packages)
+    pages["index.html"] = index(inventory)
     if args.screenshots:
         results = json.loads((args.screenshots / "results.json").read_text())
         if not set(CASES).issubset({row["key"] for row in results if row["status"] == "passed"}):
@@ -432,8 +432,8 @@ def main():
             for name in ("01-created", "02-staged", "02-preflight", "03-active"):
                 shutil.copy2(directory / key / f"{name}.png", HELP / "images" / f"rebuild-{key}-{name}.png")
     if args.dag_screenshots:
-        for shot in ("water-preview", "bridge-preview", "energy-preview", "water-committed", "water-blocked"):
-            name = f"dag-{shot}.png"
+        for shot in ("shatin-form", "shatin-preview", "bridge", "review"):
+            name = f"blueprint-{shot}.png"
             shutil.copy2(args.dag_screenshots / name, HELP / "images" / name)
     for name, html in pages.items():
         for image in re.findall(r'<img\b[^>]*\bsrc="(images/[^"]+)"', html):
@@ -443,7 +443,16 @@ def main():
     for path in (HELP / "images").glob("*.png"):
         if path.stat().st_mode & 0o777 != 0o644:
             path.chmod(0o644)
-    shutil.copytree(HELP, args.offline, dirs_exist_ok=True)
+    # 旧版非引用截图不随离线手册分发，避免混入过时的空白页。
+    used = {Path(name).name for page in HELP.glob("*.html")
+            for name in re.findall(r'<img\b[^>]*\bsrc="(images/[^"]+)"', page.read_text(encoding="utf-8"))}
+
+    def skip_unused(directory, names):
+        if Path(directory) == HELP / "images":
+            return set(names) - used
+        return set()
+
+    shutil.copytree(HELP, args.offline, dirs_exist_ok=True, ignore=skip_unused)
     # 复用旧版输出目录时，清除本轮从手册下架的运维附件。
     for retired in ("构建摘要.txt", "解压部署复验.txt"):
         (args.offline / "evidence" / retired).unlink(missing_ok=True)
@@ -457,7 +466,7 @@ def main():
     (args.offline / "packages" / pump_name).write_bytes(build_pump())
     for key in inventory:
         (args.offline / CASES[key][0]).write_text(case_page(key, offline=True), encoding="utf-8")
-    (args.offline / "index.html").write_text(index(inventory, args.packages, offline=True), encoding="utf-8")
+    (args.offline / "index.html").write_text(index(inventory, offline=True), encoding="utf-8")
     print("已生成三章、综合索引和离线版第四业务资料包。")
 
 

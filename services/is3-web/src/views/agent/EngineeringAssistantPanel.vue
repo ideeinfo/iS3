@@ -5,6 +5,7 @@ import { ElAlert, ElButton, ElCard, ElCheckbox, ElEmpty, ElForm, ElFormItem, ElI
 import { PlatformError } from '../../api/platformClient'
 import type { components, operations } from '../../generated/platform.openapi'
 import { useWorkbench } from '../../workbench/context'
+import { projectSceneProfile } from '../scenes/sceneProfiles'
 import BlueprintDagCanvas from './BlueprintDagCanvas.vue'
 
 type Schema = components['schemas']
@@ -16,7 +17,7 @@ type Focus = 'chat' | 'observations' | 'knowledge' | 'blueprint'
 type Source = { kind: 'plan' | 'pdf' | 'observation'; sourceId: string; title: string; number: number; version?: string;
   section?: string; page?: number; excerpt?: string; objectId?: string }
 type Chat = { id: string; provider: string; model: string; question: string; objectId?: string; focus: Focus; answer: string;
-  status: 'streaming' | 'complete' | 'failed' | 'stopped'; sources: Source[]; tools: string[]; failure?: string; draft?: Draft }
+  status: 'streaming' | 'complete' | 'failed' | 'stopped'; sources: Source[]; tools: string[]; failure?: string; sceneMismatch?: boolean; draft?: Draft }
 const { api, auth, sessionKey, project, t } = useWorkbench()
 const router = useRouter()
 const route = useRoute()
@@ -42,6 +43,12 @@ const streaming = ref(false)
 const fault = ref('')
 const status = ref('')
 const editor = computed(() => ['operator', 'project_admin', 'iot_engineer'].includes(auth.session?.role ?? ''))
+const publishedCount = ref<number>()
+const sceneCheck = ref(0)
+const checkingScenes = ref(false)
+const compositeOnly = computed(() => project.setupState?.generation !== 0
+  && projectSceneProfile(project).studioMode === 'composite-model-studio')
+const canGenerate = computed(() => editor.value && !checkingScenes.value && (publishedCount.value ?? 0) > 0)
 const reviewer = computed(() => ['project_admin', 'iot_engineer'].includes(auth.session?.role ?? ''))
 const selectedModel = computed(() => models.value.find(value => String(value.provider) === String(provider.value)))
 const ready = computed(() => selectedModel.value?.configured === true && selectedModel.value?.enabled === true)
@@ -62,14 +69,14 @@ const failures: Record<string, [string, string]> = {
   AI_INVALID_STREAM: ['模型未返回完整的流式回答。', 'The model response was incomplete.'],
   AI_STREAM_UNAVAILABLE: ['流式回答中断，请重试。', 'The answer stream stopped. Try again.'],
   AI_CREDENTIAL_REJECTED: ['模型配置的凭据或权限需要核对。', 'Check the model credentials and permissions.'],
-  AI_PUBLISHED_SCENE_REQUIRED: ['请先在 P16 发布与目标匹配的场景。', 'Publish a scene for this object in P16 first.'],
+  AI_PUBLISHED_SCENE_REQUIRED: ['当前没有可用的已发布场景。请重新检查场景。', 'There is no published scene available. Check the scenes again.'],
   AI_BLUEPRINT_INVALID: ['模型没有生成有效蓝图，请重新生成。', 'The generated blueprint was invalid. Try again.'],
   AI_BLUEPRINT_BLOCKED: ['蓝图仍有待解决的预检项。', 'Resolve the blueprint validation issues.'],
   AI_PROTOCOL_REJECTED: ['模型服务拒绝了本次请求参数。', 'The provider rejected the request parameters.'],
   AI_RATE_LIMIT: ['模型服务已达到调用限额。', 'The provider rate limit was reached.'],
   AI_BUSY: ['请求较多，请稍后重试。', 'The assistant is busy. Try again shortly.'],
   FORBIDDEN_SCOPE: ['当前岗位或工程范围不允许此操作。', 'Your role or project scope does not allow this action.'],
-  INVALID_AI_ENDPOINT: ['请核对 P27 模型服务地址。', 'Check the model endpoint in P27.'],
+  INVALID_AI_ENDPOINT: ['请联系管理员，在“系统管理 → AI 模型配置”核对模型服务地址。', 'Ask an administrator to check the service address under System → AI Models.'],
 }
 function message(code: string, detail?: string) {
   if (failures[code]) return t(...failures[code])
@@ -132,6 +139,23 @@ watch(sessionKey, () => {
 }, { immediate: true })
 onBeforeUnmount(() => { life.abort(); connection?.abort() })
 
+watch([focus, sessionKey, sceneCheck], async ([mode, session], _, cleanup) => {
+  publishedCount.value = undefined
+  checkingScenes.value = false
+  if (mode !== 'blueprint' || !session || !editor.value) return
+  const request = new AbortController()
+  cleanup(() => request.abort())
+  checkingScenes.value = true
+  try {
+    const list = await api.json<Schema['SceneVersionEntry'][]>('/scenes', { signal: request.signal })
+    if (!request.signal.aborted) publishedCount.value = list.filter(row => row.state === 'published').length
+  } catch {
+    if (!request.signal.aborted) publishedCount.value = undefined
+  } finally {
+    if (!request.signal.aborted) checkingScenes.value = false
+  }
+}, { flush: 'sync' })
+
 function setPrompt(intent: Focus, text: string) {
   focus.value = intent
   question.value = text
@@ -139,9 +163,9 @@ function setPrompt(intent: Focus, text: string) {
 async function send(retry?: Chat) {
   const prompt = (retry?.question ?? question.value).trim()
   const intent = retry?.focus ?? focus.value
-  const contextObject = retry?.objectId ?? (point.value || undefined)
+  const contextObject = retry ? retry.objectId : point.value || undefined
   const model = retry ? models.value.find(value => String(value.provider) === String(retry.provider)) : selectedModel.value
-  if (!prompt || !model?.configured || !model.enabled || streaming.value || (intent === 'blueprint' && !editor.value)) return
+  if (!prompt || !model?.configured || !model.enabled || streaming.value || (intent === 'blueprint' && (!editor.value || (!retry && !canGenerate.value)))) return
   const history = turns.value.filter(turn => turn.status === 'complete' && turn.focus === intent && turn.objectId === contextObject)
     .slice(-3).flatMap(turn => [{ role: 'user', content: turn.question }, { role: 'assistant', content: turn.answer.slice(0, 1800) }])
     .filter(turn => turn.content.trim())
@@ -155,6 +179,22 @@ async function send(retry?: Chat) {
   turns.value.push({ id: crypto.randomUUID(), provider: model.provider, model: model.model, question: prompt,
     objectId: contextObject, focus: intent, answer: '', status: 'streaming', sources: [], tools: [] })
   const current = turns.value[turns.value.length - 1]
+  function fail(code: string, detail?: string) {
+    current.status = 'failed'
+    current.sceneMismatch = code === 'AI_PUBLISHED_SCENE_REQUIRED'
+    if (current.sceneMismatch && contextObject) {
+      current.failure = t('可用场景中没有找到所选对象。请更换“工程对象”。如果想按整个工程生成，先清空该选项，再点“发送”。',
+        'No eligible scene matched this object. Choose another project object, or clear the selection and send again for the whole project.')
+    } else if (intent === 'blueprint' && code === 'FORBIDDEN_SCOPE') {
+      current.failure = t('生成蓝图需要整个工程的权限。请联系工程与数据管理员核对授权范围。', 'Blueprints require project-wide access. Ask your project administrator to check your permissions.')
+    } else {
+      current.failure = message(code, detail)
+    }
+    if (current.sceneMismatch) {
+      if (!question.value) question.value = prompt
+      sceneCheck.value++
+    }
+  }
   streaming.value = true
   try {
     await api.events('/assistant/chat', { method: 'POST', signal: request.signal,
@@ -179,10 +219,10 @@ async function send(retry?: Chat) {
           if (typeof data.blueprintId === 'string' && data.sceneDraft) current.draft = value as Draft
           break
         case 'failure':
-          current.failure = message(String(data.code), typeof data.message === 'string' ? data.message : undefined)
-          current.status = 'failed'
+          fail(String(data.code), typeof data.message === 'string' ? data.message : undefined)
           break
         case 'done':
+          if (current.status !== 'streaming') break
           current.status = 'complete'
           if (current.draft) showDraft(current.draft)
           break
@@ -194,8 +234,9 @@ async function send(retry?: Chat) {
     }
   } catch (error) {
     if (!session.aborted && current.status === 'streaming') {
-      current.status = request.signal.aborted ? 'stopped' : 'failed'
-      if (current.status === 'failed') current.failure = explain(error)
+      if (request.signal.aborted) current.status = 'stopped'
+      else if (error instanceof PlatformError) fail(error.code, error.message)
+      else fail('UNAVAILABLE')
     }
   } finally {
     if (!session.aborted && connection === request) streaming.value = false
@@ -288,6 +329,8 @@ function openSource(source: Source) {
         <template #header>
           <div class="assistant-actions"><h2>{{ t('工程对话', 'Project chat') }}</h2><ElTag>{{ project.currentProjectId }}</ElTag></div>
         </template>
+        <p class="blueprint-intro">{{ t('蓝图是一份待审核的场景配置方案。它列出要用的对象、图层和数据。审批后保存为草稿，不会替换正在使用的场景。',
+          'A blueprint lists the objects, layers and data for a scene. Approval saves a draft and leaves the live scene unchanged.') }}</p>
         <div class="assistant-log" aria-live="polite" data-testid="assistant-conversation">
           <ElEmpty v-if="!turns.length" :description="t('查询测点、检索预案或生成工程蓝图。', 'Query observations, find plans, or draft a blueprint.')" :image-size="48" />
           <article v-for="turn in turns" :key="turn.id">
@@ -300,7 +343,7 @@ function openSource(source: Source) {
               </div>
               <p v-if="turn.answer" class="answer-text" data-testid="assistant-answer">{{ turn.answer }}</p>
               <p v-if="turn.failure" role="alert">{{ turn.failure }}</p>
-              <ElButton v-if="turn.status === 'failed' || turn.status === 'stopped'" :disabled="streaming" @click="send(turn)">{{ t('重试', 'Retry') }}</ElButton>
+              <ElButton v-if="!turn.sceneMismatch && (turn.status === 'failed' || turn.status === 'stopped')" :disabled="streaming" @click="send(turn)">{{ t('重试', 'Retry') }}</ElButton>
               <div class="assistant-buttons">
                 <ElButton v-for="source in turn.sources" :key="source.number" link type="primary" data-testid="assistant-citation" @click="cited = source">
                   [{{ source.number }}] {{ source.title }}<span v-if="source.page"> · {{ t('第', 'page') }} {{ source.page }} {{ t('页', '') }}</span>
@@ -315,6 +358,25 @@ function openSource(source: Source) {
           <ElButton size="small" @click="setPrompt('knowledge',t('检索预案中的疏散与集合要求。','Find the evacuation and assembly steps in the plan.'))">{{ t('检索预案', 'Find plans') }}</ElButton>
           <ElButton size="small" :disabled="!editor" @click="setPrompt('blueprint',t('基于已发布场景生成工程监测蓝图。','Draft a monitoring blueprint using the published scene.'))">{{ t('生成蓝图', 'Draft blueprint') }}</ElButton>
         </div>
+        <p v-if="!editor" class="blueprint-intro">{{ t('当前岗位可以查询。生成蓝图请切换至业务运行员、工程与数据管理员或物联接入工程师。',
+          'Switch to Operator, Project & Data Manager or IoT Engineer to draft a blueprint.') }}</p>
+        <section v-else-if="focus === 'blueprint'" class="blueprint-guide" role="status" data-testid="assistant-scene-guide">
+          <p v-if="checkingScenes">{{ t('正在检查已发布场景…', 'Checking published scenes…') }}</p>
+          <p v-else-if="publishedCount === undefined">{{ t('暂时无法读取场景列表，请重新检查。', 'Could not load the scenes. Check again.') }}</p>
+          <p v-else-if="publishedCount">{{ t(`可用的已发布场景版本有 ${publishedCount} 个。写明想查看的对象和数据，点“发送”。生成后先预检，再交给另一位有权限的同事审批。`,
+            `Published scene versions available: ${publishedCount}. Describe the objects and data, send, validate the draft and ask a different authorized colleague to review.`) }}</p>
+          <p v-else-if="compositeOnly">{{ t('当前工程没有可用于生成蓝图的已发布场景。组合模型可以在驾驶舱查看，但这里没有单独发布的场景。可先用香港沙田防洪示范项目练习。',
+            'No published scene is available for a blueprint. This project displays a composite model in the cockpit. Try the Sha Tin flood demo first.') }}</p>
+          <p v-else>{{ t('请由工程与数据管理员在“数字孪生 → 场景视图配置”保存并发布场景，再回到这里生成蓝图。',
+            'Ask a project administrator to save and publish a scene under Digital Twin → Scene Views, then return here.') }}</p>
+          <div class="assistant-buttons">
+            <ElButton v-if="publishedCount === 0 && !compositeOnly && auth.session?.role === 'project_admin'" link type="primary"
+              @click="router.push('/scenes/studio')">{{ t('前往场景视图配置', 'Open Scene Views') }}</ElButton>
+            <ElButton v-if="!checkingScenes && !publishedCount && (!compositeOnly || publishedCount === undefined)" link type="primary"
+              @click="sceneCheck++">{{ t('重新检查', 'Check again') }}</ElButton>
+            <a href="/help/index.html#blueprint-dag" target="_blank" rel="noopener">{{ t('查看蓝图示例', 'View blueprint example') }}</a>
+          </div>
+        </section>
         <ElForm label-position="top" @submit.prevent="send()">
           <ElFormItem :label="t('问题', 'Question')">
             <ElInput v-model="question" type="textarea" :rows="3" :maxlength="1500" :aria-label="t('问题', 'Question')" data-testid="assistant-question" />
@@ -327,11 +389,11 @@ function openSource(source: Source) {
               <ElOption value="blueprint" :label="t('生成蓝图', 'Draft blueprint')" :disabled="!editor" />
             </ElSelect>
             <ElButton v-if="streaming" @click="stop">{{ t('停止接收', 'Stop response') }}</ElButton>
-            <ElButton v-else type="primary" native-type="submit" data-testid="assistant-send" :disabled="!ready || !question.trim()">{{ t('发送', 'Send') }}</ElButton>
+            <ElButton v-else type="primary" native-type="submit" data-testid="assistant-send" :disabled="!ready || !question.trim() || (focus === 'blueprint' && !canGenerate)">{{ t('发送', 'Send') }}</ElButton>
           </div>
         </ElForm>
         <section v-if="chosen" class="assistant-blueprint" data-testid="assistant-blueprint">
-          <div class="assistant-actions"><h3>TwinBlueprint</h3>
+          <div class="assistant-actions"><h3>{{ t('场景配置方案', 'Scene configuration') }}</h3>
             <ElTag :type="selectedEntry?.state === 'committed' ? 'success' : 'info'">{{ selectedEntry?.state === 'committed' ? t('已审批', 'Approved')
               : selectedEntry ? t('待独立复核', 'Awaiting review') : t('草稿', 'Draft') }}</ElTag>
           </div>
@@ -409,6 +471,10 @@ function openSource(source: Source) {
 .assistant-actions { justify-content: space-between; }
 .assistant-actions h2,.assistant-actions h3 { margin: 0; font-size: 1rem; }
 .assistant-actions .el-select { max-width: 15rem; }
+.blueprint-intro, .blueprint-guide { margin: 0 0 0.75rem; line-height: 1.6; }
+.blueprint-guide { background: var(--el-color-primary-light-9); padding: 0.75rem; border-radius: 6px; }
+.blueprint-guide p { margin: 0 0 0.38rem; }
+.blueprint-guide a { color: var(--el-color-primary); text-decoration: underline; }
 .assistant-log { max-height: 31rem; min-height: 12rem; overflow: auto; border: 1px solid var(--line); border-radius: 7px; padding: 0.7rem; }
 .assistant-user { width: fit-content; max-width: 95%; margin-inline-start: auto; border-radius: 6px; border: 1px solid var(--line); padding: 0.5rem; }
 .assistant-reply { border-radius: 6px; padding: 0.5rem; }

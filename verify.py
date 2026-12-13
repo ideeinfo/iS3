@@ -620,6 +620,10 @@ def check_coupling():
     from runpy import run_path
     run_path(str(Path(__file__).resolve().parent/'scripts/check-project-coupling.py'))['check']()
 
+def check_manual():
+    from runpy import run_path
+    run_path(str(P/'scripts/check-manual.py'))['check']()
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--production', action='store_true', help='在不分发历史外部模型和案例 ZIP 的源码环境核对生产门禁')
@@ -627,6 +631,7 @@ def main():
     c=read(S/'case.json')
     for name,fn in [
         ('共有代码的工程分支增量检查',check_coupling),
+        ('操作手册配图、引用与锚点',check_manual),
         ('版本文件的大小及摘要',test_assets),
         ('工程资产归属、模型摘要与单工程节点',lambda:test_project_assets(not args.production)),
         ('接口引用、参数与示例类型',test_apis),
