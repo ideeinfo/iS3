@@ -1,12 +1,20 @@
 """用已核验的工程画面说明蓝图的生成、预检和人工审批。"""
 from html import escape
+from pathlib import Path
+import struct
+
+HELP = Path(__file__).resolve().parents[1] / "services/is3-web/public/help"
 
 
 def screenshot(name, caption):
     source = f"images/{name}.png"
+    # 使用真实宽高预留空间，避免延迟加载把目标段落推离屏幕。
+    with (HELP / source).open("rb") as file:
+        file.seek(16)
+        width, height = struct.unpack(">II", file.read(8))
     text = escape(caption)
     return (f'<figure><a href="{source}" target="_blank" rel="noopener">'
-            f'<img loading="lazy" src="{source}" alt="{text}"></a>'
+            f'<img loading="lazy" width="{width}" height="{height}" src="{source}" alt="{text}"></a>'
             f'<figcaption>{text}。点击可放大。</figcaption></figure>')
 
 

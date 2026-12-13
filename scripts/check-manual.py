@@ -3,6 +3,7 @@ from hashlib import sha256
 from html.parser import HTMLParser
 from pathlib import Path
 import re
+import struct
 from urllib.parse import unquote, urlsplit
 
 HELP = Path(__file__).resolve().parents[1] / "services/is3-web/public/help"
@@ -27,7 +28,14 @@ class ManualPage(HTMLParser):
                 raise ValueError(f"{self.path.name} 的截图缺少说明或文件名")
             if re.search(r"(?<![\w-])P\d{2}\b", fields["alt"]):
                 raise ValueError(f"{self.path.name} 的图注应使用菜单名")
-            self.images.add(unquote(urlsplit(fields["src"]).path))
+            ref = unquote(urlsplit(fields["src"]).path)
+            if fields.get("loading") == "lazy":
+                with (self.path.parent / ref).open("rb") as file:
+                    file.seek(16)
+                    width, height = struct.unpack(">II", file.read(8))
+                if fields.get("width") != str(width) or fields.get("height") != str(height):
+                    raise ValueError(f"{self.path.name} 的延迟加载配图没有预留真实宽高 {ref}")
+            self.images.add(ref)
         for key in ("href", "src"):
             if fields.get(key) and "data-download-asset" not in fields:
                 self.links.append(fields[key])

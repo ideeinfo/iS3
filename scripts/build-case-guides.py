@@ -413,8 +413,6 @@ def main():
     parser.add_argument("--offline", type=Path, required=True)
     args = parser.parse_args()
     inventory = json.loads((args.packages / "downloads.json").read_text())
-    pages = {CASES[key][0]: case_page(key) for key in inventory}
-    pages["index.html"] = index(inventory)
     if args.screenshots:
         results = json.loads((args.screenshots / "results.json").read_text())
         if not set(CASES).issubset({row["key"] for row in results if row["status"] == "passed"}):
@@ -435,6 +433,8 @@ def main():
         for shot in ("shatin-form", "shatin-preview", "bridge", "review"):
             name = f"blueprint-{shot}.png"
             shutil.copy2(args.dag_screenshots / name, HELP / "images" / name)
+    pages = {CASES[key][0]: case_page(key) for key in inventory}
+    pages["index.html"] = index(inventory)
     for name, html in pages.items():
         for image in re.findall(r'<img\b[^>]*\bsrc="(images/[^"]+)"', html):
             if not (HELP / image).is_file():
