@@ -110,3 +110,117 @@ test('切换工程时丢弃上个工程迟到的场景列表', async ({ page }) 
   await expect(guide).toContainText('组合模型')
   await expect(send).toBeDisabled()
 })
+
+const checklist = '请根据已发布的场景，列出查看沙田北入口积水深度需要核对的对象、图层和数据'
+
+async function collectRequests(page: Page) {
+  const sent: {question: string, focus: string}[] = []
+  await page.route('**/api/v1/scenes', route => route.fulfill({ json: [{ state: 'published' }] }))
+  await page.route('**/api/v1/assistant/chat', route => {
+    sent.push(route.request().postDataJSON())
+    return route.fulfill({ contentType: 'text/event-stream',
+      body: 'event: delta\ndata: {"text":"SC-W 版本 1"}\n\nevent: done\ndata: {}\n\n' })
+  })
+  return sent
+}
+
+test('原句自动检查场景，显式仅查询不改原文，手动起草仍可用', async ({ page }) => {
+  const { panel, draft, send, guide } = await openAssistant(page, 'water')
+  const sent = await collectRequests(page)
+  const box = page.getByTestId('assistant-question')
+  await box.fill(checklist)
+  await expect(guide).toContainText('1 个')
+  await expect(panel).toContainText('将生成蓝图')
+  expect(sent).toHaveLength(0)
+  await send.click()
+  await expect.poll(() => sent.length).toBe(1)
+  expect(sent[0]).toMatchObject({ question: checklist, focus: 'blueprint' })
+  await box.fill(checklist)
+  await panel.getByRole('button', { name: '仅查询' }).click()
+  await expect(box).toHaveValue(checklist)
+  await expect(guide).toHaveCount(0)
+  await expect(panel).toContainText('查询已发布场景，不生成蓝图')
+  await send.click()
+  await expect.poll(() => sent.length).toBe(2)
+  expect(sent[1]).toMatchObject({ question: checklist, focus: 'chat' })
+  await box.fill('请帮我看一下入口')
+  await draft.click()
+  await expect(box).toHaveValue('请帮我看一下入口')
+  await expect(guide).toContainText('1 个')
+})
+
+test('普通查询、解释和否定句不误起草，中英文明确请求均能识别', async ({ page }) => {
+  const { guide, send } = await openAssistant(page, 'water')
+  const sent = await collectRequests(page)
+  const input = page.getByTestId('assistant-question')
+  for (const text of ['已发布场景有哪些图层？', '不要生成蓝图，' + checklist, '如何生成蓝图？', 'Do not draft a blueprint. List layers.']) {
+    await input.fill(text)
+    await expect(guide).toHaveCount(0)
+    await send.click()
+    await expect.poll(() => sent.at(-1)?.question).toBe(text)
+    expect(sent.at(-1)?.focus).toBe('chat')
+  }
+  await input.fill('请生成一份监测蓝图')
+  await expect(guide).toContainText('1 个')
+  await setTheme(page, 'dark')
+  await setLocale(page, 'en-US')
+  await input.fill('List objects, layers and data to check in the published scene.')
+  await expect(page.getByTestId('assistant-intent')).toContainText('Will draft')
+  await input.fill('Draft a blueprint for this entrance')
+  await expect(guide).toContainText('available')
+})
+
+test('只读用户只能查询，不能从链接进入高级配置', async ({ page }) => {
+  const { guide, send } = await openAssistant(page, 'water', 'viewer')
+  const sent = await collectRequests(page)
+  await page.getByTestId('assistant-question').fill(checklist)
+  await expect(guide).toHaveCount(0)
+  await send.click()
+  await expect.poll(() => sent[0]?.focus).toBe('chat')
+  await page.goto('/agent/studio?view=advanced')
+  await expect(page.getByTestId('assistant-panel')).toBeVisible()
+  await expect(page.getByTestId('p23-switch-view')).toHaveCount(0)
+  await expect(page.getByTestId('p23-blueprint')).toHaveCount(0)
+})
+
+test('高级配置独立显示，返回对话保留原问题和历史记录', async ({ page }) => {
+  const { send, panel } = await openAssistant(page, 'water')
+  await collectRequests(page)
+  const box = page.getByTestId('assistant-question')
+  const toggle = page.getByTestId('p23-switch-view')
+  await expect(page.getByText(/MCP 能力清单|草案内容 JSON|下载蓝图 JSON 模板|人工复核与提交/)).toHaveCount(0)
+  await box.fill('有什么已发布的场景？')
+  await send.click()
+  await expect(panel).toContainText('SC-W')
+  await box.fill(checklist)
+  await toggle.click()
+  await expect(panel).toHaveCount(0)
+  for (const id of ['p23-manifest', 'p23-blueprint', 'p23-commit']) await expect(page.getByTestId(id)).toBeVisible()
+  await expect(page.getByText('下载蓝图 JSON 模板')).toBeVisible()
+  await toggle.click()
+  await expect(box).toHaveValue(checklist)
+  await expect(panel).toContainText('SC-W')
+  await expect(page.getByTestId('p23-blueprint')).toHaveCount(0)
+})
+
+test('从起草改为查场景时收起旧方案，仍可从历史回复打开', async ({ page }) => {
+  const { panel, send } = await openAssistant(page, 'water')
+  const draft = { blueprintId: 'BP-AI-SAMPLE', sceneDraft: { sceneId: 'SC-AI-SAMPLE', version: '1' },
+    intentSummary: '核对入口', modelJobs: [], dictionaries: [], iotTasks: [], twinGroups: [], needsHumanConfirm: [] }
+  await page.route('**/api/v1/scenes', route => route.fulfill({ json: [{ state: 'published' }] }))
+  await page.route('**/api/v1/assistant/chat', route => {
+    const answer = route.request().postDataJSON().focus === 'blueprint'
+      ? 'event: blueprint\ndata: ' + JSON.stringify(draft) : 'event: delta\ndata: {"text":"SC-W"}'
+    return route.fulfill({ contentType: 'text/event-stream', body: answer + '\n\nevent: done\ndata: {}\n\n' })
+  })
+  const box = page.getByTestId('assistant-question')
+  await box.fill(checklist)
+  await send.click()
+  await expect(page.getByTestId('assistant-preview')).toBeVisible()
+  await box.fill('已发布场景用到了哪些图层？')
+  await send.click()
+  await expect(page.getByTestId('assistant-answer')).toContainText('SC-W')
+  await expect(page.getByTestId('assistant-blueprint')).toHaveCount(0)
+  await panel.getByRole('button', { name: '打开蓝图' }).click()
+  await expect(page.getByTestId('assistant-preview')).toBeVisible()
+})

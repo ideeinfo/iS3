@@ -18,7 +18,7 @@ async function openStudio(browser, projectId, username, role) {
     headers: { Origin: origin }, data: { mode: 'password', username, password, projectId, role },
   })
   expect(response.status(), projectId + ' · ' + role + ' 登录').toBe(200)
-  await page.goto(origin + '/agent/studio')
+  await page.goto(origin + '/agent/studio?view=advanced')
   return page
 }
 

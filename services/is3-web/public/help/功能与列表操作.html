@@ -151,7 +151,7 @@
 <tr id="matrix-p28"><th scope="row">用户与权限</th><td>组织、用户、工程岗位与服务令牌</td><td>按平台或工程管理权限操作。工程岗位互斥，令牌只能复制一次，OIDC 配置脱敏。<div class="operation-links"><a href="#workspace-roles">岗位职责</a> · <a href="#access-lifecycle">用户与工程授权</a> · <a href="#production-access">正式账号访问</a></div></td></tr>
 <tr id="matrix-p26"><th scope="row">外部数据源</th><td>Copernicus CDSE 与国家天地图凭据</td><td>集中配置在线遥感高程、卫星影像与国家天地图 WMTS 凭据，支持脱敏存储（留空不覆盖）与真实连通性探活测试。<div class="operation-links"><a href="#online-gis">配置外部数据源</a></div></td></tr>
 <tr id="matrix-p27"><th scope="row">AI 模型配置</th><td>OpenAI / Gemini / DeepSeek / Qwen / Cloudflare</td><td>统一管理五大 AI 厂商的 API Key、自定义代理地址与推荐模型，支持切换全局默认 AI 与真实探活。<div class="operation-links"><a href="#engineering-assistant">使用已配置的模型</a></div></td></tr>
-<tr id="matrix-p23"><th scope="row">智能体蓝图</th><td>工程对话、原文引用与蓝图</td><td>查询测点、查阅预案，或按已发布场景起草一份方案。<a href="index.html#blueprint-dag">跟着沙田示例试一次</a>。<div class="operation-links"><a href="#engineering-assistant">工程问答与人工审批</a></div></td></tr>
+<tr id="matrix-p23"><th scope="row">智能体蓝图</th><td>工程对话、原文引用与蓝图</td><td>查询测点、查阅预案和已发布场景，或起草一份场景方案。<a href="index.html#blueprint-dag">跟着沙田示例试一次</a>。<div class="operation-links"><a href="#engineering-assistant">工程问答与人工审批</a></div></td></tr>
 <tr id="matrix-p24"><th scope="row">审计与诊断</th><td>装置视图、工程审计及本会话跟踪</td><td>在授权内网核查装置和本会话请求。「工程审计」可按操作者、动作和时间查找跨会话记录。<div class="operation-links"><a href="#project-knowledge-and-diagnostics">审计与诊断</a></div></td></tr>
 </tbody></table></div>
 </section>
@@ -357,11 +357,12 @@
 <li>在「系统管理 → AI 模型配置」选择已启用的模型，点「在工程助手中使用」，或直接从「系统管理 → 智能体蓝图」进入工程助手。凭据由管理员维护。服务暂不可用时按页面提示核对配置或稍后重试。</li>
 <li>查询测点时选「测点数据」和授权对象，发送问题。查看回复的编号引用，展开对应来源，核对读数、单位和采样时间。</li>
 <li>有权限的岗位可在「知识资料」选「工程预案」或已登记的 PDF，点「更新知识索引」。份数更新后选择「知识检索」，按回复引用查看预案原文或 PDF 页码及片段。</li>
-<li>想让同事先看一份场景配置方案，点「生成蓝图」。先留空「工程对象」，确认有已发布场景，写下要查看什么，点「发送」。生成后点「预检蓝图」。只想试用，做到这一步即可。</li>
+<li>保持「自动识别」，直接问「已发布场景有哪些图层？」就能查到有权查看的场景。想起草方案，可输入「请根据已发布场景生成一份监测蓝图」。看到「将生成蓝图」后点「发送」。生成后点「预检蓝图」，试用到这一步即可。点「仅查询」会保留原话，改为只读查询。</li>
+<li>只有处理预置配置草案时，工程与数据管理员或物联接入工程师才需要点右上角「高级配置」。点「返回工程对话」可继续刚才的问题。</li>
 <li>确需保存新草稿，点「提交人工审批」。另一位有工程级权限的工程与数据管理员或物联接入工程师在「工程蓝图」中选待复核的摘要，点「打开复核」，核对并勾选各项后点「审批蓝图」。新草稿不会替换已发布场景。</li>
 </ol>
 <p>如果驾驶舱能查看组合模型，蓝图页却不能发送，请看<a href="index.html#dag-bridge">桥梁和四平的情况</a>。需要发布场景时，菜单在「数字孪生 → 场景视图配置」。</p>
-<p><a href="index.html#dag-water">沙田图解</a> · <a href="index.html#blueprint-issues">按钮不可用或找不到对象</a> · <a href="index.html#blueprint-existing">已有配置草案怎么用</a></p>
+<p><a href="index.html#dag-water">沙田图解</a> · <a href="index.html#blueprint-issues">按钮不可用或找不到对象</a> · <a href="index.html#blueprint-existing">何时使用高级配置</a></p>
 </section>
 <section class="step" id="production-access">
 <span class="operation-bookmark" id="r5-production-access" aria-hidden="true"></span>

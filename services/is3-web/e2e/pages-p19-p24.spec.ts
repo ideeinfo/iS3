@@ -431,6 +431,8 @@ test('P23 验证配置草案预览、禁止自审、缺失资产拦截及独立�
   await asBrowser(page, baseURL!, { role: 'project_admin' })
   const clean = observe(page)
   await page.goto('/agent/studio')
+  await expect(page.getByTestId('p23-blueprint')).toHaveCount(0)
+  await page.getByTestId('p23-switch-view').click()
   await act(page, 'p23-manifest', 'GET', '/api/v1/mcp/manifest', 200)
   for (const party of ['ours', 'chengjian', 'tongyan']) {
     await expect(page.getByTestId('p23-servers').locator(`[data-party="${party}"]`).first()).toBeVisible()
@@ -493,7 +495,7 @@ test('P23 验证配置草案预览、禁止自审、缺失资产拦截及独立�
   const reviewer = await browser.newPage()
   try {
     await asBrowser(reviewer, baseURL!, { role: 'iot_engineer' })
-    await reviewer.goto(new URL('/agent/studio', baseURL).href)
+    await reviewer.goto(new URL('/agent/studio?view=advanced', baseURL).href)
     await expect(reviewer.getByTestId('user-menu')).toContainText('钱物联')
     await reviewer.getByTestId('p23-blueprint').fill(JSON.stringify(preview.request().postDataJSON(), null, 2))
     const existing = await act(reviewer, 'p23-preview', 'POST', '/api/v1/blueprints/dry-run', 200)

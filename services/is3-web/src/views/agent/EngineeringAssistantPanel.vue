@@ -6,6 +6,7 @@ import { PlatformError } from '../../api/platformClient'
 import type { components, operations } from '../../generated/platform.openapi'
 import { useWorkbench } from '../../workbench/context'
 import { projectSceneProfile } from '../scenes/sceneProfiles'
+import { asksAboutScenes, inferFocus, type Focus } from './assistantIntent'
 import BlueprintDagCanvas from './BlueprintDagCanvas.vue'
 
 type Schema = components['schemas']
@@ -13,7 +14,6 @@ type Model = Schema['AssistantModel']
 type Draft = Schema['TwinBlueprint']
 type Review = operations['dryRunBlueprint']['responses'][200]['content']['application/json']
 type Entry = Schema['AssistantBlueprintEntry']
-type Focus = 'chat' | 'observations' | 'knowledge' | 'blueprint'
 type Source = { kind: 'plan' | 'pdf' | 'observation'; sourceId: string; title: string; number: number; version?: string;
   section?: string; page?: number; excerpt?: string; objectId?: string }
 type Chat = { id: string; provider: string; model: string; question: string; objectId?: string; focus: Focus; answer: string;
@@ -36,13 +36,14 @@ const confirmations = ref<string[]>([])
 const provider = ref('')
 const sourceAsset = ref('')
 const point = ref('')
-const focus = ref<Focus>('chat')
+const mode = ref<Focus | 'auto'>('auto')
 const question = ref('')
 const busy = ref(false)
 const streaming = ref(false)
 const fault = ref('')
 const status = ref('')
 const editor = computed(() => ['operator', 'project_admin', 'iot_engineer'].includes(auth.session?.role ?? ''))
+const focus = computed<Focus>(() => mode.value === 'auto' ? (editor.value ? inferFocus(question.value) : 'chat') : mode.value)
 const publishedCount = ref<number>()
 const sceneCheck = ref(0)
 const checkingScenes = ref(false)
@@ -132,7 +133,7 @@ watch(sessionKey, () => {
   connection?.abort()
   life = new AbortController()
   models.value = []; pending.value = []; files.value = []; objects.value = []; turns.value = []; knowledge.value = undefined
-  cited.value = undefined; point.value = ''; sourceAsset.value = ''; provider.value = ''; focus.value = 'chat'; question.value = ''
+  cited.value = undefined; point.value = ''; sourceAsset.value = ''; provider.value = ''; mode.value = 'auto'; question.value = ''
   draft.value = undefined; preview.value = undefined; selectedEntry.value = undefined; review.value = undefined; confirmations.value = []
   busy.value = false; streaming.value = false; fault.value = ''; status.value = ''
   if (sessionKey.value) refresh()
@@ -157,15 +158,15 @@ watch([focus, sessionKey, sceneCheck], async ([mode, session], _, cleanup) => {
 }, { flush: 'sync' })
 
 function setPrompt(intent: Focus, text: string) {
-  focus.value = intent
-  question.value = text
+  mode.value = intent
+  if (intent !== 'blueprint' || !question.value.trim()) question.value = text
 }
 async function send(retry?: Chat) {
   const prompt = (retry?.question ?? question.value).trim()
   const intent = retry?.focus ?? focus.value
   const contextObject = retry ? retry.objectId : point.value || undefined
   const model = retry ? models.value.find(value => String(value.provider) === String(retry.provider)) : selectedModel.value
-  if (!prompt || !model?.configured || !model.enabled || streaming.value || (intent === 'blueprint' && (!editor.value || (!retry && !canGenerate.value)))) return
+  if (!prompt || !model?.configured || !model.enabled || busy.value || streaming.value || (intent === 'blueprint' && (!editor.value || (!retry && !canGenerate.value)))) return
   const history = turns.value.filter(turn => turn.status === 'complete' && turn.focus === intent && turn.objectId === contextObject)
     .slice(-3).flatMap(turn => [{ role: 'user', content: turn.question }, { role: 'assistant', content: turn.answer.slice(0, 1800) }])
     .filter(turn => turn.content.trim())
@@ -173,7 +174,9 @@ async function send(retry?: Chat) {
   const request = new AbortController()
   connection = request
   const session = life.signal
-  fault.value = ''; cited.value = undefined
+  fault.value = ''; status.value = ''; cited.value = undefined
+  // 新一轮查询不沿用旧方案的提交按钮，历史回复仍可重新打开该方案。
+  showDraft(undefined)
   if (!retry) question.value = ''
   if (turns.value.length >= 16) turns.value.shift()
   turns.value.push({ id: crypto.randomUUID(), provider: model.provider, model: model.model, question: prompt,
@@ -257,7 +260,7 @@ function index() {
     status.value = result.written ? t('知识索引已更新。', 'Knowledge index updated.') : t('所选资料已是最新索引。', 'The selected source index is current.')
   })
 }
-function showDraft(value: Draft) {
+function showDraft(value: Draft | undefined) {
   draft.value = value; preview.value = undefined; selectedEntry.value = undefined; review.value = undefined; confirmations.value = []
 }
 function showReview(value: Entry) {
@@ -382,14 +385,22 @@ function openSource(source: Source) {
             <ElInput v-model="question" type="textarea" :rows="3" :maxlength="1500" :aria-label="t('问题', 'Question')" data-testid="assistant-question" />
           </ElFormItem>
           <div class="assistant-actions">
-            <ElSelect v-model="focus" data-testid="assistant-focus" :aria-label="t('对话用途', 'Conversation purpose')">
+            <ElSelect v-model="mode" data-testid="assistant-focus" :aria-label="t('对话用途', 'Conversation purpose')">
+              <ElOption value="auto" :label="t('自动识别', 'Auto')" />
               <ElOption value="chat" :label="t('工程对话', 'Project chat')" />
               <ElOption value="observations" :label="t('测点数据', 'Observations')" />
               <ElOption value="knowledge" :label="t('知识检索', 'Knowledge search')" />
               <ElOption value="blueprint" :label="t('生成蓝图', 'Draft blueprint')" :disabled="!editor" />
             </ElSelect>
+            <div v-if="mode === 'auto' && focus === 'blueprint'" class="assistant-buttons assistant-intent" role="status" data-testid="assistant-intent">
+              {{ t('将生成蓝图，不会自动提交。', 'Will draft a blueprint without submitting it.') }}
+              <ElButton link type="primary" native-type="button" @click="mode = 'chat'">{{ t('仅查询', 'Query only') }}</ElButton>
+            </div>
+            <small v-else-if="focus === 'chat' && asksAboutScenes(question)" class="assistant-intent" role="status" data-testid="assistant-intent">
+              {{ t('查询已发布场景，不生成蓝图。', 'Read published scenes without drafting.') }}
+            </small>
             <ElButton v-if="streaming" @click="stop">{{ t('停止接收', 'Stop response') }}</ElButton>
-            <ElButton v-else type="primary" native-type="submit" data-testid="assistant-send" :disabled="!ready || !question.trim() || (focus === 'blueprint' && !canGenerate)">{{ t('发送', 'Send') }}</ElButton>
+            <ElButton v-else type="primary" native-type="submit" data-testid="assistant-send" :disabled="busy || !ready || !question.trim() || (focus === 'blueprint' && !canGenerate)">{{ t('发送', 'Send') }}</ElButton>
           </div>
         </ElForm>
         <section v-if="chosen" class="assistant-blueprint" data-testid="assistant-blueprint">
@@ -470,7 +481,8 @@ function openSource(source: Source) {
 .assistant-actions,.assistant-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .assistant-actions { justify-content: space-between; }
 .assistant-actions h2,.assistant-actions h3 { margin: 0; font-size: 1rem; }
-.assistant-actions .el-select { max-width: 15rem; }
+.assistant-actions .el-select { max-width: 12rem; }
+.assistant-intent { color: var(--el-text-color-regular); font-size: 0.88rem; }
 .blueprint-intro, .blueprint-guide { margin: 0 0 0.75rem; line-height: 1.6; }
 .blueprint-guide { background: var(--el-color-primary-light-9); padding: 0.75rem; border-radius: 6px; }
 .blueprint-guide p { margin: 0 0 0.38rem; }

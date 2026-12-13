@@ -194,7 +194,7 @@ async function captureCase(page, key, projectId) {
     await snap(page, `rebuild-bridge-23-offline-transfer.png`, 800)
   }
   if (key === 'water') {
-    await gotoRoute(page, '/agent/studio', 1400)
+    await gotoRoute(page, '/agent/studio?view=advanced', 1400)
     await safeClick(page, 'button:has-text("载入")')
     await snap(page, `rebuild-water-24-blueprint-graph.png`, 800)
     await gotoRoute(page, '/duty/triage', 1500)
@@ -211,16 +211,16 @@ async function capturePumpAndExtras(page) {
   await loginAs(page, 'PRJ-SHATIN', 'project_admin')
 
   // DAG 5 shots
-  await gotoRoute(page, '/agent/studio', 1500)
+  await gotoRoute(page, '/agent/studio?view=advanced', 1500)
   await safeClick(page, 'button:has-text("载入")')
   await snap(page, 'dag-water-preview.png', 800)
   await snap(page, 'dag-water-committed.png', 600)
   await snap(page, 'dag-water-blocked.png', 600)
   await loginAs(page, 'PRJ-BRIDGE', 'project_admin')
-  await gotoRoute(page, '/agent/studio', 1400)
+  await gotoRoute(page, '/agent/studio?view=advanced', 1400)
   await snap(page, 'dag-bridge-preview.png', 800)
   await loginAs(page, 'PRJ-SIPING', 'project_admin')
-  await gotoRoute(page, '/agent/studio', 1400)
+  await gotoRoute(page, '/agent/studio?view=advanced', 1400)
   await snap(page, 'dag-energy-preview.png', 800)
 
   // CRUD 7 shots
@@ -264,7 +264,7 @@ async function capturePumpAndExtras(page) {
   await snap(page, 'rebuild-pump-18-cockpit-wet-well.png', 600)
   await gotoRoute(page, '/sites/vehicle-sync', 1400)
   await snap(page, 'rebuild-pump-23-offline-transfer.png', 700)
-  await gotoRoute(page, '/agent/studio', 1400)
+  await gotoRoute(page, '/agent/studio?view=advanced', 1400)
   await snap(page, 'rebuild-pump-24-blueprint-graph.png', 700)
   await gotoRoute(page, '/duty/triage', 1400)
   await snap(page, 'rebuild-pump-25-duty-triage.png', 700)

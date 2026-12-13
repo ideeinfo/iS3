@@ -604,7 +604,7 @@ async function testCase(browser, key) {
     if (setup.workflows?.blueprint) {
       step = '本工程蓝图与依赖预检'
       await role('data')
-      await goto('/agent/studio')
+      await goto('/agent/studio?view=advanced')
       await expect(tid('p23-blueprint')).toHaveValue(new RegExp(setup.workflows.blueprint.blueprintId))
       const response = await watched('/blueprints/dry-run','POST',() => tid('p23-preview').click(),200)
       const result = await response.json()

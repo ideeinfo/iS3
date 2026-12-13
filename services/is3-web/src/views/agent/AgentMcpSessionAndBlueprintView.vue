@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useWorkbench } from '../../workbench/context'
 import type { operations } from '../../generated/platform.openapi'
-import RoleActionGuard from '../../components/RoleActionGuard.vue'
 import DataTemplateBar from '../../components/DataTemplateBar.vue'
 import { keyFor, usePageActions, type Model } from '../duty/workbenchActions'
 import BlueprintDagCanvas from './BlueprintDagCanvas.vue'
@@ -23,6 +23,12 @@ const review = ref(false)
 const malformed = ref(false)
 const actor = computed(() => auth.session)
 const canPreview = computed(() => ['project_admin', 'iot_engineer'].includes(actor.value?.role ?? ''))
+const route = useRoute()
+const router = useRouter()
+const advanced = computed(() => canPreview.value && route.query.view === 'advanced')
+function switchView() {
+  void router.push({ query: { ...route.query, view: advanced.value ? undefined : 'advanced' } })
+}
 const activePreview = computed(() => needsPreview.value ? null : reviewedPreview.value)
 const blockerPrefix = '不能提交：'
 const blockers = computed(() => (activePreview.value?.result.pendingConfirmations ?? [])
@@ -173,16 +179,21 @@ function blockerLabel(item: string) {
 
 <template>
   <section class="view blueprint-view">
-    <EngineeringAssistantPanel />
     <Teleport defer to="#is3-page-actions">
-      <DataTemplateBar category="blueprint" />
+      <ElButton v-if="canPreview" size="small" :disabled="!!busy" data-testid="p23-switch-view" @click="switchView">
+        {{ advanced ? t('返回工程对话', 'Back to chat') : t('高级配置', 'Advanced configuration') }}
+      </ElButton>
+      <DataTemplateBar v-if="advanced" category="blueprint" />
     </Teleport>
-    <RoleActionGuard
-      :required-roles="['project_admin', 'iot_engineer']"
-      action-label-zh="复核并正式提交 AI 配置蓝图（AI 助手仅允许 Dry-Run 预览）"
-      action-label-en="approving and committing AI blueprints (AI assistant is dry-run only)"
-    />
-    <div class="blueprint-workbench">
+    <KeepAlive>
+      <EngineeringAssistantPanel v-if="!advanced" />
+    </KeepAlive>
+    <div v-if="advanced" class="panel">
+      <h2>{{ t('高级配置', 'Advanced configuration') }}</h2>
+      <p class="hint">{{ t('用于在支持配置复核的内网环境处理配置草案。日常提问和生成蓝图请返回工程对话。',
+        'Review manual drafts on a supported internal network. Return to chat to ask questions or draft blueprints.') }}</p>
+    </div>
+    <div v-if="advanced" class="blueprint-workbench">
       <section class="panel">
         <div class="panel-title"><h2>{{ t('MCP 能力清单', 'MCP capabilities') }}</h2></div>
         <ElButton class="control" :disabled="!!busy" data-testid="p23-manifest" @click="loadCapabilities">{{ t('读取能力清单', 'Read capability manifest') }}</ElButton>
