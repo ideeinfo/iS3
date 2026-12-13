@@ -224,3 +224,47 @@ test('从起草改为查场景时收起旧方案，仍可从历史回复打开',
   await panel.getByRole('button', { name: '打开蓝图' }).click()
   await expect(page.getByTestId('assistant-preview')).toBeVisible()
 })
+
+test('对话记录随可用高度伸缩，较小屏幕和蓝图提示下仍能直接发送', async ({ page }) => {
+  const { send, guide } = await openAssistant(page, 'water')
+  const log = page.getByTestId('assistant-conversation')
+  const height = () => log.evaluate(element => element.clientHeight)
+  await page.setViewportSize({ width: 1512, height: 982 })
+  await page.evaluate(() => document.fonts.ready)
+  const original = await height()
+  await page.setViewportSize({ width: 1512, height: 1282 })
+  expect(Math.abs(await height() - original - 300)).toBeLessThan(3)
+  await collectRequests(page)
+  await page.getByTestId('assistant-question').fill(checklist)
+  await expect(guide).toContainText('1 个')
+  for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [820, 1024]]) {
+    await page.setViewportSize({ width, height })
+    const bottom = await send.evaluate(element => Math.round(element.getBoundingClientRect().bottom))
+    expect(bottom).toBeLessThanOrEqual(height)
+    expect(bottom).toBeGreaterThan(height - 56)
+    await expect(log).toBeInViewport({ ratio: 0.98 })
+  }
+})
+
+test('长回复只滚动记录区，回看历史后发送新问题会回到最新一轮', async ({ page }) => {
+  const { send } = await openAssistant(page, 'water')
+  const box = page.getByTestId('assistant-question')
+  const log = page.getByTestId('assistant-conversation')
+  const answer = '北入口水尺观测记录\n'.repeat(80)
+  await page.route('**/api/v1/assistant/chat', route => route.fulfill({ contentType: 'text/event-stream',
+    body: 'event: delta\ndata: ' + JSON.stringify({ text: answer }) + '\n\nevent: done\ndata: {}\n\n' }))
+  const sendTop = () => send.evaluate(element => element.getBoundingClientRect().top)
+  const original = await sendTop()
+  for (const question of ['查询入口水深', '再查询一次']) {
+    await box.fill(question)
+    await send.click()
+    await expect(log.getByTestId('assistant-answer').last()).toContainText('水尺观测记录')
+    await expect(send).toBeVisible()
+    await expect.poll(() => log.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(2)
+    expect(await log.evaluate(el => el.scrollTop)).toBeGreaterThan(300)
+    expect(Math.abs(await sendTop() - original)).toBeLessThan(2)
+    await log.evaluate(el => { el.scrollTop = 0 })
+    await expect(log.locator('article').first().locator('.assistant-user')).toBeInViewport()
+  }
+  await expect(log.locator('article')).toHaveCount(2)
+})

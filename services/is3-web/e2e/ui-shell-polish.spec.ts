@@ -7,8 +7,10 @@ const draftState = { publicationId: 'PUB-01', version: '1', approval: 'draft', d
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/{api,poc}/v1/**', async intercept => {
-    const path = new URL(intercept.request().url()).pathname
-    if (path === '/poc/v1/project-setup') return intercept.fulfill({ json: setupStateFixture('PRJ-SHATIN') })
+    const path = new URL(intercept.request().url()).pathname.replace(/^\/poc\/v1\//, '/api/v1/')
+    if (path === '/api/v1/monitoring/alerts') return intercept.fulfill({ json: [] })
+    if (path === '/api/v1/monitoring/alerts/stream') return intercept.fulfill({ contentType: 'text/event-stream', body: ': ok\n\n' })
+    if (path === '/api/v1/project-setup') return intercept.fulfill({ json: setupStateFixture('PRJ-SHATIN') })
     if (setupPath.test(path)) {
       const setup = fixtureSetup('PRJ-SHATIN')
       return intercept.fulfill(setup ? { json: setup } : { status: 404, json: { code: 'NOT_FOUND' } })
@@ -27,13 +29,13 @@ test.beforeEach(async ({ page }) => {
           verticalDatum: 'HKPD', cellSizeM: 5, defaultView: {} },
       }] } })
     }
-    if (path === '/poc/v1/results') return intercept.fulfill({ json: [{resultId:'RES-CRACK-01'}] })
-    if (path === '/poc/v1/iot/twin-bindings') return intercept.fulfill({ json: { bindings: [], products: [] } })
-    if (path === '/poc/v1/measurement-points' && intercept.request().method() === 'GET') {
+    if (path === '/api/v1/results') return intercept.fulfill({ json: [{resultId:'RES-CRACK-01'}] })
+    if (path === '/api/v1/iot/twin-bindings') return intercept.fulfill({ json: { bindings: [], products: [] } })
+    if (path === '/api/v1/measurement-points' && intercept.request().method() === 'GET') {
       return intercept.fulfill({ json: pointPageFixture([]) })
     }
-    if (path === '/poc/v1/scenes' || path === '/poc/v1/models/jobs') return intercept.fulfill({json:[]})
-    if (path === '/poc/v1/assets/DUTY-MAP/versions/1/content') {
+    if (path === '/api/v1/scenes' || path === '/api/v1/models/jobs') return intercept.fulfill({json:[]})
+    if (path === '/api/v1/assets/DUTY-MAP/versions/1/content') {
       return intercept.fulfill({ path: resolve(process.cwd(), '../../samples/files/case-spatial/shatin/duty-map.json') })
     }
     if (path.endsWith('/publications/PUB-01')) {
@@ -183,6 +185,8 @@ test('窄屏应急页的页眉动作可换行并完整显示', async ({ page }) 
   for (const route of ['/duty/triage', '/duty/plans']) {
     await page.setViewportSize({ width: 1440, height: 980 })
     await page.goto(route)
+    // 两页均以中文检查单行页眉，避免上一轮英文窄屏检查影响下一页。
+    await setLocale(page, 'zh-CN')
     if (route === '/duty/triage') {
       await page.getByTestId('p19-inspect').click()
       await expect(page.getByTestId('p19-frame-0830')).toBeVisible()
@@ -303,12 +307,12 @@ test('页面右上角帮助入口在新窗口打开在线操作手册（登录�
     helpBtn.click(),
   ])
   await expect(popup).toHaveURL(url => url.pathname === '/help/index.html')
-  await expect(popup.locator('h1')).toHaveText('三案例配置手册')
+  await expect(popup.locator('h1')).toHaveText('正式版操作手册')
   const gettingStarted = popup.locator('section').filter({ has: popup.getByRole('heading', { name: '开始前', exact: true }) })
   const workbench = gettingStarted.getByRole('link', { name: 'iS3 工作台' })
   await expect(workbench).toHaveAttribute('href', '/login')
   expect(await workbench.evaluate((link: HTMLAnchorElement) => link.href)).toBe(new URL('/login', page.url()).href)
-  await expect(gettingStarted).toContainText('创建工程')
+  await expect(gettingStarted).toContainText('每个案例各建一个工程')
   await expect(popup.locator('main')).not.toContainText(/docker compose|\.env\.example|部署步骤/i)
   await expect(popup.getByRole('link', { name: '下载配置 ZIP' })).toHaveCount(3)
   await popup.close()

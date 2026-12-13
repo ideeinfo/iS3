@@ -313,6 +313,9 @@ button.role-option:hover { border-color: var(--accent); color: var(--accent); }
   overflow: auto; overscroll-behavior-y: contain;
 }
 .shell-page { min-width: 0; }
+.shell-page:has(> .blueprint-view > .assistant-panel) {
+  display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); flex: 1; min-height: 0;
+}
 @media(min-width:901px){.shell-page:has(> .asset-workspace){flex:1; min-height:0;}}
 .spatial-main { padding: 8px; }
 .spatial-main .shell-page { position: relative; flex: 1; min-height: 0; }

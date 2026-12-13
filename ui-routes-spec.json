@@ -1418,9 +1418,9 @@
       "previewUrl": "https://designs.magicpath.ai/v1/crisp-field-3385",
       "r4InteractionDesign": {
         "componentId": "481981631889022976",
-        "revisionId": "482688658823065600",
+        "revisionId": "482697560448970752",
         "previewUrl": "https://designs.magicpath.ai/v1/smart-week-5480",
-        "section": "工程对话自动识别、场景只读查询、蓝图预检与独立审批、高级配置分离"
+        "section": "工程对话自适应高度与独立滚动、自动识别、场景只读查询、蓝图预检与独立审批、高级配置分离"
       }
     },
     {
@@ -1452,7 +1452,7 @@
       "previewUrl": "https://designs.magicpath.ai/v1/ai-model-providers-p27",
       "r4InteractionDesign": {
         "componentId": "481981631889022976",
-        "revisionId": "482688658823065600",
+        "revisionId": "482697560448970752",
         "previewUrl": "https://designs.magicpath.ai/v1/smart-week-5480",
         "section": "模型状态与助手联动"
       }
